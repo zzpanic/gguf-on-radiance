@@ -1,0 +1,80 @@
+# Moving the plugins to a new Radiance
+
+What to do when Radiance releases a version, written from the 2.10.1 to 2.11.0 move (plugin ABI 51 to 52, December 2026).
+That move isn't finished: the last section says what is left.
+
+## What the ABI check does and doesn't tell you
+
+- Radiance refuses a plugin whose ABI number, or layout fingerprint, isn't exactly its own (`abi/rad_abi.h`). So **every ABI change needs a
+  rebuild**, even when nothing we use changed, and one binary never serves two ABIs.
+- In this move the number went up for audio, cross-attention and image-filter fields that we don't use. **All our plugins compiled with no
+  code change.** The operations we serve (`moe_gemm_ggml`, `gemm_nt_ggml`, `logits_gemm_ggml`, `embed_lookup_ggml`) have the same
+  schemas in both versions.
+- **Compiling proves little.** We carry copies of Radiance files, and nothing warns us when the originals are fixed. That is where the work is.
+
+## Steps
+
+1. **Read the interface changes.** In a Radiance clone:
+   `git fetch --depth 1 origin tag OLD tag NEW`, then `git diff OLD NEW -- abi`. Look for changes to structs we fill in and to the
+   operations above. Radiance checks our schemas against its own when it loads a plugin.
+2. **Check our copies:** `tools/upstream_diff.sh RADIANCE_CLONE NEW`. It takes seconds and lists, for each copied file, what upstream
+   changed since *the version we copied*. Those differ: some files are from 2.9.0 and some from 2.10.0.
+   - `same` and 0 lines: nothing to do.
+   - `same` with changes: take the new file.
+   - `edited` with changes: read the patch (`tools/upstream_diff.sh CLONE NEW FILE`) and port it by hand.
+   - `GONE or moved`: find where it went before going on.
+
+   Sort each change into **fix**, **speed**, **new model** or **not ours**. Fixes first. Then update the base tag in the script, the
+   file's MODIFIED line, and `THIRD_PARTY.md`.
+3. **Look for work we no longer need.** If Radiance now serves a block type or has the fix, drop ours, or check that ours is still faster.
+4. **Make the SDK image** from the new runtime image (`sdk/Containerfile`), and build into a new directory. **Never build over saved release
+   kernels.** Any edit under `plugins/`, `vendor/`, `CMakeLists.txt`, `exports.map` or `tests/stub_kernels.cpp` means a 40-minute build.
+   The model plugins alone are quick.
+5. **Test in this order,** cheapest first:
+   1. `tests/chain_check.sh PLUGIN.so`: no card, about a minute.
+   2. `tests/so_tests.sh`: answers against llama.cpp, then rows against step size. Compare checksums with the old build: the kernels we
+      didn't change must give the same ones.
+   3. Serve each model with its usual pack and config. Same prompts, greedy, old version against new: text, **draft acceptance**, speed,
+      and one full-length prompt.
+   4. Check that old packs still load. If not, that is a change to announce.
+6. **Change the version** where it is written:
+   - Used by scripts: `sdk/Containerfile`, `tools/build.sh`, `tools/pack.sh`, `tools/convert.sh`, `tools/serve.sh`,
+     `Dockerfile.overlay`, and the tests' `radiance-sdk` tag.
+   - Easily missed: `tools/package.sh` (version, commit **and** ABI number), and the `engine_version` notes in `tools/measure.sh` and
+     `tools/bench_default.sh`.
+   - Docs: `README.md`, `THIRD_PARTY.md`, `CHANGELOG.md`, the release notes.
+
+   `grep -rn "OLD" --exclude-dir=benchmark --exclude-dir=attempts --exclude-dir=releases .` finds the rest. Leave old results alone: they
+   were measured on the old version.
+7. **Keep the old launcher, plugins and cache directories** until the new ones have served for a while. Use new cache directories.
+
+## Traps
+
+- **A model fix can be silent.** 2.11.0 changed one line in the draft head: its input is normalised as one wide row, not one part at a time.
+  Both forms load, and tests of the single operation pass either way; upstream's own comment says only the acceptance rate tells them apart.
+- **A kernel can be missing for one path only.** On 2.10.1 the test host's Qwen4-35B passed `--check` and then didn't start, because a new
+  merged operation had no kernel for its weights. Start the model; don't trust `--check`.
+- **Radiance's own kernels change too.** It serves some types for us (`iq2_xxs` and `iq3_xxs` prompts, for example), so speed and output can move with
+  no change in our code.
+- **Don't mix the move with anything else.** Renames and new kernels go in separate commits, after the checksums match.
+
+## State of the 2.11.0 move (21 December 2026)
+
+Compared with 2.11.0, 30 of our 38 copied files have no upstream changes. The other eight:
+
+| Our file | Upstream since our copy | To do |
+|---|---|---|
+| `qwen4exp_gguf/rad_block_mtp_hc.h` | +7 -5 | **Likely a fix:** `ngroup = 1`, the draft head's norm over the whole row. Test acceptance before and after. 2.10.1's kernel accepts it too |
+| `qwen4exp_gguf/arch/rad_block_attn_gated_q.h` | +5 -1 | Read and port: which prompts use the ring-addressed KV cache |
+| `qwen4exp_gguf/arch/rad_block_moe_q.h` | +354 -38 | Read and port. New merged launches: router, top-k and sort in one for sigmoid routers; gate, activation and int8 in one. The second reads only Radiance's int8 format, not GGUF blocks |
+| `q4g_kernels/q4g_hc.hip` | +1022 -277 since 2.9.0 | Read for fixes to the decode path we kept; most will be forms we left out |
+| `q4g_kernels/q4g_kernels.hip` | +158 -28 since 2.9.0 | Two speed ideas: the last 8 units of four rows in one step (fills idle lanes), and sign bits without a second table read in the `iq2_xxs` prompt kernel |
+| `q4g_kernels/r4d_ggml_wmma.hip` | +15 -13 | Take it. Copied but not built by us. Upstream fixed a lane exchange and a store in it, so stock 2.11.0 has the fix and 2.10.1 doesn't |
+| `q4g_kernels/r4d.h`, `r4d_plugin.h` | +31 -4, +35 | Take them: declarations only |
+
+- [x] SDK image for 2.11.0; all plugins compile; new kernels' answers correct on the card at NemoChonk's shapes
+- [ ] Port the table above
+- [ ] `so_tests.sh` for every type the Flash-Next builds use, checksums against v0.1.4's kernels
+- [ ] Flash-Next and the Coder served on 2.11.0 against 2.10.1
+- [ ] `tools/package.sh`, `tools/measure.sh`, `tools/bench_default.sh`, `README.md` and `THIRD_PARTY.md` still say 2.10.1
+- [ ] Then the rename to `g4r`, as its own commit
