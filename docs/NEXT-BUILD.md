@@ -14,6 +14,7 @@ In this order: each makes the next safer.
 | Drop copied Radiance files our plugin doesn't need, where stock `libr4d` serves the same kernel | `tools/manifest.py check` passes with fewer copies |
 | Take switched-off experiments out of the source (`docs/attempts/` keeps the record) | fewer kernels compiled; build time measured before and after |
 | The Radiance 2.11.0 move (`docs/ABI-REBASE.md`), including `update --same` and the draft head's norm | every check there ticked |
+| A pack check that rebuilds every GGUF tensor from the pack and compares its bytes with the GGUF (as redgum checks its conversion) | a pack that changed any weight can't pass |
 | A release check that `tools/package.sh` enforces: each test's result saved with the build's fingerprint | packaging refuses a missing or failed result, warns on a missing KL score |
 | Rename to `g4r` (`G4R_*` settings, old `Q4G_*` still read) | its own commit, checksums unchanged |
 

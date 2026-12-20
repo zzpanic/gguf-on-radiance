@@ -194,6 +194,18 @@ The same author has since published NemoChonk-Nano itself on **two** R9700s
 Their memory-clock test is a warning: 1,340 MHz passed, but 1,385 gave **wrong tokens with no error in the log**. Compare output hashes after
 any change to clocks or voltage.
 
+From [redgum-inference](https://github.com/posidon16/redgum-inference) (MIT; posidon16; read at `3314648`, 20 Dec 2026: `README.md`,
+`docs/native-precision.md`, source comments). DeepSeek V4.1 Flash on two R9700s and a 48-core EPYC with 256 GB of RAM. **Not tested here.**
+
+| Finding there | Size there | Here |
+|---|---|---|
+| **v0.2.0 went back to the model's own weights:** MXFP4 experts, MXFP8 dense layers, bf16 head, where v0.1.0 had converted them. Proved by rebuilding the original files from the converted ones and matching every published SHA-256 | 44 shards, all matched; 56.4 tok/s before the speed work | The same rule as ours, and a test we lack: **rebuild each GGUF tensor from our pack and compare it with the GGUF's bytes** |
+| They separated the precision change from speed tuning, one at a time | as rule 4 | Already a rule |
+| Experts in RAM are computed by the CPU, not copied to the card. Placement changes only inside the layer just finished, using spare slots, and weights a conversation's last 16 tokens four times | 2,384 experts on the cards, 12,976 in RAM; 15 cores busy on average | A third option for our long-context problem, beside Radiance's `expert_tiered` and its CPU tail (`docs/CPU-TAIL.md`). Our host has far fewer cores |
+| Rows of the lookup table packed 15 to a 4 KiB page, so each lookup is one read | about twice the rows a second of the split layout | Our n-gram table is read at random from disk the same way. A layout change only, so within our rules |
+| The bf16 output layer stored without loss in fewer bytes (sign and fraction kept, exponent in 4 bits with an escape), checked by a full round trip before upload | head 1,061 to 808 µs, 154 MiB a card freed | Our output layers are GGUF blocks, not bf16: not applicable as is |
+| A small benchmark caught a speed-up that the first integration had lost | - | As section 8: bench the kernel, then serve it |
+
 Rules these sources add:
 
 - **Keep a floor for each kernel:** there, about 9.5 µs fixed plus its bytes at about 540 GB/s (210 W; 635 at best). A kernel within a few
