@@ -13,6 +13,20 @@ While the move to Radiance 2.11.0 is open (branch `nemochonk`), its steps and wh
 
 @docs/ABI-REBASE.md
 
+## Skills
+
+In `.claude/skills/`, each a short list of steps over the docs below. An agent without skills can read the files.
+
+| Skill | For |
+|---|---|
+| `add-model` | a new model or GGUF build, from its header to a served pack |
+| `add-kernel` | a block type, shape or faster form |
+| `tune-model` | the next pass on a model that runs |
+| `move-radiance` | a new Radiance version |
+| `prepare-release` | checks, notes and package; only when a person asks for it, and it never publishes |
+
+When a skill and a doc disagree, the doc is right: fix the skill.
+
 ## Read before that kind of work
 
 Not imported, because they are long:

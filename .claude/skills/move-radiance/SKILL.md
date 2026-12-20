@@ -1,0 +1,19 @@
+---
+name: move-radiance
+description: Move the plugins to a new Radiance version or plugin ABI - compare copied files with upstream, rebuild, retest, retune and update versions. Use when Radiance releases a version, when a plugin is refused for its ABI version, or to see what upstream changed in files copied here.
+---
+
+# Move to a new Radiance
+
+The steps, traps and current state are in `docs/ABI-REBASE.md`. Follow it; this is the outline.
+
+1. Read `git diff OLD NEW -- abi` in a Radiance clone.
+2. `tools/upstream_diff.sh CLONE NEW`. Sort each change: fix, speed, new model, not ours. **Port fixes first.**
+3. Does stock now do something ours does? Measure, and drop ours if stock is as fast.
+4. New SDK image, new build directory. Keep the saved release kernels.
+5. Tests, cheapest first. Untouched kernels must print the same checksums.
+6. Serve each model on old and new with the same prompts: text, draft acceptance, speed, one full-length prompt. Start it; don't rely on `--check`.
+7. Update the versions, the base tags in `tools/upstream_diff.sh`, and `THIRD_PARTY.md`.
+8. Put the state in the page's last section, ticked or open, so the next person can carry on.
+
+No renames, new kernels or tuning in the same commits.
