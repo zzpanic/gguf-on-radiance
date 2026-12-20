@@ -1,60 +1,61 @@
-# What this repository is built against, and every file in it that came from another project.
-# tools/manifest.py reads it: `check` compares it with the tree, `get KEY` gives a value to a script,
-# `upstream CLONE TAG` shows what upstream changed in each copy since its base. Keep it true: change it in
-# the same commit as the files it describes. THIRD_PARTY.md says the same for people, with the licences.
+#:schema ./sources.schema.json
+# What the plugins build against, and every file in this repository that came from another project.
+# WRITTEN BY tools/manifest.py: don't edit by hand (run it without arguments for the commands). THIRD_PARTY.md says the same
+# for people, with the licences; `tools/manifest.py check` keeps the two, the files and this list in step.
+# state: "same" = byte for byte upstream's file at `base`; "modified" = changed here, with a MODIFIED note at its top;
+# "part" = a piece split out of a modified copy (`note` names it). from: "radiance" (the default) or "llama.cpp" (by hand).
 
-# One entry a copied file. state: "same" = byte for byte the upstream file at `base`; "modified" = changed here, with a
-# MODIFIED (or "copy of") note in its first lines; "part" = a piece of a modified file split out (diffed with its parent).
-# from: "radiance" (diffable against a clone) or "llama.cpp" (by hand).
+schema = 1
+
 copies = [
-  { file = "plugins/q4g_kernels/r4d.h",                     path = "libr4d/r4d.h",                     base = "v2.10.0", state = "same" },
-  { file = "plugins/q4g_kernels/r4d_args.h",                path = "libr4d/r4d_args.h",                base = "v2.10.0", state = "same" },
-  { file = "plugins/q4g_kernels/r4d_common.h",              path = "libr4d/r4d_common.h",              base = "v2.10.0", state = "same" },
-  { file = "plugins/q4g_kernels/r4d_emit.h",                path = "libr4d/r4d_emit.h",                base = "v2.10.0", state = "same" },
-  { file = "plugins/q4g_kernels/r4d_plugin.h",              path = "libr4d/r4d_plugin.h",              base = "v2.10.0", state = "same" },
-  { file = "plugins/q4g_kernels/r4d_ds41_elem.h",           path = "libr4d/r4d_ds41_elem.h",           base = "v2.10.0", state = "same" },
-  { file = "plugins/q4g_kernels/r4d_ds41_ggml.h",           path = "libr4d/r4d_ds41_ggml.h",           base = "v2.10.0", state = "same" },
-  { file = "plugins/q4g_kernels/r4d_ds41_ggml.hip",         path = "libr4d/r4d_ds41_ggml.hip",         base = "v2.10.0", state = "same" },
-  { file = "plugins/q4g_kernels/r4d_ds41_ggml_layout.cpp",  path = "libr4d/r4d_ds41_ggml_layout.cpp",  base = "v2.10.0", state = "same" },
-  { file = "plugins/q4g_kernels/r4d_ds41_sparse.h",         path = "libr4d/r4d_ds41_sparse.h",         base = "v2.10.0", state = "same" },
-  { file = "plugins/q4g_kernels/r4d_ds41_gg_mr_forms.h",    path = "libr4d/r4d_ds41_gg_mr_forms.h",    base = "v2.10.0", state = "same" },
-  { file = "plugins/q4g_kernels/r4d_ggml_wmma.hip",         path = "libr4d/r4d_ggml_wmma.hip",         base = "v2.10.0", state = "same" },
-  { file = "plugins/q4g_kernels/r4d_ds41_ggml_mr.h",        path = "libr4d/r4d_ds41_ggml_mr.h",        base = "v2.10.0", state = "same" },
-  { file = "plugins/q4g_kernels/r4d_ds41_ggml_mr.hip",      path = "libr4d/r4d_ds41_ggml_mr.hip",      base = "v2.10.0", state = "same" },
-  { file = "plugins/q4g_kernels/r4d_ds41_walk.h",           path = "libr4d/r4d_ds41_walk.h",           base = "v2.10.0", state = "same" },
-  { file = "plugins/q4g_kernels/r4d_q8.h",                  path = "libr4d/r4d_q8.h",                  base = "v2.10.0", state = "same" },
-  { file = "plugins/q4g_kernels/r4d_fwht.h",                path = "libr4d/r4d_fwht.h",                base = "v2.10.0", state = "same" },
-  { file = "plugins/q4g_kernels/r4d_chain.h",               path = "libr4d/r4d_chain.h",               base = "v2.9.0",  state = "modified" },
-  { file = "plugins/q4g_kernels/q4g_layout.cpp",            path = "libr4d/r4d_ds41_ggml_layout.cpp",  base = "v2.9.0",  state = "modified" },
-  { file = "plugins/q4g_kernels/q4g_kernels.hip",           path = "libr4d/r4d_ds41_ggml.hip",         base = "v2.9.0",  state = "modified" },
-  { file = "plugins/q4g_kernels/q4g_gemv_body.inc",         path = "libr4d/r4d_ds41_ggml.hip",         base = "v2.9.0",  state = "part" },
-  { file = "plugins/q4g_kernels/q4g_wmma.hip",              path = "libr4d/r4d_ds41_ggml.hip",         base = "v2.9.0",  state = "modified" },
-  { file = "plugins/q4g_kernels/q4g_wm_body.inc",           path = "libr4d/r4d_ds41_ggml.hip",         base = "v2.9.0",  state = "part" },
-  { file = "plugins/q4g_kernels/q4g_hc.hip",                path = "libr4d/r4d_hc_bf16.hip",           base = "v2.9.0",  state = "modified" },
-  { file = "plugins/q4g_kernels/q4g_dev.h",  from = "llama.cpp", path = "ggml/src/ggml-common.h (grids)", state = "modified" },
-  { file = "plugins/q4g_kernels/q4g_grids.h", from = "llama.cpp", path = "ggml/src/ggml-common.h (grids)", state = "modified" },
-  { file = "vendor/libquant/lq_ggml_planes.h",              path = "libquant/lq_ggml_planes.h",        base = "v2.10.0", state = "same" },
-  { file = "vendor/libquant/lq_ggml_port.h",                path = "libquant/lq_ggml_port.h",          base = "v2.10.0", state = "same" },
-  { file = "vendor/libquant/lq_ggml_tables.cpp",            path = "libquant/lq_ggml_tables.cpp",      base = "v2.10.0", state = "same" },
-  { file = "vendor/libquant/lq_ggml_planes.cpp",            path = "libquant/lq_ggml_planes.cpp",      base = "v2.9.0",  state = "modified" },
-  { file = "plugins/qwen4exp_gguf/rad_qsa.h",               path = "arch/qwen4exp_fp8/rad_qsa.h",      base = "v2.10.0", state = "same" },
-  { file = "plugins/qwen4exp_gguf/rad_block_ple.h",         path = "arch/qwen4exp_fp8/rad_block_ple.h", base = "v2.10.0", state = "modified" },
-  { file = "plugins/qwen4exp_gguf/rad_block_mtp_hc.h",      path = "arch/qwen4exp_fp8/rad_block_mtp_hc.h", base = "v2.10.0", state = "modified" },
-  { file = "plugins/qwen4exp_gguf/arch/rad_block_attn_gated_q.h", path = "arch/common/rad_block_attn_gated_q.h", base = "v2.10.0", state = "modified" },
-  { file = "plugins/qwen4exp_gguf/arch/rad_block_gdn_q.h",  path = "arch/common/rad_block_gdn_q.h",    base = "v2.10.0", state = "modified" },
-  { file = "plugins/qwen4exp_gguf/arch/rad_block_moe_q.h",  path = "arch/common/rad_block_moe_q.h",    base = "v2.10.0", state = "modified" },
-  { file = "plugins/nemochonk_gguf/nemochonk_gguf.cpp",     path = "arch/mistrallarge5/mistrallarge5.cpp", base = "v2.11.0", state = "modified" },
-  { file = "plugins/nemochonk_gguf/rad_block_latent_moe.h", path = "arch/mistrallarge5/rad_block_latent_moe.h", base = "v2.11.0", state = "modified" },
-  { file = "plugins/nemochonk_gguf/rad_block_gdp.h",        path = "arch/mistrallarge5/rad_block_gdp.h", base = "v2.11.0", state = "same" },
-  { file = "plugins/nemochonk_gguf/rad_block_ml5_mtp.h",    path = "arch/mistrallarge5/rad_block_ml5_mtp.h", base = "v2.11.0", state = "same" },
-  { file = "plugins/nemochonk_gguf/rad_block_sdsa.h",       path = "arch/mistrallarge5/rad_block_sdsa.h", base = "v2.11.0", state = "same" },
-  { file = "plugins/nemochonk_gguf/rad_block_vision.h",     path = "arch/mistrallarge5/rad_block_vision.h", base = "v2.11.0", state = "same" },
-  { file = "plugins/nemochonk_gguf/rad_block_wide_resid.h", path = "arch/mistrallarge5/rad_block_wide_resid.h", base = "v2.11.0", state = "same" },
-  { file = "plugins/nemochonk_gguf/chat.h",                 path = "arch/mistrallarge5/chat.h",        base = "v2.11.0", state = "same" },
-  { file = "vendor/nemochonk/LICENSE",                      path = "LICENSE",                          base = "v2.11.0", state = "same" },
-  { file = "vendor/nemochonk/mistrallarge5.jinja",          path = "deploy/chat-templates/mistrallarge5.jinja", base = "v2.11.0", state = "same" },
-  { file = "vendor/nemochonk/nemochonk-nano-iq8r-head.recipe", path = "data/recipes/nemochonk-nano-iq8r-head.recipe", base = "v2.11.0", state = "same" },
-  { file = "vendor/nemochonk/tekken_to_hf.py",              path = "tools/tekken_to_hf.py",            base = "v2.11.0", state = "same" },
+  { file = "plugins/nemochonk_gguf/chat.h",                       path = "arch/mistrallarge5/chat.h",                    base = "v2.11.0", state = "same" },
+  { file = "plugins/nemochonk_gguf/nemochonk_gguf.cpp",           path = "arch/mistrallarge5/mistrallarge5.cpp",         base = "v2.11.0", state = "modified" },
+  { file = "plugins/nemochonk_gguf/rad_block_gdp.h",              path = "arch/mistrallarge5/rad_block_gdp.h",           base = "v2.11.0", state = "same" },
+  { file = "plugins/nemochonk_gguf/rad_block_latent_moe.h",       path = "arch/mistrallarge5/rad_block_latent_moe.h",    base = "v2.11.0", state = "modified" },
+  { file = "plugins/nemochonk_gguf/rad_block_ml5_mtp.h",          path = "arch/mistrallarge5/rad_block_ml5_mtp.h",       base = "v2.11.0", state = "same" },
+  { file = "plugins/nemochonk_gguf/rad_block_sdsa.h",             path = "arch/mistrallarge5/rad_block_sdsa.h",          base = "v2.11.0", state = "same" },
+  { file = "plugins/nemochonk_gguf/rad_block_vision.h",           path = "arch/mistrallarge5/rad_block_vision.h",        base = "v2.11.0", state = "same" },
+  { file = "plugins/nemochonk_gguf/rad_block_wide_resid.h",       path = "arch/mistrallarge5/rad_block_wide_resid.h",    base = "v2.11.0", state = "same" },
+  { file = "plugins/q4g_kernels/q4g_dev.h",                       from = "llama.cpp", path = "ggml/src/ggml-common.h",                       state = "modified", note = "the grid tables" },
+  { file = "plugins/q4g_kernels/q4g_gemv_body.inc",               path = "libr4d/r4d_ds41_ggml.hip",                     base = "v2.9.0",  state = "part",     note = "plugins/q4g_kernels/q4g_kernels.hip" },
+  { file = "plugins/q4g_kernels/q4g_grids.h",                     from = "llama.cpp", path = "ggml/src/ggml-common.h",                       state = "modified", note = "the grid tables" },
+  { file = "plugins/q4g_kernels/q4g_hc.hip",                      path = "libr4d/r4d_hc_bf16.hip",                       base = "v2.9.0",  state = "modified" },
+  { file = "plugins/q4g_kernels/q4g_kernels.hip",                 path = "libr4d/r4d_ds41_ggml.hip",                     base = "v2.9.0",  state = "modified" },
+  { file = "plugins/q4g_kernels/q4g_layout.cpp",                  path = "libr4d/r4d_ds41_ggml_layout.cpp",              base = "v2.9.0",  state = "modified" },
+  { file = "plugins/q4g_kernels/q4g_wm_body.inc",                 path = "libr4d/r4d_ds41_ggml.hip",                     base = "v2.9.0",  state = "part",     note = "plugins/q4g_kernels/q4g_wmma.hip" },
+  { file = "plugins/q4g_kernels/q4g_wmma.hip",                    path = "libr4d/r4d_ds41_ggml.hip",                     base = "v2.9.0",  state = "modified" },
+  { file = "plugins/q4g_kernels/r4d.h",                           path = "libr4d/r4d.h",                                 base = "v2.10.0", state = "same" },
+  { file = "plugins/q4g_kernels/r4d_args.h",                      path = "libr4d/r4d_args.h",                            base = "v2.10.0", state = "same" },
+  { file = "plugins/q4g_kernels/r4d_chain.h",                     path = "libr4d/r4d_chain.h",                           base = "v2.9.0",  state = "modified" },
+  { file = "plugins/q4g_kernels/r4d_common.h",                    path = "libr4d/r4d_common.h",                          base = "v2.10.0", state = "same" },
+  { file = "plugins/q4g_kernels/r4d_ds41_elem.h",                 path = "libr4d/r4d_ds41_elem.h",                       base = "v2.10.0", state = "same" },
+  { file = "plugins/q4g_kernels/r4d_ds41_gg_mr_forms.h",          path = "libr4d/r4d_ds41_gg_mr_forms.h",                base = "v2.10.0", state = "same" },
+  { file = "plugins/q4g_kernels/r4d_ds41_ggml.h",                 path = "libr4d/r4d_ds41_ggml.h",                       base = "v2.10.0", state = "same" },
+  { file = "plugins/q4g_kernels/r4d_ds41_ggml.hip",               path = "libr4d/r4d_ds41_ggml.hip",                     base = "v2.10.0", state = "same" },
+  { file = "plugins/q4g_kernels/r4d_ds41_ggml_layout.cpp",        path = "libr4d/r4d_ds41_ggml_layout.cpp",              base = "v2.10.0", state = "same" },
+  { file = "plugins/q4g_kernels/r4d_ds41_ggml_mr.h",              path = "libr4d/r4d_ds41_ggml_mr.h",                    base = "v2.10.0", state = "same" },
+  { file = "plugins/q4g_kernels/r4d_ds41_ggml_mr.hip",            path = "libr4d/r4d_ds41_ggml_mr.hip",                  base = "v2.10.0", state = "same" },
+  { file = "plugins/q4g_kernels/r4d_ds41_sparse.h",               path = "libr4d/r4d_ds41_sparse.h",                     base = "v2.10.0", state = "same" },
+  { file = "plugins/q4g_kernels/r4d_ds41_walk.h",                 path = "libr4d/r4d_ds41_walk.h",                       base = "v2.10.0", state = "same" },
+  { file = "plugins/q4g_kernels/r4d_emit.h",                      path = "libr4d/r4d_emit.h",                            base = "v2.10.0", state = "same" },
+  { file = "plugins/q4g_kernels/r4d_fwht.h",                      path = "libr4d/r4d_fwht.h",                            base = "v2.10.0", state = "same" },
+  { file = "plugins/q4g_kernels/r4d_ggml_wmma.hip",               path = "libr4d/r4d_ggml_wmma.hip",                     base = "v2.10.0", state = "same" },
+  { file = "plugins/q4g_kernels/r4d_plugin.h",                    path = "libr4d/r4d_plugin.h",                          base = "v2.10.0", state = "same" },
+  { file = "plugins/q4g_kernels/r4d_q8.h",                        path = "libr4d/r4d_q8.h",                              base = "v2.10.0", state = "same" },
+  { file = "plugins/qwen4exp_gguf/arch/rad_block_attn_gated_q.h", path = "arch/common/rad_block_attn_gated_q.h",         base = "v2.10.0", state = "modified" },
+  { file = "plugins/qwen4exp_gguf/arch/rad_block_gdn_q.h",        path = "arch/common/rad_block_gdn_q.h",                base = "v2.10.0", state = "modified" },
+  { file = "plugins/qwen4exp_gguf/arch/rad_block_moe_q.h",        path = "arch/common/rad_block_moe_q.h",                base = "v2.10.0", state = "modified" },
+  { file = "plugins/qwen4exp_gguf/rad_block_mtp_hc.h",            path = "arch/qwen4exp_fp8/rad_block_mtp_hc.h",         base = "v2.10.0", state = "modified" },
+  { file = "plugins/qwen4exp_gguf/rad_block_ple.h",               path = "arch/qwen4exp_fp8/rad_block_ple.h",            base = "v2.10.0", state = "modified" },
+  { file = "plugins/qwen4exp_gguf/rad_qsa.h",                     path = "arch/qwen4exp_fp8/rad_qsa.h",                  base = "v2.10.0", state = "same" },
+  { file = "vendor/libquant/lq_ggml_planes.cpp",                  path = "libquant/lq_ggml_planes.cpp",                  base = "v2.9.0",  state = "modified" },
+  { file = "vendor/libquant/lq_ggml_planes.h",                    path = "libquant/lq_ggml_planes.h",                    base = "v2.10.0", state = "same" },
+  { file = "vendor/libquant/lq_ggml_port.h",                      path = "libquant/lq_ggml_port.h",                      base = "v2.10.0", state = "same" },
+  { file = "vendor/libquant/lq_ggml_tables.cpp",                  path = "libquant/lq_ggml_tables.cpp",                  base = "v2.10.0", state = "same" },
+  { file = "vendor/nemochonk/LICENSE",                            path = "LICENSE",                                      base = "v2.11.0", state = "same" },
+  { file = "vendor/nemochonk/mistrallarge5.jinja",                path = "deploy/chat-templates/mistrallarge5.jinja",    base = "v2.11.0", state = "same" },
+  { file = "vendor/nemochonk/nemochonk-nano-iq8r-head.recipe",    path = "data/recipes/nemochonk-nano-iq8r-head.recipe", base = "v2.11.0", state = "same" },
+  { file = "vendor/nemochonk/tekken_to_hf.py",                    path = "tools/tekken_to_hf.py",                        base = "v2.11.0", state = "same" },
 ]
 
 [radiance]
@@ -65,10 +66,9 @@ image   = "docker.io/stilldeadcode/radiance:2.11.0"
 sdk     = "localhost/radiance-sdk:2.11.0"
 repo    = "https://codeberg.org/StillDeadcode/radiance"
 
-[llamacpp]                       # the reference the CPU and card checks compare with; not built or shipped
+[llamacpp]   # the reference the checks compare with; not built or shipped
 build = "b12738"
 
 [check]
 # Files that may name other Radiance versions: records of what was measured then.
-historical = ["docs/attempts/", "docs/releases/", "CHANGELOG.md", "benchmark/", "docs/RESULTS.md", "docs/ABI-REBASE.md",
-              "docs/NEW-KERNELS.md", "tools/g7/", "tools/g9/", "tools/drafter/", "tools/attn/", "tools/rows/", "tools/concurrency/", "sources.toml"]
+historical = ["docs/attempts/", "docs/releases/", "CHANGELOG.md", "benchmark/", "docs/RESULTS.md", "docs/ABI-REBASE.md", "docs/NEW-KERNELS.md", "tools/g7/", "tools/g9/", "tools/drafter/", "tools/attn/", "tools/rows/", "tools/concurrency/", "sources.toml"]

@@ -59,6 +59,8 @@ Not imported, because they are long:
 - Docs, configs, tests and tools don't invalidate a build.
 - **Never build over saved release kernels.** Use a new directory.
 - **`sources.toml` is the one place** that says which Radiance this builds against and where every copied file came from. Scripts read it.
+  **Only `tools/manifest.py` writes it** (`import`, `update`, `modified`, `rebased`, `set-radiance`; run it with no arguments for the list),
+  against `sources.schema.json`.
   A copied file keeps its MODIFIED line and its row in `THIRD_PARTY.md` too; `tools/manifest.py check --radiance CLONE` must pass before
   a commit that touches any of them.
 - **A new switch** gets a default, a line in the docs, and a served test. If it loses, record it in `docs/attempts/` and take it out.

@@ -14,7 +14,7 @@ This is pass 0 and 1 of `docs/OPTIMISING.md`. Don't tune anything yet.
    `q4g_i8_has` and `q4g_wm_ok` in `plugins/q4g_kernels`, the quiet limits (section 4), and what Radiance serves itself.
 4. **Missing a type or shape?** Use the `add-kernel` skill, then come back.
 5. **Import and model plugin.** Tensor names and shapes go in `plugins/ggufimport`. Start the model plugin from Radiance's own for that
-   architecture, changing only what the GGUF needs. Record every copied file in `THIRD_PARTY.md` and `tools/upstream_diff.sh`.
+   architecture, changing only what the GGUF needs. Copy Radiance files with `tools/manifest.py import`, never by hand, then `modified` once you change one, and add each to `THIRD_PARTY.md`.
 6. **Plan before packing:** `PACK_PLAN=1` with the pack script stops before anything is written. Every tensor must have a kernel or a stated
    fallback.
 7. **Pack, then check:** `tools/check_pack.py` (no empty weights). Keep the pack on an SSD.

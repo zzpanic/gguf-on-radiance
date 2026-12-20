@@ -25,8 +25,13 @@ What to tune again afterwards is in [OPTIMISING.md](OPTIMISING.md).
    - `edited` with changes: read the patch (`tools/upstream_diff.sh CLONE NEW FILE`) and port it by hand.
    - `GONE or moved`: find where it went before going on.
 
-   Sort each change into **fix**, **speed**, **new model** or **not ours**. Fixes first. Then update the base tag in the script, the
-   file's MODIFIED line, and `THIRD_PARTY.md`. `tools/manifest.py check --radiance CLONE` says when the three disagree.
+   Sort each change into **fix**, **speed**, **new model** or **not ours**. Fixes first. `sources.toml` is written only by
+   `tools/manifest.py`:
+   - `update CLONE NEW --same` takes the new bytes of every unchanged copy and moves its base.
+   - A changed copy is ported by hand (`upstream CLONE NEW FILE` gives the patch), then `rebased FILE NEW`.
+   - `import CLONE NEW PATH FILE` brings in a new file; `modified FILE` records that we changed it and adds its MODIFIED line.
+
+   Then `THIRD_PARTY.md`. `tools/manifest.py check --radiance CLONE` says when the files, the manifest and that page disagree.
 3. **Look for work we no longer need.** If Radiance now serves a block type or has the fix, drop ours, or check that ours is still faster.
 4. **Make the SDK image** from the new runtime image (`sdk/Containerfile`), and build into a new directory. **Never build over saved release
    kernels.** Any edit under `plugins/`, `vendor/`, `CMakeLists.txt`, `exports.map` or `tests/stub_kernels.cpp` means a 40-minute build.
@@ -38,7 +43,8 @@ What to tune again afterwards is in [OPTIMISING.md](OPTIMISING.md).
    3. Serve each model with its usual pack and config. Same prompts, greedy, old version against new: text, **draft acceptance**, speed,
       and one full-length prompt.
    4. Check that old packs still load. If not, that is a change to announce.
-6. **Change the version** in `sources.toml` first; `tools/package.sh` reads it from there. Then
+6. **Change the version:** `tools/manifest.py set-radiance CLONE NEW` reads the version, commit and ABI from the clone; `tools/package.sh`
+   reads them from the manifest. Then
    `tools/manifest.py check` lists every other file that still names the old version as something to run, and leaves records
    ("measured on 2.10.1") alone. The places it will find:
    - Used by scripts: `sdk/Containerfile`, `tools/build.sh`, `tools/pack.sh`, `tools/convert.sh`, `tools/serve.sh`,
@@ -78,6 +84,9 @@ Compared with 2.11.0, 30 of our 38 copied files have no upstream changes. The ot
 - [ ] `so_tests.sh` for every type the Flash-Next builds use, checksums against v0.1.4's kernels
 - [ ] Flash-Next and the Coder served on 2.11.0 against 2.10.1
 - [x] `sources.toml` says 2.11.0; `tools/package.sh` reads it
+- [ ] `tools/manifest.py update CLONE v2.11.0 --same` (r4d.h, r4d_plugin.h, r4d_ggml_wmma.hip take upstream's changes), then a build and tests
+- [ ] Generate `THIRD_PARTY.md`'s tables from `sources.toml` (licence and change note per entry). Until then the check only looks for each
+      file's name on that page, so a name already mentioned for another reason passes
 - [ ] `tools/manifest.py check` passes: today it lists `README.md`, `docs/BUILD.md` and `THIRD_PARTY.md`. Also change the `engine_version` notes in `tools/measure.sh` and `tools/bench_default.sh` (the check doesn't read those)
 - [ ] Then, each as its own commit: take out the switched-off experiments, and rename to `g4r`
 - [ ] Remove this page's import from `AGENTS.md`

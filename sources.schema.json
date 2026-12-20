@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sources.schema.json",
+  "title": "gguf-on-radiance sources.toml",
+  "description": "What the plugins build against, and every file copied from another project. Written by tools/manifest.py; don't edit by hand.",
+  "type": "object",
+  "required": ["schema", "radiance", "check", "copies"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"const": 1},
+    "radiance": {
+      "type": "object",
+      "required": ["version", "commit", "abi", "image", "sdk", "repo"],
+      "additionalProperties": false,
+      "properties": {
+        "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+        "commit":  {"type": "string", "pattern": "^[0-9a-f]{7,40}$"},
+        "abi":     {"type": "integer", "minimum": 1},
+        "image":   {"type": "string", "pattern": "^[a-z0-9./-]+/radiance:[0-9.]+$"},
+        "sdk":     {"type": "string", "pattern": "^[a-z0-9./-]+:[0-9.]+$"},
+        "repo":    {"type": "string", "pattern": "^https://"}
+      }
+    },
+    "llamacpp": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"build": {"type": "string", "pattern": "^b[0-9]+$"}}
+    },
+    "check": {
+      "type": "object",
+      "required": ["historical"],
+      "additionalProperties": false,
+      "properties": {"historical": {"type": "array", "items": {"type": "string"}}}
+    },
+    "copies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["file", "path", "state"],
+        "additionalProperties": false,
+        "properties": {
+          "file":  {"type": "string", "pattern": "^(plugins|vendor|tools|tests|sdk)/[A-Za-z0-9_./-]+$"},
+          "from":  {"enum": ["radiance", "llama.cpp"]},
+          "path":  {"type": "string", "minLength": 1},
+          "base":  {"type": "string", "pattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+$"},
+          "state": {"enum": ["same", "modified", "part"]},
+          "note":  {"type": "string"}
+        }
+      }
+    }
+  }
+}
