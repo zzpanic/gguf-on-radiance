@@ -209,7 +209,7 @@ unless the row says otherwise:
 | Radiance's q6_K and q5_K rows chained, traced | `RADIANCE_DS41_CHAIN=1` | The gaps go, the rows get longer by as much; 18.76 ms both ways | The gap is waiting for the previous result, not launch cost |
 | Draft head over a shortlist of token ids | sized from 2,990 greedy tokens | Ids under 24,576 cover 88.6 % of tokens, under 98,304 99.93 %. The larger list would save about 0.17 ms (0.9 %) | Not built: it needs a new draft-head row and a fallback |
 | Two weight rows a wave on the q6_K head | `Q4G_GV_K56=1 Q4G_GV_RPW_M2=2` | The head alone 782 against 852 µs; served 18.91 (K56 alone 18.48) against 18.22 ms | Slower overall |
-| A screen before the full verify head | sized only | At most 0.65 ms, all of it bytes | No exact bound on the skipped rows, so the text could change |
+| A screen before the full verify head | sized only | At most 0.65 ms, all of it bytes | No exact bound on the skipped rows, so the text could change. **21 Dec: one exists** (leftover-error lengths, [NEW-KERNELS.md](../NEW-KERNELS.md) section 7), so this is open again |
 | Recurrent-state copies on rejected steps; faster MTP block | traced | 0.04 ms or less; the block's own kernels about 0.25 ms | Too small |
 | Decode rows' experts in a pass of their own in mixed steps | `Q4G_MOE_MIXED_SPLIT=1` | With a 30K-token prompt landing beside a decode: 18.52 against 18.29 s. The decoding request's text varies from run to run either way | No gain |
 | Prompt batches of 3072 tokens | `max-num-batched-tokens: 3072`, `checkpoint-interval: 3072` | 16K prompt 5.7 against 4.8 s, 32K 9.9 against 9.6, 64K 19.5 against 19.1; the text changes | Slower |

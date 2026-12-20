@@ -162,7 +162,21 @@ there, mostly at 210 W. **Not tested here** unless it says so.
 | One pass over the weights for 33-64 rows, not one for every 16 or 32 | output layer 35-38 % faster at 35-40 rows | Only for many requests at once |
 | Merging launches | 392 to 312 launches a step, 5 % **slower** | The same lesson as section 6 |
 
-Rules these two add:
+From [qwen4-35b-a3b-tensorfold](https://github.com/jayleaton/qwen4-35b-a3b-tensorfold) (MIT, engine patches Apache-2.0; Jay Leaton; read at
+`d2c71fa`, 17 Dec 2026: `r9700/README.md` and the messages and comments of `r9700/patches/hip`). Qwen4-35B-A3B on one R9700 at 300 W.
+**Not tested here.**
+
+| Finding there | Size there | Here |
+|---|---|---|
+| **An exact screen for the output layer.** A small copy of the layer (4 bits, then 2 more) scores every token, with the length of each row's leftover error as a strict upper limit (Cauchy-Schwarz). Only tokens that could still win are computed in full, so the result is the same. Idea credited to powderluv/plasm | no separate figure | **Reopens an idea we dropped** for want of an exact limit (`attempts/`, 19 Dec: at most 0.65 ms of an 18.3 ms step). Costs VRAM for the copy. Better suited to NemoChonk, whose int8 output layer is 17 % of the bytes a token reads |
+| Dense matrix-core weights stored at load in the order the instruction wants, read in 512-byte runs | hyper-connection kernels 38 % less time, in int8 | Needs the pack or a layout hook to reorder them; no extra VRAM if the original is dropped. See R4 in `attempts/` |
+| Each token's result is the same whatever else shares the step, by using one split and one adding order at every row count | their tests pass at 1 to 63 requests | Ours does this for int8 experts up to 4 rows. Past that the kernel changes |
+| The router as many small blocks with no LDS | no separate figure | Radiance's kernel; not ours |
+
+Their memory-clock test is a warning: 1,340 MHz passed, but 1,385 gave **wrong tokens with no error in the log**. Compare output hashes after
+any change to clocks or voltage.
+
+Rules these three add:
 
 - **Keep a floor for each kernel:** there, about 9.5 µs fixed plus its bytes at about 540 GB/s (210 W; 635 at best). A kernel within a few
   per cent of that is finished. Ours haven't been compared this way yet.
