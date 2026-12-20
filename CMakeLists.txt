@@ -38,6 +38,19 @@ target_include_directories(qwen4exp_gguf BEFORE PRIVATE
   plugins/qwen4exp_gguf
   ${RADIANCE_INCLUDE_DIR}/arch)
 
+# NemoChonk-Nano: Radiance 2.11.0's mistrallarge5 with the trunk's routed experts as GGUF blocks. The shared blocks (arch/common) are
+# the SDK's own.
+rad_add_plugin(nemochonk_gguf architectures
+  SOURCES
+    plugins/nemochonk_gguf/nemochonk_gguf.cpp
+    vendor/libquant/lq_ggml_planes.cpp
+    vendor/libquant/lq_ggml_tables.cpp
+  INCLUDES
+    vendor/libquant)
+target_compile_definitions(nemochonk_gguf PRIVATE RAD_ARCH_HAVE_GGML=1)
+target_include_directories(nemochonk_gguf BEFORE PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/plugins/nemochonk_gguf)
+q4g_local_symbols(nemochonk_gguf)
+
 q4g_local_symbols(ggufimport)
 q4g_local_symbols(qwen4exp_gguf)
 
