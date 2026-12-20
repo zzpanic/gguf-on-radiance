@@ -89,6 +89,13 @@ date    = "2026-12-20"
 why     = "APEX GGUF quants"
 next    = "new models in the collection"
 
+[source."NemoArch"]
+url     = "https://github.com/Code000-211/NemoArch"
+kind    = "engine"
+primary = true
+why     = "Code000: NemoChonk-Nano overlay for Radiance 2.10.1 (CPU reference, TP2, native spec decode)"
+next    = "NemoChonk kernels, shapes and gotchas before we resume NemoChonk"
+
 [source."nib"]
 url     = "https://github.com/Chromadera/nib"
 kind    = "engine"
@@ -123,6 +130,12 @@ why     = "Qwen4 35B on R9700"
 took    = "exact output-layer screen (4-bit + 2-bit copy, Cauchy-Schwarz bound)"
 next    = "screen speed and exactness numbers"
 
+[source."R9700Training"]
+url     = "https://github.com/Code000-211/R9700Training"
+kind    = "tool"
+why     = "Code000: training on the R9700 with radiance's rad_core and patch sets"
+next    = "patch-set layout over a pinned Radiance (a maintenance pattern)"
+
 [source."radiance"]
 url     = "https://codeberg.org/StillDeadcode/radiance"
 kind    = "engine"
@@ -132,6 +145,12 @@ date    = "2026-12-20"
 why     = "the engine our plugins run in"
 took    = "ABI 52; NemoChonk files; draft-head norm fix (ngroup 1)"
 next    = "`tools/manifest.py upstream` per copied file; new op schemas; formats with stock kernels we could drop ours for"
+
+[source."Radiance"]
+url     = "https://github.com/Code000-211/Radiance"
+kind    = "engine"
+why     = "Code000: development fork of Radiance on cb5a69a"
+next    = "changes that feed upstream; kernel notes"
 
 [source."radiance-ktq"]
 url     = "https://codeberg.org/keptn42/radiance-ktq"
@@ -153,10 +172,46 @@ why     = "radisa: static linter for gfx1201 machine code (waits, hazards, barri
 took    = "rule list (docs/CHECK.md) as checklist rows; not run here yet"
 next    = "new rules in docs/CHECK.md; hwprobe evidence; run radisa check on our built q4g_kernels.so as a release gate"
 
+[source."RadianceDARTree"]
+url     = "https://github.com/Code000-211/RadianceDARTree"
+kind    = "engine"
+why     = "Code000: Radiance 2.5.0 branch tuned on Qwen4-35B (DFlash2, draft trees, Flash-Next optimisations)"
+next    = "Flash-Next optimisations and draft-tree findings"
+
 [source."RadianceDeepSeek41"]
 url     = "https://github.com/Pearcenator/RadianceDeepSeek41"
 kind    = "engine"
 why     = "Radiance fork for DeepSeek V4.1; runs radisa as a release gate (125 findings in foundation kernels, 36 CHAIN_MISSING_DCACHE_INV in r4d_hc_bf16.hip)"
+
+[source."RadianceErnie55"]
+url     = "https://github.com/Code000-211/RadianceErnie55"
+kind    = "engine"
+why     = "Code000: Radiance 2.9.0 fork for ERNIE-5.5-Flash; chain fusions, LDS conflicts, Ozaki bf16x3 WMMA prefill"
+next    = "chain fusion and LDS-conflict notes"
+
+[source."RadianceHy4Flash"]
+url     = "https://github.com/Code000-211/RadianceHy4Flash"
+kind    = "engine"
+why     = "Code000: Radiance fork for Hy4-Flash 220B on 2-4 R9700s"
+next    = "MoE and expert-tier findings"
+
+[source."RadianceMemory"]
+url     = "https://github.com/Code000-211/RadianceMemory"
+kind    = "engine"
+why     = "Code000: window residency for sparse-attention KV, byte-identical"
+next    = "KV placement findings"
+
+[source."RadianceQwen4"]
+url     = "https://github.com/Code000-211/RadianceQwen4"
+kind    = "engine"
+why     = "Code000: Radiance 2.9.0 fork for Qwen4-35B; radisa-clean (-383 stock ISA errors), Z3-checked, 0-ULP"
+next    = "which stock kernels radisa flags (we copy several), fixes for them"
+
+[source."RadianceSwap"]
+url     = "https://github.com/Code000-211/RadianceSwap"
+kind    = "engine"
+why     = "Code000: multi-model serving branch of Radiance"
+next    = "only if we serve several models at once"
 
 [source."redgum-inference"]
 url     = "https://github.com/posidon16/redgum-inference"
