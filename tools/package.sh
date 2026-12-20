@@ -7,7 +7,8 @@
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd); cd "$here"
 ver=${1:?usage: tools/package.sh vX.Y.Z}
-rad=2.10.1; radcommit=fb0b4a3c; abi=51
+mf() { python3 -I tools/manifest.py get "$1"; }
+rad=$(mf radiance.version); radcommit=$(mf radiance.commit); abi=$(mf radiance.abi)   # sources.toml
 commit=$(git rev-parse HEAD)
 b=${BUILT:-build}
 [ -z "$(git status --porcelain)" ] || { echo "package: uncommitted changes" >&2; exit 1; }

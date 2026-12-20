@@ -18,7 +18,7 @@ What to tune again afterwards is in [OPTIMISING.md](OPTIMISING.md).
 1. **Read the interface changes.** In a Radiance clone:
    `git fetch --depth 1 origin tag OLD tag NEW`, then `git diff OLD NEW -- abi`. Look for changes to structs we fill in and to the
    operations above. Radiance checks our schemas against its own when it loads a plugin.
-2. **Check our copies:** `tools/upstream_diff.sh RADIANCE_CLONE NEW`. It takes seconds and lists, for each copied file, what upstream
+2. **Check our copies:** `tools/upstream_diff.sh RADIANCE_CLONE NEW` (it reads `sources.toml`, the list of every copied file and its base). It takes seconds and lists, for each copied file, what upstream
    changed since *the version we copied*. Those differ: some files are from 2.9.0 and some from 2.10.0.
    - `same` and 0 lines: nothing to do.
    - `same` with changes: take the new file.
@@ -26,7 +26,7 @@ What to tune again afterwards is in [OPTIMISING.md](OPTIMISING.md).
    - `GONE or moved`: find where it went before going on.
 
    Sort each change into **fix**, **speed**, **new model** or **not ours**. Fixes first. Then update the base tag in the script, the
-   file's MODIFIED line, and `THIRD_PARTY.md`.
+   file's MODIFIED line, and `THIRD_PARTY.md`. `tools/manifest.py check --radiance CLONE` says when the three disagree.
 3. **Look for work we no longer need.** If Radiance now serves a block type or has the fix, drop ours, or check that ours is still faster.
 4. **Make the SDK image** from the new runtime image (`sdk/Containerfile`), and build into a new directory. **Never build over saved release
    kernels.** Any edit under `plugins/`, `vendor/`, `CMakeLists.txt`, `exports.map` or `tests/stub_kernels.cpp` means a 40-minute build.
@@ -38,15 +38,15 @@ What to tune again afterwards is in [OPTIMISING.md](OPTIMISING.md).
    3. Serve each model with its usual pack and config. Same prompts, greedy, old version against new: text, **draft acceptance**, speed,
       and one full-length prompt.
    4. Check that old packs still load. If not, that is a change to announce.
-6. **Change the version** where it is written:
+6. **Change the version** in `sources.toml` first; `tools/package.sh` reads it from there. Then
+   `tools/manifest.py check` lists every other file that still names the old version as something to run, and leaves records
+   ("measured on 2.10.1") alone. The places it will find:
    - Used by scripts: `sdk/Containerfile`, `tools/build.sh`, `tools/pack.sh`, `tools/convert.sh`, `tools/serve.sh`,
      `Dockerfile.overlay`, and the tests' `radiance-sdk` tag.
    - Easily missed: `tools/package.sh` (version, commit **and** ABI number), and the `engine_version` notes in `tools/measure.sh` and
      `tools/bench_default.sh`.
    - Docs: `README.md`, `docs/BUILD.md`, `THIRD_PARTY.md`, `CHANGELOG.md`, the release notes.
 
-   `grep -rn "OLD" --exclude-dir=benchmark --exclude-dir=attempts --exclude-dir=releases .` finds the rest. Leave old results alone: they
-   were measured on the old version.
 7. **Keep the old launcher, plugins and cache directories** until the new ones have served for a while. Use new cache directories.
 
 ## Traps
@@ -77,6 +77,7 @@ Compared with 2.11.0, 30 of our 38 copied files have no upstream changes. The ot
 - [ ] Port the table above
 - [ ] `so_tests.sh` for every type the Flash-Next builds use, checksums against v0.1.4's kernels
 - [ ] Flash-Next and the Coder served on 2.11.0 against 2.10.1
-- [ ] `tools/package.sh`, `tools/measure.sh`, `tools/bench_default.sh`, `README.md`, `docs/BUILD.md` and `THIRD_PARTY.md` still say 2.10.1
+- [x] `sources.toml` says 2.11.0; `tools/package.sh` reads it
+- [ ] `tools/manifest.py check` passes: today it lists `README.md`, `docs/BUILD.md` and `THIRD_PARTY.md`. Also change the `engine_version` notes in `tools/measure.sh` and `tools/bench_default.sh` (the check doesn't read those)
 - [ ] Then, each as its own commit: take out the switched-off experiments, and rename to `g4r`
 - [ ] Remove this page's import from `AGENTS.md`

@@ -13,7 +13,7 @@ The steps, traps and current state are in `docs/ABI-REBASE.md`. Follow it; this 
 4. New SDK image, new build directory. Keep the saved release kernels.
 5. Tests, cheapest first. Untouched kernels must print the same checksums.
 6. Serve each model on old and new with the same prompts: text, draft acceptance, speed, one full-length prompt. Start it; don't rely on `--check`.
-7. Update the versions, the base tags in `tools/upstream_diff.sh`, and `THIRD_PARTY.md`.
+7. Update `sources.toml` (version, commit, ABI, and each ported file's base), then `THIRD_PARTY.md`, until `tools/manifest.py check` passes.
 8. Put the state in the page's last section, ticked or open, so the next person can carry on.
 
 No renames, new kernels or tuning in the same commits.

@@ -179,7 +179,7 @@ tools/bench_default.sh my-run          # optional: BetterBench, no concurrency p
 
 Measured on one R9700 with Radiance 2.10.1 and v0.1.1's default config. v0.1.2 and v0.1.3 have the same plugin code,
 and the config changes were measured separately ([docs/releases/v0.1.2.md](docs/releases/v0.1.2.md)). Earlier figures,
-on Radiance 2.9.0, are in `benchmark/archive/` and [docs/attempts/history/](docs/attempts/history/).
+measured on Radiance 2.9.0, are in `benchmark/archive/` and [docs/attempts/history/](docs/attempts/history/).
 
 BetterBench, 20 passes a category, with its concurrency sweep at 1 and 2 requests (`benchmark/release/`, 18 Dec
 2026, build `fd5831c`, served through llama-swap with `reasoning-effort: low`, temp 0.7):

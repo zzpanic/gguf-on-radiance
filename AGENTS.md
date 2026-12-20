@@ -58,8 +58,9 @@ Not imported, because they are long:
   already saved.
 - Docs, configs, tests and tools don't invalidate a build.
 - **Never build over saved release kernels.** Use a new directory.
-- **A copied Radiance file** keeps its MODIFIED line, its row in `THIRD_PARTY.md` and its base version in `tools/upstream_diff.sh`. Change all
-  three together.
+- **`sources.toml` is the one place** that says which Radiance this builds against and where every copied file came from. Scripts read it.
+  A copied file keeps its MODIFIED line and its row in `THIRD_PARTY.md` too; `tools/manifest.py check --radiance CLONE` must pass before
+  a commit that touches any of them.
 - **A new switch** gets a default, a line in the docs, and a served test. If it loses, record it in `docs/attempts/` and take it out.
 - **One subject a commit.** A Radiance move, a rename and a new kernel are three commits.
 

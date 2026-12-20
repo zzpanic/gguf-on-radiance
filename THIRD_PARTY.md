@@ -44,7 +44,21 @@ Texts kept in this repository:
 | `plugins/q4g_kernels/q4g_hc.hip` | `libr4d/r4d_hc_bf16.hip`, with a few helpers from `libr4d/r4d_gdn_wmma.h` and `r4d_gdn_args.h` | the bf16 decode path of `hc_read` and `hc_write_read` only (E4M3, tiled, prefill and G/S forms left out), `q4g_` names, and two new forms behind `Q4G_HC`: a preloaded prologue for bf16 and kernels A and B as one grid (says so in its header) |
 | `plugins/q4g_kernels/q4g_wmma.hip`, with `q4g_wm_body.inc` | `libr4d/r4d_ds41_ggml.hip` (WMMA kernel) | kernel unchanged but for an odd slab count; the per-type decoders are new (says so in its header), and so are the step-schedule forms (`Q4G_WMMA_SGB`, in `q4g_wm_body.inc`) |
 
-The lookup grids in `plugins/q4g_kernels/q4g_dev.h` (including the iq3_xxs grid used by the int8 kernels) are
+## Files copied from Radiance 2.11.0 (NemoChonk-Nano; tag `v2.11.0`, commit `127f164`)
+
+| here | Radiance path | changed |
+|---|---|---|
+| `plugins/nemochonk_gguf/nemochonk_gguf.cpp` | `arch/mistrallarge5/mistrallarge5.cpp` | GGUF expert blocks (`Config::gguf`), the claims at the end; says so in its header |
+| `plugins/nemochonk_gguf/rad_block_latent_moe.h` | `arch/mistrallarge5/rad_block_latent_moe.h` | the expert formats, after Tanguille's patch of 18 Dec 2026 (Apache-2.0) |
+| `plugins/nemochonk_gguf/rad_block_gdp.h`, `rad_block_ml5_mtp.h`, `rad_block_sdsa.h`, `rad_block_vision.h`, `rad_block_wide_resid.h`, `chat.h` | `arch/mistrallarge5/` same names | unchanged |
+| `vendor/nemochonk/mistrallarge5.jinja` | `deploy/chat-templates/mistrallarge5.jinja` | unchanged |
+| `vendor/nemochonk/nemochonk-nano-iq8r-head.recipe` | `data/recipes/nemochonk-nano-iq8r-head.recipe` | unchanged |
+| `vendor/nemochonk/tekken_to_hf.py` | `tools/tekken_to_hf.py` | unchanged |
+| `vendor/nemochonk/LICENSE`, `plugins/nemochonk_gguf/LICENSE.radiance` | `LICENSE` | the Apache-2.0 text |
+
+`sources.toml` lists every copied file with its base version, and `tools/manifest.py check` keeps this page, the files and that list in step.
+
+The lookup grids in `plugins/q4g_kernels/q4g_dev.h` and `q4g_grids.h` (including the iq3_xxs grid used by the int8 kernels) are
 llama.cpp / ggml tables (`ggml-common.h`, MIT, `LICENSE.llama-cpp`), as they are in Radiance's own copy.
 
 The remaining files (`plugins/ggufimport/`, `plugins/q4g_kernels/q4g_*.h`, `q4g_plugin.cpp`,

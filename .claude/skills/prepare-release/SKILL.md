@@ -9,6 +9,7 @@ argument-hint: vX.Y.Z
 
 Nothing here pushes, tags or publishes. Those are the maintainer's decision, each time.
 
+0. **Manifest:** `tools/manifest.py check --radiance CLONE` passes, and `sources.toml` names the Radiance the build was made against.
 1. **Kernels:** the saved build's `release/SOURCES` must equal `tools/source_id.sh`. If not, a new build and all its checks come first.
 2. **Checks on that build:** `tests/chain_check.sh`, then `tests/so_tests.sh` for every served type. Every log must end in `all passed`, or the
    notes explain why not.
