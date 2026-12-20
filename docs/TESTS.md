@@ -1,7 +1,7 @@
 # Checks and test tools
 
 None of these is needed to build, pack or serve. They check the plugins against llama.cpp and time the
-kernels. Several need references you supply: a Radiance v2.9.0 checkout (`RADIANCE_SRC`, from
+kernels; [NEW-KERNELS.md](NEW-KERNELS.md) is the checklist for a new type, shape or model. Several need references you supply: a Radiance v2.9.0 checkout (`RADIANCE_SRC`, from
 <https://codeberg.org/StillDeadcode/radiance>, tag `v2.9.0`) and a llama.cpp release directory with
 `libggml-base.so` (`LLAMA_CPP_DIR`, tested with build b12738).
 
