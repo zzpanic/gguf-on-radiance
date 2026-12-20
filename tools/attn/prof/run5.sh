@@ -3,7 +3,7 @@
 # the server in the SDK image under rocprofv3 --kernel-trace, the radiance binary mounted from the runtime image. Always restarts llama-swap.
 G=/home/pat/source/gguf-on-radiance/build; N=$G/attn/src; P=$G/attn/prof; O=$P/run5; HC=$G/hc2101
 MODEL=/home/pat/models/ISTA-DASLab/qwen3.8-flash-next-coder-iq1m-radiance/qwen3.8-flash-next-coder-iq1_m.rad
-REL=$N/build/cmake-i8m4/radiance_home; SDK=localhost/radiance-sdk:2.10.1
+REL=$N/build/cmake-i8m4/radiance_home; SDK=localhost/radiance-sdk:2.11.0
 LIVE=/home/pat/config/radiance-2.9-coder-iq1m-mtp1-s2.yaml
 mkdir -p $O; cp $HC/cfg.yaml $O/cfg-d1.yaml; sed 's/num-speculative-tokens: 1/num-speculative-tokens: 2/' $HC/cfg.yaml > $O/cfg-d2.yaml
 sha256sum /home/pat/config/config.yaml $LIVE > $O/config.sha

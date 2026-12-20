@@ -5,7 +5,7 @@
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
 mkdir -p "$here/build"
-exec podman run --rm --network none --name q4g-moebench-build --memory 12g -v "$here:/p" localhost/radiance-sdk:2.10.1 sh -ec '
+exec podman run --rm --network none --name q4g-moebench-build --memory 12g -v "$here:/p" localhost/radiance-sdk:2.11.0 sh -ec '
   k=/p/plugins/q4g_kernels; o=/p/build/g10obj; mkdir -p $o
   f="--offload-arch=gfx1201 -O3 -std=c++20 -ffp-contract=off -DQ4G_I8 -DQ4G_I8_MAXM=4 -I $k -I /opt/radiance/include/radiance -include /p/tests/wmma_shim.h"
   hipcc $f -x hip -c $k/q4g_wmma.hip -o $o/wmma.o

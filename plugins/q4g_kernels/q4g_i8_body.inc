@@ -15,6 +15,9 @@
     /* kI8Quad (Q4G_I8_QUAD): token rows a pass, 4 in place of 2, so a depth-2 or depth-3 verify step reads each
      * weight row once. Each row keeps its own staging, dot, multiply-add order and wave sum: the same bits. */
     constexpr int RM = (OPT & kI8Quad) ? 4 : 2;
+    /* kI8K4: the 32-value units a lane takes of a weight row, lane + 32 F: three reach K = 3072, four K = 4096. */
+    constexpr int NF = (OPT & kI8K4) ? 4 : 3;
+    static_assert(NF == 3 || (kUp && !kEarly && !kPipe && !kTri), "kI8K4: gate_up types, WIDE and the hold forms only");
     if (CH::on) r4d_chain_wait();
     extern __shared__ __attribute__((aligned(16))) uint8_t gg_smem[];
     __shared__ int s_nlive;
@@ -29,7 +32,7 @@
     float* sx = (float*)(gg_smem + A.x_off + RM * A.K);
     int* sq = (int*)(gg_smem + A.x_off + RM * A.K + 4 * RM * (A.K / 32));
     const int ng = A.K / 32, UK = A.K / 32, nrg = (A.N + 7) / 8;
-    uint32_t held[3][NRW];                            /* kHold: the wave's next row, loaded ahead */
+    uint32_t held[NF][NRW];                            /* kHold: the wave's next row, loaded ahead */
     bool have = false;                                /* wave-uniform: `held` holds the row the loop reaches next */
     if constexpr (!kEarly) {
         if (wave == 0) {
@@ -70,7 +73,7 @@
             if (rg < nrg && n < A.N) {
                 const uint8_t* wr = (A.wtab ? A.wtab[ek] : A.w + (long long)ek * A.w_es) + (long long)n * A.w_ld;
 #pragma unroll
-                for (int F = 0; F < 3; ++F) {
+                for (int F = 0; F < NF; ++F) {
                     const int V = lane + 32 * F, Vc = V < UK ? V : UK - 1;
                     Q::template load<kNt>(wr + (long long)(Vc / Q::UPB) * Q::BB, Vc % Q::UPB, held[F]);
                 }
@@ -202,13 +205,13 @@
                 }
             }
             /* B19 (kKeep): the scales and activations this lane's units read, loaded once for the pass. */
-            constexpr int KF = kKeep >= 3 ? 3 : kKeep >= 2 ? 1 : 0;   /* units whose activations are held */
-            float hsx[3][RM];
+            constexpr int KF = kKeep >= 3 ? NF : kKeep >= 2 ? 1 : 0;   /* units whose activations are held */
+            float hsx[NF][RM];
             uint32_t hx[KF > 0 ? KF : 1][RM][8];
-            int hsq[3][RM];                           /* q2_0 (PERM): the activation sums, held as the scales are */
+            int hsq[NF][RM];                           /* q2_0 (PERM): the activation sums, held as the scales are */
             if constexpr (kKeep > 0 && I8U<TY>::PERM) {
 #pragma unroll
-                for (int F = 0; F < 3; ++F) {
+                for (int F = 0; F < NF; ++F) {
                     const int V = lane + 32 * F;
 #pragma unroll
                     for (int m = 0; m < RM; ++m) hsq[F][m] = V < UK && m < mc ? sq[m * ng + V] : 0;
@@ -216,7 +219,7 @@
             }
             if constexpr (kKeep > 0) {
 #pragma unroll
-                for (int F = 0; F < 3; ++F) {
+                for (int F = 0; F < NF; ++F) {
                     const int V = lane + 32 * F;
 #pragma unroll
                     for (int m = 0; m < RM; ++m) hsx[F][m] = V < UK && m < mc ? sx[m * ng + V] : 0.0f;
@@ -236,29 +239,29 @@
                 const int n = rg * 8 + wave;
                 if (n >= A.N) continue;
                 const uint8_t* wr = wb + (long long)n * A.w_ld;
-                uint32_t own[3][Q::NR > 4 ? Q::NR : 4];
-                uint32_t (&raw)[3][NRW] = kHold ? held : own;
+                uint32_t own[NF][NRW];
+                uint32_t (&raw)[NF][NRW] = kHold ? held : own;
                 if (!(kHold && have)) {
 #pragma unroll
-                    for (int F = 0; F < 3; ++F) {
+                    for (int F = 0; F < NF; ++F) {
                         const int V = lane + 32 * F, Vc = kWide && V >= UK ? UK - 1 : V;
                         if (kWide || V < UK) Q::template load<kNt>(wr + (long long)(Vc / Q::UPB) * Q::BB, Vc % Q::UPB, raw[F]);
                     }
                 }
-                uint32_t nxt[3][NRW];
+                uint32_t nxt[NF][NRW];
                 const bool pf = kPipe && rg + 1 < rg1 && n + 8 < A.N;   /* wave-uniform */
                 if (kHold) have = false;
                 if (pf) {
                     const uint8_t* wn = wr + 8 * A.w_ld;
 #pragma unroll
-                    for (int F = 0; F < 3; ++F) {
+                    for (int F = 0; F < NF; ++F) {
                         const int V = lane + 32 * F, Vc = kWide && V >= UK ? UK - 1 : V;
                         if (kWide || V < UK) Q::template load<kNt>(wn + (long long)(Vc / Q::UPB) * Q::BB, Vc % Q::UPB, nxt[F]);
                     }
                 }
                 float acc[RM] = {};
 #pragma unroll
-                for (int F = 0; F < 3; ++F) {
+                for (int F = 0; F < NF; ++F) {
                     const int V = lane + 32 * F;
                     if (V >= UK) continue;
                     const uint32_t* xp[RM];
@@ -289,7 +292,7 @@
                 }
                 if (pf) {
 #pragma unroll
-                    for (int F = 0; F < 3; ++F)
+                    for (int F = 0; F < NF; ++F)
 #pragma unroll
                         for (int i = 0; i < NRW; ++i) held[F][i] = nxt[F][i];
                     have = true;

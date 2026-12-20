@@ -2,7 +2,7 @@
 # trace.sh TAG CFG(d1|d2) "EXTRA -e FLAGS" [conc]: one traced boot (rocprofv3 kernel trace in the SDK image), w4.py (or conc 2).
 G=/home/pat/source/gguf-on-radiance/build; N=$G/rows/src; P=$G/attn/prof; O=$G/rows/run/tr; C=$G/conc/src; LONG=$G/attn/sweep/long-context.txt
 MODEL=/home/pat/models/ISTA-DASLab/qwen3.8-flash-next-coder-iq1m-radiance/qwen3.8-flash-next-coder-iq1_m.rad
-REL=${REL:-$N/build/cmake-i8m4/radiance_home}; SDK=localhost/radiance-sdk:2.10.1
+REL=${REL:-$N/build/cmake-i8m4/radiance_home}; SDK=localhost/radiance-sdk:2.11.0
 tag=$1; d=$2; extra=$3; mode=${4:-w4}
 mkdir -p $O/out-$tag; cp $G/attn/run3/cfg-$d.yaml $O/cfg-$d.yaml; t0=$SECONDS
 SRV=(--rm --replace --name q4g-serve --memory 31g --device /dev/kfd --device /dev/dri --group-add keep-groups --ulimit memlock=-1:-1 --ipc=host

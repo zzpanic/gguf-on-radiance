@@ -2,7 +2,7 @@
 # GPU window (pat 2026-12-18 "Yes, run it", relayed): RADIANCE_DS41_CHAIN=1 test. Arms E d1 off | F d1 chain | G d2 chain; always restarts llama-swap.
 G=/home/pat/source/gguf-on-radiance/build; N=$G/attn/src; O=$G/attn/run6; R3=$G/attn/run3; P=$G/attn/prof; C=$G/conc/src; HC=$G/hc2101; LONG=$G/attn/sweep/long-context.txt
 MODEL=/home/pat/models/ISTA-DASLab/qwen3.8-flash-next-coder-iq1m-radiance/qwen3.8-flash-next-coder-iq1_m.rad
-REL=$N/build/cmake-i8m4/radiance_home; SDK=localhost/radiance-sdk:2.10.1
+REL=$N/build/cmake-i8m4/radiance_home; SDK=localhost/radiance-sdk:2.11.0
 LIVE=/home/pat/config/radiance-2.9-coder-iq1m-mtp1-s2.yaml
 cp $R3/cfg-d1.yaml $O/cfg-d1.yaml; cp $R3/cfg-d2.yaml $O/cfg-d2.yaml
 sha256sum /home/pat/config/config.yaml $LIVE > $O/config.sha

@@ -1350,6 +1350,9 @@ constexpr int kI8WavesShift = 12;      /* G10: bits 12-15: waves per SIMD the ke
  * LDS addresses after the same barrier and nothing writes those addresses until the next pass's barrier, so the dot
  * and the multiply-add see the same values in the same order: the output is the same bits. */
 constexpr int kI8HoldShift = 6;
+/* Rows wider than 3072 values, up to 4096 (NemoChonk's down experts): four units a lane in place of three. Emitted for the
+ * gate_up types such a pack has (GG_I8_EMIT_K4), in forms of its own, so every narrower kernel compiles as before. */
+constexpr int kI8K4 = 1 << 16;
 /* CH `r4dchain`: the chained form (r4d_chain.h); every block reaches the add. */
 template <int TY, class CH = R4dUnchained, int OPT = 0>
 __global__ __launch_bounds__(kGgThreads) void gg_i8_kernel(GgGemvArgs A) {
@@ -2071,11 +2074,11 @@ template <int T, class CH, int O>
 int gg_i8_emit(RadStream s, dim3 g8, unsigned lds8, const GgGemvArgs& A) {
     constexpr int kHoldForm = (O >> kI8HoldShift) & 3, kWv = (O >> kI8WavesShift) & 15;
     constexpr bool kUpT = gg_i8_up(T);
-    if constexpr (!(O & (kI8Uni | kI8Early | kI8Pipe | kI8Nt)) && (kHoldForm == 0 || kHoldForm == 3))
+    if constexpr (!(O & (kI8K4 | kI8Uni | kI8Early | kI8Pipe | kI8Nt)) && (kHoldForm == 0 || kHoldForm == 3))
         if (q4g_i8_uni) return gg_i8_emit<T, CH, O | kI8Uni>(s, g8, lds8, A);
-    if constexpr ((O & kI8Uni) && !(O & kI8UniP) && kWv == 0)
+    if constexpr (!(O & kI8K4) && (O & kI8Uni) && !(O & kI8UniP) && kWv == 0)
         if (q4g_i8_unip) return gg_i8_emit<T, CH, O | kI8UniP>(s, g8, lds8, A);
-    if constexpr ((O & kI8Uni) && kWv == 0 && kUpT)
+    if constexpr (!(O & kI8K4) && (O & kI8Uni) && kWv == 0 && kUpT)
     {
         if (q4g_i8_waves == 10) return gg_i8_emit<T, CH, O | (10 << kI8WavesShift)>(s, g8, lds8, A);
         if (q4g_i8_waves == 12) return gg_i8_emit<T, CH, O | (12 << kI8WavesShift)>(s, g8, lds8, A);
@@ -2177,7 +2180,9 @@ int gg_moe(const RadArgs* a, RadStream s, bool gemv, int xf = kXfNone) {
         A.live_off = (int)tb;
         A.x_off = (int)(tb + gg_r16(ne * 4));
 #ifdef Q4G_I8
-        if (q4g_proto_i8 && q4g_i8_has(ty) && q4g_i8_type(ty) && K <= 3072 && (tokens <= q4g_i8_rows || force_dec) &&
+        if (q4g_proto_i8 && q4g_i8_has(ty) && q4g_i8_type(ty) &&
+            (K <= 3072 || (K <= 4096 && (ty == GG_IQ2_XXS || ty == GG_IQ2_XS || ty == GG_IQ3_XXS))) &&
+            (tokens <= q4g_i8_rows || force_dec) &&
             (xf == kXfNone || ty == GG_Q2_0 || ty == GG_IQ4_NL)) {
 #if Q4G_I8_MAXM > 2
             const bool quad = q4g_i8_quad && tokens > 2 && !q4g_nt_moe;
@@ -2211,6 +2216,16 @@ int gg_moe(const RadArgs* a, RadStream s, bool gemv, int xf = kXfNone) {
                                          if (q4g_i8_tri) GG_I8_EMIT_O(T, 40) GG_I8_EMIT_O(T, 32) } \
                        if (xf == kXfSilu) { if (q4g_i8_tri) GG_I8_EMIT_O(T, 24) GG_I8_EMIT_O(T, 16) } \
                        if (q4g_i8_tri) GG_I8_EMIT_O(T, 8) GG_I8_EMIT_O(T, 0) }
+            /* K in (3072, 4096]: WIDE always; Q4G_I8_HOLD=3 takes hold 3, anything else hold 1, and a pass of four rows hold 1
+             * (hold 3 there would keep 128 registers of activations). */
+#define GG_I8_EMIT_K4(T) { if (quad) GG_I8_EMIT_O(T, kI8K4 | 324) \
+                           if (q4g_i8_hold == 3) GG_I8_EMIT_O(T, kI8K4 | kI8Uni | 196) GG_I8_EMIT_O(T, kI8K4 | 68) }
+            if (K > 3072) {
+                if (ty == GG_IQ2_XXS) GG_I8_EMIT_K4(GG_IQ2_XXS)
+                if (ty == GG_IQ2_XS) GG_I8_EMIT_K4(GG_IQ2_XS)
+                GG_I8_EMIT_K4(GG_IQ3_XXS)
+            }
+#undef GG_I8_EMIT_K4
             if (lt == GG_IQ2_S2) GG_I8_EMIT_UP(GG_IQ2_S2)
             if (ty == GG_IQ2_S) GG_I8_EMIT_UP(GG_IQ2_S)
             if (ty == GG_IQ3_XXS) GG_I8_EMIT_UP(GG_IQ3_XXS)
