@@ -2,6 +2,7 @@
 
 What to do when Radiance releases a version, written from the 2.10.1 to 2.11.0 move (plugin ABI 51 to 52, December 2026).
 That move isn't finished: the last section says what is left.
+What to tune again afterwards is in [OPTIMISING.md](OPTIMISING.md).
 
 ## What the ABI check does and doesn't tell you
 

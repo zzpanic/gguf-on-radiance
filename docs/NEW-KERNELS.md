@@ -2,8 +2,10 @@
 
 What the speed work on Flash-Next Coder taught, as a checklist for the next block type, shape or model. The evidence for each line
 is in [attempts/README.md](attempts/README.md); its figures are from that model on one R9700 and are a reason to test something
-elsewhere, not a promise. Tools are described in [TESTS.md](TESTS.md). The order of work (ceiling, settings, kernels
-last) follows a general method for tuning model servers; the rest is this repository's own record.
+elsewhere, not a promise. Tools are described in [TESTS.md](TESTS.md).
+
+**This page is the reference. [OPTIMISING.md](OPTIMISING.md) has the rules and the order of work,** in passes: sections 1 and 2 here are for its
+pass 1, section 5 for passes 2 and 3, sections 3, 4, 6 and 7 for passes 4 and 5, section 8 for all of them.
 
 ## 1. Before writing a kernel
 

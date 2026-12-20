@@ -1,0 +1,58 @@
+# Optimising a model: rules and passes
+
+How to make a model fast here, in order. [NEW-KERNELS.md](NEW-KERNELS.md) holds the detail: the card's limits, what won, what lost. This page
+says when to use it.
+
+## Rules
+
+1. **Right before fast.** A change gives the same bits, or its difference is measured and written down. A sudden big win is a bug until shown otherwise.
+2. **Know the ceiling first.** Work on whatever has the most time to give back: time a step, minus its floor. Not on what is most interesting.
+3. **Cheapest first.** Where things sit in memory, then settings, then kernels. A kernel costs days and then upkeep.
+4. **One change at a time,** switchable, both forms from one build, with a control on each side.
+5. **A bench can reject a change; only the server can accept it.** Several 0.1-0.3 ms bench wins vanished when served.
+6. **Measure what people will run.** The model's own shapes, weights not already in cache, sampled text as well as greedy, full context as well as short.
+7. **Nothing carries over.** A setting tuned for one model, pack or Radiance version is a first guess for the next.
+8. **Every win has to pay its upkeep.** A switch, a kernel or a copied file is checked again at every Radiance version. If stock is as
+   fast, use stock. If a form loses, take it out of the source: a switched-off kernel is still compiled, in a build that already takes 40 minutes.
+9. **Write down what lost, and why.** Reopen it only for a new fact, as with the output-layer screen: dropped for want of an exact limit,
+   reopened when one turned up.
+10. **Know when to stop.** Below about 0.1 ms a step is noise. A kernel within a few per cent of its floor is finished. Three misses in
+    a row end a pass.
+
+## Passes
+
+Finish one before starting the next: each changes what the later ones should choose. Each ends with something written down.
+
+| Pass | Question | Do | Finished when |
+|---|---|---|---|
+| **0. Works** | Is the output right, and good enough to be worth speeding up? | Kernels against llama.cpp, text, a code found at full context, KL against the original | All right, KL known, baseline speed recorded |
+| **1. Ceiling** | Where does a step's time go, and how low could it be? | Bytes a token, PCIe reads, a floor for each kernel, one profile | A table: part, time, floor, launches, most it could save |
+| **2. Placement** | Is the right data on the card? | KV type, what leaves the card, which experts stay, at short **and** full context | No cheaper way to cut PCIe reads is left |
+| **3. Settings** | What suits this model? | Draft depth and coupling, the kernel switches, prompt batch, requests at once | Each chosen by a served test |
+| **4. Kernels** | Which kernels are furthest from their floor? | Missing fast paths first, then the largest entry in pass 1's table | What is left is near its floor, or not worth a pass |
+| **5. Between kernels** | What is lost in the gaps? | Chaining, launches, waits on the host | Gaps explained. Expect little: merging mostly lost here |
+| **6. Settle** | Did passes 4 and 5 change the best settings? | Repeat pass 1's profile and pass 3 | Nothing moves |
+| **7. Qualify** | Would we ship it? | Clean build, full context, several requests, a long run, KL again if any bits changed | Results and limits written down, losing switches removed |
+
+Go back when a fact changes: a different pack returns to pass 0, more context or less RAM to pass 2.
+
+## When Radiance changes
+
+Maintenance is a short run of the same passes, after the steps in [ABI-REBASE.md](ABI-REBASE.md):
+
+- **Pass 0:** same answers, same checksums for kernels we didn't touch, same draft acceptance or a reason for the change.
+- **Pass 1:** profile again. Has stock caught up with one of our kernels? Then remove ours (rule 8).
+- **Pass 3:** only the settings whose code changed.
+- **Pass 7:** before anything ships.
+
+## Where each model is (21 December 2026)
+
+| Pass | Flash-Next and the Coder | NemoChonk-Nano IQ2_XS |
+|---|---|---|
+| 0 | Right. **KL not measured** | Kernels right at its shapes. Model not run yet. **KL not measured: do it first,** a 2-bit pack by others was called too lossy |
+| 1 | Profiled; **kernels never compared with their floors** | Worked out on paper; expert kernels benched (1.9 ms a token, under 0.4 to gain) |
+| 2 | **Open at long context:** 18.8 ms a step at 1K, 29.6 at 246K | Open: likely the largest lever |
+| 3 | Done on the Coder. Open: the draft head's norm changed in Radiance 2.11.0 | Open: draft depth first |
+| 4 | Expert kernels done. Open: dense rows (51-64 % of bandwidth), the fixed LDS variable, `iq4_xs` experts | Later. Idle lanes in the up kernels are known |
+| 5 | Done: merging lost | - |
+| 6, 7 | v0.1.3 shipped; v0.1.4 waits on its notes | - |
