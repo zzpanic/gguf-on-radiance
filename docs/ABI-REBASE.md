@@ -43,7 +43,7 @@ What to tune again afterwards is in [OPTIMISING.md](OPTIMISING.md).
      `Dockerfile.overlay`, and the tests' `radiance-sdk` tag.
    - Easily missed: `tools/package.sh` (version, commit **and** ABI number), and the `engine_version` notes in `tools/measure.sh` and
      `tools/bench_default.sh`.
-   - Docs: `README.md`, `THIRD_PARTY.md`, `CHANGELOG.md`, the release notes.
+   - Docs: `README.md`, `docs/BUILD.md`, `THIRD_PARTY.md`, `CHANGELOG.md`, the release notes.
 
    `grep -rn "OLD" --exclude-dir=benchmark --exclude-dir=attempts --exclude-dir=releases .` finds the rest. Leave old results alone: they
    were measured on the old version.
@@ -77,5 +77,6 @@ Compared with 2.11.0, 30 of our 38 copied files have no upstream changes. The ot
 - [ ] Port the table above
 - [ ] `so_tests.sh` for every type the Flash-Next builds use, checksums against v0.1.4's kernels
 - [ ] Flash-Next and the Coder served on 2.11.0 against 2.10.1
-- [ ] `tools/package.sh`, `tools/measure.sh`, `tools/bench_default.sh`, `README.md` and `THIRD_PARTY.md` still say 2.10.1
-- [ ] Then the rename to `g4r`, as its own commit
+- [ ] `tools/package.sh`, `tools/measure.sh`, `tools/bench_default.sh`, `README.md`, `docs/BUILD.md` and `THIRD_PARTY.md` still say 2.10.1
+- [ ] Then, each as its own commit: take out the switched-off experiments, and rename to `g4r`
+- [ ] Remove this page's import from `AGENTS.md`

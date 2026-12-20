@@ -1,0 +1,61 @@
+# Working in this repository
+
+Plugins that let Radiance serve low-bit GGUF quants of large MoE models on **one** 32 GB Radeon AI PRO R9700 (`gfx1201`). The aim is models
+that nobody publishes a one-card Radiance quant for. These rules are for people and coding agents alike.
+
+## Always read
+
+The rules and the order of work:
+
+@docs/OPTIMISING.md
+
+While the move to Radiance 2.11.0 is open (branch `nemochonk`), its steps and what is left. Remove this import when the move is done:
+
+@docs/ABI-REBASE.md
+
+## Read before that kind of work
+
+Not imported, because they are long:
+
+| Before you | Read |
+|---|---|
+| write, change or tune a kernel, or add a block type, shape or model | `docs/NEW-KERNELS.md` |
+| try an idea | `docs/attempts/README.md`: it may have lost already, and why |
+| run or add a check or benchmark | `docs/TESTS.md` |
+| build | `docs/BUILD.md` |
+| make or change a pack | `docs/PACK.md` |
+| change a served config or a RAM figure | `docs/SERVE.md` |
+| quote or compare quality | `docs/KL.md`, `docs/RESULTS.md` |
+| copy or update code from another project | `THIRD_PARTY.md` |
+
+## Where things stay
+
+- **Our kernels and model ports stay plugins.** Don't plan pull requests to Radiance for them. A bug or gap in Radiance's core goes
+  upstream as an issue, with a way to reproduce it and measurements.
+- **Stock Radiance first.** Add or keep a kernel only where stock has none, or ours is measured faster.
+
+## Changing things
+
+- **Anything under `plugins/` or `vendor/`, or `CMakeLists.txt`, `exports.map` or `tests/stub_kernels.cpp`, invalidates a finished build,**
+  even a comment. A full kernel build takes 40 minutes or more. Batch such edits, and never make them on a branch whose release kernels are
+  already saved.
+- Docs, configs, tests and tools don't invalidate a build.
+- **Never build over saved release kernels.** Use a new directory.
+- **A copied Radiance file** keeps its MODIFIED line, its row in `THIRD_PARTY.md` and its base version in `tools/upstream_diff.sh`. Change all
+  three together.
+- **A new switch** gets a default, a line in the docs, and a served test. If it loses, record it in `docs/attempts/` and take it out.
+- **One subject a commit.** A Radiance move, a rename and a new kernel are three commits.
+
+## Testing
+
+- `tests/chain_check.sh PLUGIN.so` after every kernel build, then `tests/so_tests.sh` for the types you touched. Read the last line of each
+  log: a `FAILED` gets an explanation, not a shrug.
+- **One job on the card at a time.** A server, a bench and a test each count as one. Don't stop a server you didn't start.
+- Write what was measured, on what, and what wasn't checked. Mark other people's figures as theirs.
+
+## Releasing
+
+- `tools/package.sh vX.Y.Z` needs a clean tree, kernels built from these sources and `docs/releases/vX.Y.Z.md`.
+- **Pushing, tagging and publishing are the maintainer's decision, each time.**
+- Release notes say which Radiance version the plugins need, what was checked, and what wasn't, including a missing KL score.
+- Nothing private in commits, docs or logs: no host names, addresses, home paths, prompts or session links.

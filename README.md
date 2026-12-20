@@ -285,6 +285,7 @@ Coder. [docs/attempts/README.md](docs/attempts/README.md) has the figures for al
 | `tools/` | build, pack, serve and bench scripts, and the conversion helpers |
 | `tests/` | the checks and benches ([docs/TESTS.md](docs/TESTS.md)) |
 | `benchmark/` | BetterBench results |
+| `AGENTS.md`, [docs/OPTIMISING.md](docs/OPTIMISING.md) | the rules for changing this repository, and the order speed work is done in |
 | `docs/attempts/` | everything tried and dropped, with the numbers, and the earlier write-ups |
 
 ## Licences

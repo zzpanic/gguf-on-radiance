@@ -49,6 +49,4 @@ steps of up to 16 rows, for several requests at once ([CONCURRENCY.md](CONCURREN
 
 ## A new Radiance release
 
-The plugins are pinned to Radiance 2.10.1. For another release, change the image tags in `sdk/Containerfile`
-and the scripts, rebuild, and rerun `tests/run.sh`, `tests/decoder_check.sh` and `tests/wmma_check.sh`.
-`THIRD_PARTY.md` lists the files copied from Radiance, which may need the new release's changes.
+The plugins work with one Radiance version only. [ABI-REBASE.md](ABI-REBASE.md) has the steps for moving them to another.
