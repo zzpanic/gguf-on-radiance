@@ -143,6 +143,21 @@ why     = "KTQ quants as Radiance plugins"
 took    = "chain rule 2 (now in chain_check.py); release gate shape (0 spill/scratch/waterfall, ISA audit); host seqlock; non-temporal >24 MiB; flat draft-head norm is an accuracy fix"
 next    = "FUTURE TASK: study tools/ (bump_radiance_version, upstream_watch, check_release_ready, auto_release_gate, audits) before our release gate"
 
+[source."radiance-rdna4-isa-suite"]
+url     = "https://github.com/Code000-211/radiance-rdna4-isa-suite"
+kind    = "tool"
+primary = true
+read    = "ec779d8"
+date    = "2026-12-21"
+why     = "radisa: static linter for gfx1201 machine code (waits, hazards, barriers, WMMA, VGPR range, spills); also radreplay, radplan. Code000's"
+took    = "rule list (docs/CHECK.md) as checklist rows; not run here yet"
+next    = "new rules in docs/CHECK.md; hwprobe evidence; run radisa check on our built q4g_kernels.so as a release gate"
+
+[source."RadianceDeepSeek41"]
+url     = "https://github.com/Pearcenator/RadianceDeepSeek41"
+kind    = "engine"
+why     = "Radiance fork for DeepSeek V4.1; runs radisa as a release gate (125 findings in foundation kernels, 36 CHAIN_MISSING_DCACHE_INV in r4d_hc_bf16.hip)"
+
 [source."redgum-inference"]
 url     = "https://github.com/posidon16/redgum-inference"
 kind    = "engine"
