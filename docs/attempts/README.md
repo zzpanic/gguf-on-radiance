@@ -275,7 +275,7 @@ time after every earlier-started kernel has ended):
 
 | Test | Result | What it means | Where |
 |---|---|---|---|
-| Cache counters on the expert and dense benches (T2 of `tools/g9/CACHE.md`, 13 Dec) under `rocprofv3 --pmc` in `radiance-sdk:2.9.0` on gfx1201 | `FETCH_SIZE`, `GL2C_HIT`, `GL2C_MISS`, `GL2C_EA_WRREQ` and `GL2C_EA_WRREQ_64B` read zero on every dispatch; `WRITE_SIZE` isn't offered | These counters can't size cache traffic on this card with this profiler, so bytes fetched and L2 hits stay unmeasured | `tools/g9/CACHE.md` T2 |
+| Cache counters on the expert and dense benches (T2 of `tools/g9/CACHE.md`, 13 Dec) under `rocprofv3 --pmc` in `radiance-sdk:2.9.0` on gfx1201 | `FETCH_SIZE`, `GL2C_HIT`, `GL2C_MISS`, `GL2C_EA_WRREQ` and `GL2C_EA_WRREQ_64B` read zero on every dispatch; `WRITE_SIZE` isn't offered | These counters can't size cache traffic on this card with this profiler, so bytes fetched and L2 hits stay unmeasured. **21 Dec: likely cause found, not retested.** Radiance 2.11.0's notes say these counters read 0 at performance level `manual`, which the test host uses, and need a `profile_*` level | `tools/g9/CACHE.md` T2 |
 
 ## Earlier write-ups
 

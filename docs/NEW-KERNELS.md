@@ -12,13 +12,65 @@ last) follows a general method for tuning model servers; the rest is this reposi
 - [ ] **Is there a kernel already?** Radiance's own comes first. A type with no kernel may convert to one that has, with nothing lost:
       every `mxfp4` value fits a `q8_0` block (`plugins/ggufimport`).
 - [ ] **Find the limits that a new shape crosses.** A shape outside a fast kernel's limits still runs, on a slower kernel, without
-      a message. Known ones are in section 3.
+      a message. Known ones are in section 4.
 - [ ] **Work out the ceiling first.** Bytes read a token (dense weights + output layer + the experts used), over the card's 640 GB/s.
       Flash-Next Coder reached about half of that. It shows which part is worth working on: if the new kernel reads a small share of the
       bytes, the best version of it won't show.
 - [ ] **Add the PCIe cost** when experts don't all fit on the card: bytes read from system RAM over about 12 GB/s. It can outweigh every kernel.
 
-## 2. What to apply from the start
+## 2. The card: what a kernel has to fit
+
+An R9700 is RDNA 4, `gfx1201`, 300 W. Sources: **M** measured here, **R** Radiance 2.11.0's own notes (`libr4d/README.md`,
+`libr4d/isa/README.md`), **C** the compiler's occupancy report, **A** AMD's figures or published deep dives.
+
+**Memory**
+
+| Fact | So | |
+|---|---|---|
+| 640 GB/s, 64 CUs, 64 MB Infinity Cache, 8 MB L2 | A step reads gigabytes, so nothing is still cached at the next step: every step streams its weights. Within a layer, a weight read by two token rows is fetched once | A |
+| Most kernels that stream weights are limited by memory; our dense rows past the first token row are limited by arithmetic, +12-16 µs a row on 21 MB | Find out which one limits a kernel before changing it: one that waits for memory gains about 1 % from fewer instructions | R, M |
+| The output layer reached 77 % of the bandwidth, the 2-bit draft head 95 %, dense rows 51-64 % | The dense rows have the most room | M |
+| System RAM over PCIe 3.0 x16: 11.9 GB/s; a 2 MB expert takes 0.18 ms | About 50 times slower than the card's memory. PCIe 4.0 or 5.0 hosts pay less | M |
+
+**Registers and waves**
+
+| Fact | So | |
+|---|---|---|
+| 1,536 vector registers a SIMD in wave32, handed out in steps of 24, at most 16 waves | Up to 96 registers: 16 waves. 120: 12. 144: 10. 192: 8. Crossing a step by one register loses a whole wave | C |
+| 256 registers is the most one kernel can have | Past it, it spills. Spills in a setup section are harmless, in the weight loop they aren't | C |
+| 128 KB of shared fast memory (LDS) a pair of CUs: 16 KB blocks allow 16 waves, 22.5 KB 10, 32 KB 8 | Staged activations compete with waves: `iq4_xs` went from 48 to 76 µs with 32 KB of padding added | C, M |
+| A wave has 32 lanes | Rows that fill half a wave waste half of it (three rows a wave: +0.7 %) | M |
+
+**Instructions**
+
+| Fact | So | |
+|---|---|---|
+| Matrix cores, 300 W: fp8 and int8 330-350 T/s, bf16 and f16 170-180 | 8-bit operands double the prompt ceiling. The power limit sets these, so time with real data: constant inputs read up to 28 % fast | M, R |
+| One fp8 matrix instruction costs about 12.9 plain ones, and plain ones don't hide under it | A prompt kernel's ceiling falls with every extra instruction in its loop | R |
+| LDS gives 64 bytes a clock a CU | 256 bytes a matrix instruction in fp8, 512 in bf16; staging more makes LDS the limit | R |
+| No packed float-to-bf16 conversion; no 32-deep dense fp8 matrix instruction | bf16 packing is software; don't look for the wider one | R |
+| `-ffp-contract=off` keeps llama.cpp's rounding, so no fused multiply-add | Fused is 1-5 % faster a call at 1-2 rows and changes the output. Not used | M |
+
+**Launches**
+
+| Fact | So | |
+|---|---|---|
+| A kernel has a fixed cost: about 4.5 µs unchained; 2.9 µs for tiny dependent chained ones | Small kernels are mostly fixed cost. Only fewer launches helps them, and chaining takes most of that already | R, M |
+| Exactly 1,280 or 1,536 blocks cost 9 µs extra in a small test | Hidden by chaining when served. Padding the grid gained nothing | M |
+| Fewer than about 64 blocks can't fill the card | Check the block count of narrow shapes | R |
+| The host's 256 MB PCIe window (no resizable BAR) keeps kernel arguments in system RAM | Radiance then leaves chaining off; `RADIANCE_AQL_HOST_CHAIN=1` forces it on | M |
+| Argument slots are reused, and the scalar cache isn't emptied by itself | A chained kernel must empty it before its first scalar load (section 7, step 0) | M |
+
+**Measuring**
+
+| Fact | So | |
+|---|---|---|
+| Long prompts run at the 300 W limit; over about 3 minutes the card went from 67 to 92 °C and lost 3-4 % | Interleave; don't compare a cold card's first run with a warm one's fifth | M |
+| The COMPUTE power profile beat stock by 1-2 %; pinning the level to `high` cost 7 % of decode (measured with vLLM) | Record the power profile with every result | M |
+| Cache and instruction counters read 0 when the performance level is `manual` | **Set a `profile_*` level first, such as `profile_standard`.** Our counter tests read zeros, and the test host runs at `manual`. Clocks differ at that level, so use it for counts, not times | R |
+| Kernel times in a trace are real; the gaps include tracing cost | Trust busy time; treat idle time as an upper bound | R |
+
+## 3. What to apply from the start
 
 These won, and are in the shared kernel source or the default settings. Check that the new shape or type really takes each one.
 
@@ -37,7 +89,7 @@ These won, and are in the shared kernel source or the default settings. Check th
 **The pattern behind them:** fitting a kernel to its shape won. Removing work from registers won. Prefetching, double-buffering and
 merging steps mostly lost, because each adds registers, and more registers mean fewer waves running at once.
 
-## 3. Limits that fail quietly
+## 4. Limits that fail quietly
 
 | Limit | Past it |
 |---|---|
@@ -47,7 +99,7 @@ merging steps mostly lost, because each adds registers, and more registers mean 
 | 1,024 experts a layer | no kernel |
 | Kernels that spill registers | slower with nothing in the log; `tools/concurrency/kernel_resources.sh` counts spills |
 
-## 4. What to measure again for every model
+## 5. What to measure again for every model
 
 Never carry these settings over on trust: each depends on the shapes, or on how often the drafts are right.
 
@@ -64,7 +116,7 @@ Never carry these settings over on trust: each depends on the shapes, or on how 
 - [ ] **Host pool size, and speed at full context.** The Coder slowed from 18.8 to 29.6 ms a step at 246K, most likely from experts
       pushed off the card.
 
-## 5. What lost: don't start here
+## 6. What lost: don't start here
 
 | Idea | Result on the Coder |
 |---|---|
@@ -78,7 +130,7 @@ Never carry these settings over on trust: each depends on the shapes, or on how 
 Merging is worth another look only where it removes a whole read of the weights, not just a launch. With chaining on, a launch saved
 is worth about 0.04 ms.
 
-## 6. Proving it
+## 7. Proving it
 
 0. **Audit the code, no GPU needed.** Radiance's `tests/gpu_kernel_audit.py` on the source (it looks in folders named as Radiance's, so
    link `plugins/q4g_kernels` as `libr4d` in an empty folder), then `tests/chain_check.sh PLUGIN.so` on the build: every chained kernel
@@ -125,5 +177,5 @@ Expert shapes: up K 768, N 4,096; down K 4,096, N 768. Types: `iq2_xxs`, `iq2_xs
 | `q8_0` up in two layers | Radiance's exact kernel, no int8 form; 2 of 56 tensors |
 | Prompts | matrix cores for all its types, ours or Radiance's; not timed |
 | Hyper-connections | not applicable: Radiance's own wide-residual kernels |
-| Merging relu2 into the expert kernels | not tried; last, see section 5 |
+| Merging relu2 into the expert kernels | not tried; last, see section 6 |
 | Draft depth 0 to 3 | to be measured |
