@@ -206,6 +206,27 @@ From [redgum-inference](https://github.com/posidon16/redgum-inference) (MIT; pos
 | The bf16 output layer stored without loss in fewer bytes (sign and fraction kept, exponent in 4 bits with an escape), checked by a full round trip before upload | head 1,061 to 808 µs, 154 MiB a card freed | Our output layers are GGUF blocks, not bf16: not applicable as is |
 | A small benchmark caught a speed-up that the first integration had lost | - | As section 8: bench the kernel, then serve it |
 
+Re-mined 21 Dec 2026 (`mined.toml` has the commits). Comments and gotchas only; **none tested here unless marked**.
+
+| Source | Gotcha | Here |
+|---|---|---|
+| radiance-ktq `aa26e62`, `tools/chain_scalar_audit_oot.py` | **Chained kernels, rule 2:** after the chain's acquire (`global_inv`), a scalar load of data that a previous kernel wrote can hit a stale scalar-cache line unless `s_dcache_inv` follows the acquire. `r4d_chain_wait_vec()` leaves that flush out | **Now in `tests/chain_check.py`.** It found one family, `q4g_hc_read_fused_kernel`; its one late load is the chain record's counter address, read from the argument segment the entry flush already covered (`s_add_nc_u64 s[34:35], s[0:1], 0x3e0`), so it is safe. The check follows addresses computed from the argument pointer |
+| radiance-ktq | Every release gate also checks **zero spills, zero scratch, zero waterfall loops** (`v_cmpx_eq_u64` loops, from a value the compiler can't prove uniform) and runs an ISA hazard audit (`radisa`, not public) | Our check reports spills; waterfalls not yet. Add the `v_cmpx_eq_u64` count |
+| radiance-ktq | Per-dispatch device counters replaced by a mapped pinned-host seqlock: MoE prefill 7 % faster | Our expert grids keep device counters: a candidate |
+| radiance-ktq | Writes over 24 MiB use non-temporal stores | Our prefill outputs at long prompts qualify: a candidate |
+| radiance-ktq | Radiance 2.11.0's flat (`ngroup = 1`) draft-head norm was ported as an **accuracy** fix (Qwen 4 MTP) | Confirms the open item in ABI-REBASE.md: our Flash-Next draft head has the grouped form |
+| radiance-ktq, issue #404 | Stock-op launchers refused valid 3D folded operands (`bf16[64, 24, 128]`) on Flash-Next | Check our launchers accept folded 3D shapes |
+| libr4d | **Deprecated since 4 Oct 2026**: the maintained libr4d is inside Radiance | Mine Radiance's `libr4d/` instead |
+| hipfire `c1061ff`, `.agent-memory/notes/gfx1201-gate-up-buffer-rt.md` | MoE gate/up spilled with per-row buffer descriptors. Fix: **one descriptor for the whole expert**, row bases in scalar registers, lane offset in `voffset`, and use all gate headers before loading up headers (shorter lifetimes): 0 scratch, cold expert grid 2.7 % faster on an R9700 | For our kernels that report scratch (the iq3_s prompt kernels) |
+| hipfire, `ds4-g4-batched-e8-gemv-window-collapse.md` | WMMA tiles the token axis at 16, so at draft-verify widths (2-8 tokens) the tile is mostly padding and the time is flat from 1 to 16 tokens | Matches our rows kernels' reason to exist |
+| hipfire, `mtp-lmhead-not-the-lever.md` | On a 27B with 5 drafts, the draft's output layer is 3.4 % of the bytes; verifying is 84 % | Don't spend a pass on the draft head's output layer |
+| project-maya `53cb580`, `docs/AMD_EXPERT_KERNELS.md` | **IQ2/IQ3 signs by arithmetic, not a table:** a multiply spreads 4 sign bits into the top bit of 4 bytes, then masks and shifts give the XOR masks and corrections; codebook bytes are positive so word adds don't carry. Down with 2 rows a block instead of 4 cut registers. 9-35 % on gfx1100, **gfx1201 not tuned there**. IQ3_XXS down regressed on gfx1151, so kept per arch | Same idea as Radiance 2.11.0's iq2_xxs sign bits. Measure per kernel and per arch; keep the old path where it loses |
+| project-maya | Timing rotates five weight pools, each larger than the card's cache, so a microbench can't run from cache | Check `moe_bench` rotates enough bytes past the R9700's 64 MiB cache |
+| project-maya, `docs/AMD_RDNA4.md` | `dsa_score` 3.84x faster on gfx1201 at 130K with a `v_permlanex16` + row-xmask butterfly reduction | For any cross-lane reduction we write |
+| Strata `498e834`, R9700 report 2026-12-06 | ISTA's Qwen4 GSQ-RCO files need IQ2_XXS, IQ2_XS and IQ2_S down experts; their split tool turns IQ1_S into IQ1_M | We serve the blocks as published: no such step |
+| Strata, `docs/AMD_HIP_PERFORMANCE.md` | Microkernel wins alone didn't pick a configuration: bigger chunks, more tuning rows and a bigger ring gave no consistent end-to-end win | As our rule 5: the server decides |
+| nib `55a8e29` | Releases gate on a spill audit (0 spills, 0 scratch) on every card | As radiance-ktq |
+
 Rules these sources add:
 
 - **Keep a floor for each kernel:** there, about 9.5 µs fixed plus its bytes at about 540 GB/s (210 W; 635 at best). A kernel within a few
