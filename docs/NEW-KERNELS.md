@@ -172,6 +172,21 @@ Rules it adds:
 4. **At long context too.** Codes hidden at about half and full context must come back exactly. A short prompt hides experts in system RAM.
 5. **Write it down either way** in `attempts/`: the idea, switch, reference, result and reason.
 
+## The Flash-Next kernels against this list (21 Dec 2026, read from the source and the v0.1.3 + `all-quants` build, nothing timed)
+
+| Item | Result |
+|---|---|
+| Scalar cache emptied before the first scalar load | passes, all 1,492 chained kernels |
+| Radiance's source audit | passes, 31 files |
+| Int8 decode for every expert type | all but **`iq4_xs`**: one layer's gate and up in Flash-Next Coder and in Flash-Next IQ3_S runs the exact kernel. The Q2_0, IQ2_XS and IQ3_XXS builds have none |
+| Idle lanes (three rows a wave) | covered: every build's downs are `q2_0` or `iq4_nl` |
+| Shapes inside the fast kernels' limits | yes, up to 4 token rows a step: two requests at draft depth 1 |
+| **Fixed LDS variable beside the run-time region** | **flagged**: int8 and exact expert decode, dense decode, and matrix-core prompt kernels |
+| Fence after the weight loads | not in the dense decode rows; not tested |
+| Non-temporal reads in the prompt kernels | plain loads; the other way is not tested |
+| Spills | only the `iq3_s` prompt kernel, outside its loop |
+| **Experts in system RAM at long context** | **flagged**: 18.8 ms a step at 1K, 29.6 at 246K. Expert placement was only tested on short prompts |
+
 ## First use: NemoChonk-Nano, IQ2_XS
 
 **Ceiling, worked out from the pack plan, nothing measured.** One token reads about 4.86 GB on the card:
