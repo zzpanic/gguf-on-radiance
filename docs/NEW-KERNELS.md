@@ -59,7 +59,7 @@ An R9700 is RDNA 4, `gfx1201`, 300 W. Sources: **M** measured here, **R** Radian
 | Exactly 1,280 or 1,536 blocks cost 9 µs extra in a small test | Hidden by chaining when served. Padding the grid gained nothing | M |
 | Fewer than about 64 blocks can't fill the card | Check the block count of narrow shapes | R |
 | The host's 256 MB PCIe window (no resizable BAR) keeps kernel arguments in system RAM | Radiance then leaves chaining off; `RADIANCE_AQL_HOST_CHAIN=1` forces it on | M |
-| Argument slots are reused, and the scalar cache isn't emptied by itself | A chained kernel must empty it before its first scalar load (section 7, step 0) | M |
+| Argument slots are reused, and the scalar cache isn't emptied by itself | A chained kernel must empty it before its first scalar load (section 8, step 0) | M |
 
 **Measuring**
 
@@ -130,7 +130,34 @@ Never carry these settings over on trust: each depends on the shapes, or on how 
 Merging is worth another look only where it removes a whole read of the weights, not just a launch. With chaining on, a launch saved
 is worth about 0.04 ms.
 
-## 7. Proving it
+## 7. From other RDNA 4 kernel work: worth testing here
+
+From [radiance-ktq](https://codeberg.org/keptn42/radiance-ktq) (Apache-2.0; keptn42, Hero422, rkcth, Nunze and others; read at `d745a2b`,
+11 Dec 2026: `docs/PERFORMANCE.md`, `CHANGELOG.md` and comments in `plugins/ktqi`). All measured there, mostly on an R9700 held to 210 W, with
+its own weight format. **None of it has been tested on this repository's kernels.**
+
+| Finding there | Size there | Here |
+|---|---|---|
+| A fixed-size LDS variable (`__shared__`) declared beside a run-time-sized one slowed a kernel's main loop, with the same instructions | 690 against 201 µs | **Our matrix-core prompt kernel does this** (`q4g_wm_body.inc`: 5 counters and a row list), and so does the older tiled one. Move them into the run-time region and bench: same bits. That kernel is about half of prompt time |
+| Reading weights with or without the non-temporal hint depends on format, rows and whether the weights are cold | 4-12 % either way | Decode: tested, the hint lost. Prompt kernels: not tested |
+| Letting a kernel with a few spills run one wave fewer, or trimming it until one more fits with none | 2-11 % either way | The `iq3_s` prompt kernel spills 1-4 registers outside its loop; little to gain |
+| A scheduling fence after each step's weight loads, so the compiler can't sink them to their first use | 4-row decode 15 % slower without it, with their load-sharing change | Our dense decode has none; section 6's load changes lost, but this one wasn't among them |
+| Three or four weight loads in flight instead of two | 1-8 % for some rates, 4-18 % worse for others | Tested as `Q4G_GV_NEXT`: lost |
+| Narrow weights split into more slices along K | 4-7 % in a bench, nothing when served | A warning, not a lead |
+| An expert's weights decoded once for 4 tiles of rows, not 2 | 15-23 % on one prompt kernel, prompts +5-6 % | Tested at 2, 3 and 4 tiles: 3 is best |
+| Staged activations placed by `chunk ^ (row & 15)` to avoid LDS bank conflicts | part of a 14-30 % gain on sparse expert decode, with other changes | Not tried on the int8 expert kernels |
+| The last layer computed only for rows whose output is used | about 1.5 % of prompts, estimated | Check whether the model plugin does it |
+
+Rules it adds:
+
+- **Bench with cold weights.** A win of 4-11 % on weights read over and over vanished on cold ones. `moe_bench` draws its experts at random
+  and the dense benches rotate copies past 256 MB; with small experts, check the total is well past the 64 MB cache.
+- **Warm up first.** The first 100 or so launches of a process ran 5-6 % differently from the rest.
+- **Host time is usually hidden.** Adding up to 5.5 ms of waiting a step on the host side changed nothing there: look at kernels and the gaps
+  between them, not launch code.
+- **A buffer load with a negative offset returns 0** on this card, with no error.
+
+## 8. Proving it
 
 0. **Audit the code, no GPU needed.** Radiance's `tests/gpu_kernel_audit.py` on the source (it looks in folders named as Radiance's, so
    link `plugins/q4g_kernels` as `libr4d` in an empty folder), then `tests/chain_check.sh PLUGIN.so` on the build: every chained kernel
