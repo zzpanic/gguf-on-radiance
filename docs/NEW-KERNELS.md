@@ -11,8 +11,9 @@ pass 1, section 5 for passes 2 and 3, sections 3, 4, 6 and 7 for passes 4 and 5,
 
 - [ ] **List the shapes and types.** For every quantised tensor: block type, inputs (K), outputs (N), how many layers. Read them from
       the GGUF header; a plan (`PACK_PLAN=1`) then shows which have no kernel.
-- [ ] **Is there a kernel already?** Radiance's own comes first. A type with no kernel may convert to one that has, with nothing lost:
-      every `mxfp4` value fits a `q8_0` block (`plugins/ggufimport`).
+- [ ] **Is there a kernel already?** Radiance's own comes first. A type with no kernel gets one: **never convert the weights to another
+      type**, not even where the values would survive. This repository serves blocks as published (an `mxfp4` to `q8_0` conversion
+      failed on NemoChonk, whose smallest scales f16 can't hold).
 - [ ] **Find the limits that a new shape crosses.** A shape outside a fast kernel's limits still runs, on a slower kernel, without
       a message. Known ones are in section 4.
 - [ ] **Work out the ceiling first.** Bytes read a token (dense weights + output layer + the experts used), over the card's 640 GB/s.
