@@ -138,7 +138,7 @@ its own weight format. **None of it has been tested on this repository's kernels
 
 | Finding there | Size there | Here |
 |---|---|---|
-| A fixed-size LDS variable (`__shared__`) declared beside a run-time-sized one slowed a kernel's main loop, with the same instructions | 690 against 201 µs | **Our matrix-core prompt kernel does this** (`q4g_wm_body.inc`: 5 counters and a row list), and so does the older tiled one. Move them into the run-time region and bench: same bits. That kernel is about half of prompt time |
+| A fixed-size LDS variable (`__shared__`) declared beside a run-time-sized one slowed a kernel's main loop, with the same instructions | 690 against 201 µs | **Ours do this too:** the expert decode kernels, int8 and exact, through one counter (`s_nlive`, 16 bytes as compiled), and the matrix-core prompt kernel through 5 counters and a row list (208 bytes). Whether it costs anything here is unknown. Move them into the run-time region and bench: same bits |
 | Reading weights with or without the non-temporal hint depends on format, rows and whether the weights are cold | 4-12 % either way | Decode: tested, the hint lost. Prompt kernels: not tested |
 | Letting a kernel with a few spills run one wave fewer, or trimming it until one more fits with none | 2-11 % either way | The `iq3_s` prompt kernel spills 1-4 registers outside its loop; little to gain |
 | A scheduling fence after each step's weight loads, so the compiler can't sink them to their first use | 4-row decode 15 % slower without it, with their load-sharing change | Our dense decode has none; section 6's load changes lost, but this one wasn't among them |
