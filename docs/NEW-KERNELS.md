@@ -148,8 +148,26 @@ its own weight format. **None of it has been tested on this repository's kernels
 | Staged activations placed by `chunk ^ (row & 15)` to avoid LDS bank conflicts | part of a 14-30 % gain on sparse expert decode, with other changes | Not tried on the int8 expert kernels |
 | The last layer computed only for rows whose output is used | about 1.5 % of prompts, estimated | Check whether the model plugin does it |
 
-Rules it adds:
+From [saber-engine](https://github.com/GGZ14/saber-engine) (Apache-2.0; GGZ14; read at `a95de6d`, 17 Dec 2026: `docs/QWEN4-HC.md`, and the
+comments in `crates/saber-kernels` and `crates/saber-mem`). An engine written for the R9700 that serves Flash-Next on two cards. Measured
+there, mostly at 210 W. **Not tested here** unless it says so.
 
+| Finding there | Size there | Here |
+|---|---|---|
+| **Experts in system RAM.** Recently used ones are moved onto the card, per layer. For prompts, a layer's experts are copied over while the layers before it compute. Guessing the next step's experts and copying them early was studied | no figures in the source | Aimed at our largest flag, decode at long context. First find out which of these Radiance's `expert_tiered` already does |
+| Hyper-connection pair as one launch, sum kept in LDS, idle blocks loading the second matrix early, weights read non-temporally | 27.9 to 22.0 µs a mixer at 1 row, 30.4 to 22.2 at 8, on a smaller model | We have a one-launch form (`Q4G_HC=3`, +0.4 %), without the last two parts. Flash-Next has about 96 mixers a step |
+| An ordinary `__syncthreads()` waits for every load in flight, so it cancels a prefetch. A barrier for LDS only doesn't | expert decode 12 % faster at 1 row, 22 % at 4, with prefetch | Our expert, dense and prompt loops already use `lds_barrier()`. Some stages of the hyper-connection kernels don't |
+| Advancing a 64-bit weight address in vector registers costs carries and stalls; a scalar base plus a 32-bit offset doesn't | 33 to 31 instructions a loop, two stalls fewer | Ours: base tested in scalar registers (`Q4G_I8_UNIP`, nothing); look at the prompt kernels |
+| A row stride of 128 bytes in LDS puts all 16 rows of a read on two banks | one kernel 2.2 times faster without conflicts | Check strides of staged tiles; ours are padded by an eighth |
+| One pass over the weights for 33-64 rows, not one for every 16 or 32 | output layer 35-38 % faster at 35-40 rows | Only for many requests at once |
+| Merging launches | 392 to 312 launches a step, 5 % **slower** | The same lesson as section 6 |
+
+Rules these two add:
+
+- **Keep a floor for each kernel:** there, about 9.5 µs fixed plus its bytes at about 540 GB/s (210 W; 635 at best). A kernel within a few
+  per cent of that is finished. Ours haven't been compared this way yet.
+- **Long pauses just after start-up** (80-300 ms, once 600) were the driver suspending the queue while Linux moved memory pages, not kernels.
+  All 13 slow steps in 15,120 came within a second of the first one. Leave a few seconds before timing.
 - **Bench with cold weights.** A win of 4-11 % on weights read over and over vanished on cold ones. `moe_bench` draws its experts at random
   and the dense benches rotate copies past 256 MB; with small experts, check the total is well past the 64 MB cache.
 - **Warm up first.** The first 100 or so launches of a process ran 5-6 % differently from the rest.
