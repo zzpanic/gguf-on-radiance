@@ -257,6 +257,13 @@ int main(int argc, char** argv) {
         Dequant dq = (Dequant)dlsym(ggml, (std::string("dequantize_row_") + t->name).c_str());
         if (!dq && !std::strcmp(t->name, "q2_0")) dq = q2_0_row;
         if (!dq) { std::fprintf(stderr, "ggml has no dequantize_row_%s\n", t->name); return 2; }
+        /* Q4G_CASE_NK=NxK: only the routed experts through the server's entry point, at another model's shape. */
+        if (const char* nk = std::getenv("Q4G_CASE_NK")) {
+            int n = 0, k = 0;
+            if (std::sscanf(nk, "%dx%d", &n, &k) != 2) { std::fprintf(stderr, "Q4G_CASE_NK is NxK\n"); return 2; }
+            for (int m : { 1, 2, 3, 4, 5, 16, 17, 40 }) fails += run(*t, dq, { m, n, k, 24, 10, true, false, 1 }, false);
+            continue;
+        }
         const int K1 = t->qk <= 128 ? 640 : 512;   /* 640: the down projections' five slabs */
         const Case cases[] = {
             { 1, 256, 256, 0, 1, false, false },     { 47, 300, K1, 0, 1, false, false },
