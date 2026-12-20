@@ -27,6 +27,9 @@ In `.claude/skills/`, each a short list of steps over the docs below. An agent w
 
 When a skill and a doc disagree, the doc is right: fix the skill.
 
+For the general method behind `tune-model`, measuring, ceilings, controls and statistics on any server, install the
+[inference-optimisation skill](https://github.com/sybil-solutions/inference-optimisation-skill) (MIT) as well. Where it and this repository differ, this repository's docs apply.
+
 ## Read before that kind of work
 
 Not imported, because they are long:

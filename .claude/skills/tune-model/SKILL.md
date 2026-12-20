@@ -5,7 +5,9 @@ description: Make a model that already runs correctly here faster, one pass at a
 
 # Tune a model
 
-The rules and passes are in `docs/OPTIMISING.md`; follow them in order.
+The rules and passes are in `docs/OPTIMISING.md`; follow them in order. They adapt the general
+[inference-optimisation skill](https://github.com/sybil-solutions/inference-optimisation-skill) (MIT): if it is installed, use its
+references for ceilings and measurement; where it and this repository differ, this repository wins.
 
 1. **Find the pass.** Read the model's column in that page's last table. If pass 0 isn't finished (wrong output, or no KL score and no note
    saying why), do that first.

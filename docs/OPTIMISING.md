@@ -3,6 +3,10 @@
 How to make a model fast here, in order. [NEW-KERNELS.md](NEW-KERNELS.md) holds the detail: the card's limits, what won, what lost. This page
 says when to use it.
 
+The general method comes from the [inference-optimisation skill](https://github.com/sybil-solutions/inference-optimisation-skill) (MIT, Sybil Solutions contributors), a hill-climbing
+method for any model server. Rules 2, 3, 4 and 10 follow it: ceiling first, cheapest lever first, one change with controls on both
+sides, stop after three misses. The passes are its loop, split up for this repository; the rest is our own experience.
+
 ## Rules
 
 1. **Right before fast.** A change gives the same bits, or its difference is measured and written down. A sudden big win is a bug until shown otherwise.
