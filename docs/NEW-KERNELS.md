@@ -181,7 +181,7 @@ Rules it adds:
 | Int8 decode for every expert type | all but **`iq4_xs`**: one layer's gate and up in Flash-Next Coder and in Flash-Next IQ3_S runs the exact kernel. The Q2_0, IQ2_XS and IQ3_XXS builds have none |
 | Idle lanes (three rows a wave) | covered: every build's downs are `q2_0` or `iq4_nl` |
 | Shapes inside the fast kernels' limits | yes, up to 4 token rows a step: two requests at draft depth 1 |
-| **Fixed LDS variable beside the run-time region** | **flagged**: int8 and exact expert decode, dense decode, and matrix-core prompt kernels |
+| **Fixed LDS variable beside the run-time region** | **flagged**: int8 and exact expert decode, and the matrix-core prompt kernels. Dense decode compiles without it |
 | Fence after the weight loads | not in the dense decode rows; not tested |
 | Non-temporal reads in the prompt kernels | plain loads; the other way is not tested |
 | Spills | only the `iq3_s` prompt kernel, outside its loop |
