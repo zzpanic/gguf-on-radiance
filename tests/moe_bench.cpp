@@ -3,6 +3,8 @@
  * random from 256 so no cache flatters it), median and spread of batches of launches.
  *   moe_bench TYPE N K TOKENS EXPERTS_USED [table|stacked]     e.g. iq2_s 1280 2560 1 10 table
  * TYPE: iq2_s iq3_s q2_0 (the types this plugin serves for decode). Built by tests/moe_bench.sh.
+ * The last argument "i8" (int8 against exact) works only in a build of the kernels themselves. Against a finished plugin
+ * (so_tests.sh) its switch is not reached and it prints 0.0000 %: run twice, with Q4G_I8=0 and 1, instead.
  * Q4G_IQ2S_SB2=1: iq2_s weights with K % 512 == 0 go to the card as the layout hook stores them then (q4g_sb2.h),
  * built from the same random blocks, so the checksum must equal the one without it. */
 #include <hip/hip_runtime.h>

@@ -173,10 +173,25 @@ From [qwen4-35b-a3b-tensorfold](https://github.com/jayleaton/qwen4-35b-a3b-tenso
 | Each token's result is the same whatever else shares the step, by using one split and one adding order at every row count | their tests pass at 1 to 63 requests | Ours does this for int8 experts up to 4 rows. Past that the kernel changes |
 | The router as many small blocks with no LDS | no separate figure | Radiance's kernel; not ours |
 
+The same author has since published NemoChonk-Nano itself on **two** R9700s
+([mistral5-nano-r9700-tensorfold](https://github.com/jayleaton/mistral5-nano-r9700-tensorfold), Apache-2.0, read at `0792d75`, 20 Dec 2026).
+**Their figures, not ours**, and every one has twice our memory and bandwidth:
+
+| Finding there | What it means for one card |
+|---|---|
+| 234.5 tok/s with 3 drafts a step; Radiance, as they report it from another user, 247.3 | Both hold all or most experts on the cards. One card has half the bandwidth and holds fewer |
+| An earlier build without drafts: 102.7 tok/s, 35 % of their ceiling; Radiance 71.1 | A first run at a third of the ceiling is normal: for us about 45 tok/s without drafts |
+| Radiance went from 71.1 without drafts to 150.2 with them | Drafts are worth about 2x: the first setting to get right |
+| Radiance's faster run used the 2-bit draft head and an adaptive draft length of up to 7 | Both settings are in 2.11.0. Try `draft-window: adaptive` after fixed 1-3; it makes greedy output vary |
+| They draft 6 a step when the model is sure, and 3 otherwise, and say it beats a fixed 3 on code and JSON | The same idea |
+| Weights of 3 and 3.5 bits for experts, **6 bits for the dense layers**: mean KL 0.0072, top-1 95.3 % | The best sign yet that smaller dense layers can be cheap. Dense layers are 72 % of what our token reads |
+| A 2.05-bit pack that fits one card: mean KL 0.132, top-1 82.1 %, which they call too lossy | Our IQ2_XS experts are in this range. **Measure KL before calling it usable** |
+| Vision in FP16 overflows in the deep layers | Keep the vision tower in bf16 |
+
 Their memory-clock test is a warning: 1,340 MHz passed, but 1,385 gave **wrong tokens with no error in the log**. Compare output hashes after
 any change to clocks or voltage.
 
-Rules these three add:
+Rules these sources add:
 
 - **Keep a floor for each kernel:** there, about 9.5 µs fixed plus its bytes at about 540 GB/s (210 W; 635 at best). A kernel within a few
   per cent of that is finished. Ours haven't been compared this way yet.
@@ -239,13 +254,27 @@ Rules these three add:
 
 Kernels:
 
+**Measured, 21 Dec** (`moe_bench`, 10 random experts of 256, so colder than served; floor = 9.5 us + bytes / 540 GB/s):
+
+| Kernel, int8, hold 3 | 1 token | floor | exact kernel | 4 tokens |
+|---|---|---|---|---|
+| down `iq2_xxs` | 28.5 us | 24.5 | 44.4 | 77 |
+| down `iq2_xs` | 30.4 us | 26.4 | 47.6 | 82 |
+| up `iq3_xxs` | 39.3 us | 31.8 | 65.2 | 134 |
+| up `iq2_xxs` | 36.9 us | 24.5 | 63.2 | - |
+| up `iq2_xs` | 40.0 us | 26.4 | 64.0 | - |
+
+All 56 expert launches of a token come to about **1.9 ms**, and reaching the floor everywhere would save under 0.4 ms. The up kernels hold most
+of that, as the idle lanes suggest. Experts in VRAM aren't where NemoChonk's time goes.
+
 Expert shapes: up K 768, N 4,096; down K 4,096, N 768. Types: `iq2_xxs`, `iq2_xs`, `iq3_xxs`, and `q8_0` for two layers' up.
 
 | Item | State |
 |---|---|
 | Int8, loads together, chaining, scalar addresses | in; the down kernel's scalar addresses only with hold 3 |
-| K 4,096 | new form written, **not tested** |
-| Hold 1 or 3 at K 4,096 | both built, to be benched |
+| Right answers | all three types match llama.cpp at both shapes, 1 to 40 tokens (int8 error 0.41-0.42 %, as on the Coder); rows don't change with the number of tokens sharing a step, 1 to 4 (checked for three of the five shapes) |
+| K 4,096 | new form works |
+| Hold 1 or 3 | **hold 3**: 3-14 % faster, level for `iq2_xs` up |
 | **Idle lanes in the up kernel** | **not covered.** K 768 is 24 units, so a wave uses 24 lanes of one pass out of three. The three-rows-a-wave form does this for `q2_0` and `iq4_nl` only. First kernel change to try |
 | Passes of 4 rows | built, off; the draft head is made for depth 3, so a step has 4 rows. To be tested |
 | `q8_0` up in two layers | Radiance's exact kernel, no int8 form; 2 of 56 tensors |
