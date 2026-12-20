@@ -45,6 +45,12 @@ Not imported, because they are long:
 | quote or compare quality | `docs/KL.md`, `docs/RESULTS.md` |
 | copy or update code from another project | `THIRD_PARTY.md` |
 
+## Outside sources
+
+`mined.toml` lists the repositories we've read for ideas: engines, kernels, quants and models (written only by `tools/mined.py`).
+What we take from them is mostly comments and gotchas, and those go into the checklists with the source and commit. Before a
+speed pass or a new kernel, run `tools/mined.py check` and read what moved since. A new source: `tools/mined.py add`, then `read`.
+
 ## Where things stay
 
 - **Weights are served as published.** Each tensor keeps its GGUF type and bits; only their layout may change. No rounding,
