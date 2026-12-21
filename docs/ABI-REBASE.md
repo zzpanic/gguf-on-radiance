@@ -68,7 +68,8 @@ What to tune again afterwards is in [OPTIMISING.md](OPTIMISING.md).
 
 ## State of the 2.11.0 move (21 December 2026)
 
-Compared with 2.11.0, 30 of our 38 copied files have no upstream changes. The other eight:
+Compared with 2.11.0, all but seven of the files we copied before it have no upstream changes. Those seven are below. (An eighth,
+`r4d_ggml_wmma.hip`, was one of six copies that nothing here compiled; they were dropped on 21 December, and stock `libr4d` serves them.)
 
 | Our file | Upstream since our copy | To do |
 |---|---|---|
@@ -77,7 +78,6 @@ Compared with 2.11.0, 30 of our 38 copied files have no upstream changes. The ot
 | `qwen4exp_gguf/arch/rad_block_moe_q.h` | +354 -38 | Read and port. New merged launches: router, top-k and sort in one for sigmoid routers; gate, activation and int8 in one. The second reads only Radiance's int8 format, not GGUF blocks |
 | `q4g_kernels/q4g_hc.hip` | +1022 -277 since 2.9.0 | Read for fixes to the decode path we kept; most will be forms we left out |
 | `q4g_kernels/q4g_kernels.hip` | +158 -28 since 2.9.0 | Two speed ideas: the last 8 units of four rows in one step (fills idle lanes), and sign bits without a second table read in the `iq2_xxs` prompt kernel |
-| `q4g_kernels/r4d_ggml_wmma.hip` | +15 -13 | Take it. Copied but not built by us. Upstream fixed a lane exchange and a store in it, so stock 2.11.0 has the fix and 2.10.1 doesn't |
 | `q4g_kernels/r4d.h`, `r4d_plugin.h` | +31 -4, +35 | Take them: declarations only |
 
 - [x] SDK image for 2.11.0; all plugins compile; new kernels' answers correct on the card at NemoChonk's shapes
@@ -85,7 +85,7 @@ Compared with 2.11.0, 30 of our 38 copied files have no upstream changes. The ot
 - [ ] `so_tests.sh` for every type the Flash-Next builds use, checksums against v0.1.4's kernels
 - [ ] Flash-Next and the Coder served on 2.11.0 against 2.10.1
 - [x] `sources.toml` says 2.11.0; `tools/package.sh` reads it
-- [ ] `tools/manifest.py update CLONE v2.11.0 --same` (r4d.h, r4d_plugin.h, r4d_ggml_wmma.hip take upstream's changes), then a build and tests
+- [ ] `tools/manifest.py update CLONE v2.11.0 --same` (r4d.h and r4d_plugin.h take upstream's changes), then a build and tests
 - [x] Generate `THIRD_PARTY.md`'s tables from `sources.toml` (licence and change note per entry): `tools/manifest.py render`, and `check`
       fails when the page and the manifest differ
 - [ ] `tools/manifest.py check` passes: today it lists `README.md`, `docs/BUILD.md` and `THIRD_PARTY.md`. Also change the `engine_version` notes in `tools/measure.sh` and `tools/bench_default.sh` (the check doesn't read those)
