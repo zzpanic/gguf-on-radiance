@@ -13,6 +13,10 @@ While the move to Radiance 2.11.0 is open (branch `nemochonk`), its steps and wh
 
 @docs/ABI-REBASE.md
 
+The standing lessons from the work, one line each, and where the full record is:
+
+@docs/LESSONS.md
+
 ## Skills
 
 In `.claude/skills/`, each a short list of steps over the docs below. An agent without skills can read the files.
@@ -25,7 +29,9 @@ In `.claude/skills/`, each a short list of steps over the docs below. An agent w
 | `move-radiance` | a new Radiance version |
 | `prepare-release` | checks, notes and package; only when a person asks for it, and it never publishes |
 
-When a skill and a doc disagree, the doc is right: fix the skill.
+- **Load the matching skill before starting** the work it covers; it is the checklist for the task, not an option. If the work teaches
+  the skill something its steps don't say, update the skill in the same round.
+- When a skill and a doc disagree, the doc is right: fix the skill.
 
 For the general method behind `tune-model`, measuring, ceilings, controls and statistics on any server, install the
 [inference-optimisation skill](https://github.com/sybil-solutions/inference-optimisation-skill) (MIT) as well. Where it and this repository differ, this repository's docs apply.
@@ -95,6 +101,8 @@ speed pass or a new kernel, run `tools/mined.py check` and read what moved since
   the cause still open.
 - **One job on the card at a time.** A server, a bench and a test each count as one. Don't stop a server you didn't start.
 - Write what was measured, on what, and what wasn't checked. Mark other people's figures as theirs.
+- **Every round closes with a write-back:** the round's section records the results, and every standing lesson the round produced gets a line in
+  [docs/LESSONS.md](docs/LESSONS.md) and its home doc, committed in the round. A lesson that stays only in the conversation is not kept.
 
 ## Releasing
 
