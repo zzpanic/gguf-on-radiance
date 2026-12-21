@@ -80,7 +80,10 @@ Compared with 2.11.0, all but seven of the files we copied before it have no ups
 | `g4r_kernels/g4r_kernels.hip` | +158 -28 since 2.9.0 | Two speed ideas: the last 8 units of four rows in one step (fills idle lanes), and sign bits without a second table read in the `iq2_xxs` prompt kernel |
 | `g4r_kernels/r4d.h`, `r4d_plugin.h` | +31 -4, +35 | Take them: declarations only |
 
-- [x] SDK image for 2.11.0; all plugins compile; new kernels' answers correct on the card at NemoChonk's shapes
+- [x] SDK image for 2.11.0; new kernels' answers correct on the card at NemoChonk's shapes
+- [ ] All plugins compile against 2.11.0's headers: not confirmed since the 21 December changes, which were checked against a
+      stand-in header only. One of them (`g4r_float_types.h`, an unqualified `decl_w`) didn't compile; it is fixed, and a full
+      build is needed to confirm the rest
 - [ ] Port the table above: the three arch headers are ported (two rebased on 2.11.0; `rad_block_mtp_hc.h` waits on upstream's patch); the four `g4r_kernels` rows need a clone
 - [ ] `so_tests.sh` for every type the Flash-Next builds use, checksums against v0.1.4's kernels
 - [ ] Flash-Next and the Coder served on 2.11.0 against 2.10.1
