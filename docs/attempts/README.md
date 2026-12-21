@@ -290,7 +290,8 @@ release's numbers (`FILL-G12-2026-12-14.md`).
 ## Reviews
 
 Candidates from reading the code, not yet tried: [REVIEW-2026-12-21-coder.md](REVIEW-2026-12-21-coder.md) (Flash-Next Coder,
-ranked, with what to build and measure). When one is tried, its row goes in the tables above.
+ranked, with what to build and measure), and its patches as a worklist for the card: [WORKLIST-2026-12-21-coder.md](WORKLIST-2026-12-21-coder.md).
+When one is tried, its row goes in the tables above.
 
 ## Adding an entry
 

@@ -4,6 +4,9 @@ A read of the plugin source and this repository's own measurements, looking for 
 (`serve/coder-default.yaml` and `.env`, one R9700). Done with the `tune-model` skill and [OPTIMISING.md](../OPTIMISING.md),
 without the card: **nothing here was built, run or timed.** Base: branch `claude/project-thread-137db2` at `d5ceba9`.
 
+Candidates 2-5 and fixes C1, C3 and C4 are now commits behind switches or build variants, in the order to test them in
+[WORKLIST-2026-12-21-coder.md](WORKLIST-2026-12-21-coder.md).
+
 Every figure is marked. **M** is a measurement already recorded in this repository, with where it is. **E** is
 arithmetic or a guess made for this review, from the code and those measurements. No raw traces or ledgers are
 committed (they stay on the test host), so the per-kernel figures below are the ones the docs quote.
