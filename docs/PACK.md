@@ -39,13 +39,11 @@ hf download ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF --include 'IQ3_S/*.gguf'
 mv MODELDIR/IQ3_S/*.gguf MODELDIR/
 ```
 
-For another build, put its name (`IQ3_XXS`, `IQ2_XS`, `Q2_0`) in place of `IQ3_S`. **Q2_0 needs one more file:** its GGUF
-holds the projection that reads the n-gram table (`ple_key`) as `q2_0`, where the other builds keep it in bf16. The pack
-takes the bf16 one, 52 MB fetched out of the IQ2_XS GGUF:
-
-```
-python3 tools/fetch_ple_key.py MODELDIR
-```
+For another build, put its name (`IQ3_XXS`, `IQ2_XS`, `Q2_0`) in place of `IQ3_S`. **Q2_0 can't be packed now.** Its GGUF
+holds the projection that reads the n-gram table (`ple_key`) as `q2_0`, where the other builds keep it in bf16, and nothing
+here serves a `q2_0` `ple_key`. Packs made before 21 December took the bf16 one out of the IQ2_XS GGUF in its place
+(`tools/fetch_ple_key.py`); that is a substitution, so `tools/skeleton.py` now stops on it and the round trip fails it, until
+a kernel reads the GGUF's own tensor.
 
 The n-gram shard (28.8 GB) and the mmproj are the same files in both repositories and for every build.
 

@@ -3,7 +3,7 @@
  *   pack_roundtrip_fake FILE.gguf PACK LIST PLANES < weights      (a weight: NAME ROWS COLS NPIECES (TENSOR FIRST ROWS VALUE_ROWS)...)
  *
  * Appends each weight's planes to PACK (unpacked with vendor/libquant, every plane 256-aligned), a `rad-info -v`-like line to
- * LIST and `offset bytes NAME:ROLE` lines to PLANES. mxfp4 blocks are written as q8_0, as ggufimport does, with a made-up
+ * LIST and `offset bytes NAME:ROLE` lines to PLANES. mxfp4 blocks are written as q8_0, as ggufimport did before it refused them, with a made-up
  * scale: the check must refuse them before it reads one. Test-only; the real layout comes from rad-convert. */
 #include <cstdio>
 #include <iostream>

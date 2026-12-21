@@ -14,7 +14,8 @@
 # keeps it from taking anything else), its plain bf16 weights are copied into the skeleton (norm gains +1,
 # tools/drafter.py; a pack of ours already stores them so, and they are then copied as they are).
 # --no-mtp packs without the head; the default config (MTP depth 1) then can't draft.
-# Q2_0 also needs ple_key-bf16.bin there (tools/fetch_ple_key.py).
+# Q2_0 stops at the skeleton: its GGUF holds the n-gram key projection as q2_0, which nothing here serves, and the pack
+# doesn't take another file's bf16 one in its place (tools/skeleton.py, docs/PACK.md).
 # OUT.rad defaults to build/model/qwen3.8-flash-next-coder-iq1_m.rad or qwen3.8-flash-next-BUILD.rad (iq3_s, iq3_xxs,
 # iq2_xs, q2_0), the paths the serve scripts read.
 #
@@ -66,11 +67,8 @@ if [ -n "$donor" ]; then
   dmount=(-v "$(dirname "$donor"):/d:ro"); reuse=(--reuse "/d/$(basename "$donor")" --changed /w/changed.txt)
 fi
 
-ple=()      # only the Q2_0 GGUF holds the n-gram key projection quantised; its pack takes the bf16 one
-[ ! -f "$mdir/ple_key-bf16.bin" ] || ple=(--ple-key "$mdir/ple_key-bf16.bin")
-[ "$name" != qwen3.8-flash-next-q2_0 ] || [ ${#ple[@]} -gt 0 ] || die "no ple_key-bf16.bin in $mdir: run python3 tools/fetch_ple_key.py $mdir"
 echo "== skeleton"
-python3 -I "$here/tools/skeleton.py" "$gguf" "$work/skel" --mmproj "$mm" --src-path "/m/$(basename "$gguf")" "${ple[@]}" "${mtp[@]}"
+python3 -I "$here/tools/skeleton.py" "$gguf" "$work/skel" --mmproj "$mm" --src-path "/m/$(basename "$gguf")" "${mtp[@]}"
 
 convert() {  # convert LOG [extra rad-convert options]. --no-error: nothing is requantised, so there is no error to report
   local log=$1; shift

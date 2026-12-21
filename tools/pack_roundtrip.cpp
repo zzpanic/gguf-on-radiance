@@ -10,7 +10,7 @@
  * tools/pack_roundtrip.py worked them out (value rows: the delta net's value heads, regrouped by ggufimport). For each weight:
  *
  *   1. The GGUF type must have planes and a pack function in vendor/libquant. A type without them (mxfp4, which ggufimport
- *      writes as q8_0) can't be held as published, so the weight fails.
+ *      now refuses and once wrote as q8_0) can't be held as published, so the weight fails.
  *   2. The pack's planes must be those of the type's encoding, role for role, each of the size the encoding gives.
  *   3. The planes every row shares (an IQ grid, IQ4's levels, the 1/8 or 1/4) must be write_shared's bytes.
  *   4. Every row: the planes rebuilt into blocks (pack_of) must equal the GGUF's blocks, and the GGUF's blocks unpacked must
@@ -93,7 +93,7 @@ std::string check(const Pack& pack, int64_t hk, int64_t hv, int64_t rows, int64_
     if (cols % ti->block) return "a row is not a whole number of blocks";
     const lq::ggml::PlaneKind* kind = lq::ggml::plane_kind(type);
     if (!kind) return std::string("GGUF type ") + ti->name + " has no plane layout in vendor/libquant, so no pack holds its blocks "
-                      "as published (ggufimport converts mxfp4 to q8_0)";
+                      "as published (an older ggufimport wrote mxfp4 as q8_0)";
     const lq::ggml::PackFn packfn = lq::ggml::pack_of(type);
     if (!packfn) return std::string("vendor/libquant has no pack function for ") + ti->name + ", so its blocks can't be rebuilt";
     if (kind->block != ti->block || (int64_t)kind->block_bytes != ti->bytes) return "libquant's block size disagrees with the GGUF's";

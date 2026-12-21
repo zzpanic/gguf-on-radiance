@@ -163,18 +163,14 @@ def config_from(g):
     return cfg
 
 
-def ple_key(g, path):
-    """{name: bf16 bytes} of the n-gram key projection, which the Q2_0 build's GGUF holds quantised."""
-    names = [n for n, t in g.tensors.items() if n.endswith(".ple_key.weight") and t.type not in gguflib.FLOAT_TYPES]
-    if not names:
-        return {}
-    if not path:
-        raise SystemExit(f"{names[0]} is quantised in this GGUF: fetch the bf16 one (tools/fetch_ple_key.py), --ple-key FILE")
-    with open(path, "rb") as f:
-        data = f.read()
-    if len(names) != 1 or len(data) != 2 * g.tensors[names[0]].count:
-        raise SystemExit(f"{path}: {len(data)} bytes, not {names[0]}'s {g.tensors[names[0]].shape} in bf16")
-    return {names[0]: data}
+def refuse_quantised_ple_key(g):
+    """The n-gram key projection is read as a float weight. The Q2_0 build's GGUF holds it block-quantised, and nothing here
+    serves that: stop, rather than put another file's bf16 tensor in its place (weights are served as published)."""
+    for n, t in g.tensors.items():
+        if n.endswith(".ple_key.weight") and t.type not in gguflib.FLOAT_TYPES:
+            kind = gguflib.TYPES.get(t.type, (f"type {t.type}",))[0]
+            raise SystemExit(f"skeleton: '{n}' is GGUF type {kind}, and nothing here serves a {kind} ple_key: it is not "
+                             "replaced by a bf16 one from another file")
 
 
 def tensors_from(g, stub="I8", plain=None):
@@ -199,10 +195,10 @@ def tensors_from(g, stub="I8", plain=None):
         data = g.data(name)
         dtype = gguflib.FLOAT_TYPES[t.type]
         if dtype == "F16":
-            # The arch declares bf16 and rad-convert will not narrow f16 to it; f32 holds every
-            # f16 value exactly and is narrowed like the GGUF's other f32 tensors.
-            data = struct.pack(f"<{t.count}f", *struct.unpack(f"<{t.count}e", data))
-            dtype = "F32"
+            # rad-convert won't take f16 where the arch declares bf16, and widening it to f32 first is a type conversion,
+            # lossless or not: refuse it by name, as Radiance refuses a weight no kernel reads.
+            raise SystemExit(f"skeleton: '{name}' is GGUF type f16, and the arch reads its float weights in another type: "
+                             "it is not converted")
         leaf = name.split(".", 2)[-1]
         layer = name.rsplit(".", name.count(".") - 1)[0] if name.startswith("blk.") else None
         if regroup and layer and f"{layer}.ssm_out.weight" in g.tensors:
@@ -270,8 +266,6 @@ def main():
     ap.add_argument("--stub-dtype", choices=("I8", "BF16"), default="I8",
                     help="BF16 stubs let the stock bf16 arch plan the skeleton, which checks the "
                          "names, shapes and metadata (rad-convert --plan-only)")
-    ap.add_argument("--ple-key", help="the n-gram key projection as raw bf16 (tools/fetch_ple_key.py), used only when the "
-                                      "GGUF holds it quantised")
     ap.add_argument("--mtp-list", help="`rad-info -v` of a container with the MTP draft head")
     ap.add_argument("--mtp-donor", help="that container, for the head's plain tensors")
     ap.add_argument("--mtp-as-is", action="store_true",
@@ -284,7 +278,8 @@ def main():
         ap.error("--mtp-as-is needs --mtp-list and --mtp-donor")
 
     g = gguflib.GGUF(args.gguf)
-    plain = ple_key(g, args.ple_key)
+    refuse_quantised_ple_key(g)
+    plain = None
     os.makedirs(args.out, exist_ok=True)
     if os.listdir(args.out):
         sys.exit(f"{args.out} is not empty")

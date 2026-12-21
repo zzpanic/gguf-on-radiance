@@ -6,7 +6,10 @@
 `blk.1.ple_key.weight` turns the n-gram table's rows into keys. Q2_0 is the only build whose GGUF has it quantised (q2_0,
 7 MB); the IQ2_XS, IQ3_XXS and IQ3_S ones hold the same bf16 bytes. This takes them out of the IQ2_XS GGUF and writes
 MODELDIR/ple_key-bf16.bin, which tools/pack.sh puts in the pack instead of the quantised one. The revision, the byte range and
-its checksum are fixed below."""
+its checksum are fixed below.
+
+Not used since 21 December 2026: the pack no longer takes another file's tensor in place of the GGUF's, so tools/skeleton.py
+refuses the Q2_0 build's quantised ple_key instead. Kept for packs made before, and for the day a kernel serves it."""
 import hashlib
 import os
 import sys

@@ -24,7 +24,8 @@
  * activation in front of it instead.
  *
  * blk=N reads block N of the GGUF for the weights the rule names, where the two number their layers differently.
- * An mxfp4 tensor is written as q8_0, which holds every one of its values exactly (mx_to_q8_0); the rest keep their type.
+ * Every tensor keeps its GGUF type. One with no plane layout here (mxfp4) is refused, never converted: weights are served as
+ * published (AGENTS.md), so it needs a format that holds its blocks.
  *
  * Float tensors are declined, which leaves the skeleton's (real) data in place. A name with no
  * source is an error, never a decline: the skeleton's block tensors are zero stubs. */
@@ -80,7 +81,6 @@ struct Piece {
 struct Plan {
     std::vector<Piece> pieces;
     uint32_t type = 0;       /* the GGUF's */
-    uint32_t out = 0;        /* the one written: `type`, or q8_0 for mxfp4 */
     int64_t cols = 0, rows = 0;
     int64_t hk = 0, hv = 0;
 };
@@ -110,32 +110,6 @@ bool add_expert(const Source& s, const std::string& name, int64_t e, Plan* p) {
     pc.rows = t->ne[1];
     pc.first = e * t->ne[1];
     p->pieces.push_back(pc);
-    return true;
-}
-
-/* One row of mxfp4 blocks { u8 e; u8 qs[16]; } as q8_0 blocks { f16 d; i8 qs[32]; }. An element is an E2M1 nibble (element j
- * in the low half of qs[j], element j + 16 in the high half) times 2^(e - 127), and twice an E2M1 value is one of 0, 1, 2, 3,
- * 4, 6, 8, 12, so d = 2^(e - 128) holds the block exactly wherever f16 has that power of two. False where it has not, unless
- * the block is all zeros. */
-bool mx_to_q8_0(const uint8_t* s, int64_t nb, uint8_t* o) {
-    static const int8_t k2[16] = { 0, 1, 2, 3, 4, 6, 8, 12, 0, -1, -2, -3, -4, -6, -8, -12 };
-    for (int64_t b = 0; b < nb; ++b, s += 17, o += 34) {
-        int8_t q[32];
-        bool   any = false;
-        for (int j = 0; j < 16; ++j) {
-            q[j] = k2[s[1 + j] & 15];
-            q[j + 16] = k2[s[1 + j] >> 4];
-            any = any || q[j] || q[j + 16];
-        }
-        const int x = (int)s[0] - 128;
-        uint16_t  d = 0;
-        if (any) {
-            if (x < -24 || x > 15) return false;
-            d = (uint16_t)(x >= -14 ? (x + 15) << 10 : 1 << (x + 24));
-        }
-        std::memcpy(o, &d, 2);
-        std::memcpy(o + 2, q, 32);
-    }
     return true;
 }
 
@@ -197,7 +171,11 @@ int make_plan(const Source& s, const RadParam* o, int n_o, const RadQuantWeight*
         return RAD_E_INVAL;
     }
     if (ti->block == 1) return RAD_E_UNSUPPORTED;
-    p->out = p->type == T_MXFP4 ? (uint32_t)T_Q8_0 : p->type;
+    if (!lq::ggml::plane_kind(p->type)) {
+        std::fprintf(stderr, "ggufimport: '%s' is GGUF type %s, which no plane layout here holds as published; it is not "
+                             "converted to another type\n", w->name, ti->name);
+        return RAD_E_INVAL;
+    }
     if (w->rows != p->rows || w->cols != p->cols) {
         std::fprintf(stderr, "ggufimport: '%s' is declared %lld x %lld and its source is "
                              "%lld x %lld\n", w->name, (long long)w->rows, (long long)w->cols,
@@ -227,7 +205,7 @@ int q_encoding(const RadParam* o, int n_o, const RadQuantWeight* w, RadEncoding*
     Plan p;
     const int rc = make_plan(*s, o, n_o, w, &p);
     if (rc != RAD_OK) return rc;
-    *out = lq::ggml::encoding_of((lq::ggml::ggml_type)p.out);
+    *out = lq::ggml::encoding_of((lq::ggml::ggml_type)p.type);
     return RAD_OK;
 }
 
@@ -241,14 +219,13 @@ int q_quantize(const RadParam* o, int n_o, const RadQuantWeight* w, float*, int6
     const int rc = make_plan(*s, o, n_o, w, &p);
     if (rc != RAD_OK) return rc;
     const TypeInfo& ti = *type_info(p.type);
-    const TypeInfo& to = *type_info(p.out);
-    const RadEncoding e = lq::ggml::encoding_of((lq::ggml::ggml_type)p.out);
-    const lq::ggml::PlaneKind* kind = lq::ggml::plane_kind(p.out);
-    if (!kind || kind->block != to.block || (int64_t)kind->block_bytes != to.bytes)
+    const RadEncoding e = lq::ggml::encoding_of((lq::ggml::ggml_type)p.type);
+    const lq::ggml::PlaneKind* kind = lq::ggml::plane_kind(p.type);
+    if (!kind || kind->block != ti.block || (int64_t)kind->block_bytes != ti.bytes)
         return RAD_E_STATE;
 
     /* Planes shared by all rows (codebooks, levels, per-tensor constants). */
-    lq::ggml::write_shared((lq::ggml::ggml_type)p.out, e, planes);
+    lq::ggml::write_shared((lq::ggml::ggml_type)p.type, e, planes);
 
     int64_t row_bytes[RAD_ENC_MAX_PLANES] = {};
     for (int i = 0; i < e.n_planes; ++i) {
@@ -258,7 +235,6 @@ int q_quantize(const RadParam* o, int n_o, const RadQuantWeight* w, float*, int6
         row_bytes[i] = rad_enc_row_bytes(e.plane[i].dtype, pc);
     }
     const int64_t nb = p.cols / ti.block, src_row_bytes = nb * ti.bytes;
-    std::vector<uint8_t> conv(p.out != p.type ? (size_t)(nb * to.bytes) : 0);
     int64_t base = 0;
     for (const Piece& pc : p.pieces) {
         const int64_t lo = std::max(row0, base), hi = std::min(row0 + rows, base + pc.rows);
@@ -268,13 +244,6 @@ int q_quantize(const RadParam* o, int n_o, const RadQuantWeight* w, float*, int6
             for (int i = 0; i < e.n_planes; ++i)
                 if (row_bytes[i]) row[i] = (uint8_t*)planes[i] + (r - row0) * row_bytes[i];
             const uint8_t* blocks = pc.t->data + sr * src_row_bytes;
-            if (!conv.empty()) {
-                if (!mx_to_q8_0(blocks, nb, conv.data())) {
-                    std::fprintf(stderr, "ggufimport: '%s' has an mxfp4 scale that f16 cannot hold\n", w->name);
-                    return RAD_E_INVAL;
-                }
-                blocks = conv.data();
-            }
             kind->unpack(blocks, nb, row);
         }
         base += pc.rows;
