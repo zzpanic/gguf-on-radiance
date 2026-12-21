@@ -38,6 +38,9 @@ namespace {
 #define T64  "q2_0"
 /* The plain rows' 256-value types. */
 #define T256P T256 " iq2_xs iq1_m q3_K"
+/* The dense decode rows' types: T256P plus the q5_K and q6_K rows K56 served in v0.1.4 (docs/attempts,
+ * 18 Dec and 21 Dec step 3). Decode rows only: the tiled and logits rows keep T256P. */
+#define T256Q T256P " q5_K q6_K"
 #define T32  "q4_0 q5_0"
 #define GEMM_C(types, blk, ...)                                                            \
     { RAD_CGE("M", 1), __VA_ARGS__ RAD_CGE("N", 1), RAD_CGE("K", blk), RAD_CDIV("K", blk), \
@@ -48,7 +51,7 @@ namespace {
       RAD_CIN("a_order", "token sorted"), RAD_CIN("type", types), RAD_CIN("dtype", "bf16") }
 #define BAND RAD_CLE("M", 16),
 
-const RadConstraint cGemv256[] = GEMM_C(T256P, 256, BAND);
+const RadConstraint cGemv256[] = GEMM_C(T256Q, 256, BAND);
 const RadConstraint cGemv64[] = GEMM_C(T64, 64, BAND);
 const RadConstraint cTiled256[] = GEMM_C(T256P, 256, );
 const RadConstraint cGemv32[] = GEMM_C(T32, 32, BAND);

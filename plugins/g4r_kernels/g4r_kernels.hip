@@ -724,7 +724,8 @@ __global__ __launch_bounds__((PF & kGvW16) ? 2 * kGgThreads : kGgThreads) void g
 }
 
 /* The review's dense-row forms (docs/attempts/REVIEW-2026-12-21-coder.md, docs/attempts/WORKLIST-2026-12-21-coder.md),
- * each off unless its variable is 1, read at load. Dense rows of q4_K, iq4_xs, iq4_nl and iq2_s only, bf16 outputs.
+ * each off unless its variable is 1, read at load. Dense rows of q4_K, iq4_xs, iq4_nl, iq2_s, q5_K and q6_K
+ * (the last two with K56's service restored, docs/attempts, 21 Dec step 3), bf16 outputs.
  * G4R_GV_W16: 16-wave blocks at two or more token rows (kGvW16). G4R_GV_FENCE: the loads-first fence (kGvFence), at
  * every token row count. Either or both; the same bits as the served kernel. */
 static int g4r_env1_note(const char* n, const char* what) {
@@ -738,7 +739,8 @@ static const int g4r_gv_fence = g4r_env1_note("G4R_GV_FENCE", "dense decode rows
 /* G4R_MOE_SPLIT: the expert decode grids (exact and int8) split rows so live experts x items never pass the grid's 256
  * blocks (gg_moe). The same bits. */
 static const int g4r_moe_split = g4r_env1_note("G4R_MOE_SPLIT", "expert decode grids split with no second round");
-static bool gg_gv_pf_type(int ty) { return ty == GG_Q4_K || ty == GG_IQ4_XS || ty == GG_IQ4_NL || ty == GG_IQ2_S; }
+static bool gg_gv_pf_type(int ty) { return ty == GG_Q4_K || ty == GG_IQ4_XS || ty == GG_IQ4_NL || ty == GG_IQ2_S
+                                           || ty == GG_Q5_K || ty == GG_Q6_K; }
 /* The PF form for a dense decode launch of type ty at M token rows: 0 is the served kernel. */
 static int gg_gv_pf(int ty, long long M) {
     if (!gg_gv_pf_type(ty)) return 0;
@@ -1269,7 +1271,8 @@ struct GgType {
     int t, qk, bb, tb;
 };
 constexpr GgType kGgTypes[] = {
-    { "q4_K", GG_Q4_K, 256, 144, 0 },    { "iq4_xs", GG_IQ4_XS, 256, 136, 64 },
+    { "q4_K", GG_Q4_K, 256, 144, 0 },    { "q5_K", GG_Q5_K, 256, 176, 0 },
+    { "q6_K", GG_Q6_K, 256, 210, 0 },    { "iq4_xs", GG_IQ4_XS, 256, 136, 64 },
     { "iq2_s", GG_IQ2_S, 256, 82, 8192 }, { "iq3_s", GG_IQ3_S, 256, 110, 2048 },
     { "q2_0", GG_Q2_0, 64, 18, 0 },      { "iq4_nl", GG_IQ4_NL, 32, 18, 64 },
 #ifdef G4R_I8
@@ -1287,6 +1290,8 @@ const GgType* gg_type(const char* s) {
 }
 int gg_tab_bytes(int t) {
     switch (t) {
+    case GG_Q5_K: return Gg<GG_Q5_K>::TB;
+    case GG_Q6_K: return Gg<GG_Q6_K>::TB;
     case GG_IQ4_XS: return Gg<GG_IQ4_XS>::TB;
     case GG_IQ2_S: return Gg<GG_IQ2_S>::TB;
     case GG_IQ3_S: return Gg<GG_IQ3_S>::TB;
@@ -1378,6 +1383,8 @@ int gg_launch_gemv_pf(RadStream s, int ty, int rpw, const GgGemvArgs& A, unsigne
     case GG_IQ4_XS: return GG_CALL_GEMV_PF(GG_IQ4_XS);
     case GG_IQ4_NL: return GG_CALL_GEMV_PF(GG_IQ4_NL);
     case GG_IQ2_S: return GG_CALL_GEMV_PF(GG_IQ2_S);
+    case GG_Q5_K: return GG_CALL_GEMV_PF(GG_Q5_K);
+    case GG_Q6_K: return GG_CALL_GEMV_PF(GG_Q6_K);
     default: return R4D_NO(RAD_E_DTYPE);
     }
 #undef GG_CALL_GEMV_PF
@@ -1401,6 +1408,8 @@ int gg_launch_gemv(RadStream s, int ty, int rpw, bool moe, bool f32out, const Gg
     case GG_Q3_K: return GG_CALL_GEMV(GG_Q3_K);
     case GG_Q4_0: return GG_CALL_GEMV(GG_Q4_0);
     case GG_Q5_0: return GG_CALL_GEMV(GG_Q5_0);
+    case GG_Q5_K: return GG_CALL_GEMV(GG_Q5_K);
+    case GG_Q6_K: return GG_CALL_GEMV(GG_Q6_K);
 #ifdef G4R_I8
     case GG_IQ3_XXS: return GG_CALL_GEMV(GG_IQ3_XXS);
 #endif
