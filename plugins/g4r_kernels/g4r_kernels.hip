@@ -704,12 +704,36 @@ __device__ __forceinline__ void gg_row(const GgGemvArgs& A, const uint8_t* wb, c
 }
 
 /* CH `r4dchain`: the chained form (r4d_chain.h); no block returns before its add.
- * PF is always 0: it named B6's load placements (docs/attempts, dropped), and stays so these kernels keep their names. */
+ * PF named B6's load placements (docs/attempts, dropped); 0 is the served kernel, and keeps its name. Its bits now name
+ * the review's dense-row forms (docs/attempts/REVIEW-2026-12-21-coder.md), dense rows only, each on its own switch:
+ *   kGvW16 (2)  G4R_GV_W16: 16 waves a block, so one staged copy of the token rows serves 16 weight rows. At two or more
+ *               token rows the staged rows cap an 8-wave block at 10 waves a SIMD (23 KB at K 2560); 16-wave blocks
+ *               reach 16. Each wave computes its rows exactly as before: the same bits. */
+constexpr int kGvW16 = 2;
 template <int T, int RPW, bool MOE, typename OT, class CH = R4dUnchained, int PF = 0>
-__global__ __launch_bounds__(kGgThreads) void gg_gemv_kernel(GgGemvArgs A) {
-    static_assert(PF == 0, "PF: no forms left");
-    constexpr int GW = kGgWaves;                    /* waves a block */
+__global__ __launch_bounds__((PF & kGvW16) ? 2 * kGgThreads : kGgThreads) void gg_gemv_kernel(GgGemvArgs A) {
+    static_assert(PF == 0 || (!MOE && (PF & ~kGvW16) == 0), "PF: dense-row forms only");
+    constexpr int GW = (PF & kGvW16) ? 2 * kGgWaves : kGgWaves;   /* waves a block */
 #include "g4r_gemv_body.inc"
+}
+
+/* The review's dense-row forms (docs/attempts/REVIEW-2026-12-21-coder.md, docs/attempts/WORKLIST-2026-12-21-coder.md),
+ * each off unless its variable is 1, read at load. Dense rows of q4_K, iq4_xs, iq4_nl and iq2_s only, bf16 outputs.
+ * G4R_GV_W16: 16-wave blocks at two or more token rows (kGvW16). The same bits as the served kernel. */
+static int g4r_env1_note(const char* n, const char* what) {
+    const char* e = g4r_getenv(n);
+    const int v = e && std::atoi(e) == 1 ? 1 : 0;
+    if (v) std::fprintf(stderr, "g4r: %s=1: %s\n", n, what);
+    return v;
+}
+static const int g4r_gv_w16 = g4r_env1_note("G4R_GV_W16", "dense decode rows in 16-wave blocks at 2+ token rows");
+static bool gg_gv_pf_type(int ty) { return ty == GG_Q4_K || ty == GG_IQ4_XS || ty == GG_IQ4_NL || ty == GG_IQ2_S; }
+/* The PF form for a dense decode launch of type ty at M token rows: 0 is the served kernel. */
+static int gg_gv_pf(int ty, long long M) {
+    if (!gg_gv_pf_type(ty)) return 0;
+    int pf = 0;
+    if (g4r_gv_w16 && M >= 2) pf |= kGvW16;
+    return pf;
 }
 
 
@@ -1316,6 +1340,35 @@ int gg_launch_tiled_t(RadStream s, int bm, bool moe, bool f32out, const GgTiledA
     return R4D_EMIT(s, (gg_tiled_kernel<T, 128, false, uint16_t>), grid, dim3(kGgThreads), lds, A);
 }
 
+/* The review's dense-row forms (gg_gemv_kernel's PF), bf16 outputs only. */
+template <int T, class CH, int PF>
+int gg_launch_gemv_pf_t(RadStream s, int rpw, const GgGemvArgs& A, unsigned grid, unsigned lds) {
+    constexpr unsigned thr = (PF & kGvW16) ? 2 * kGgThreads : kGgThreads;
+    if (rpw == 2) return R4D_EMIT(s, (gg_gemv_kernel<T, 2, false, uint16_t, CH, PF>), dim3(grid), dim3(thr), lds, A);
+    return R4D_EMIT(s, (gg_gemv_kernel<T, 1, false, uint16_t, CH, PF>), dim3(grid), dim3(thr), lds, A);
+}
+template <int T, class CH>
+int gg_launch_gemv_pf_c(RadStream s, int rpw, const GgGemvArgs& A, unsigned grid, unsigned lds, int pf) {
+    switch (pf) {
+    case kGvW16: return gg_launch_gemv_pf_t<T, CH, kGvW16>(s, rpw, A, grid, lds);
+    default: return R4D_NO(RAD_E_UNSUPPORTED);
+    }
+}
+/* Only the dense types the Flash-Next Coder is known to run through these rows; gg_gv_pf() names them. */
+int gg_launch_gemv_pf(RadStream s, int ty, int rpw, const GgGemvArgs& A, unsigned grid, unsigned lds, bool chain,
+                      int pf) {
+#define GG_CALL_GEMV_PF(T) (chain ? gg_launch_gemv_pf_c<T, r4dchain>(s, rpw, A, grid, lds, pf) \
+                                  : gg_launch_gemv_pf_c<T, R4dUnchained>(s, rpw, A, grid, lds, pf))
+    switch (ty) {
+    case GG_Q4_K: return GG_CALL_GEMV_PF(GG_Q4_K);
+    case GG_IQ4_XS: return GG_CALL_GEMV_PF(GG_IQ4_XS);
+    case GG_IQ4_NL: return GG_CALL_GEMV_PF(GG_IQ4_NL);
+    case GG_IQ2_S: return GG_CALL_GEMV_PF(GG_IQ2_S);
+    default: return R4D_NO(RAD_E_DTYPE);
+    }
+#undef GG_CALL_GEMV_PF
+}
+
 /* `chain` here and in the launches below: the chained forms (r4d_chain.h). */
 int gg_launch_gemv(RadStream s, int ty, int rpw, bool moe, bool f32out, const GgGemvArgs& A,
                    unsigned grid, unsigned lds, bool chain) {
@@ -1456,7 +1509,9 @@ int gg_gemm(const RadArgs* a, RadStream s, const char* nN, const char* nK, bool 
         /* Two weight rows a wave at 3 or more token rows on wide weights; one otherwise. Other rules were tried and
          * lost (docs/attempts, 18 Dec: RPW1, RPW_M2 / M3, B14, B18). */
         const int rpw = (M >= 3 && ty != GG_F32 && (N + 15) / 16 >= 128) ? 2 : 1;
-        const long long nrg = (N + kGgWaves * rpw - 1) / (kGgWaves * rpw);
+        const int pf = logits ? 0 : gg_gv_pf(ty, M);
+        const int gw = (pf & kGvW16) ? 2 * kGgWaves : kGgWaves;
+        const long long nrg = (N + gw * rpw - 1) / (gw * rpw);
         A.rgpi = 1; A.ipe = (int)nrg;
         A.x_al = x_al;
         A.live_off = (int)tb; A.x_off = (int)tb;
@@ -1464,6 +1519,7 @@ int gg_gemm(const RadArgs* a, RadStream s, const char* nN, const char* nK, bool 
         /* A block per row group, not capped: a decode pass over more blocks is faster than one capped at 256
          * blocks, and a cap of 64 is clearly slower. The rows are independent, so the bits do not change. */
         const unsigned grid = (unsigned)nrg;
+        if (pf) return gg_launch_gemv_pf(s, ty, rpw, A, grid, (unsigned)lds, chain, pf);
         return gg_launch_gemv(s, ty, rpw, false, logits, A, grid, (unsigned)lds, chain);
     }
     GgTiledArgs A{};

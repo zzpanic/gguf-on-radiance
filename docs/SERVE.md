@@ -64,6 +64,14 @@ picked, lowered or switched off quietly.
 | `G4R_HC=2` | the plugin declares its own `hc_read` and `hc_write_read` rows for bf16 mixes at up to 8 rows, and their kernel A loads a thread's h and gain values (and y, for the write) before the norm (HC1). Larger batches and prefill stay on Radiance's rows. The serve log says `G4R_HC=2 (HC1 preload)` once at load |
 | `G4R_DRAFT_RERANK=1` | the MTP draft head's top 8 candidates are rescored against Flash-Next Coder's own q6_K output layer before the draft is taken (G7). Acceptance rose from 74.7 % to 85.4 % and tokens a step from 1.749 to 1.856 on the test host on 14 Dec, with identical output and no extra VRAM. Ignored, with a note in the serve log, if the output layer is not q6_K or q8_0. `G4R_DRAFT_RERANK=0` drafts the raw top-1 again. The serve log says `G4R_DRAFT_RERANK: the draft head's candidates are rescored against the q6_K head` once at load |
 
+Switches under test, off by default and not in the served config. Each gives the same bits as the served kernels unless
+its row says so; [docs/attempts/WORKLIST-2026-12-21-coder.md](attempts/WORKLIST-2026-12-21-coder.md) says how each is measured, and
+one that loses comes out of the source again.
+
+| switch | effect |
+|---|---|
+| `G4R_GV_W16=1` | the plugin's dense decode rows of q4_K, iq4_xs, iq4_nl and iq2_s run in 16-wave blocks at two or more token rows, so one staged copy of the token rows serves 16 weight rows and the LDS no longer caps them at 10 waves a SIMD. The serve log says `G4R_GV_W16=1` once at load |
+
 ### Memory
 
 - **VRAM (32 GB):** the rest of the weights, the KV cache, the experts that fit, and 96 MiB free. The KV cache grows
