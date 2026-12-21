@@ -173,7 +173,7 @@ def cmd_adopt(a):
     except (subprocess.CalledProcessError, KeyError, tomllib.TOMLDecodeError):
         die(f"can't read sources.toml at {commit}, the commit the build names")
     write_buildinfo(b, sources, commit, radiance, "unknown (adopted: made before tools/build.sh recorded it)",
-                    {"release": "-DG4R_I8", "cmake": ""})
+                    {"release": "-DQ4G_I8", "cmake": ""})
     if not os.path.exists(os.path.join(b, "SHA256SUMS")):
         write_sums(b)
     print(f"{b}: fingerprint {fingerprint(b)}")
