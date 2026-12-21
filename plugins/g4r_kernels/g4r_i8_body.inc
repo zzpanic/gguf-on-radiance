@@ -84,7 +84,10 @@
                 float am = 0.0f;
 #pragma unroll
                 for (int c = 0; c < 32; ++c) am = fmaxf(am, fabsf(v[c]));
-                const float inv = am > 0.0f ? 127.0f / am : 0.0f;
+                /* Below 2^-121, 127 / am overflows to infinity and v * inv to infinity or NaN, whose conversion to int
+                 * is undefined: such a group quantises to zeros (boosts, INVARIANTS r549). It contributes under 1e-35
+                 * either way, so no real activation's bits move. */
+                const float inv = am >= 0x1p-121f ? 127.0f / am : 0.0f;
                 sx[m * ng + g] = am / 127.0f;
                 int qv[32];
                 int qs = 0;
