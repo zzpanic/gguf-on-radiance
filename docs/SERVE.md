@@ -6,10 +6,11 @@ tools/serve_default.sh --bg       # background; returns once /health answers, lo
 tools/serve_default.sh --check    # the engine checks the config and the pack, then exits
 ```
 
-`tools/serve_default.sh flash-next` serves Flash-Next instead of Flash-Next Coder, with the same options; its config is
-`serve/flash-next-iq3s.yaml` ([UNPRUNED.md](UNPRUNED.md)).
+`tools/serve_default.sh flash-next` serves Flash-Next IQ3_S instead of Flash-Next Coder, with the same options; its config is
+`serve/flash-next-iq3s.yaml` ([UNPRUNED.md](UNPRUNED.md)). `flash-next-q2_0`, `flash-next-iq2_xs` and `flash-next-iq3_xxs`
+serve the other builds, each with its config in `serve/`.
 
-The server listens on `127.0.0.1:5810` only and serves the model as `qwen3.8-flash-next-coder` (or `qwen3.8-flash-next`)
+The server listens on `127.0.0.1:5810` only and serves the model as `qwen3.8-flash-next-coder` (or `qwen3.8-flash-next`, for every Flash-Next build)
 through Radiance's OpenAI-compatible API. Nothing else may use the card while it runs.
 
 `MODEL=PATH` serves another pack, `Q4G_HOME=DIR` another plugin build (`tools/build.sh` makes
@@ -70,8 +71,69 @@ passed to the container with `podman --env-file`.
 
 ## How much system RAM
 
-[The table in the README](../README.md#what-fits-in-your-system-ram) says how many 256K contexts fit, by model, KV cache
-format and the machine's system RAM. This section is what it counts, and what to set.
+The README gives the system RAM for one and two contexts with the default `i8` KV cache. Here is the rest.
+
+### What fits
+
+Requests at once x context of each, by the machine's **system RAM** (not the card's memory: the card is one 32 GB R9700
+throughout):
+
+<!-- ram-fit: tools/results.py ram -->
+| model | GGUF quant | KV cache | 16 GB system RAM | 24 GB | 32 GB | 40 GB | 48 GB | 64 GB |
+|---|---|---|---|---|---|---|---|---|
+| Flash-Next Coder | IQ1_M | `i8` (default) | 1 x 256K | 2 x 256K | 3 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
+| Flash-Next Coder | IQ1_M | `i6r` | 1 x 256K | 2 x 256K | 4 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
+| Flash-Next Coder | IQ1_M | `i4r` | 1 x 256K | 3 x 256K | 4 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
+| Flash-Next | Q2_0 | `i8` (default) | - | 1 x 256K | 2 x 256K | 3 x 256K | 4 x 256K | 4 x 256K |
+| Flash-Next | Q2_0 | `i6r` | - | 1 x 256K | 2 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
+| Flash-Next | Q2_0 | `i4r` | - | 1 x 256K | 3 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
+| Flash-Next | IQ2_XS | `i8` (default) | - | - | 2 x 256K | 3 x 256K | 4 x 256K | 4 x 256K |
+| Flash-Next | IQ2_XS | `i6r` | - | 1 x 256K | 2 x 256K | 3 x 256K | 4 x 256K | 4 x 256K |
+| Flash-Next | IQ2_XS | `i4r` | - | 1 x 256K | 2 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
+| Flash-Next | IQ3_XXS | `i8` (default) | - | - | - | 2 x 256K | 3 x 256K | 4 x 256K |
+| Flash-Next | IQ3_XXS | `i6r` | - | - | 1 x 256K | 2 x 256K | 4 x 256K | 4 x 256K |
+| Flash-Next | IQ3_XXS | `i4r` | - | - | 1 x 256K | 3 x 256K | 4 x 256K | 4 x 256K |
+| Flash-Next | IQ3_S | `i8` (default) | - | - | - | 1 x 256K | 2 x 256K | 4 x 256K |
+| Flash-Next | IQ3_S | `i6r` | - | - | - | 1 x 256K | 2 x 256K | 4 x 256K |
+| Flash-Next | IQ3_S | `i4r` | - | - | - | 1 x 256K | 3 x 256K | 4 x 256K |
+<!-- end ram-fit -->
+
+Each context comes with its GDN state and 20 GDN snapshots, and 6 GiB is left for the rest of the system. The released
+plugins' fast kernels cover two requests at once; three or four need another build to keep their speed. The 16 to 40 GB
+columns were checked by starting Radiance with each config for Flash-Next Coder IQ1_M and Flash-Next IQ3_S; the rest is
+worked out the same way. What to set for each machine is below.
+
+### Other context sizes
+
+System RAM for **one request with a 128K context**, by KV cache, with its 20 snapshots and 6 GiB for the rest of the system:
+
+<!-- ram-base: tools/results.py ram -->
+| model | GGUF quant | `i8` (default) | `i6r` | `i4r` |
+|---|---|---|---|---|
+| Flash-Next Coder | IQ1_M | 14.1 GiB | 13.6 GiB | 13.2 GiB |
+| Flash-Next | Q2_0 | 21.5 GiB | 21.1 GiB | 20.7 GiB |
+| Flash-Next | IQ2_XS | 23.0 GiB | 22.6 GiB | 22.2 GiB |
+| Flash-Next | IQ3_XXS | 30.3 GiB | 29.9 GiB | 29.5 GiB |
+| Flash-Next | IQ3_S | 37.5 GiB | 37.1 GiB | 36.7 GiB |
+<!-- end ram-base -->
+
+Add or take away for more or fewer tokens, up to 256K a request. The card holds the KV cache, and every GiB of it pushes a GiB
+of experts out to system RAM:
+
+<!-- ram-cost: tools/results.py ram -->
+| KV cache | 100,000 tokens | tokens a GiB | against `i8` |
+|---|---|---|---|
+| `i8` (default) | 1.33 GiB | 75,400 | - |
+| `i6r` | 1.02 GiB | 98,000 | +30% tokens |
+| `i4r` | 0.71 GiB | 141,700 | +88% tokens |
+<!-- end ram-cost -->
+
+Each further request adds 2.8 GiB for its state and snapshots, and then its tokens. For example, Flash-Next Q2_0 (`i8`) with
+two requests of 128K: 21.5 + 2.8 + 1.31 x 1.33 = 26 GiB.
+The formats' effect on quality hasn't been measured.
+
+### What it counts
+
 
 The table counts, for each context, its GDN state (219 MiB, in the KV pool) and 20 GDN snapshots in system RAM (111 MiB
 each, 2.2 GiB), and a 1 GiB prefix cache for all of them. A bigger prefix cache comes on top. Fewer snapshots
@@ -152,3 +214,15 @@ plugin build and switches, rescoring included.
 | `serve/coder.yaml`, `serve/coder-d0.yaml` | no speculation |
 | `serve/coder-kld.yaml` | no speculation, `log: trace`, for `tests/kld_run.sh` |
 | `serve/coder-dflash2-3.yaml`, `-7.yaml` | the DFlash2 drafter (dropped, see attempts) |
+
+## Limitations
+
+- One machine, one card, two models. Flash-Next has had less testing than Flash-Next Coder and no BetterBench run.
+- The MTP head comes from another container (StillDeadcode's IQR-V4 quant); [docs/PACK.md](PACK.md)
+  says how.
+- Decode is about a third slower near the full 262,144-token context than on a short prompt ([RESULTS.md](RESULTS.md#flash-next-coder-in-detail)). The
+  longest prompts sent were about 251,000 tokens.
+- With two requests at once, or a prompt arriving beside a decode, a request's text can differ from what it gives alone.
+- Images and tool calls have not been re-tested since draft coupling was turned on (v0.1.1).
+- On long prompts (44K tokens) the greedy text at MTP depth 1 differs from depth 0 after a few hundred
+  characters; short prompts match byte for byte.

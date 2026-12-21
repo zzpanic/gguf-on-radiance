@@ -3,7 +3,10 @@
 One entry per release. Each release's notes (what is in it, what was checked, the known limits) are in
 `docs/releases/`; what was tried and dropped along the way is in [docs/attempts/README.md](docs/attempts/README.md).
 
-## Unreleased
+## v0.1.4 (21 Dec 2026)
+
+For Radiance 2.10.1 (plugin ABI 51), gfx1201. [Release notes](docs/releases/v0.1.4.md). Adds ISTA-DASLab's other three Flash-Next
+builds (Q2_0, IQ2_XS, IQ3_XXS). Flash-Next Coder and Flash-Next IQ3_S are unchanged.
 
 - Kernels for every block type in ISTA-DASLab's other Flash-Next builds (Q2_0, IQ2_XS, IQ3_XXS): `iq2_xs` and `iq1_m`
   experts (int8 and exact decode, matrix-core prompt), int8 decode for `iq2_xxs` experts and for `q2_0` gate and up
@@ -16,7 +19,9 @@ One entry per release. Each release's notes (what is in it, what was checked, th
 - `tests/so_tests.sh`: the card tests run against a finished plugin, so they build in half a minute and test the build
   that ships (`tests/so_shim.cpp`).
 - `tests/host_check.sh`: the int8 dots, prompt fragments, packers and rescoring formulas on the CPU.
-- README: the system RAM table covers all five builds, with what tokens cost in each KV format (`tools/results.py ram`).
+- README: one system RAM table for all five builds (one request of 128K or 256K, two of 256K); the fit by machine size, the
+  other KV formats and what tokens cost are in docs/SERVE.md (`tools/results.py ram` writes both). The README is shorter: the
+  results detail, limitations and repository layout moved to docs/RESULTS.md, docs/SERVE.md and docs/BUILD.md.
 - [docs/RESULTS.md](docs/RESULTS.md): one table row per pack, quality and speed measured the same way for each
   (`tools/measure.sh`, `tools/results.py`).
 - `tools/package.sh` accepts a build made from the same plugin sources (`tools/source_id.sh`), so a commit that touches

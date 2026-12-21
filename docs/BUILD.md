@@ -50,3 +50,17 @@ steps of up to 16 rows, for several requests at once ([CONCURRENCY.md](CONCURREN
 ## A new Radiance release
 
 The plugins work with one Radiance version only. [ABI-REBASE.md](ABI-REBASE.md) has the steps for moving them to another.
+
+## Repository layout
+
+| path | holds |
+|---|---|
+| `plugins/` | the four plugins |
+| `vendor/libquant/` | block-plane code adapted from Radiance |
+| `sdk/Containerfile` | the build image |
+| `serve/` | serve configs; `coder-default.yaml` and `coder-default.env` are the default, `flash-next-iq3s.yaml` Flash-Next's |
+| `tools/` | build, pack, serve and bench scripts, and the conversion helpers |
+| `tests/` | the checks and benches ([docs/TESTS.md](TESTS.md)) |
+| `benchmark/` | BetterBench results |
+| `AGENTS.md`, [OPTIMISING.md](OPTIMISING.md), `.claude/skills/` | for working on this repository, by hand or with a coding agent: the rules, the order speed work is done in, and step lists for the common jobs |
+| `docs/attempts/` | everything tried and dropped, with the numbers, and the earlier write-ups |
