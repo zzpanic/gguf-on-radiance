@@ -15,7 +15,7 @@
 # Where the SDK's headers declare the encoding functions without defining them, RADIANCE_SRC (a Radiance checkout at the
 # version sources.toml names) gives core/format/encoding.cpp, as for tests/run.sh.
 # Writes WORK/roundtrip/: the listings, jobs, results, build.log, report.jsonl (one JSON line a tensor, a summary last) and
-# summary.txt, the lines it prints.
+# summary.txt, the lines it prints, which `tools/checks.py record roundtrip` takes as the release check's log.
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
 IMAGE=docker.io/stilldeadcode/radiance:2.11.0

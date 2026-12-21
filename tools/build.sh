@@ -5,6 +5,8 @@
 #   build/release/radiance_home   the served plugins: -DQ4G_I8 (int8 expert decode, token cap 4)
 #   build/cmake/radiance_home     the exact plugins: conversion and the checks use them
 #   build/stub_home               test-only stub rows that a CPU conversion needs declared
+#   build/BUILDINFO, SHA256SUMS   what it was built from and with, and every .so's hash: the build's fingerprint, which the
+#                                 release checks are recorded against (tools/checks.py, checks.toml)
 #
 # The SDK image is built first if podman doesn't have it (about 25 GB with the runtime and ROCm images).
 # Nothing here touches the card.
@@ -27,4 +29,9 @@ tests/build_stubs.sh
 git rev-parse HEAD > build/release/COMMIT
 echo "$src" > build/release/SOURCES      # tools/package.sh checks it
 git status --short --untracked-files=no | grep -q . && echo "dirty" >> build/release/COMMIT
+mf() { python3 -I tools/manifest.py get "$1"; }
+dirty=""; [ "$(sed -n 2p build/release/COMMIT)" != dirty ] || dirty=" dirty"
+python3 -I tools/checks.py buildinfo build --sources "$src" --commit "$(head -1 build/release/COMMIT)$dirty" \
+    --radiance "$(mf radiance.version) $(mf radiance.commit) $(mf radiance.abi)" \
+    --sdk-image "$(podman image inspect --format '{{.Id}}' "$SDK")" --flags "release=-DQ4G_I8" "cmake="
 echo "built $(head -1 build/release/COMMIT): build/release/radiance_home (served), build/cmake/radiance_home, build/stub_home"

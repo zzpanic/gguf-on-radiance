@@ -87,7 +87,8 @@ speed pass or a new kernel, run `tools/mined.py check` and read what moved since
 
 ## Releasing
 
-- `tools/package.sh vX.Y.Z` needs a clean tree, kernels built from these sources and `docs/releases/vX.Y.Z.md`.
+- `tools/package.sh vX.Y.Z` needs a clean tree, kernels built from these sources, `docs/releases/vX.Y.Z.md`, and every required check
+  in `checks.toml` passed on that very build (`tools/checks.py status BUILD`; `docs/TESTS.md`, Release checks).
 - **Pushing, tagging and publishing are the maintainer's decision, each time.**
 - Release notes say which Radiance version the plugins need, what was checked, and what wasn't, including a missing KL score.
 - Nothing private in commits, docs or logs: no host names, addresses, home paths, prompts or session links.

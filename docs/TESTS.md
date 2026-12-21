@@ -34,6 +34,24 @@ kernels; [NEW-KERNELS.md](NEW-KERNELS.md) is the checklist for a new type, shape
 | `tests/quality.sh`, `tests/gsm8k_raw.py` | `LM_EVAL_DIR`, `NLTK_DATA` | GSM8K 5-shot and IFEval through lm-eval; GSM8K one question at a time with every reply kept |
 | `tests/overnight.sh` | all of the above | KLD, speed and GSM8K in one unattended pass |
 
+## Release checks
+
+`checks.toml` lists the checks a release needs, and `tools/checks.py` runs and records them. Each result is saved with its log in
+`BUILD/checks/` and tied to the build's fingerprint: the sha256 of `BUILD/BUILDINFO` (sources, commit, Radiance version, SDK image,
+flags) and `BUILD/SHA256SUMS` (every `.so`), which `tools/build.sh` writes. A result from another build doesn't count, and a failed
+one stays on record until the check passes. `tools/package.sh` runs `tools/checks.py gate` and packages nothing while a required
+check is missing, failed or stale; a missing KL score is a warning, and so are notes that don't say so.
+
+| command | does |
+|---|---|
+| `tools/checks.py status BUILD` | each check's state for the build: passed, failed, missing, stale |
+| `tools/checks.py run NAME BUILD [--pack P --modeldir M [--donor D]]` | runs a check's command and records the result |
+| `tools/checks.py record NAME BUILD --log LOG (--passed \| --exit N) [--pack P]` | records a check run another way: the served configs, a KL score, the round trip `tools/pack.sh` ran (`build/pack/roundtrip/summary.txt`) |
+| `tools/checks.py adopt BUILD` | `BUILDINFO` and `SHA256SUMS` for a build made before `tools/build.sh` wrote them (its SDK image is recorded as unknown) |
+| `python3 tests/checks_test.py` | the gate's own cases on a made-up build: CPU, a second, it must end `all passed` |
+
+A new check starts as `warn` and moves to `required` once it has passed on a release build.
+
 ## Speed
 
 | script | needs | measures |
