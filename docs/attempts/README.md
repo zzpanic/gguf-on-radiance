@@ -263,7 +263,7 @@ below run on the quiet card, the service started again after.
 |---|---|---|---|---|
 | Step 0 build + correctness gates | `tests/build_variants.sh i8` on the branch; `chain_check`, `so_tests` bench checksums vs the saved release, each switch alone | **PASS.** Builds on 2.11.0 after `d1c0e66` (one-token scope fix, `qwen4exp_gguf`). `chain_check`: 210 chained of 541 kernels, 0 loads before flush / after acquire; scratch memory only in the 3 `gg_wm_kernel` forms (prefill WMMA), none in `gg_i8_kernel`. Checksums on the card, identical in all of: 4 dense gemv types (q4_K, iq4_xs, iq4_nl, iq2_s at 6144x2560, M=1); 5 expert types (iq2_s/iq3_s/iq3_xxs/q2_0 at 1280x2560, iq4_nl at 2560x640, 1 token, 10 experts) both exact (I8=0) and int8 (I8=1), v0.1.4 `.so` (`q4g-radiance-2.10.1-fd5831c`) vs the new build; and with `G4R_GV_W16`, `G4R_GV_FENCE`, `G4R_MOE_SPLIT` each set alone. Fix C1 moved nothing on bench data, as promised; side note: int8 experts beat exact at the bench medians (iq2_s 38 vs 56 us) | gates passed; the switch-off build serves exactly what v0.1.4 serves, so steps 1-7 ride it | ledgers `build/step0/`, `build/step0b/` (53 runs; card window: llama-swap stopped with `sudo systemctl stop llama-swap`, started again after; two test-tool fixes were needed: `tests/so_shim.cpp` row-name fallback for v0.1.4's old `q4g_*` registrations, `tests/so_tests.sh` passing `Q4G_*` through as well) |
 | Step 1: pass-1 ceiling table for the Coder (replaces the review's estimate table) | CPU only: `tools/g9/trace_excl.py` on the frozen 1K depth-1 trace (`build/attn/prof/run5/out-t1a`), `tools/rows/prof/shapes.py`, tensor map from `tools/gguflib.py` over both IQ1_M GGUF shards (download complete, 29.6+28.8 GB) | Done — the table below. Own time 17.39 ms a step over an 18.53 ms span (1048 launches a step, idle 1.0 ms). Largest gap: the exact `iq2_s` expert rows, 10× over their bytes floor | keeps the worklist order: step 4's launch-split evidence sits above step 3's dense gap | ledger `wt/build/` (g1-tensors.txt, iq2s-tensors.txt, iq2s-gemv-calls.txt) |
-| Step 2: the expert tail at long context (pass 2) | unchained traced boot + counters + settings A/B | **Trace done (21 Dec night); counters and A/B pending.** See "Step 2's trace" below | The tail is not in the kernels; the record redirects the step's A/B | ledgers `wt/build/step2/` |
+| Step 2: the expert tail at long context (pass 2) | unchained traced boot + counters + settings A/B | **Trace done; A/B done (21 Dec night); counters running.** See "Step 2's trace" and "Step 2.4's A/B" below | The tail is not in the kernels; the A/B's `expert-profile` arm wins at every depth beyond the spread | ledgers `wt/build/step2/` |
 
 ### Step 1's table
 
@@ -359,6 +359,46 @@ no such flag in `--help`, no such string in the binary) — the mover's slot cou
 arms stand: the profile is built (`--expert-stats` at 128K+246K, `profiles/ep-long.json`, 49 layers × 256
 experts, 499,200 decode picks). The trace does not rule a placement win out — served mode is chained, and
 the A/B measures served ms a step — but it says where to look first.
+
+### Step 2.4's A/B (settings, interleaved, 21 Dec night)
+
+`boot2.sh`: the step-0 build, the runtime image 2.11.0, the served config and env verbatim
+(`RADIANCE_AQL_HOST_CHAIN=1` kept — the A/B measures served times), `ctx_decode2` at 1K/128K/246K on the
+round's frozen document, three interleaved boots per arm after one discarded warm-up. Arms: `ctl` (default),
+`prof` (+ `expert-profile: /profiles/ep-long.json`, the measured decode counts), `prof6` (+ `expert-pin-top
+0.6`), and `drafthost` (+ `draft-expert-placement: host` — the trace's suggestion, added beyond the worklist;
+the key exists in 2.11.0: "host pins them in the host pool before any strategy runs"). The stats boot that
+made the profile ran **unchained** by a script bug (the env file's chain line was stripped before the fix);
+the profile JSON is unaffected — expert counts don't depend on chaining. Ledger `build/step2/tr/`
+(`ctx-s2{c,p,d,f}{1,2,3}.txt`, `ab2-summary.py`).
+
+Median ms a step (3 boots each; the spread column is min-max within the arm):
+
+| Arm | 1K | 128K | 246K | spread (1K/128K/246K) | Δ vs ctl (1K/128K/246K) |
+|---|---|---|---|---|---|
+| ctl | 21.43 | 23.80 | 24.34 | 0.07 / 0.06 / 0.05 | — |
+| prof | 21.06 | 23.13 | 23.86 | 0.05 / 0.14 / 0.27 | **−0.37 / −0.67 / −0.48** |
+| prof6 | 21.11 | 23.11 | 23.88 | 2.54 / 0.11 / 0.05 | −0.32 / −0.69 / −0.46 |
+| drafthost | 29.18 | 25.42 | 25.52 | 4.60 / 0.44 / 0.09 | +7.75 / +1.62 / +1.18 |
+
+- **`prof` wins at every depth, beyond the spread** (3-6× it): the worklist's pass criterion
+  ("ms a step lower at 128K and 246K beyond the spread, 1K not slower") is met. `prof6` is indistinguishable
+  from `prof` (its 1K spread is one outlier boot, 23.63 vs 21.09/21.11): pin-top 0.6 adds nothing measurable
+  over the plain profile at these depths.
+- **Text gates:** the needle at 246K (seed 777, identical doc every arm) returns all three codes exactly in
+  all four arms, same message hash `a47ff9079366`; the ctx text hashes are identical across arms at every
+  depth (`cc7652a8c9`/`91e78502ca`/`7ced2ed364`) — no arm changes a bit.
+- **Fit (CONCURRENCY.md):** every arm's boot plan is the ctl's — experts 17.83 GiB, kv cache 7.38 GiB,
+  "backs 2 sequences all at 262144 tokens at once" (drafthost: experts 17.93 GiB, the drafter's 1.21 GiB
+  moved to the host pool, KV unchanged). Two full-length requests still fit in all four arms.
+- **`drafthost` loses, decisively at 1K** (+7.75 ms median; its best boot is still +3.9): pinning the
+  drafter's experts in the host pool makes every draft read them over the link, at every depth. This
+  refutes the trace's easiest reading — the 246K draft-head slowdown is **not** fixed by host placement, so
+  the draft experts were not simply being read from host in the default config; what slows them 15× there is
+  open (step 2.3's counters are the next look). Its 1K time is bimodal across boots (25.31 vs 29.18/29.91,
+  same config, same plan, same output hash) — recorded, not explained; the loss holds in every boot.
+- **Not promoted:** `prof` is a config win, not a source switch — the promotion line (serve config + SERVE.md)
+  is the maintainer's call, per the worklist's record rule.
 
 ## Earlier write-offs
 
