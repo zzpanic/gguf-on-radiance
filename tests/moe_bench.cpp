@@ -23,6 +23,11 @@ extern int g4r_proto_i8;      /* prototype switch (build with -DG4R_I8) */
 #define HIP(x) do { const hipError_t e_ = (x); if (e_ != hipSuccess) { \
     std::fprintf(stderr, "%s: %s\n", #x, hipGetErrorString(e_)); std::exit(2); } } while (0)
 
+__global__ void decoy_scan(const uint4* p, size_t n, float* sink) {
+    uint32_t acc = 0; for (size_t i = blockIdx.x * 256 + threadIdx.x; i < n; i += 1024 * 256) { uint4 v = p[i]; acc += v.x ^ v.y ^ v.z ^ v.w; }
+    if (acc == 0x12345678u) sink[0] = 1.f;
+}
+
 int main(int argc, char** argv) {
     if (argc < 6) { std::fprintf(stderr, "usage: moe_bench TYPE N K TOKENS EXPERTS_USED [table|stacked]\n"); return 1; }
     const char* ty = argv[1];
@@ -100,11 +105,36 @@ int main(int argc, char** argv) {
     for (int i = 0; i < 50; ++i) if (launch(i % R)) { std::fprintf(stderr, "launch refused\n"); return 1; }
     HIP(hipDeviceSynchronize());
     hipEvent_t a, b; HIP(hipEventCreate(&a)); HIP(hipEventCreate(&b));
+    /* EXPERT_DECOY_MB=n: stream n MB of a separate buffer (a stand-in for the KV scan) before every launch; EXPERT_FIXED=1:
+     * the same routing every launch (the weights stay warm, as consecutive decode steps do). The decoy's own time is
+     * measured alone and subtracted, so the figure is the expert kernel's. */
     const int batch = 200, reps = 21;
+    const size_t decoy_mb = std::getenv("EXPERT_DECOY_MB") ? (size_t)std::atoll(std::getenv("EXPERT_DECOY_MB")) : 0;
+    const bool fixed = std::getenv("EXPERT_FIXED") && std::atoi(std::getenv("EXPERT_FIXED")) != 0;
+    uint4* dd = nullptr; float* dsink = nullptr; const size_t dn = decoy_mb << 16;   /* uint4 count: n MB / 16 B */
+    if (decoy_mb) { HIP(hipMalloc(&dd, decoy_mb << 20)); HIP(hipMemset(dd, 1, decoy_mb << 20)); HIP(hipMalloc(&dsink, 1 << 20)); }
+    auto decoy = [&]() { if (dd) hipLaunchKernelGGL(decoy_scan, dim3(1024), dim3(256), 0, 0, dd, dn, dsink); };
+    auto timed = [&](bool with_expert, bool with_decoy) {
+        std::vector<float> v;
+        for (int rp = 0; rp < reps; ++rp) {
+            HIP(hipEventRecord(a, 0));
+            for (int i = 0; i < batch; ++i) { if (with_decoy) decoy(); if (with_expert) launch(fixed ? 0 : (rp * batch + i) % R); }
+            HIP(hipEventRecord(b, 0)); HIP(hipEventSynchronize(b));
+            float ms; HIP(hipEventElapsedTime(&ms, a, b)); v.push_back(ms * 1000.0f / batch);
+        }
+        std::sort(v.begin(), v.end()); return v[reps / 2];
+    };
+    if (decoy_mb) {
+        for (int i = 0; i < 20; ++i) decoy(); HIP(hipDeviceSynchronize());
+        const float both = timed(true, true), dec = timed(false, true), alone = timed(true, false);
+        std::printf("decoy %zu MB%s: expert alone %.1f us, decoy alone %.1f us, decoy+expert %.1f us -> expert after decoy %.1f us (%+.1f us)\n",
+                    decoy_mb, fixed ? " fixed routing" : "", alone, dec, both, both - dec, both - dec - alone);
+        return 0;
+    }
     std::vector<float> us;
     for (int rp = 0; rp < reps; ++rp) {
         HIP(hipEventRecord(a, 0));
-        for (int i = 0; i < batch; ++i) launch((rp * batch + i) % R);
+        for (int i = 0; i < batch; ++i) launch(fixed ? 0 : (rp * batch + i) % R);
         HIP(hipEventRecord(b, 0)); HIP(hipEventSynchronize(b));
         float ms; HIP(hipEventElapsedTime(&ms, a, b)); us.push_back(ms * 1000.0f / batch);
     }
