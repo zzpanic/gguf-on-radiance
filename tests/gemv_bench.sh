@@ -1,9 +1,8 @@
 #!/bin/sh
-# Checksums and timing for the dense decode rows (gg_gemv_kernel at M = 1, 2) with each Q4G_GV_* setting, outside
-# the server. Built with -DQ4G_I8, as the served plugin is. Nothing else may be using the card.
+# A checksum and timing for the dense decode rows (gg_gemv_kernel at M = 1, 2), outside the server. Built with
+# -DQ4G_I8, as the served plugin is. Nothing else may be using the card.
 #   tests/gemv_bench.sh [-Dname=v ...] -- ARGS of gemv_bench ... ; with no ARGS: build only
-#   tests/gemv_bench.sh q4_K 6144 2560 1           (PF 0 1 2 3; exit 3 if a checksum differs from PF 0)
-#   tests/gemv_bench.sh q4_K 6144 2560 1 env       (only the setting the Q4G_GV_* variables give)
+#   tests/gemv_bench.sh q4_K 6144 2560 1
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
 defs="-DQ4G_I8"; while [ $# -gt 0 ] && [ "${1#-D}" != "$1" ]; do defs="$defs $1"; shift; done

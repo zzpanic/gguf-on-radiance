@@ -36,16 +36,15 @@ kernels; [NEW-KERNELS.md](NEW-KERNELS.md) is the checklist for a new type, shape
 
 | script | needs | measures |
 |---|---|---|
-| `tests/moe_bench.sh [i8]`, `tests/moe_bench_ab.sh` | the card | the expert decode kernel outside the server. It passes `Q4G_I8`, `Q4G_I8_HOLD`, `Q4G_I8_TRI`, `Q4G_I8_WIDE` and `Q4G_I8_QUAD` through; without `Q4G_I8=1` an int8 build still times libr4d's exact expert kernels |
+| `tests/moe_bench.sh [i8]`, `tests/moe_bench_ab.sh` | the card | the expert decode kernel outside the server. It passes `Q4G_I8`, `Q4G_I8_HOLD`, `Q4G_I8_TRI` and `Q4G_I8_WIDE` through; without `Q4G_I8=1` an int8 build still times libr4d's exact expert kernels |
 | `SO=PLUGIN.so tests/so_tests.sh TEST ARGS...` (`tests/so_shim.cpp`) | the card, the SDK image | `wmma_check`, `rows_check`, `moe_bench` or `gemv_bench` against a finished plugin, as the engine loads it; no arguments builds them, in half a minute instead of the 40 the kernel files take. `wmma_check` needs `LLAMA_CPP_DIR`. `python3 tests/rerank_ref_test.py --gpu tests/rerank_so_check.sh` does the same for the rescoring rows. The matrix-core cases that call a kernel directly are skipped; the entry-point cases reach the same kernels |
-| `tests/quad_check.sh` | the card | `Q4G_I8_QUAD` (int8 expert passes of 4 token rows, i8m4 build) against passes of 2, every int8 type at 1-4 tokens, with the release forms; each pair must print the same checksum |
 | `tests/rows_check.sh [-D...] -- TYPE N K [TOP_K] [M...]` (`tests/rows_check.cpp`) | the card, the SDK image | whether a token's expert output depends on how many tokens share the step: a routing like the model's, every row of an M-token launch against the same token alone, bit for bit, at M = 1-16, with the experts touched and the time; exit 1 on a difference. `tools/concurrency/rows_checks.sh OUT [MAXM]` runs it on every int8 type with the release forms, at 1-4 rows by default (the two-slot build) |
 | `tests/conc_bench.py ref OUT` / `conc N OUT REF [--stagger S]` | a running server | N requests at once (or S seconds apart, so prompts prefill beside decode in mixed steps): each one's tok/s and text against the same request alone, the total tok/s, drafts accepted, mixed steps ([tools/concurrency/RUNBOOK.md](../tools/concurrency/RUNBOOK.md)) |
 | `tools/concurrency/kernel_resources.sh OUT BUILD...` | the SDK image, no GPU | each build's gfx1201 kernels: VGPRs, SGPRs, LDS, spills and the waves a SIMD they allow, and whether two builds hold the same instructions |
 | `tests/moe_bench_w64.sh`, `tests/moe_bench_w64_ab.sh` | the SDK image; the card for `_ab` | the expert kernels built for wave64 against wave32 |
-| `tests/gemv_bench.sh` | the card | the dense decode rows (q4_K, iq4_xs, iq4_nl, q5_K, q6_K), with checksums; recompiles the kernel file |
+| `tests/gemv_bench.sh` | the card | the dense decode rows the plugin serves (q4_K, iq4_xs, iq4_nl and the rest of its dense types), with a checksum; recompiles the kernel file |
 | `tests/gemv_so_bench.cpp` | the card, the SDK image | a built plugin's dense decode row, loaded from its `.so` as the engine does, so no kernel file is recompiled; `SOB_ROW=NAME` times another row, such as Radiance's `gemm_nt_ggml_qk256_gemv` in `libr4d.so`. Prints a checksum and the median µs; `tools/rows/bench/sob.sh` runs it |
-| `tests/hc_bench.sh N HC LOWRANK ITERS` (`tests/hc_bench.cpp`) | the card, the SDK image | the plugin's hc forms (HC0, HC1, HC2) against libr4d's own `hc_read` and `hc_write_read`, every output byte at 1-8 rows (1-16 on a `-DQ4G_HC_MAXM=16` build with `Q4G_HC_ROWS=16`), every row against itself alone, and a time a launch; it must end `all identical`. The served shape is `2560 4 320 200` |
+| `tests/hc_bench.sh N HC LOWRANK ITERS` (`tests/hc_bench.cpp`) | the card, the SDK image | the plugin's hc forms (HC0, HC1) against libr4d's own `hc_read` and `hc_write_read`, every output byte at 1-8 rows (1-16 on a `-DQ4G_HC_MAXM=16` build with `Q4G_HC_ROWS=16`), every row against itself alone, and a time a launch; it must end `all identical`. The served shape is `2560 4 320 200` |
 | `tests/wmma_peak.cpp` | the card | sustained matrix-core rate (bf16, f16, fp8, int8) |
 | `tests/mtp_bench.py`, `tests/mtp_sweep.sh`, `tests/mtp_sweep.py`, `tests/mtp_sweep_report.py` | the card | greedy decode speed and draft acceptance on code, prose, tool-call and long prompts; the MTP depth sweep (the long prompt is `build/sweep/long-context.txt`, a ~32K-token file you supply) |
 | `tests/speed_table.sh` | the card, `betterbench` | BetterBench quick runs at depth 0 and 1 |
@@ -76,7 +75,6 @@ All need the card except `regs`, `tools/g7`'s conversion and `tools/drafter`'s r
 | `tests/make_synthetic.py`, `tests/subset_gguf.py`, `tests/jobs.py`, `tests/tok_corpus.py`, `tests/p1_check.cpp` | inputs and checkers of the correctness scripts above |
 | `tests/kbench_gpu.sh` | Radiance's `rad-kbench` over the plugin's ops, with the pack's weights, against `q4g_ref` |
 | `tests/start_server.sh`, `tests/serve_i8_five.sh`, `tests/serve_i8.sh` | start a test server on a given build, with all five int8 expert types or four |
-| `tests/sb2/run.sh` | host-only checks of the dropped `Q4G_IQ2S_SB2` layout |
 | `tools/fetch_mtp_head.py` | the donor for `tools/pack.sh`: the MTP head's byte ranges of StillDeadcode's container, as a sparse file |
 | `tools/changed.py` | run by `tools/pack.sh`: the tensors the converter must not copy from the donor |
 | `tools/check_pack.py` | run by `tools/pack.sh`: fails if any weight of a pack is all zeros |

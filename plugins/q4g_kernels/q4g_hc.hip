@@ -13,10 +13,9 @@
  *             hc_write_read, y issued at once) at hc 4, n 2560 for bf16 too. Radiance has it only
  *             for E4M3, whose N is stored in natural order; here N goes to the transposed layout
  *             (wave_dot_swz) one element at a time. Same values in the same order.
- *   Q4G_HC=3  HC2: as HC1, and kernels A and B as one grid (q4g_hc_read_fused_kernel) at 1..
- *             Q4G_HC_FMAX rows (default 7), lowrank 320: B blocks wait on a ticket-ordered counter
- *             as Radiance's E4M3 fused grid does, and each B wave loads its eight rows of W_up
- *             before the wait. Same bodies and order, so the same bytes.
+ *   HC2 (Q4G_HC=3, kernels A and B as one grid with a W_up preload) lost to HC1 and is gone
+ *             (docs/attempts, 14 Dec); 3 now reads as 2. The up-mix body keeps Radiance's WAIT form
+ *             (its E4M3 fused grid's), which no kernel here instantiates.
  *
  * The arrival and ticket counters are hc_mix_ctr's per-stream block, copied: a self-resetting
  * counter cannot live in the engine's scratch, which is neither zeroed nor kept between launches. */
@@ -739,13 +738,8 @@ __device__ __forceinline__ void hc_role_wait(unsigned int* __restrict__ sync, un
  * others wrote. Bit-identical to the pair: the same per-row dots and narrowing as hc_up, the mean
  * over c ascending as in hc_mix, and codes from the same bf16 values and amax.
  *
- * WAIT is the fused form's: `d` and kernel A's scales are read only after hc_role_wait.
- * q4g (HC2), PRE: lowrank 320 and a 16-byte aligned W_up. Each wave loads its eight rows of W_up
- * (one 16-byte load and two tail elements a lane a row) before the wait, and sums them after it
- * exactly as wave_dot_lds_rows sums a 320-element aligned row: the 256-element chunk through the
- * wave's staging slot, then elements 256 + lane and 288 + lane. */
-constexpr int kPreRows = kUpRows / kWaves;      /* rows of W_up a wave sums */
-template <int RG, bool I8 = false, bool WAIT = false, bool PRE = false>
+ * WAIT is the fused form's: `d` and kernel A's scales are read only after hc_role_wait. */
+template <int RG, bool I8 = false, bool WAIT = false>
 __device__ __forceinline__ void hc_up_mix_body(const unsigned short* __restrict__ up,
                       const unsigned short* __restrict__ dbuf,
                       const unsigned short* __restrict__ h, const float* __restrict__ w,
@@ -757,7 +751,6 @@ __device__ __forceinline__ void hc_up_mix_body(const unsigned short* __restrict_
                       long qrow, long srow, long rqrow, long rsrow, float wadd, unsigned bx, unsigned by,
                       unsigned int* __restrict__ sync = nullptr, unsigned na = 0, unsigned nb_all = 0,
                       unsigned short* __restrict__ hout = nullptr, long horow = 0) {
-    static_assert(!PRE || WAIT, "the W_up preload is the fused form's");
     constexpr int kBR = kUpRows;                    /* rows of W_up this workgroup owns */
     extern __shared__ __attribute__((aligned(16))) float sd[];   /* [RG * lr] */
     __shared__ unsigned short s_stage[kWaves][kWave * 8];   /* wave_dot_lds, one slot a wave */
@@ -783,23 +776,6 @@ __device__ __forceinline__ void hc_up_mix_body(const unsigned short* __restrict_
                 const long k = tid + (long)s * kThreads;
                 dv[r][s] = (live && k < lr) ? dbuf[(r0 + r) * lr + k] : (unsigned short)0;
             }
-        }
-    }
-    /* q4g (HC2): this wave's rows of W_up, which do not depend on kernel A. */
-    /* A clang vector, not HIP's uint4 struct: a struct copy is a memcpy, which keeps the array
-     * in scratch; a vector load and store keep it in registers. */
-    typedef unsigned int u32x4 __attribute__((ext_vector_type(4)));
-    u32x4    pw[PRE ? kPreRows : 1];
-    uint32_t pt0[PRE ? kPreRows : 1], pt1[PRE ? kPreRows : 1];
-    if constexpr (PRE) {
-#pragma unroll
-        for (int m = 0; m < kPreRows; ++m) {
-            const int  t  = wave + kWaves * m;
-            const long j  = (long)(t / ipb) * n + i0 + t % ipb;
-            const unsigned short* wr = up + j * lr;
-            pw[m]  = *(const u32x4*)(wr + lane * 8);
-            pt0[m] = bfw(wr + 256 + lane);
-            pt1[m] = bfw(wr + 288 + lane);
         }
     }
     const bool one = RG * ipb <= kThreads;
@@ -887,39 +863,7 @@ __device__ __forceinline__ void hc_up_mix_body(const unsigned short* __restrict_
     __syncthreads();
 
     /* Row t of this workgroup's slice of W_up is sub-stream t / ipb of channel i0 + t % ipb. */
-    if constexpr (PRE) {
-        unsigned short* const stage = s_stage[wave];
-#pragma unroll
-        for (int m = 0; m < kPreRows; ++m) {
-            const int t = wave + kWaves * m;
-            float acc[RG];
-#pragma unroll
-            for (int r = 0; r < RG; ++r) acc[r] = 0.0f;
-            *(u32x4*)(stage + lane * 8) = pw[m];
-#pragma unroll
-            for (int tt = 0; tt < 8; ++tt) {
-                const int   jj = lane + tt * kWave;
-                const float wv = bf2f(stage[jj]);
-#pragma unroll
-                for (int r = 0; r < RG; ++r) acc[r] += sv_at(sd, (long)r * lr + jj) * wv;
-            }
-            {
-                const float wv = bfw_f(pt0[m]);
-#pragma unroll
-                for (int r = 0; r < RG; ++r) acc[r] += sv_at(sd, (long)r * lr + 256 + lane) * wv;
-            }
-            {
-                const float wv = bfw_f(pt1[m]);
-#pragma unroll
-                for (int r = 0; r < RG; ++r) acc[r] += sv_at(sd, (long)r * lr + 288 + lane) * wv;
-            }
-#pragma unroll
-            for (int r = 0; r < RG; ++r) {
-                const float a = wave_sum(acc[r]);
-                if (lane == 0) s_u[r * kBR + t] = f2bf(sigmoidf_(a));
-            }
-        }
-    } else {
+    {
         for (int t = wave; t < kUpRows; t += kWaves) {
             const long j = (long)(t / ipb) * n + i0 + t % ipb;
             float acc[RG];
@@ -1023,61 +967,6 @@ void q4g_hc_up_mix_kernel(const unsigned short* __restrict__ up,
     hc_up_mix_body<RG, I8>(up, dbuf, h, w, scalein, x, q, qs, rq, rqs, ctr, rows, n,
                            hc, lr, hrow, xrow, qrow, srow, rqrow, rsrow, wadd, blockIdx.x,
                            blockIdx.y, nullptr, 0u, 0u, hout, horow);
-    if (CH::on) r4d_chain_done();
-}
-
-/* ============================================================== q4g (HC2): kernels A and B as one grid
- *
- * Radiance's hc_read_fused_kernel, which it builds for E4M3 only, for bf16: a workgroup takes a
- * ticket; the first na tickets run kernel A's body (one (column block, row) each) and count
- * themselves done on sync[1]; the rest run the up-mix body, which waits in hc_role_wait until all
- * na are done. A ticket is taken only by a running workgroup, so every A ticket belongs to a
- * workgroup already on the card when any B workgroup starts to wait: no co-residency is assumed
- * and none can deadlock. The last B block past the wait clears the three counters for the next
- * launch on this stream. Bit-identical to the two launches: the same bodies, the same per-block
- * work. Radiance pins its E4M3 grid at nine waves an EU; this one is left unconstrained, as the
- * bf16 kernels are. */
-template <int RG, bool I8, int HCP, int PER, class CH, bool WR>
-__global__ __launch_bounds__(kThreads)
-void q4g_hc_read_fused_kernel(const unsigned short* __restrict__ h, const float* __restrict__ w,
-                              const unsigned short* __restrict__ down,
-                              const unsigned short* __restrict__ injw,
-                              unsigned short* __restrict__ dbuf, unsigned short* __restrict__ inj,
-                              float* __restrict__ scale, long ta, long irow, float eps,
-                              const unsigned short* __restrict__ up,
-                              unsigned short* __restrict__ x, unsigned char* __restrict__ q,
-                              float* __restrict__ qs, unsigned char* __restrict__ rq,
-                              float* __restrict__ rqs, unsigned int* __restrict__ ctr,
-                              long rows, long n, int hc, long lr, long hrow, long xrow,
-                              long qrow, long srow, long rqrow, long rsrow, float wadd,
-                              unsigned int* __restrict__ sync,
-                              unsigned na, unsigned gxa, unsigned gxb, unsigned nb_all,
-                              const unsigned short* yv, const unsigned short* injp,
-                              unsigned short* hstash, long yrow, long iprow) {
-    if (CH::on) r4d_chain_wait_vec();
-    __shared__ unsigned s_ticket;
-    if (threadIdx.x == 0)
-        s_ticket = __hip_atomic_fetch_add(&sync[0], 1u, __ATOMIC_RELAXED, __HIP_MEMORY_SCOPE_AGENT);
-    __syncthreads();
-    const unsigned tk = s_ticket;
-    if (tk < na) {
-        hc_read_a_body<HCP, PER, WR>(h, w, down, injw, dbuf, inj, scale, rows, n, hc,
-                                     lr, ta, hrow, irow, eps, wadd, tk % gxa, tk / gxa,
-                                     gxa - 1u, yv, injp, hstash, yrow, iprow);
-        __threadfence();
-        __syncthreads();
-        if (threadIdx.x == 0)
-            __hip_atomic_fetch_add(&sync[1], 1u, __ATOMIC_RELEASE, __HIP_MEMORY_SCOPE_AGENT);
-    } else {
-        const unsigned b = tk - na;
-        /* hc_write_read: h' is in the stash (kernel A's publishing block wrote it before the
-         * wait releases); this block reads its partition there and writes it back to `h`. */
-        hc_up_mix_body<RG, I8, true, true>(up, dbuf, WR ? hstash : h, w, scale, x, q, qs,
-                                           rq, rqs, ctr, rows, n, hc, lr,
-                                           WR ? (long)hc * n : hrow, xrow, qrow, srow, rqrow,
-                                           rsrow, wadd, b % gxb, b / gxb, sync, na, nb_all,
-                                           WR ? (unsigned short*)h : nullptr, hrow);
-    }
     if (CH::on) r4d_chain_done();
 }
 
@@ -1288,12 +1177,7 @@ static const long long kQ4gHcMaxRows = q4g_hc_rows_cap();
 static int g_level = [] {
     const char* e = std::getenv("Q4G_HC");
     const int v = e && *e ? std::atoi(e) : 0;
-    return v < 0 ? 0 : v > 3 ? 3 : v;
-}();
-static int g_fmax = [] {
-    const char* e = std::getenv("Q4G_HC_FMAX");
-    const int v = e && *e ? std::atoi(e) : 7;
-    return v < 0 ? 0 : v > (int)kQ4gHcMaxRows ? (int)kQ4gHcMaxRows : v;
+    return v < 0 ? 0 : v > 2 ? 2 : v;      /* 3, HC2, is gone: it reads as 2 */
 }();
 
 static int hc_common(const RadArgs* a, const RadTensor* h, long long* rows, long long* n,
@@ -1440,63 +1324,6 @@ static int hc_read_impl(const RadArgs* a, RadStream s, const RadTensor* injp) {
     /* HC1: kernel A preloaded at hc 4, n 2560. */
     const bool pre = level >= 2 && hc == 4 && n == 10LL * kThreads;
 
-    /* HC2: kernels A and B as one grid where the row group is the whole step, the up-mix fuses and
-     * the W_up preload's shape holds (lowrank 320, W_up 16-byte aligned). */
-    if (level >= 3 && pre && rows <= g_fmax && lr == 320 && ((uintptr_t)upd & 15u) == 0u) {
-        const long rgf = hc_up_rg(rows, lr);
-        const long ipf = (long)kUpRows / hc;
-        const long lds = HN * 2 > rgf * lr * 4 ? HN * 2 : rgf * lr * 4;
-        unsigned int* fctr = (rgf >= rows && kUpTB % ipf == 0 && n % ipf == 0
-                              && lds + kHcReadAStaticLds + kWaves * kWave * 8 * 2
-                                 + kUpRows * 8 * 2 + 256 <= 65536)
-                                 ? hc_mix_ctr(s) : nullptr;
-        if (fctr) {
-            const unsigned gxa = (unsigned)((lr + ta - 1) / ta) + 1u;
-            const unsigned na  = gxa * (unsigned)rows;
-            const unsigned gxb = (unsigned)(n / ipf);
-            const unsigned nbf_ = gxb;          /* one row group */
-#define HC_FUSED_E(RG_, I8_, CH_, WR_)                                                           \
-            emit_rc = R4D_EMIT(s, (q4g_hc_read_fused_kernel<RG_, I8_, 4, 10, CH_, WR_>),         \
-                dim3(na + nbf_), dim3(kThreads), (unsigned)lds,                                  \
-                (const unsigned short*)h->data, (const float*)w->data,                           \
-                (const unsigned short*)down->data,                                               \
-                injw ? (const unsigned short*)injw->data : nullptr, dbuf,                        \
-                inj ? (unsigned short*)inj->data : nullptr, scale, (long)ta, (long)irow, eps,    \
-                upd, (unsigned short*)x->data,                                                   \
-                q ? (unsigned char*)q->data : nullptr, q ? (float*)qs->data : nullptr,           \
-                rq ? (unsigned char*)rq->data : nullptr, rq ? (float*)rqs->data : nullptr,       \
-                any_q ? fctr : nullptr, (long)rows, (long)n, (int)hc, (long)lr,                      \
-                (long)hrow, (long)xrow, (long)qrow, (long)srow, (long)rqrow,                     \
-                (long)rsrow, wadd, fctr + kMaxMixCtr, na, gxa, gxb, nbf_,                        \
-                WR_ ? (const unsigned short*)x->data : nullptr,                                  \
-                WR_ ? (const unsigned short*)injp->data : nullptr, WR_ ? ubuf : nullptr,         \
-                WR_ ? (long)xrow : 0L, WR_ ? (long)iprow : 0L)
-#define HC_FUSED_W(RG_, I8_, CH_)                                                                \
-            do { if (aw) HC_FUSED_E(RG_, I8_, CH_, true);                                        \
-                 else    HC_FUSED_E(RG_, I8_, CH_, false); } while (0)
-#define HC_FUSED_K(RG_, I8_)                                                                     \
-            do { if (chain) HC_FUSED_W(RG_, I8_, r4dchain);                                      \
-                 else       HC_FUSED_W(RG_, I8_, R4dUnchained); } while (0)
-#define HC_FUSED_CASE(RG_)                                                                       \
-            do { if (i8) HC_FUSED_K(RG_, true); else HC_FUSED_K(RG_, false); } while (0)
-            switch (rgf) {
-                case 8:  HC_FUSED_CASE(8); break;
-                case 7:  HC_FUSED_CASE(7); break;
-                case 6:  HC_FUSED_CASE(6); break;
-                case 5:  HC_FUSED_CASE(5); break;
-                case 4:  HC_FUSED_CASE(4); break;
-                case 3:  HC_FUSED_CASE(3); break;
-                case 2:  HC_FUSED_CASE(2); break;
-                default: HC_FUSED_CASE(1); break;
-            }
-#undef HC_FUSED_CASE
-#undef HC_FUSED_K
-#undef HC_FUSED_W
-#undef HC_FUSED_E
-            if (emit_rc != RAD_OK) return R4D_NO(RAD_E_DEVICE);
-            return hipGetLastError() == hipSuccess ? RAD_OK : R4D_NO(RAD_E_DEVICE);
-        }
-    }
 
 #define HC_READ_A(KERNEL_)                                                                       \
     R4D_EMIT(s, KERNEL_, dim3((unsigned)rows, (unsigned)((lr + ta - 1) / ta) + 1u),              \
@@ -1597,22 +1424,19 @@ extern "C" int q4g_hc_write_read(const RadArgs* a, RadStream s) {
     if (!injp) return R4D_NO(RAD_E_INVAL);
     return hc_read_impl(a, s, injp);
 }
-/* The switch as read at load (0 off, 1 HC0, 2 HC1, 3 HC2); q4g_plugin.cpp declares the rows from it
+/* The switch as read at load (0 off, 1 HC0, 2 HC1); q4g_plugin.cpp declares the rows from it
  * and says so once on stderr. */
 extern "C" int q4g_hc_level(void) {
     static const int v = [] {
         if (g_level > 0)
             std::fprintf(stderr, "q4g_kernels: hc_read and hc_write_read rows on at 1..%lld rows, "
-                                 "Q4G_HC=%d (%s), fused grid to %d rows\n",
-                         kQ4gHcMaxRows, g_level,
-                         g_level == 1 ? "HC0 copy" : g_level == 2 ? "HC1 preload" : "HC2 fused",
-                         g_level >= 3 ? g_fmax : 0);
+                                 "Q4G_HC=%d (%s)\n",
+                         kQ4gHcMaxRows, g_level, g_level == 1 ? "HC0 copy" : "HC1 preload");
         return g_level;
     }();
     return v;
 }
-/* Test hooks (tests/hc_bench.cpp): the form and the fused grid's row limit for later launches. */
-extern "C" void q4g_hc_set_level(int level, int fmax) {
-    g_level = level < 1 ? 1 : level > 3 ? 3 : level;
-    if (fmax >= 0) g_fmax = fmax > (int)kQ4gHcMaxRows ? (int)kQ4gHcMaxRows : fmax;
+/* Test hook (tests/hc_bench.cpp): the form for later launches. */
+extern "C" void q4g_hc_set_level(int level) {
+    g_level = level < 1 ? 1 : level > 2 ? 2 : level;
 }

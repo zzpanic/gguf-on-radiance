@@ -35,7 +35,6 @@ extern "C" int q4g_logit_rerank_ggml(const RadArgs* a, RadStream s) {      /* on
 }
 static int env(const char* n, int d) { const char* v = std::getenv(n); return v && *v ? std::atoi(v) : d; }
 int q4g_proto_i8 = env("Q4G_I8", 0);
-int q4g_gv_pf = 0, q4g_gv_rpw1 = 0;
 int q4g_i8_rows_cap() { return env("Q4G_I8_ROWS", 4); }
 bool q4g_wm_ok(int, int) { return false; }
 int q4g_launch_wm(RadStream, int, bool, bool, const GgTiledArgs&) { return RAD_E_UNSUPPORTED; }

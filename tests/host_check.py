@@ -62,7 +62,7 @@ namespace dev {
 static inline uint32_t gg_u8(const uint8_t* p) { return *p; }
 ''' + cut(ker, "/* Q4_K: d, dmin", "/* The float logical form: 32 values") \
   + cut(ker, "__device__ __forceinline__ int gg_sd4(", "/* OPT: the forms behind") \
-  + cut(wm, "__device__ __forceinline__ float gg_wm_fin", "/* gg_wm_sgb_kernel, SGB") + r'''
+  + cut(wm, "__device__ __forceinline__ float gg_wm_fin", "template <int T, int MT, bool MOE, typename OT>\n__global__") + r'''
 }
 using namespace dev;
 static std::mt19937 rng(7);

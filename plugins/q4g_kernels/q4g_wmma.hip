@@ -182,26 +182,6 @@ template <> struct Wq<GG_IQ2_S> : WqBase {
     }
 };
 
-/* IQ2_S in two-block super-blocks (q4g_sb2.h, Q4G_IQ2S_SB2=1). Slab s is units 4 (s & 3) .. + 3 of super-block
- * s >> 2, which are sub-blocks 4 (s & 1) .. + 3 of block s >> 1: the words Wq<GG_IQ2_S>::load reads, bit for bit
- * (r[9] the four qh bytes, r[10] the four scale bytes, gathered from the unit's interleaved qh|sc halves), so every
- * other part is Wq<GG_IQ2_S>'s. */
-template <> struct Wq<GG_IQ2_S2> : Wq<GG_IQ2_S> {
-    __device__ static __forceinline__ void load(const uint8_t* row, int s, int, uint32_t* r) {
-        const uint8_t* b = row + (long long)(s >> 2) * 164;
-        const int w0 = 4 * (s & 3);
-        r[0] = gg_u16(b + 160 + 2 * ((s >> 1) & 1));
-#pragma unroll
-        for (int i = 0; i < 4; ++i) {
-            r[1 + 2 * i] = gg_d32(b + 4 * (w0 + i));
-            r[2 + 2 * i] = gg_d32(b + 64 + 4 * (w0 + i));
-        }
-        const uint32_t p0 = gg_d32(b + 128 + 2 * w0), p1 = gg_d32(b + 132 + 2 * w0);   /* q0 s0 q1 s1 | q2 s2 q3 s3 */
-        r[9] = __builtin_amdgcn_perm(p1, p0, 0x06040200u);
-        r[10] = __builtin_amdgcn_perm(p1, p0, 0x07050301u);
-    }
-};
-
 /* IQ4_NL. Slab s is blocks 4s .. 4s + 3 (d, qs[16]; value j the low nibble of qs[j], value j + 16
  * the high one). K step J is the low (J & 1 = 0) or high nibbles of qs[8h .. 8h + 7] of block J >> 1.
  * The sixteen levels as bf16 byte pools in registers: no table. */
@@ -696,50 +676,18 @@ template <> struct Wq<GG_Q5_0> : WqBase {
     __device__ static __forceinline__ void table(uint8_t*) {}
 };
 
-/* gg_wm_sgb_kernel, SGB (Q4G_WMMA_SGB, plan 0m item 8; 0 is the kernel as it was): each step's schedule, set with
- * __builtin_amdgcn_sched_group_barrier inside the step's region (the step still ends at its sched_barrier, so no step's
- * reads move into another). Form 1: the step's LDS A-fragment reads, each followed by that row tile's two WMMAs, so a
- * read is not drained before the first WMMA. Form 2: as form 1, with up to four plain vector instructions (the next
- * fragment's decode) placed after each WMMA. Only the order of instructions changes, not any sum or its order. */
 template <int T, int MT, bool MOE, typename OT>
 __global__ __launch_bounds__(256) void gg_wm_kernel(GgTiledArgs A) {
-    constexpr int SGB = 0;
-#include "q4g_wm_body.inc"
-}
-template <int T, int MT, bool MOE, typename OT, int SGB>
-__global__ __launch_bounds__(256) void gg_wm_sgb_kernel(GgTiledArgs A) {
-    static_assert(SGB == 1 || SGB == 2, "the SGB forms");
 #include "q4g_wm_body.inc"
 }
 
 constexpr int kWmMT = 3;                 /* 16-row tiles a block */
-}  /* namespace */
-/* Q4G_WMMA_SGB=1 or 2 (read once at load; anything else is 0): gg_wm_kernel's SGB form. Exported so a bench can set it. */
-static int q4g_wmma_sgb_env() {
-    const char* e = std::getenv("Q4G_WMMA_SGB");
-    const int v = e ? std::atoi(e) : 0;
-    if (v != 1 && v != 2) return 0;
-    std::fprintf(stderr, "q4g: Q4G_WMMA_SGB=%d: matrix-core prompt rows with set step schedules\n", v);
-    return v;
-}
-int q4g_wmma_sgb = q4g_wmma_sgb_env();
-namespace {
 
 template <int T>
 int gg_launch_wm_t(RadStream s, bool moe, bool f32out, const GgTiledArgs& A, dim3 grid) {
     constexpr int BM = 16 * kWmMT;
     constexpr int XGE = Wq<T>::XG > 0 ? kWmS / (Wq<T>::XG > 0 ? Wq<T>::XG : 1) * BM : 0;
     const unsigned lds = (unsigned)(Wq<T>::TB + 2 * BM * kWmXP * 2 + 2 * XGE * 4);
-    if (q4g_wmma_sgb == 1) {
-        if (moe) return R4D_EMIT(s, (gg_wm_sgb_kernel<T, kWmMT, true, uint16_t, 1>), grid, dim3(256), lds, A);
-        if (f32out) return R4D_EMIT(s, (gg_wm_sgb_kernel<T, kWmMT, false, float, 1>), grid, dim3(256), lds, A);
-        return R4D_EMIT(s, (gg_wm_sgb_kernel<T, kWmMT, false, uint16_t, 1>), grid, dim3(256), lds, A);
-    }
-    if (q4g_wmma_sgb == 2) {
-        if (moe) return R4D_EMIT(s, (gg_wm_sgb_kernel<T, kWmMT, true, uint16_t, 2>), grid, dim3(256), lds, A);
-        if (f32out) return R4D_EMIT(s, (gg_wm_sgb_kernel<T, kWmMT, false, float, 2>), grid, dim3(256), lds, A);
-        return R4D_EMIT(s, (gg_wm_sgb_kernel<T, kWmMT, false, uint16_t, 2>), grid, dim3(256), lds, A);
-    }
     if (moe) return R4D_EMIT(s, (gg_wm_kernel<T, kWmMT, true, uint16_t>), grid, dim3(256), lds, A);
     if (f32out) return R4D_EMIT(s, (gg_wm_kernel<T, kWmMT, false, float>), grid, dim3(256), lds, A);
     return R4D_EMIT(s, (gg_wm_kernel<T, kWmMT, false, uint16_t>), grid, dim3(256), lds, A);
@@ -783,7 +731,6 @@ int q4g_launch_wm(RadStream s, int ty, bool moe, bool f32out, const GgTiledArgs&
     if (grid.y > 65535u) return R4D_NO(RAD_E_SHAPE);
     switch (ty) {
     case GG_IQ2_S: return gg_launch_wm_t<GG_IQ2_S>(s, moe, f32out, A, grid);
-    case GG_IQ2_S2: return gg_launch_wm_t<GG_IQ2_S2>(s, moe, f32out, A, grid);
     case GG_IQ4_NL: return gg_launch_wm_t<GG_IQ4_NL>(s, moe, f32out, A, grid);
     case GG_IQ3_S: return gg_launch_wm_t<GG_IQ3_S>(s, moe, f32out, A, grid);
     case GG_Q2_0: return gg_launch_wm_t<GG_Q2_0>(s, moe, f32out, A, grid);

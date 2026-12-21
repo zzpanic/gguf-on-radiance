@@ -660,20 +660,6 @@ static int declare(RadBuilder* b, const RadModelMeta* meta, const RadBuildCtx* c
             hc.n_expert = hc.n_expert_all = meta_int2(meta, "qwen4exp.mtp_num_experts",
                                                       "mtp_num_experts", mc.n_expert);
             hc.top_k       = mc.top_k;
-            /* Q4G_DRAFT_TOPK=N (1 <= N < top_k): the draft pass routes to its N best experts,
-             * renormalised over those N. Only the draft changes; the checked rows run the trunk's
-             * own top_k, so the output is the same and only acceptance moves (DRAFT-COST-PLAN D1). */
-            if (const char* e = std::getenv("Q4G_DRAFT_TOPK"); e && *e) {
-                const long long k = std::strtoll(e, nullptr, 10);
-                if (k >= 1 && k < mc.top_k) {
-                    hc.top_k = k;
-                    rad_note(b, "Q4G_DRAFT_TOPK: the draft pass uses %lld of %lld experts",
-                             k, (long long)mc.top_k);
-                } else {
-                    rad_note(b, "Q4G_DRAFT_TOPK=%s is ignored: it takes 1 to %lld",
-                             e, (long long)mc.top_k - 1);
-                }
-            }
             hc.n_ff_exp    = mc.n_ff_exp;
             hc.n_ff_shared = mc.n_ff_shared;
             hc.norm_topk   = 1;
@@ -1982,14 +1968,6 @@ static int declare(RadBuilder* b, const RadModelMeta* meta, const RadBuildCtx* c
             tw.mlp.ecnt   = decl_b(b, nm.f("mtp_moe_ecnt"), RAD_I32, {ne}, RAD_BUF_PERSIST);
             tw.mlp.ecnt_pitch     = 0;
             tw.mlp.report_experts = m.moecfg.n_expert_all;
-            /* Q4G_DRAFT_TOPK: a head routed to fewer experts than the trunk gets its own routing
-             * rows, top_k wide. Its k columns of the trunk's [T, top_k] rows are not contiguous,
-             * and moe_gather refuses them. */
-            if (m.mtp_moecfg.top_k != m.moecfg.top_k) {
-                tw.mlp.ids = decl_b(b, nm.f("mtp_moe_ids"), RAD_I32,     {T, m.mtp_moecfg.top_k});
-                tw.mlp.ew  = decl_b(b, nm.f("mtp_moe_ew"),  g.act_dtype, {T, m.mtp_moecfg.top_k});
-                if (!tw.mlp.ids || !tw.mlp.ew) return RAD_E_INVAL;
-            }
             ts.mlp.cfg = m.mtp_moecfg;
             ts.mlp.cfg.rows = m.moecfg.rows;
             m.mtp.tok_ggml = tok_ty;

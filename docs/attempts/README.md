@@ -22,7 +22,9 @@ greedy text unchanged.
 v0.1.2 adds no speed: it drops four scheduler settings and enlarges the host-RAM prefix cache (19 Dec, below).
 
 Where things live: the switch commits (hashes below) are in main's history, most of them from the merged `g9-stack`
-and `g10-stack` branches, each behind a runtime switch that is off by default. Code that was never merged is copied
+and `g10-stack` branches, each behind a runtime switch that was off by default. On 21 Dec 2026 the switched-off forms
+were taken out of the source (OPTIMISING.md rule 8), so they no longer compile; the commits named here still hold them,
+and so does `maintenance` at 98fc050, the last commit before they went. Code that was never merged is copied
 into `patches/` here; no other branch is needed. `build/...` paths and the write-ups in the "shared folder" are on the
 author's machines and not published. "Patrick" is the repository's owner, whose calls these were.
 

@@ -2,8 +2,8 @@
  * where the SDK's libr4d can be loaded, against Radiance's own entry points, outside the server.
  *   hc_bench [N HC LOWRANK] [ITERS]          default 2560 4 320 200
  * For each M in 1 2 4 7 8 (and 9 12 16 when the plugin's rows take them: Q4G_HC_ROWS=16 in a -DQ4G_HC_MAXM=16 build),
- * each output form (no q, i8 q, i8 q + rotated q, e4m3 q) and both ops, it runs HC0 (copy), HC1 (preload) and HC2
- * (fused, also with its row limit at 8), compares every output byte (x, inj, q, scale, rq, rscale, and h for
+ * each output form (no q, i8 q, i8 q + rotated q, e4m3 q) and both ops, it runs HC0 (copy) and HC1 (preload),
+ * compares every output byte (x, inj, q, scale, rq, rscale, and h for
  * hc_write_read) with HC0 and with libr4d, and times each form (median microseconds a launch over batches of ITERS).
  * Above 8 rows libr4d's own rows are its tiled forms, another order, so there libr4d is shown but not compared.
  * Row check (the "rows" column): for M > 1 each q4g form's M-row launch must give every row the bytes that M launches
@@ -26,7 +26,7 @@
 extern "C" int q4g_hc_read(const RadArgs*, RadStream);
 extern "C" int q4g_hc_write_read(const RadArgs*, RadStream);
 extern "C" int64_t q4g_hc_read_scratch(const RadArgs*);
-extern "C" void q4g_hc_set_level(int level, int fmax);
+extern "C" void q4g_hc_set_level(int level);
 
 /* r4d_emit.h's dispatch log, which the plugin defines in q4g_kernels.hip. */
 const void** r4d_dispatch_log = nullptr;
@@ -93,7 +93,7 @@ int main(int argc, char** argv) {
     int bad = 0;
     const long cap = q4g_hc_rows_cap();
     std::printf("plugin hc rows up to %ld (Q4G_HC_ROWS; build cap %d)\n", cap, Q4G_HC_MAXM);
-    std::printf("%-14s %-9s %2s  %9s %9s %9s %9s %9s  %-5s %s\n", "op", "q", "M", "libr4d", "HC0", "HC1", "HC2", "HC2@8", "rows", "bytes");
+    std::printf("%-14s %-9s %2s  %9s %9s %9s  %-5s %s\n", "op", "q", "M", "libr4d", "HC0", "HC1", "rows", "bytes");
     for (int op = 0; op < 2; ++op)
     for (int qf = 0; qf < qforms; ++qf)
     for (long M : { 1L, 2L, 4L, 7L, 8L, 9L, 12L, 16L }) {
@@ -145,15 +145,15 @@ int main(int argc, char** argv) {
         };
         LaunchFn mine = op ? q4g_hc_write_read : q4g_hc_read;
         LaunchFn ref  = op ? ref_wread : ref_read;
-        struct Form { const char* name; int level, fmax; bool ref; } forms[] = {
-            { "libr4d", 0, 0, true }, { "HC0", 1, 7, false }, { "HC1", 2, 7, false }, { "HC2", 3, 7, false }, { "HC2@8", 3, 8, false } };
+        struct Form { const char* name; int level; bool ref; } forms[] = {
+            { "libr4d", 0, true }, { "HC0", 1, false }, { "HC1", 2, false } };
         std::vector<uint8_t> base;
-        char cell[5][16]; std::string verdict, rowcheck = M > 1 ? "same" : "-";
-        for (int f = 0; f < 5; ++f) {
+        char cell[3][16]; std::string verdict, rowcheck = M > 1 ? "same" : "-";
+        for (int f = 0; f < 3; ++f) {
             const Form& F = forms[f];
             LaunchFn fn = F.ref ? ref : mine;
             if (!fn) { std::snprintf(cell[f], 16, "-"); continue; }
-            if (!F.ref) q4g_hc_set_level(F.level, F.fmax);
+            if (!F.ref) q4g_hc_set_level(F.level);
             reset();
             int rc = fn(&a, nullptr);
             if (rc != RAD_OK) { std::snprintf(cell[f], 16, "rc %d", rc); if (!F.ref) ++bad; continue; }
@@ -190,8 +190,8 @@ int main(int argc, char** argv) {
             std::sort(t.begin(), t.end());
             std::snprintf(cell[f], 16, "%.2f", t[t.size() / 2]);
         }
-        std::printf("%-14s %-9s %2ld  %9s %9s %9s %9s %9s  %-5s %s\n", op ? "hc_write_read" : "hc_read", qname[qf], M,
-                    cell[0], cell[1], cell[2], cell[3], cell[4], rowcheck.c_str(), verdict.empty() ? "identical" : verdict.c_str());
+        std::printf("%-14s %-9s %2ld  %9s %9s %9s  %-5s %s\n", op ? "hc_write_read" : "hc_read", qname[qf], M,
+                    cell[0], cell[1], cell[2], rowcheck.c_str(), verdict.empty() ? "identical" : verdict.c_str());
     }
     std::printf(bad ? "FAIL: %d\n" : "all identical\n", bad);
     return bad ? 1 : 0;

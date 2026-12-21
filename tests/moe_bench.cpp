@@ -4,9 +4,7 @@
  *   moe_bench TYPE N K TOKENS EXPERTS_USED [table|stacked]     e.g. iq2_s 1280 2560 1 10 table
  * TYPE: iq2_s iq3_s q2_0 (the types this plugin serves for decode). Built by tests/moe_bench.sh.
  * The last argument "i8" (int8 against exact) works only in a build of the kernels themselves. Against a finished plugin
- * (so_tests.sh) its switch is not reached and it prints 0.0000 %: run twice, with Q4G_I8=0 and 1, instead.
- * Q4G_IQ2S_SB2=1: iq2_s weights with K % 512 == 0 go to the card as the layout hook stores them then (q4g_sb2.h),
- * built from the same random blocks, so the checksum must equal the one without it. */
+ * (so_tests.sh) its switch is not reached and it prints 0.0000 %: run twice, with Q4G_I8=0 and 1, instead. */
 #include <hip/hip_runtime.h>
 #include <algorithm>
 #include <cstdint>
@@ -18,7 +16,6 @@
 #include <vector>
 #include "q4g_wmma.h"
 #include "block_scales.h"
-#include "q4g_sb2.h"
 
 extern "C" int q4g_moe_gemm_ggml(const RadArgs* a, RadStream s);
 extern int q4g_proto_i8;      /* prototype switch (build with -DQ4G_I8) */
@@ -41,7 +38,6 @@ int main(int argc, char** argv) {
     uint64_t s = 88172645463325252ull;
     for (size_t i = 0; i < w.size(); i += 8) { s ^= s << 13; s ^= s >> 7; s ^= s << 17; std::memcpy(&w[i], &s, std::min<size_t>(8, w.size() - i)); }
     for (size_t b = 0; b + bb <= w.size(); b += (size_t)bb) { const uint16_t d = 0x2800 + (uint16_t)(b % 0x1000); set_scale(*bt, &w[b], d, 0x2000); }
-    if (q4g_sb2::applies(true, ty, K)) { q4g_sb2::pack_rows(w.data(), (long long)w.size()); std::printf("iq2_s experts as sb2 super-blocks (Q4G_IQ2S_SB2)\n"); }
     uint8_t* dw; HIP(hipMalloc(&dw, w.size())); HIP(hipMemcpy(dw, w.data(), w.size(), hipMemcpyHostToDevice));
     std::vector<const uint8_t*> tab(E); for (int e = 0; e < E; ++e) tab[e] = dw + e * es;
     const uint8_t** dt; HIP(hipMalloc(&dt, E * sizeof(void*))); HIP(hipMemcpy(dt, tab.data(), E * sizeof(void*), hipMemcpyHostToDevice));

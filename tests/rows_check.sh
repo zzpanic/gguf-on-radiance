@@ -1,7 +1,7 @@
 #!/bin/sh
 # Does a token's expert output depend on how many tokens share the step? Card-only; nothing else may use the card.
 #   tests/rows_check.sh [-D...] -- TYPE N K [TOP_K] [M...]     e.g. tests/rows_check.sh -DQ4G_I8 -DQ4G_I8_MAXM=16 -- iq2_s 1280 2560 10
-#   with no ARGS after --: build only. Q4G_I8, Q4G_I8_ROWS, Q4G_I8_QUAD, Q4G_I8_HOLD, Q4G_I8_TRI, Q4G_I8_WIDE pass through.
+#   with no ARGS after --: build only. Q4G_I8, Q4G_I8_ROWS, Q4G_I8_HOLD, Q4G_I8_TRI, Q4G_I8_WIDE pass through.
 # Exit 1 when any step size gives a row other bits than the same token alone (tests/rows_check.cpp).
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
@@ -9,7 +9,7 @@ defs=""; while [ $# -gt 0 ] && [ "${1#-D}" != "$1" ]; do defs="$defs $1"; shift;
 [ "${1:-}" = "--" ] && shift
 mkdir -p "$here/build"
 exec podman run --rm --network none --name q4g-rowscheck --memory 8g \
-  ${Q4G_I8:+-e Q4G_I8=$Q4G_I8} ${Q4G_I8_ROWS:+-e Q4G_I8_ROWS=$Q4G_I8_ROWS} ${Q4G_I8_QUAD:+-e Q4G_I8_QUAD=$Q4G_I8_QUAD} \
+  ${Q4G_I8:+-e Q4G_I8=$Q4G_I8} ${Q4G_I8_ROWS:+-e Q4G_I8_ROWS=$Q4G_I8_ROWS} \
   ${Q4G_I8_HOLD:+-e Q4G_I8_HOLD=$Q4G_I8_HOLD} ${Q4G_I8_TRI:+-e Q4G_I8_TRI=$Q4G_I8_TRI} ${Q4G_I8_WIDE:+-e Q4G_I8_WIDE=$Q4G_I8_WIDE} \
   --device /dev/kfd --device /dev/dri --group-add keep-groups --ulimit memlock=-1:-1 --ipc=host \
   -v "$here:/p" localhost/radiance-sdk:2.11.0 sh -ec '

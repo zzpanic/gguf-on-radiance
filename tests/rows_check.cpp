@@ -56,8 +56,8 @@ int main(int argc, char** argv) {
     const int qk = bt->qk, bb = bt->bb;
     const int E = 256, MMAX = *std::max_element(Ms.begin(), Ms.end());
     const long long rb = (long long)(K / qk) * bb, es = (long long)N * rb, x_ld = K + 8, y_ld = N + 16;
-    std::printf("%s N=%d K=%d top_k=%d; int8 %s, Q4G_I8_ROWS=%d (build cap %d), passes of 4: Q4G_I8_QUAD=%s\n", ty, N, K, top_k,
-                q4g_proto_i8 ? "on" : "off", q4g_i8_rows_cap(), Q4G_I8_MAXM, std::getenv("Q4G_I8_QUAD") ? std::getenv("Q4G_I8_QUAD") : "unset");
+    std::printf("%s N=%d K=%d top_k=%d; int8 %s, Q4G_I8_ROWS=%d (build cap %d)\n", ty, N, K, top_k,
+                q4g_proto_i8 ? "on" : "off", q4g_i8_rows_cap(), Q4G_I8_MAXM);
 
     std::vector<uint8_t> w((size_t)(es * E));
     uint64_t s = 88172645463325252ull;

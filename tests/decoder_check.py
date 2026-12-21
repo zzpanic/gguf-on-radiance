@@ -14,7 +14,7 @@ TYPES = {  # name: (our enum, ggml type, values a block, bytes a block)
     "iq3_s": (3, 21, 256, 110), "q2_0": (4, 42, 64, 18), "iq3_xxs": (5, 18, 256, 98),
     "iq2_xxs": (6, 16, 256, 66), "iq2_xs": (7, 17, 256, 74), "iq1_m": (8, 29, 256, 56), "q3_K": (9, 11, 256, 110),
     "q4_0": (10, 2, 32, 18), "q5_0": (11, 6, 32, 22), "iq4_nl": (12, 20, 32, 18), "q5_K": (13, 13, 256, 176),
-    "q6_K": (14, 14, 256, 210),
+    "q6_K": (14, 14, 256, 210),   # no row serves these two now; their decoders are the rescoring rows' reference
 }
 
 def build():

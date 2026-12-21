@@ -70,8 +70,8 @@ Each carries a MODIFIED line at its top, or says in its first lines where it cam
 | `plugins/nemochonk_gguf/rad_block_latent_moe.h` | Radiance | `arch/mistrallarge5/rad_block_latent_moe.h` | `v2.11.0` (`127f164`) | Apache-2.0 | the expert formats, after Tanguille's patch of 18 Dec 2026 (Apache-2.0) |
 | `plugins/q4g_kernels/q4g_dev.h` | llama.cpp / ggml | `ggml/src/ggml-common.h` | - | Apache-2.0 AND MIT | only the lookup grids (`ggml-common.h`'s values) come from llama.cpp; the rest of the file is ours |
 | `plugins/q4g_kernels/q4g_grids.h` | llama.cpp / ggml | `ggml/src/ggml-common.h` | - | Apache-2.0 AND MIT | only the codebooks of the block types ISTA-DASLab's builds add (`ggml-common.h`'s values, through `vendor/libquant/lq_ggml_tables.cpp`); the rest is ours |
-| `plugins/q4g_kernels/q4g_hc.hip` | Radiance | `libr4d/r4d_hc_bf16.hip` | `v2.9.0` (`acd90986`) | Apache-2.0 | the bf16 decode path of `hc_read` and `hc_write_read` only (E4M3, tiled, prefill and G/S forms left out), with a few helpers from `libr4d/r4d_gdn_wmma.h` and `r4d_gdn_args.h`, `q4g_` names, and two new forms behind `Q4G_HC`: a preloaded prologue for bf16 and kernels A and B as one grid (says so in its header) |
-| `plugins/q4g_kernels/q4g_kernels.hip` | Radiance | `libr4d/r4d_ds41_ggml.hip` | `v2.9.0` (`acd90986`) | Apache-2.0 | cut-down copy: other block types and decoders. New: the int8 expert kernels (with `q4g_i8_body.inc`), the switch forms of the decode rows, the `logit_rerank` rows over q6_K and q8_0 heads and `q4g_ssm_regroup` (says so in its header) |
+| `plugins/q4g_kernels/q4g_hc.hip` | Radiance | `libr4d/r4d_hc_bf16.hip` | `v2.9.0` (`acd90986`) | Apache-2.0 | the bf16 decode path of `hc_read` and `hc_write_read` only (E4M3, tiled, prefill and G/S forms left out), with a few helpers from `libr4d/r4d_gdn_wmma.h` and `r4d_gdn_args.h`, `q4g_` names, and a preloaded prologue for bf16 behind `Q4G_HC` (says so in its header) |
+| `plugins/q4g_kernels/q4g_kernels.hip` | Radiance | `libr4d/r4d_ds41_ggml.hip` | `v2.9.0` (`acd90986`) | Apache-2.0 | cut-down copy: other block types and decoders. New: the int8 expert kernels (with `q4g_i8_body.inc`), the `logit_rerank` rows over q6_K and q8_0 heads and `q4g_ssm_regroup` (says so in its header) |
 | `plugins/q4g_kernels/q4g_layout.cpp` | Radiance | `libr4d/r4d_ds41_ggml_layout.cpp` | `v2.9.0` (`acd90986`) | Apache-2.0 | includes, names, type list (says so in its header) |
 | `plugins/q4g_kernels/q4g_wmma.hip` | Radiance | `libr4d/r4d_ds41_ggml.hip` | `v2.9.0` (`acd90986`) | Apache-2.0 | the WMMA kernel, unchanged but for an odd slab count; the per-type decoders are new (says so in its header) |
 | `plugins/q4g_kernels/r4d_chain.h` | Radiance | `libr4d/r4d_chain.h` | `v2.9.0` (`acd90986`) | Apache-2.0 | `r4d_chain_wait_impl` empties the scalar data cache before it reads the record (matches upstream Radiance PR 1104); otherwise unchanged (says so in its header) |
@@ -89,7 +89,7 @@ Split from the changed copy named, so they share its source and version.
 | here | from | path there | version | licence | what it holds |
 |---|---|---|---|---|---|
 | `plugins/q4g_kernels/q4g_gemv_body.inc` | Radiance | `libr4d/r4d_ds41_ggml.hip` | `v2.9.0` (`acd90986`) | Apache-2.0 | from `plugins/q4g_kernels/q4g_kernels.hip`: the body of `gg_gemv_kernel`, kept in a file of its own so two kernels include it |
-| `plugins/q4g_kernels/q4g_wm_body.inc` | Radiance | `libr4d/r4d_ds41_ggml.hip` | `v2.9.0` (`acd90986`) | Apache-2.0 | from `plugins/q4g_kernels/q4g_wmma.hip`: the body of `gg_wm_kernel`, with the new step-schedule forms (`Q4G_WMMA_SGB`) |
+| `plugins/q4g_kernels/q4g_wm_body.inc` | Radiance | `libr4d/r4d_ds41_ggml.hip` | `v2.9.0` (`acd90986`) | Apache-2.0 | from `plugins/q4g_kernels/q4g_wmma.hip`: the body of `gg_wm_kernel`, in a file of its own |
 
 42 copied files from 2 sources.
 

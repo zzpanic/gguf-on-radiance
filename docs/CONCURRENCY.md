@@ -17,7 +17,7 @@ rows, two are 4, four are 8, eight are 16.
 |---|---|---|---|---|
 | expert matmuls (gate_up, down) | plugin int8 kernel (`gg_i8_kernel`) | 2 (`Q4G_I8_MAXM`, compiled) | a step past it fell to the exact expert kernels: other bits, slower | built up to 16 (`-DQ4G_I8_MAXM=16`), cap chosen at run time (`Q4G_I8_ROWS`) |
 | | iq3_xxs row constraint | 2 | the same cap, declared to the engine | follows `Q4G_I8_ROWS` |
-| | int8 rows a pass | 2, or 4 with `Q4G_I8_QUAD=1` | VGPRs: the hold form keeps 24 a row, so 8 a pass would need 192 | a pass is over one expert's rows, so passes of 2 serve any step; an expert rarely has more than 2 rows of a 16-row step, and passes of 4 cost occupancy (below) |
+| | int8 rows a pass | 2 (passes of 4, `Q4G_I8_QUAD`, were taken out on 21 Dec) | VGPRs: the hold form keeps 24 a row, so 8 a pass would need 192 | a pass is over one expert's rows, so passes of 2 serve any step; an expert rarely has more than 2 rows of a 16-row step, and passes of 4 cost occupancy (below) |
 | | chained launch | 4 rows | launched-ahead blocks hold CUs | run time `Q4G_MOE_CHAIN_ROWS` (default 4), to measure |
 | hc_read, hc_write_read | plugin hc rows | 8 (`kQ4gHcMaxRows`) | past 8, Radiance's own rows serve, and they switch to their tiled forms at 9 (other order) | built up to 16 (`-DQ4G_HC_MAXM=16`), run time `Q4G_HC_ROWS`; rows 9-16 run as a second row group |
 | dense decode rows (gemv, folds) | plugin decode band | 16 (`BAND`) | past 16 the prompt kernels (tiled, WMMA) serve | unchanged: this is the ceiling |
@@ -93,7 +93,7 @@ the code; only the 2-request column has been run.
 | MTP head, history pass and draft round 1 (`rad_block_mtp_hc.h:36-42, 514-521`) | one row a sequence: 2 / 8 | | Radiance's kernels (its experts are trellis weights) | the same |
 | 2-bit draft head (Radiance's `logits_gemm`, `rad_draft_head.h`) | 2 / 8 | | Radiance's | Radiance's |
 | rescoring against the q6_K head (`q4g_plugin.cpp:184`, top 8: `rad_block_mtp_hc.h:94`) | 2 / 8 | any rows, 32 candidates | fast | fast |
-| k-wide draft routing rows (`qwen4exp_gguf.cpp:659`) | | | only with `Q4G_DRAFT_TOPK`, not served | |
+| k-wide draft routing rows | | | only with `Q4G_DRAFT_TOPK`, taken out on 21 Dec | |
 | accept and roll back | per sequence | | Radiance's scheduler; the delta net takes each sequence's accepted count | the same |
 
 **The main fallback left: a step that mixes one request's prompt with another's decode.** When a request arrives
@@ -103,19 +103,17 @@ chunk is at least one chunk quantum (the attention block and the delta net's chu
 step the decoding requests' rows go through the prompt kernels: slower, and other bits, so their text can change from
 the run alone.
 
-The routed experts now have a split for this, off unless `Q4G_MOE_MIXED_SPLIT=1` (`MoeQ::mixed_split` and
-`step_rows` in `rad_block_moe_q.h`). In a mixed step whose decode rows are 16 or fewer, the expert block runs those
-rows as a pass of their own, the height a decode-only step of the same requests has, so their experts take the decode
-kernels; the prompt rows follow in their own passes, as the checkpoint split already does. It stays off where the
-caller routes the step (an external router or scatter) or a checkpoint cuts the step, and the engine log prints a
-`Q4G_MOE_MIXED_SPLIT=1` line the first time it is used.
+The routed experts had a split for this, off unless `Q4G_MOE_MIXED_SPLIT=1` (`MoeQ::mixed_split`; taken out on
+21 Dec after it showed no gain, below). In a mixed step whose decode rows were 16 or fewer, the expert block ran those
+rows as a pass of their own, the height a decode-only step of the same requests has, so their experts took the decode
+kernels; the prompt rows followed in their own passes, as the checkpoint split does.
 
-What it does not fix: the step's dense layers (the delta net's and attention's projections, the shared expert, the hc
+What it did not fix: the step's dense layers (the delta net's and attention's projections, the shared expert, the hc
 rows) still run all T rows at once, on the prompt kernels. So a decoding request's text in a mixed step can still
-differ from its run alone; the split removes the expert part of that difference, which is most of the step's weights.
-It also costs something on those steps: the decode rows' experts are read in their own pass, and the prompt pass reads
+differ from its run alone; the split removed the expert part of that difference, which is most of the step's weights.
+It also cost something on those steps: the decode rows' experts were read in their own pass, and the prompt pass reads
 most of the same experts again (a 64-row pass, for example, touches about 236 of 256) [estimate: about a sixth more
-expert reads on a mixed step]. Decode-only steps are untouched. It does not pay: on 19 Dec, with a 30K-token prompt
+expert reads on a mixed step]. Decode-only steps were untouched. It did not pay: on 19 Dec, with a 30K-token prompt
 landing beside a decode (3 boots a side), the decoding request took 18.52 s with it and 18.29 s without, and its text
 still varied from run to run either way.
 
@@ -148,7 +146,8 @@ wave32 VGPRs a SIMD (192 KB), allocated in steps of 24, at most 16 waves a SIMD;
 **The served kernels are unchanged in the 16-row build.** All 886 kernels of the served build are in the 16-row
 build with the same instructions (pc-relative offsets masked) and the same VGPR, SGPR and LDS counts; the hc kernels'
 code object is byte-identical. The row caps live in the host code that picks a kernel, not in the kernels. The 16-row
-build adds 72 kernels: the passes-of-4 (`Q4G_I8_QUAD`) forms, which only a cap above 2 compiles.
+build added 72 kernels: the passes-of-4 (`Q4G_I8_QUAD`) forms, which only a cap above 2 compiled. With those taken out
+(21 Dec) it should add none; not checked.
 
 **No decode kernel spills.** No kernel in the main or hc code object has a VGPR spill or scratch, in either build.
 The only spills are in nine of the matrix-core prompt kernels for iq3_s (`gg_wm_kernel`, `gg_wm_sgb_kernel`: 256

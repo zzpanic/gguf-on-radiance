@@ -1,6 +1,6 @@
 #!/bin/sh
 # The q4g hc_read / hc_write_read decode forms (Q4G_HC, q4g_hc.hip) on the card, outside the server: every output
-# byte of HC0, HC1 and HC2 against libr4d's own entry points, every row against that row launched alone, and the
+# byte of HC0 and HC1 against libr4d's own entry points, every row against that row launched alone, and the
 # time of each. Nothing else may be using the card.
 #   tests/hc_bench.sh                      build only (build/hc_bench)
 #   tests/hc_bench.sh 2560 4 320 200       N HC LOWRANK ITERS; exit 1 on any byte that differs

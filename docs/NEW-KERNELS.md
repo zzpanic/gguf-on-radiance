@@ -107,8 +107,8 @@ merging steps mostly lost, because each adds registers, and more registers mean 
 Never carry these settings over on trust: each depends on the shapes, or on how often the drafts are right.
 
 - [ ] **The hold form** (`Q4G_I8_HOLD` 1 or 3) for the model's own K. Register cost grows with K and with the rows in a pass.
-- [ ] **Passes of 4 rows** (`Q4G_I8_QUAD=1`). **Off by default:** it helped the Coder at draft depth 2 and 3, which lost to depth 1
-      anyway. A model drafting deeper should test it again.
+- [ ] **Passes of 4 rows** in the int8 expert kernel. Taken out on 21 Dec (`Q4G_I8_QUAD`, docs/attempts): it helped the Coder at draft
+      depth 2 and 3, which lost to depth 1 anyway. A model drafting deeper should bring it back from history and test it again.
 - [ ] **Draft depth,** from 0 up, on greedy and sampled text. Depth 1 was best for the Coder. With experts in system RAM, drafts can cost
       more than they save: each wrong one may pull experts over PCIe.
 - [ ] **Where one kernel takes over from another,** by token rows.

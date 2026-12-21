@@ -1,5 +1,5 @@
-/* gg_wm_kernel's body (q4g_wmma.hip), included in that kernel (SGB 0) and in gg_wm_sgb_kernel (SGB 1 or 2, the step
- * schedules). Kept in the kernel itself, as q4g_gemv_body.inc is, so the base kernel keeps its name and its code. */
+/* gg_wm_kernel's body (q4g_wmma.hip). It had a second user, the set step schedules (SGB, dropped, docs/attempts); kept
+ * in a file of its own, as q4g_gemv_body.inc is, so the kernel keeps its name and its code. */
     using W = Wq<T>;
     using Pf = typename W::Pf;
     constexpr int BM = 16 * MT;
@@ -340,15 +340,6 @@
                 }
                 /* A step's reads issue together, but no further ahead: hoisting the next steps'
                  * fragments spills the wide-block types. */
-                if constexpr (SGB != 0) {
-                    gg_for<NM>([&](auto) {
-                        __builtin_amdgcn_sched_group_barrier(0x100, 1, 0);       /* one LDS read */
-                        __builtin_amdgcn_sched_group_barrier(0x008, 1, 0);       /* a WMMA */
-                        if constexpr (SGB == 2) __builtin_amdgcn_sched_group_barrier(0x002, 4, 0);   /* VALU */
-                        __builtin_amdgcn_sched_group_barrier(0x008, 1, 0);       /* the tile's second WMMA */
-                        if constexpr (SGB == 2) __builtin_amdgcn_sched_group_barrier(0x002, 4, 0);
-                    });
-                }
                 __builtin_amdgcn_sched_barrier(0);
             });
             lds_barrier();
