@@ -287,6 +287,11 @@ section compared the 13-16 Dec runs), the roadmap of 12 Dec 2026, the release no
 (`RELEASE-2026-12-15.md`, before the per-version notes in `docs/releases/`) and the steps that filled the 14 Dec
 release's numbers (`FILL-G12-2026-12-14.md`).
 
+## Reviews
+
+Candidates from reading the code, not yet tried: [REVIEW-2026-12-21-coder.md](REVIEW-2026-12-21-coder.md) (Flash-Next Coder,
+ranked, with what to build and measure). When one is tried, its row goes in the tables above.
+
 ## Adding an entry
 
 One row for each idea: what it was, its switch, the measured result against the reference of the day (say which),
