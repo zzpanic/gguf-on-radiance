@@ -73,21 +73,23 @@ Compared with 2.11.0, all but seven of the files we copied before it have no ups
 
 | Our file | Upstream since our copy | To do |
 |---|---|---|
-| `qwen4exp_gguf/rad_block_mtp_hc.h` | +7 -5 | **Likely a fix:** `ngroup = 1`, the draft head's norm over the whole row. Test acceptance before and after. 2.10.1's kernel accepts it too |
-| `qwen4exp_gguf/arch/rad_block_attn_gated_q.h` | +5 -1 | Read and port: which prompts use the ring-addressed KV cache |
-| `qwen4exp_gguf/arch/rad_block_moe_q.h` | +354 -38 | Read and port. New merged launches: router, top-k and sort in one for sigmoid routers; gate, activation and int8 in one. The second reads only Radiance's int8 format, not GGUF blocks |
+| `qwen4exp_gguf/rad_block_mtp_hc.h` | +7 -5 | **Ported, not measured:** `ngroup = 1`, the draft head's norm over the whole row; `Q4G_MTP_GROUPED_NORM=1` gives the old grouped norm on the same build. Ported from this page's description, without upstream's patch: read it (`tools/manifest.py upstream CLONE v2.11.0 FILE`), port the rest of its lines if any, then `rebased FILE v2.11.0`. Then measure acceptance with and without the switch |
+| `qwen4exp_gguf/arch/rad_block_attn_gated_q.h` | +5 -1 | **Ported, base now 2.11.0:** a single-sequence prefill whose reach the covered window holds (`covered_prefill`) no longer takes the ring-bound path |
+| `qwen4exp_gguf/arch/rad_block_moe_q.h` | +354 -38 | **Ported, base now 2.11.0:** the file is 2.11.0's with our GGUF changes put back (split shared gate and up, `report_experts`). Upstream's new paths (the BF16 sigmoid router's merged launch, the fused i8a8h and MXFP4 gate_up, the relu^2 clamp, calibration row samples) serve formats and routers that these models don't use |
 | `q4g_kernels/q4g_hc.hip` | +1022 -277 since 2.9.0 | Read for fixes to the decode path we kept; most will be forms we left out |
 | `q4g_kernels/q4g_kernels.hip` | +158 -28 since 2.9.0 | Two speed ideas: the last 8 units of four rows in one step (fills idle lanes), and sign bits without a second table read in the `iq2_xxs` prompt kernel |
 | `q4g_kernels/r4d.h`, `r4d_plugin.h` | +31 -4, +35 | Take them: declarations only |
 
 - [x] SDK image for 2.11.0; all plugins compile; new kernels' answers correct on the card at NemoChonk's shapes
-- [ ] Port the table above
+- [ ] Port the table above: the three arch headers are ported (two rebased on 2.11.0; `rad_block_mtp_hc.h` waits on upstream's patch); the four `q4g_kernels` rows need a clone
 - [ ] `so_tests.sh` for every type the Flash-Next builds use, checksums against v0.1.4's kernels
 - [ ] Flash-Next and the Coder served on 2.11.0 against 2.10.1
 - [x] `sources.toml` says 2.11.0; `tools/package.sh` reads it
 - [ ] `tools/manifest.py update CLONE v2.11.0 --same` (r4d.h and r4d_plugin.h take upstream's changes), then a build and tests
 - [x] Generate `THIRD_PARTY.md`'s tables from `sources.toml` (licence and change note per entry): `tools/manifest.py render`, and `check`
       fails when the page and the manifest differ
-- [ ] `tools/manifest.py check` passes: today it lists `README.md`, `docs/BUILD.md` and `THIRD_PARTY.md`. Also change the `engine_version` notes in `tools/measure.sh` and `tools/bench_default.sh` (the check doesn't read those)
-- [ ] Then, each as its own commit: take out the switched-off experiments, and rename to `g4r`
+- [x] `tools/manifest.py check` passes (without a clone; `--radiance CLONE` also compares the `same` copies), and the `engine_version` notes in `tools/measure.sh` and `tools/bench_default.sh` say 2.11.0
+- [x] Every config in `serve/` passes 2.11.0's `radiance --config FILE --check`
+- [x] Take out the switched-off experiments, as its own commit
+- [ ] Rename to `g4r`, as its own commit
 - [ ] Remove this page's import from `AGENTS.md`
