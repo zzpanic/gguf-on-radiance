@@ -90,6 +90,9 @@ speed pass or a new kernel, run `tools/mined.py check` and read what moved since
 
 - `tests/chain_check.sh PLUGIN.so` after every kernel build, then `tests/so_tests.sh` for the types you touched. Read the last line of each
   log: a `FAILED` gets an explanation, not a shrug.
+- **A documented error is found, not patched:** when an error is recorded, find its cause before the fix, and leave the guard that stops it
+  recurring — a check in `tests/`, a gate in a build or script, or a line in a doc. A fix that only hides the symptom is recorded as a patch,
+  the cause still open.
 - **One job on the card at a time.** A server, a bench and a test each count as one. Don't stop a server you didn't start.
 - Write what was measured, on what, and what wasn't checked. Mark other people's figures as theirs.
 
