@@ -91,7 +91,7 @@ def main():
         case("a log without its pass line", 1, "no line of the log matches", ["record", "unit", b, "--log", notes, "--exit", "0"])
         sh(["run", "unit", b], env)
         with open(notes, "w") as f:
-            f.write("Needs Radiance 2.10.1.\n")
+            f.write("Needs Radiance v2.10.1.\n")
         case("notes name another Radiance", 1, "doesn't name Radiance 2.11.0", ["gate", b, "--notes", notes])
         with open(notes, "w") as f:
             f.write("Needs Radiance 2.11.0.\n")
