@@ -32,16 +32,19 @@
 static_assert(G4R_I8_MAXM >= 1 && G4R_I8_MAXM <= 16, "G4R_I8_MAXM: 1..16, the decode band");
 static_assert(G4R_HC_MAXM >= 1 && G4R_HC_MAXM <= 16, "G4R_HC_MAXM: 1..16, the decode band");
 
-/* An integer variable clamped to [lo, hi], `def` when unset or not a number. */
+/* An integer variable in [lo, hi], `def` when unset. A value that isn't a whole number in range stops the engine with the
+ * reason, as a build cap that a setting asks past must not be quietly lowered to it. */
 static inline int g4r_env_rows(const char* name, int def, int lo, int hi) {
     const char* e = g4r_getenv(name);
-    int v = def;
-    if (e && *e) {
-        char* end = nullptr;
-        const long l = std::strtol(e, &end, 10);
-        if (end && *end == '\0') v = (int)l;
+    if (!e || !*e) return def;
+    char* end = nullptr;
+    const long l = std::strtol(e, &end, 10);
+    if (!end || *end != '\0' || l < lo || l > hi) {
+        std::fprintf(stderr, "g4r: %s=%s: a whole number from %d to %d is wanted (this build's limit is %d)\n", name, e, lo,
+                     hi, hi);
+        std::abort();
     }
-    return v < lo ? lo : v > hi ? hi : v;
+    return (int)l;
 }
 static inline int g4r_i8_rows_cap() {
     static const int v = g4r_env_rows("G4R_I8_ROWS", G4R_I8_MAXM, 1, G4R_I8_MAXM);

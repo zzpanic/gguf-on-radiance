@@ -1982,8 +1982,10 @@ static int declare(RadBuilder* b, const RadModelMeta* meta, const RadBuildCtx* c
                     rad_note(b, "G4R_DRAFT_RERANK: the draft head's candidates are rescored against the %s head",
                              head_ty);
                 } else {
-                    rad_note(b, "G4R_DRAFT_RERANK is ignored: the head is %s, the rerank rows read q6_K, q8_0, q5_K and iq4_xs",
+                    rad_note(b, "G4R_DRAFT_RERANK is set, but the head is %s and the rerank rows read only q6_K, q8_0, q5_K "
+                                "and iq4_xs: unset it for this model",
                              head_ty ? head_ty : "not GGUF blocks");
+                    return RAD_E_INVAL;
                 }
             }
         }

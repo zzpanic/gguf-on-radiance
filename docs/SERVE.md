@@ -31,6 +31,9 @@ passed to the container with `podman --env-file`.
 
 The switches are named `G4R_*`. Before the rename to g4r they were `Q4G_*`, and the old names still work wherever a new one
 isn't set: `serve/coder-default.env` and `Dockerfile.overlay` still use them, and so do the records in `docs/attempts/`.
+Setting both names to different values stops the engine (or the script) with both named, and so does a row cap such as
+`G4R_I8_ROWS` set past what the build holds, or `G4R_DRAFT_RERANK=1` over a head the rerank rows don't read: nothing is
+picked, lowered or switched off quietly.
 
 | setting | key | value |
 |---|---|---|
