@@ -33,7 +33,9 @@ then three things, each in that image with the tree mounted at `/p`:
 
 `build/release/COMMIT` records the commit it was built from. `build/release/SOURCES` is a hash of the plugin sources
 (`tools/source_id.sh`); `tools/package.sh` packages the build as long as they are unchanged. The first build takes many minutes (the large
-kernel units); `build/ccache` keeps later builds short. `JOBS=N` sets the parallel jobs (default 2).
+kernel units); `build/ccache` keeps later builds short. With the switched-off forms gone (21 Dec 2026) an `-DQ4G_I8` build
+compiles 493 kernels instead of 3,204, and `q4g_kernels.hip` took 530 s instead of 3,029 s (`q4g_wmma.hip` 187 s instead of
+706 s) in a 4-core cloud container, two builds sharing it, so the figures are rough; not yet timed on the test host. `JOBS=N` sets the parallel jobs (default 2).
 
 ## Compile switches
 
