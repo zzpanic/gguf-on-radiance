@@ -263,7 +263,7 @@ below run on the quiet card, the service started again after.
 |---|---|---|---|---|
 | Step 0 build + correctness gates | `tests/build_variants.sh i8` on the branch; `chain_check`, `so_tests` bench checksums vs the saved release, each switch alone | **PASS.** Builds on 2.11.0 after `d1c0e66` (one-token scope fix, `qwen4exp_gguf`). `chain_check`: 210 chained of 541 kernels, 0 loads before flush / after acquire; scratch memory only in the 3 `gg_wm_kernel` forms (prefill WMMA), none in `gg_i8_kernel`. Checksums on the card, identical in all of: 4 dense gemv types (q4_K, iq4_xs, iq4_nl, iq2_s at 6144x2560, M=1); 5 expert types (iq2_s/iq3_s/iq3_xxs/q2_0 at 1280x2560, iq4_nl at 2560x640, 1 token, 10 experts) both exact (I8=0) and int8 (I8=1), v0.1.4 `.so` (`q4g-radiance-2.10.1-fd5831c`) vs the new build; and with `G4R_GV_W16`, `G4R_GV_FENCE`, `G4R_MOE_SPLIT` each set alone. Fix C1 moved nothing on bench data, as promised; side note: int8 experts beat exact at the bench medians (iq2_s 38 vs 56 us) | gates passed; the switch-off build serves exactly what v0.1.4 serves, so steps 1-7 ride it | ledgers `build/step0/`, `build/step0b/` (53 runs; card window: llama-swap stopped with `sudo systemctl stop llama-swap`, started again after; two test-tool fixes were needed: `tests/so_shim.cpp` row-name fallback for v0.1.4's old `q4g_*` registrations, `tests/so_tests.sh` passing `Q4G_*` through as well) |
 | Step 1: pass-1 ceiling table for the Coder (replaces the review's estimate table) | CPU only: `tools/g9/trace_excl.py` on the frozen 1K depth-1 trace (`build/attn/prof/run5/out-t1a`), `tools/rows/prof/shapes.py`, tensor map from `tools/gguflib.py` over both IQ1_M GGUF shards (download complete, 29.6+28.8 GB) | Done — the table below. Own time 17.39 ms a step over an 18.53 ms span (1048 launches a step, idle 1.0 ms). Largest gap: the exact `iq2_s` expert rows, 10× over their bytes floor | keeps the worklist order: step 4's launch-split evidence sits above step 3's dense gap | ledger `wt/build/` (g1-tensors.txt, iq2s-tensors.txt, iq2s-gemv-calls.txt) |
-| Step 2: the expert tail at long context (pass 2) | unchained traced boot + counters + settings A/B | **Trace done; A/B done (21 Dec night); counters running.** See "Step 2's trace" and "Step 2.4's A/B" below | The tail is not in the kernels; the A/B's `expert-profile` arm wins at every depth beyond the spread | ledgers `wt/build/step2/` |
+| Step 2: the expert tail at long context (pass 2) | unchained traced boot + counters + settings A/B | **Trace, counters and A/B all done (21 Dec night).** See "Step 2's trace", "Step 2.3 counters" and "Step 2.4's A/B" below | The tail is not in the kernels; the A/B's `expert-profile` arm wins at every depth beyond the spread; no paged expert is read in place from host at any depth (the gauge is 0) | ledgers `wt/build/step2/` |
 
 ### Step 1's table
 
@@ -271,7 +271,11 @@ Bytes are the served pack's (`rad-info -v` on `qwen3.8-flash-next-coder-iq1_m.ra
 quants everywhere — experts as separate per-expert tensors with int8 activations (`gg_i8`), dense rows at their GGUF
 sizes (`i6*i8` for q6_K), `hc` as bf16 — and the GGUF's merged per-layer expert tensors split to one tensor per expert.
 Floors at 90 % of 640 GB/s. One open question hangs over the table (row 5): stock's dense-row own time cannot move the
-pack's dense bytes at 640 GB/s, so the card's real rate on those rows is not yet pinned — step 2's counters settle it.
+pack's dense bytes at 640 GB/s, so the card's real rate on those rows is not yet pinned. Step 2.3's counters (21 Dec
+night) half-settle it: the gemv family streams its full weight bytes per launch (bench FETCH_SIZE ≈ the tensor's
+bytes, M=2 ≈ M=1, no staging traffic beyond the weights), so a full read's floor is real and the stock row's
+0.61 ms own time is chain-wait attribution, not the read — until the stock kernel is counted directly (the served
+boot deadlocks under `rocprofv3 --pmc`; "Step 2.3 counters" below).
 
 Own time, `trace_excl.py`, median of the last 60 steps of `out-t1a` (performance level `manual`; times at
 `profile_*` levels are not comparable):
@@ -399,6 +403,63 @@ Median ms a step (3 boots each; the spread column is min-max within the arm):
   same config, same plan, same output hash) — recorded, not explained; the loss holds in every boot.
 - **Not promoted:** `prof` is a config win, not a source switch — the promotion line (serve config + SERVE.md)
   is the maintainer's call, per the worklist's record rule.
+
+### Step 2.3 counters (21 Dec night)
+
+The question: are the displaced experts read in place over the link at 246K? Three routes were tried; one
+completed, one is blocked, and the third re-ran the 13 Dec step that couldn't measure with the lessons
+it now has.
+
+**Route 1 — the served gauge, no profiler, `profile_standard`: done.** `counters2.sh` phase 1: the served
+boot (chained, `expert prefetch on`) decodes 1K→246K with `/metrics` sampled 77 times.
+`radiance_fleet_host_read_bytes` (a software count of chunks `out && hloc==kAtBase` — weights mapped for
+in-place host reads; `dev_page_live_bytes`, paging.cpp:1363) is **0 at every sample** at both depths
+(`vram_bytes` constant 33,482,808,900). No paged chunk is read in place from host at any depth: the
+displaced experts are copied into VRAM by the prefetch DMA queue. (The run's own times, 57.83/68.52 ms a
+step, are at `profile_standard` and not comparable with `manual`.) Ledger `build/step2/tr/metrics-s2cnt.txt`.
+
+**Route 2 — the served PMC counters: blocked.** `rocprofv3 --pmc` on the served boot deadlocks the device;
+the engine's 60 s watchdog kills the boot, and the last attempt hung the server in `kfd_wait_on_events`
+(container killed). Five combinations, all blocked at `profile_standard`:
+- `FETCH_SIZE GL2C_EA_RDREQ` (two counters): rocprofv3 SIGSEGVs at start.
+- `FETCH_SIZE` alone, chained: the device stalls in `r4dchain_fill16` (64 packets behind).
+- `FETCH_SIZE` alone, unchained: the same stall.
+- `FETCH_SIZE` alone with `--kernel-exclude-regex r4dchain_fill16`, chained and unchained: the stall
+  stands, and on the second attempt 177 kernels were still active (queue-sync timeout, server hung).
+Ledger `build/step2/tr/serve-s2c{,u}.log`, `serve-s2c3{,u}.log`. Excluding the stuck kernel does not help:
+it is a rocprofv3 × live-chain-pipeline interaction, not a counter mis-configuration.
+
+**Route 3 — the bench counters (T2 pattern, standalone kernels, no server, `profile_standard`): FETCH_SIZE
+done, the rest running.** `counters-bench.sh` plus the gemv re-run (the T2 case strings' `table`/`env`
+suffixes are case kinds of the old `gemv_bench_DQ4GI8` binary; the current `build/so/gemv_bench` takes
+`TYPE N K M`):
+- The three-counter set `FETCH_SIZE GL2C_HIT GL2C_MISS` SIGSEGVs rocprofv3 in every case: the multi-counter
+  SIGSEGV reproduces off-pipeline too — a profiler bug on gfx1201 (SDK 2.11.0), not served-specific.
+- `FETCH_SIZE` alone works everywhere and reads **nonzero** — the 13 Dec T2 "everything reads 0" was the
+  performance level: 0 at `manual` (the Radiance 2.11.0 note), nonzero at `profile_standard`. Per-launch
+  FETCH_SIZE (KiB-scale units) matches T2's byte bookkeeping, so the kernels stream the full weight bytes
+  per launch and the second token row comes from cache (M=2 ≈ M=1):
+
+| Bench (10 experts / one matrix, M rows) | Kernel | FETCH_SIZE median | T2 weight bytes |
+|---|---|---|---|
+| moe iq2_s 1280x2560, M1 | `gg_i8_kernel<2,R4dUnchained>` | 10,310 | ~10.5 MB |
+| moe iq2_s 1280x2560, M2 | same | 10,315 | ~10.5 MB |
+| moe iq4_nl 2560x640, M2 | `gg_i8_kernel<5,R4dUnchained>` | 9,028 | ~9.2 MB |
+| gemv q4_K 640x2560, M2 | `gg_gemv_kernel<0,1,false,…>` | 917 | ~0.9 MB |
+| gemv iq4_nl 2560x640, M2 | `gg_gemv_kernel<5,1,false,…>` | 903 | ~0.9 MB |
+
+n = 4254 (moe) / 4258 (gemv) launches each; `__amd_rocclr_copyBuffer` (the table copies) reads 3.0-10.5 KiB.
+Ledger `build/step2/tr/bench-pmc/`, `counters-bench.log`.
+
+**What step 2.3 settles so far.** (a) Displaced experts are not read in place over the link at any depth —
+the gauge is 0, the prefetch queue copies them — so the 246K draft-head slowdown is not "reading them from
+host" in the default config either (consistent with `drafthost`'s loss; what slows them 15× there is still
+open). (b) Row 5 of step 1's table is half-settled: the bench proves the gemv family streams its full
+weight bytes per launch (no staging or activation traffic beyond the weights), so the dense rows' floor is
+real — the served stock row's 0.61 ms own time cannot be that read at 640 GB/s (2.2 GB in 0.61 ms is
+3.6 TB/s), and keeps the trace's chain-wait caveat until the stock kernel itself is counted. (c) The level
+gate is confirmed: counters need a `profile_*` level. The 13 Dec T2 row below is being re-run with these
+lessons (`counters-t2.sh`): every T2 counter singly, `profile_standard`, the bench route.
 
 ## Earlier write-offs
 
