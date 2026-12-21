@@ -97,5 +97,5 @@ inline uint32_t float_type(const char* name, uint32_t dflt) {
 template <class N, class... A>
 inline auto decl_wf(RadBuilder* b, N&& name, uint32_t dt, A&&... a) {
     const std::string s(name);
-    return decl_w(b, std::forward<N>(name), g4r::float_type(s.c_str(), dt), std::forward<A>(a)...);
+    return rad::arch::decl_w(b, std::forward<N>(name), g4r::float_type(s.c_str(), dt), std::forward<A>(a)...);
 }
