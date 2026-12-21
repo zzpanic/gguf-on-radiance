@@ -54,7 +54,7 @@ Maintenance is a short run of the same passes, after the steps in [ABI-REBASE.md
 | Pass | Flash-Next and the Coder | NemoChonk-Nano IQ2_XS |
 |---|---|---|
 | 0 | Right. **KL not measured** | Kernels right at its shapes. Model not run yet. **KL not measured: do it first,** a 2-bit pack by others was called too lossy |
-| 1 | Profiled; **kernels never compared with their floors** | Worked out on paper; expert kernels benched (1.9 ms a token, under 0.4 to gain) |
+| 1 | Profiled, floors now compared (attempts README, "The 21 Dec review round": expert `iq2_s` gemv 10× over floor with 88 follow-up rounds a step; dense `iq4_xs`/`q4_K` 1.9-2.8×; `hc` near floor; open: stock `q6_K`/`q5_K` dense rows' own time can't cover the pack's dense bytes at 640 GB/s — settle with step 2's counters) | Worked out on paper; expert kernels benched (1.9 ms a token, under 0.4 to gain) |
 | 2 | **Open at long context:** 18.8 ms a step at 1K, 29.6 at 246K | Open: likely the largest lever |
 | 3 | Done on the Coder. Open: the draft head's norm, now 2.11.0's, needs its acceptance measured (`G4R_MTP_GROUPED_NORM=1` against unset) | Open: draft depth first |
 | 4 | Expert kernels done. Open: dense rows (51-64 % of bandwidth), the fixed LDS variable, `iq4_xs` experts | Later. Idle lanes in the up kernels are known |

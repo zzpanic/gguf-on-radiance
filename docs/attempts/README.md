@@ -248,6 +248,67 @@ time after every earlier-started kernel has ended):
 - Left untested: expert placement (`expert-profile`, `expert-pin-top`) at 128K and 246K. The 19 Dec run used only short
   prompts, where nearly every expert fits on the card.
 
+## The 21 Dec review round (branch `claude/project-thread-3gb117`, built on Radiance 2.11.0)
+
+The [WORKLIST-2026-12-21-coder.md](WORKLIST-2026-12-21-coder.md) steps, run in its order from the branch's
+`tune-model` skill. Build (worklist step 0, part 1): `tests/build_variants.sh i8` from this branch into `build/cmake-i8`
+in the worktree (never over the saved release kernels), against the 2.11.0 SDK per Patrick's ruling. All four plugins
+compile — the ABI-REBASE tick "all plugins compile" predates `5e0d843`: `qwen4exp_gguf` failed in
+`g4r_float_types.h` (`decl_wf` called `decl_w` unqualified; `decl_w` lives in `rad::arch`, and braced shape lists
+do not deduce through a template pack). Fixed as its own commit, `d1c0e66`, no behaviour change. The card is
+serving the 27B entry, so step 0's gates (`chain_check`, `so_tests` checksums against v0.1.4, each switch alone)
+wait for a window; nothing of this round has used card time yet.
+
+| Idea | Switch / how | Result | Why kept / left open | Code |
+|---|---|---|---|---|
+| Step 0 build + fix C1 gate | `tests/build_variants.sh i8` on the branch | Builds on 2.11.0 after `d1c0e66` (one-token scope fix, `qwen4exp_gguf`); kernels `.so` and both architecture `.so` produced, 2.11.0 ABI | Gates not run: card busy with the 27B (started 19:47 by pat, outside this round; not to be unloaded). Resume when a window is agreed | this branch; fix `d1c0e66` |
+| Step 1: pass-1 ceiling table for the Coder (replaces the review's estimate table) | CPU only: `tools/g9/trace_excl.py` on the frozen 1K depth-1 trace (`build/attn/prof/run5/out-t1a`), `tools/rows/prof/shapes.py`, tensor map from `tools/gguflib.py` over both IQ1_M GGUF shards (download complete, 29.6+28.8 GB) | Done — the table below. Own time 17.39 ms a step over an 18.53 ms span (1048 launches a step, idle 1.0 ms). Largest gap: the exact `iq2_s` expert rows, 10× over their bytes floor | keeps the worklist order: step 4's launch-split evidence sits above step 3's dense gap | ledger `wt/build/` (g1-tensors.txt, iq2s-tensors.txt, iq2s-gemv-calls.txt) |
+
+### Step 1's table
+
+Bytes are the served pack's (`rad-info -v` on `qwen3.8-flash-next-coder-iq1_m.rad`, 57.23 GiB): the pack keeps GGUF-native
+quants everywhere — experts as separate per-expert tensors with int8 activations (`gg_i8`), dense rows at their GGUF
+sizes (`i6*i8` for q6_K), `hc` as bf16 — and the GGUF's merged per-layer expert tensors split to one tensor per expert.
+Floors at 90 % of 640 GB/s. One open question hangs over the table (row 5): stock's dense-row own time cannot move the
+pack's dense bytes at 640 GB/s, so the card's real rate on those rows is not yet pinned — step 2's counters settle it.
+
+Own time, `trace_excl.py`, median of the last 60 steps of `out-t1a` (performance level `manual`; times at
+`profile_*` levels are not comparable):
+
+| Part | Own us a step | Launches a step | Bytes a step | Floor ms | Most it could save |
+|---|---|---|---|---|---|
+| Expert `iq2_s` gate/up, exact kernel `gg_gemv_kernel<2,…>` | 3594 | 128 | ~210 MB (20 layers × top-10 × ~1.05 MB gate+up; gate tensor 138 MB, 0.54 MB/expert) | 0.36 | 3.2 ms — 10× over floor, the step's biggest gap. Launch shapes: 40 at 320 blocks (gate tensors: 256×640 rows / 512 a block ✓) then 26@80, 22@1280 (up tensor rows 256×2560 / 512 ✓), 21@64, 14@768, 5@1536 — 88 further rounds over the same tensors, step 4's split cost seen directly |
+| Expert down, int8 (`gg_i8_kernel<5,…,520>` ×39, `<4,…,520>` ×9) | 1639 | 48 | ~401 MB (39 layers `iq4_nl` 900 KB/expert, 9 `q2_0` 0.46) | 0.70 | 0.9 ms |
+| Expert gate/up, int8 (`gg_i8<2,708>` ×20, `<6,708>` ×17, `<3,708>` ×10) | 2236 | 47 | ~564 MB | 0.98 | 1.2 ms; the same grids step 4 splits |
+| Dense rows in our kernel: `iq4_xs` (35+42 launches, 1.84 ms, floor 0.96 — 1.9×), `q4_K` (47, 0.93 vs 0.33 — 2.8×), per-layer `token_embd` rows `iq4_nl` (47@320 blocks, 0.27 vs ~0.08) | 3043 | ~170 | ~0.9 GB (token_embd 338 MB read once a step; attn rows) | 1.6 | 1.4 ms — step 3's range |
+| Dense `q6_K`/`q5_K` GGUF rows | 613 | ~105 | pack sizes now read (`rad-info -v` on the served `.rad`, 57.23 GiB, RAD2): `i6*i8`-coded q6_K 1.88 GB (attn_qkv 20.5 MB at 10240x2560 ×22, ssm_out 12.3 MB at 2560x6144 ×29, attn_gate 8.4 MB ×14, attn_q, attn_output, attn_k/v, output 497 MB), u5-coded q5_K 0.35 GB — the pack keeps GGUF-native sizes, not a smaller copy | floor ≥ 3.9 ms at 640 GB/s | **unresolved contradiction:** these rows are stock's in the served config (`gemm_nt_ggml_qk256_gemv`, priority 58, `Q4G_GV_K56` off), whose trace own time (0.61 ms) cannot move those bytes at 640 GB/s. Either the card's real rate is far above 640 GB/s or the dense rows are not fully read per step at 1K. Settle with step 2's `profile_standard` counters before trusting any floor verdict on stock rows |
+| `hc` bf16 rows (`q4g_hc_up_mix` 97, `read_aw` 94, …) | 3031 | ~194 | 1.26 GB (4 × 48 tensors of 6.55 MB, bf16) | 2.2 | 0.8 ms — near floor |
+| Linear-attn/GDN, attention, router, gather, act (`r4d_gdn` 674, attention at 1K 116, router 304, gather+act+silu ~400) | ~1500 | ~150 | state sizes not sized at 1K | mostly small | attention grows with context — step 2's range |
+
+Answers to step 1 item 4 (the 13 Dec question):
+
+- Pack sizes read: `rad-info -v` on the served `.rad` (`wt/build/rad-info-v.txt`, 140,403 lines — the pack stores
+  experts as separate per-expert tensors, 900.25 KB down `iq4_nl` etc.; the GGUF merges them into one tensor per
+  layer). GGUF and pack agree on bytes per layer: the pack keeps GGUF-native quants (`i6*i8` for q6_K).
+- The model's `iq2_s` tensors are exactly the 40 expert gate/up tensors (`blk.N.ffn_gate_exps.weight` and
+  `ffn_up_exps.weight` for 20 layers, shape (256, 640, 2560)); the second shard adds none. There are **no dense
+  `iq2_s` tensors**. All 128 `gg_gemv_kernel<2,…>` calls a step run over expert tensors through the non-MOE
+  dense form (40 first-round launches + 88 follow-up rounds), and step 3's switch reaches them, but the follow-up
+  rounds are step 4's cost, not step 3's.
+- The dense `q6_K`/`q5_K` types are absent from `gg_gv_pf_type()` **and** from `gg_launch_gemv`'s type switch
+  on this branch (it existed in v0.1.4: `Q4G_GV_K56=1` in the 18 Dec rows-scale branch routes them into
+  `gg_gemv_kernel<9>/<10>` — it lost to stock's then, and the review's "Not written" table refers to that loss).
+  Before step 3: the type lists need `GG_Q5_K`/`GG_Q6_K` (this branch dropped them again — check with the
+  worklist's author which is intended), and row 5's contradiction above wants settling first: if stock is already
+  reading these rows near the card's real ceiling, step 3's wins lie only in the `iq4_xs`/`q4_K` rows.
+- Expert counts settle against the trace by type: down `iq4_nl` ×39 and `q2_0` ×9 layers, gate/up `iq2_s` ×20,
+  `iq3_xxs` ×17, `iq3_s` ×10, `iq4_xs` ×1 — one `gg_i8` launch per layer matches the trace's 39/9/20/17/10, and
+  `iq4_xs`'s one layer runs the MOE form (1 launch, 99 us, near floor).
+
+Order check (rule 2): the table puts step 4's second-round cost (88 launches a step on `iq2_s`, and the same
+grids under the int8 rows) above step 3's dense gap (1.9-2.8× over floor, ~1.6 ms to win). The worklist order
+(3 before 4) stands only because step 4 is host-only and cheap; both stay.
+
 ## Earlier write-offs
 
 | Idea | Result | Why dropped | Code |
