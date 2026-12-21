@@ -1,4 +1,4 @@
-/* q4g_dev.h -- what q4g_kernels.hip and q4g_wmma.hip share: the block types' ids and lookup grids
+/* g4r_dev.h -- what g4r_kernels.hip and g4r_wmma.hip share: the block types' ids and lookup grids
  * (ggml-common.h), the device loads and conversions, and the MoE row assignment. Include inside each file's anonymous namespace. */
 #pragma once
 
@@ -331,8 +331,8 @@ __constant__ __attribute__((aligned(16))) uint32_t kGgIq3sGrid[512] = {
 
 __constant__ __attribute__((aligned(16))) float kGgIq4nlValues[16] = { -127.0f, -104.0f, -83.0f, -65.0f, -49.0f, -35.0f, -22.0f, -10.0f, 1.0f, 13.0f, 25.0f, 38.0f, 53.0f, 69.0f, 89.0f, 113.0f };
 
-#ifdef Q4G_I8
-/* iq3_xxs grid (ggml-common.h iq3xxs_grid), 256 entries of four magnitudes; used by the Q4G_I8 decode kernels. */
+#ifdef G4R_I8
+/* iq3_xxs grid (ggml-common.h iq3xxs_grid), 256 entries of four magnitudes; used by the G4R_I8 decode kernels. */
 __constant__ __attribute__((aligned(16))) uint32_t kQgIq3xxsGrid[256] = {
     0x04040404, 0x04040414, 0x04040424, 0x04040c0c, 0x04040c1c, 0x04040c3e, 0x04041404, 0x04041414,
     0x04041c0c, 0x04042414, 0x04043e1c, 0x04043e2c, 0x040c040c, 0x040c041c, 0x040c0c04, 0x040c0c14,
@@ -369,7 +369,7 @@ __constant__ __attribute__((aligned(16))) uint32_t kQgIq3xxsGrid[256] = {
 };
 #endif
 
-#include "q4g_grids.h"
+#include "g4r_grids.h"
 
 /* ================================================================== loads and conversions */
 
@@ -390,7 +390,7 @@ typedef gg_u32x2 __attribute__((aligned(2))) gg_u64a2_t;
 typedef __attribute__((address_space(1))) const gg_u32a2_t* gg_gu32a2;
 typedef __attribute__((address_space(1))) const gg_u64a2_t* gg_gu64a2;
 
-/* NT (B8, Q4G_NT_DENSE / Q4G_NT_MOE, off by default): the weight reads carry the non-temporal hint (gfx12
+/* NT (B8, G4R_NT_DENSE / G4R_NT_MOE, off by default): the weight reads carry the non-temporal hint (gfx12
  * th:TH_LOAD_NT), the same bytes into the same registers. NT false is each helper as it was. gg_d32a2's hinted form
  * is one 2-byte-aligned dword load, which is what the compiler makes of the two halves anyway; two hinted halves
  * would be merged into one load without the hint. */

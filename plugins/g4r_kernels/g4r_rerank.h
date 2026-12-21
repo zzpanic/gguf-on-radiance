@@ -1,5 +1,5 @@
-/* q4g_rerank.h -- logit_rerank over a GGUF head (q6_K, q8_0, q5_K or iq4_xs blocks): the parts the device kernel
- * (q4g_kernels.hip) and the host test (tests/rerank_ref_test.cpp) share.
+/* g4r_rerank.h -- logit_rerank over a GGUF head (q6_K, q8_0, q5_K or iq4_xs blocks): the parts the device kernel
+ * (g4r_kernels.hip) and the host test (tests/rerank_ref_test.cpp) share.
  *
  * Stock logit_rerank (rad_op_schemas.h) rescores the R candidate ids a coarse top-R proposed
  * against the full head and re-sorts on those values; its rows read int8, IQR or bf16 heads. A GGUF
@@ -13,12 +13,12 @@
 #include <stdint.h>
 
 #if defined(__HIPCC__) || defined(__HIP__)
-#define Q4G_HD __host__ __device__ __forceinline__
+#define G4R_HD __host__ __device__ __forceinline__
 #else
-#define Q4G_HD inline
+#define G4R_HD inline
 #endif
 
-namespace q4g_rr {
+namespace g4r_rr {
 
 enum Type { Q6_K = 0, Q8_0 = 1, Q5_K = 2, IQ4_XS = 3 };
 enum { RMAX = 32 };     /* the widest R a row takes (the MTP head's kDraftTopR is 8) */
@@ -29,7 +29,7 @@ template <> struct Blk<Q8_0> { static constexpr int QK = 32, BB = 34; };     /* 
 template <> struct Blk<Q5_K> { static constexpr int QK = 256, BB = 176; };   /* d dmin sc[12] qh[32] qs[128] */
 template <> struct Blk<IQ4_XS> { static constexpr int QK = 256, BB = 136; }; /* d scales_h scales_l[4] qs[128] */
 
-Q4G_HD float f16_to_f32(uint16_t h) {
+G4R_HD float f16_to_f32(uint16_t h) {
     const uint32_t s = (uint32_t)(h & 0x8000u) << 16, e = (h >> 10) & 0x1f, m = h & 0x3ffu;
     uint32_t b;
     if (e == 0) {
@@ -50,7 +50,7 @@ Q4G_HD float f16_to_f32(uint16_t h) {
     return c.f;
 }
 
-Q4G_HD float bf16_to_f32(uint16_t h) {
+G4R_HD float bf16_to_f32(uint16_t h) {
     union { uint32_t u; float f; } c;
     c.u = (uint32_t)h << 16;
     return c.f;
@@ -59,8 +59,8 @@ Q4G_HD float bf16_to_f32(uint16_t h) {
 /* Element i (0 .. QK-1) of the block at `b`. q6_K: in each half of 128, quarter t of 32 takes its
  * low four bits from ql[64n + l (+32 for odd t)] (low nibble for t < 2, high for t >= 2) and its
  * top two from qh[32n + l] >> 2t; the scale is sc[8n + l/16 + 2t] (dequantize_row_q6_K). */
-template <int T> Q4G_HD float elem(const uint8_t* b, int i);
-template <> Q4G_HD float elem<Q6_K>(const uint8_t* b, int i) {
+template <int T> G4R_HD float elem(const uint8_t* b, int i);
+template <> G4R_HD float elem<Q6_K>(const uint8_t* b, int i) {
     const int n = i >> 7, r = i & 127, t = r >> 5, l = r & 31;
     const uint8_t ql = b[64 * n + l + ((t & 1) << 5)];
     const int lo = t < 2 ? (ql & 0xf) : (ql >> 4);
@@ -70,14 +70,14 @@ template <> Q4G_HD float elem<Q6_K>(const uint8_t* b, int i) {
     const float d = f16_to_f32((uint16_t)(b[208] | (b[209] << 8)));
     return d * (float)sc * (float)q;
 }
-template <> Q4G_HD float elem<Q8_0>(const uint8_t* b, int i) {
+template <> G4R_HD float elem<Q8_0>(const uint8_t* b, int i) {
     const float d = f16_to_f32((uint16_t)(b[0] | (b[1] << 8)));
     return d * (float)(int8_t)b[2 + i];
 }
 
 /* q5_K: sub-block j of 32 in chunk c = j / 2 of 64, low nibbles then high; the fifth bit is bit j of qh[l]
  * (dequantize_row_q5_K: y = (d sc) q - dmin m, the scales as get_scale_min_k4 unpacks them). */
-template <> Q4G_HD float elem<Q5_K>(const uint8_t* b, int i) {
+template <> G4R_HD float elem<Q5_K>(const uint8_t* b, int i) {
     const int j = i >> 5, l = i & 31;
     const uint8_t* sc = b + 4;
     const uint8_t ql = b[48 + 32 * (j >> 1) + l];
@@ -89,7 +89,7 @@ template <> Q4G_HD float elem<Q5_K>(const uint8_t* b, int i) {
 }
 /* iq4_xs: d (ls - 32) kvalues[nibble], one six-bit ls each 32 values (dequantize_row_iq4_xs). The sixteen levels are
  * packed in two constants, so the device reads no table. */
-template <> Q4G_HD float elem<IQ4_XS>(const uint8_t* b, int i) {
+template <> G4R_HD float elem<IQ4_XS>(const uint8_t* b, int i) {
     const int ib = i >> 5, l = i & 31;
     const uint8_t by = b[8 + 16 * ib + (l & 15)];
     const int n = l < 16 ? (by & 0xf) : (by >> 4);
@@ -101,16 +101,16 @@ template <> Q4G_HD float elem<IQ4_XS>(const uint8_t* b, int i) {
 }
 
 /* Value j (0 .. K-1) of a row stored as K / QK blocks back to back. */
-template <int T> Q4G_HD float row_elem(const uint8_t* row, int j) {
+template <int T> G4R_HD float row_elem(const uint8_t* row, int j) {
     return elem<T>(row + (int64_t)(j / Blk<T>::QK) * Blk<T>::BB, j % Blk<T>::QK);
 }
 
-Q4G_HD bool in_rows(int id, long long voff, long long V) {
+G4R_HD bool in_rows(int id, long long voff, long long V) {
     return id >= 0 && (long long)id >= voff && (long long)id < voff + V;
 }
 
 /* (val desc, id asc), pads (id -1) last whatever their value: the order row_topk reports. */
-Q4G_HD bool before(int ia, float va, int ib, float vb) {
+G4R_HD bool before(int ia, float va, int ib, float vb) {
     if ((ia < 0) != (ib < 0)) return ib < 0;
     if (ia < 0) return false;
     if (va != vb) return va > vb;
@@ -118,7 +118,7 @@ Q4G_HD bool before(int ia, float va, int ib, float vb) {
 }
 
 /* Insertion sort of R (id, value) pairs in place; R <= RMAX. Stable, so equal pads keep order. */
-Q4G_HD void sort_pairs(int* id, float* val, int R) {
+G4R_HD void sort_pairs(int* id, float* val, int R) {
     for (int a = 1; a < R; ++a) {
         const int ci = id[a];
         const float cv = val[a];
@@ -133,4 +133,4 @@ Q4G_HD void sort_pairs(int* id, float* val, int R) {
     }
 }
 
-}  // namespace q4g_rr
+}  // namespace g4r_rr

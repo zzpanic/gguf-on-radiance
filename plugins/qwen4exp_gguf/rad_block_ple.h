@@ -423,7 +423,7 @@ inline int PleLayer::declare(RadBuilder* b, Names& nm, const Geom& geom, const C
      * into its row cache; the verify step's gather then waits for the last proposal's rows
      * only. All three ops or none: without a drafter, or where no library hashes the hint,
      * nothing is declared and the verify step reads every row itself, as before. The planes form
-     * is held in RAM, which has no reads to warm, so it declares none either. (Q4G_NGRAM=ahead,
+     * is held in RAM, which has no reads to warm, so it declares none either. (G4R_NGRAM=ahead,
      * the hint for the planes form too, lost: docs/attempts, B7.) */
     if (g.max_spec > 0 && table_group == 0 && rad_op_declared(b, "ngram_hint")) {
         const int64_t ctx = c.ngram - 1;

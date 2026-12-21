@@ -488,13 +488,13 @@ inline int AttnGatedQ::declare(RadBuilder* b, Names& nm, const Geom& geom, int l
                             0, {}, qg_span_lo, qg_span_hi));
     if (w.qg_flat) {
         /* The delta net's regroup kernel with one group is a plain copy. */
-        op_qg_copy = rw(b, RAD_OP(b, "q4g_ssm_regroup",
+        op_qg_copy = rw(b, RAD_OP(b, "g4r_ssm_regroup",
                             RAD_PARAMS(RAD_RANGE("M", 1, g.max_tok), RAD_INT("head_v", 2 * g.head_dim),
                                        RAD_INT("n_head_v", g.n_head), RAD_INT("n_group", 1),
                                        RAD_STR("dtype", g.dtype)),
                             RAD_NOWEIGHTS), {w.qg_flat}, {w.qg});
         if (!op_qg_copy) {
-            fprintf(stderr, "radiance: layer %d: no kernel library serves q4g_ssm_regroup\n", l);
+            fprintf(stderr, "radiance: layer %d: no kernel library serves g4r_ssm_regroup\n", l);
             return RAD_E_UNSUPPORTED;
         }
     }

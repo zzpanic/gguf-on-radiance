@@ -1,23 +1,24 @@
-/* q4g_kernels.hip -- gemm_nt_ggml, moe_gemm_ggml and embed_lookup_ggml over the GGUF block types
+/* g4r_kernels.hip -- gemm_nt_ggml, moe_gemm_ggml and embed_lookup_ggml over the GGUF block types
  * Radiance (2.9.0 to 2.11.0) has no kernel for: q4_K, iq4_xs, iq2_s, iq3_s, iq2_xs, iq1_m, q3_K, q4_0, q5_0 and Q2_0;
  * and logits_gemm_ggml over them.
  *
  * A cut-down copy of Radiance 2.9.0's libr4d/r4d_ds41_ggml.hip (Apache-2.0, LICENSE.radiance). Kept:
  * its weight-streaming (gemv) and tiled kernels, embedding gather and launch code. Changed: the
  * block types and their decoders. Left out: the grouped decode kernel, the WMMA and multi-row forms.
- * New in this project, not from Radiance: the int8 expert decode kernels (gg_i8_kernel, with q4g_i8_body.inc),
- * q4g_rerank_kernel (logit_rerank over a q6_K / q8_0 head, q4g_rerank.h) and q4g_ssm_regroup at the end.
- * q4g_gemv_body.inc is gg_gemv_kernel's body, moved out of this file. The forms tried behind switches and dropped
+ * New in this project, not from Radiance: the int8 expert decode kernels (gg_i8_kernel, with g4r_i8_body.inc),
+ * g4r_rerank_kernel (logit_rerank over a q6_K / q8_0 head, g4r_rerank.h) and g4r_ssm_regroup at the end.
+ * g4r_gemv_body.inc is gg_gemv_kernel's body, moved out of this file. The forms tried behind switches and dropped
  * are recorded in docs/attempts/README.md; their code is in git history (removed 21 Dec 2026). */
+#include "../g4r_env.h"
 #include "r4d.h"
 #include "r4d_args.h"
 #include "r4d_chain.h"
 #include "r4d_common.h"
 #include "r4d_emit.h"
 #include "r4d_plugin.h"
-#include "q4g_wmma.h"
-#include "q4g_rerank.h"
-#include "q4g_rows.h"
+#include "g4r_wmma.h"
+#include "g4r_rerank.h"
+#include "g4r_rows.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -31,10 +32,10 @@ int          r4d_dispatch_cap = 0;
 int          r4d_dispatch_n   = 0;
 
 namespace {
-/* The ballot of a logical 32-lane wave. The wave64 bench build (tests/moe_bench_w64.sh, -mwavefrontsize64 -DQ4G_W64_BENCH,
+/* The ballot of a logical 32-lane wave. The wave64 bench build (tests/moe_bench_w64.sh, -mwavefrontsize64 -DG4R_W64_BENCH,
  * the whole file in wave64, 256 threads = 4 hardware waves of two logical waves, lane = tid & 31) takes its half's bits. */
 __device__ __forceinline__ uint32_t gg_ballot32(int tid, bool p) {
-#ifdef Q4G_W64_BENCH
+#ifdef G4R_W64_BENCH
     return (uint32_t)(__builtin_amdgcn_ballot_w64(p) >> (tid & 32));
 #else
     (void)tid;
@@ -42,7 +43,7 @@ __device__ __forceinline__ uint32_t gg_ballot32(int tid, bool p) {
 #endif
 }
 
-#include "q4g_dev.h"
+#include "g4r_dev.h"
 
 /* ================================================================== the types
  *
@@ -222,8 +223,8 @@ template <> struct Gg<GG_IQ4_NL> {
     }
 };
 
-#ifdef Q4G_I8
-/* IQ3_XXS (experimental, with the Q4G_I8 kernels): d, qs[96]. Eight 32-value sub-blocks: codes[8] (a grid index for each
+#ifdef G4R_I8
+/* IQ3_XXS (experimental, with the G4R_I8 kernels): d, qs[96]. Eight 32-value sub-blocks: codes[8] (a grid index for each
  * four values), then scales_and_signs (aux32 = four scale bits << 28 and four seven-bit sign masks; db = d (0.5 + scale) 0.5).
  * Group G (8 values) is grid[code 2G], grid[code 2G + 1], negated by bit t of ksigns(aux >> 7 G). As llama.cpp's
  * dequantize_row_iq3_xxs. */
@@ -258,7 +259,7 @@ template <> struct Gg<GG_IQ3_XXS> {
 /* q5_K and q6_K exactly as libr4d/r4d_ds41_ggml.hip decodes them (Radiance 2.10.1, Apache-2.0, LICENSE.radiance): the
  * same loads into the same raw dwords and the same per-value formula. No row of this plugin serves them now (K56,
  * the plugin's own q5_K and q6_K decode rows, lost: docs/attempts, 18 Dec); they stay as the reference the
- * rescoring rows' host check (tests/host_check.py) compares q4g_rerank.h's q5_K and q6_K reads with.
+ * rescoring rows' host check (tests/host_check.py) compares g4r_rerank.h's q5_K and q6_K reads with.
  *
  * Q5_K: d, dmin, scales[12], qh[32], qs[128]. Chunk j of 64: d1 = d * sc, m1 = dmin * m from
  * scale_min_k4(2j + hi); y = d1 * (nibble + 16 * qh bit (2j + hi)) - m1. A unit is one l-range of
@@ -535,7 +536,7 @@ __device__ __forceinline__ void gg_load_table(uint8_t* lds) {
                              : (T == GG_IQ2_XXS) ? (const r4d_u32x4*)(const void*)kQgIq2xxsGrid
                              : (T == GG_IQ2_XS)  ? (const r4d_u32x4*)(const void*)kQgIq2xsGrid
                              : (T == GG_IQ1_M)   ? (const r4d_u32x4*)(const void*)kQgIq1GridP1
-#ifdef Q4G_I8
+#ifdef G4R_I8
                              : (T == GG_IQ3_XXS) ? (const r4d_u32x4*)(const void*)kQgIq3xxsGrid
 #endif
                                                  : (const r4d_u32x4*)(const void*)kGgIq4nlValues;
@@ -708,75 +709,75 @@ template <int T, int RPW, bool MOE, typename OT, class CH = R4dUnchained, int PF
 __global__ __launch_bounds__(kGgThreads) void gg_gemv_kernel(GgGemvArgs A) {
     static_assert(PF == 0, "PF: no forms left");
     constexpr int GW = kGgWaves;                    /* waves a block */
-#include "q4g_gemv_body.inc"
+#include "g4r_gemv_body.inc"
 }
 
 
-#ifdef Q4G_I8
+#ifdef G4R_I8
 /* ===== PROTOTYPE (not served): iq2_s experts, decode band (one or two tokens), int8 x int8. Weights stay exact:
  * the grid's int8 magnitudes get their signs by byte arithmetic and go through v_dot4_i32_iu8 against the
  * activations, quantised per 32 values (symmetric, amax / 127, round to nearest) when staged; one f32 scale a
  * sub-block half. The activations are the only approximation. */
 }  /* namespace */
-int q4g_proto_i8 = std::getenv("Q4G_I8") ? std::atoi(std::getenv("Q4G_I8")) : 0;
-/* Q4G_FORCE_DECODE=1 (test only): iq2_s experts take the decode band at any token count, so a prompt goes through
- * the same kernel as decoding (the exact one, or the int8 one with Q4G_I8=1), for the output test. */
-/* Q4G_I8_TYPES=iq2_s,iq4_nl,iq3_s,q2_0,iq3_xxs,iq2_xxs,iq2_xs,iq1_m (default all): which types take the int8 kernel when Q4G_I8=1. */
-static bool q4g_i8_type(int ty) {
-    static const char* const e = std::getenv("Q4G_I8_TYPES");
+int g4r_proto_i8 = g4r_getenv("G4R_I8") ? std::atoi(g4r_getenv("G4R_I8")) : 0;
+/* G4R_FORCE_DECODE=1 (test only): iq2_s experts take the decode band at any token count, so a prompt goes through
+ * the same kernel as decoding (the exact one, or the int8 one with G4R_I8=1), for the output test. */
+/* G4R_I8_TYPES=iq2_s,iq4_nl,iq3_s,q2_0,iq3_xxs,iq2_xxs,iq2_xs,iq1_m (default all): which types take the int8 kernel when G4R_I8=1. */
+static bool g4r_i8_type(int ty) {
+    static const char* const e = g4r_getenv("G4R_I8_TYPES");
     if (!e) return true;
     const char* name = ty == GG_IQ2_S ? "iq2_s" : ty == GG_IQ3_S ? "iq3_s" : ty == GG_Q2_0 ? "q2_0" : ty == GG_IQ3_XXS ? "iq3_xxs"
                      : ty == GG_IQ2_XXS ? "iq2_xxs" : ty == GG_IQ2_XS ? "iq2_xs" : ty == GG_IQ1_M ? "iq1_m" : "iq4_nl";
     return std::strstr(e, name) != nullptr;
 }
-/* Q4G_I8_MAXM (q4g_rows.h): the most token rows of an expert step the int8 kernels are built for (default 4: two
- * requests' decode and depth-1 verify). Q4G_I8_ROWS picks the cap at run time, up to it (default: it): with S sequences at MTP depth 1
+/* G4R_I8_MAXM (g4r_rows.h): the most token rows of an expert step the int8 kernels are built for (default 4: two
+ * requests' decode and depth-1 verify). G4R_I8_ROWS picks the cap at run time, up to it (default: it): with S sequences at MTP depth 1
  * a step has 2 S rows. Each row's staging, dot, multiply-add order and wave sum are its own, so a row's bits are the
  * same whatever else is in the step; only a row past the cap changes, to the exact kernel's bits. */
-static const int q4g_i8_rows = [] {
-    const int v = q4g_i8_rows_cap();
-    if (v != Q4G_I8_MAXM && std::getenv("Q4G_I8"))
-        std::fprintf(stderr, "q4g: Q4G_I8_ROWS=%d: int8 expert kernels on steps of up to %d token rows (build cap %d)\n",
-                     v, v, Q4G_I8_MAXM);
+static const int g4r_i8_rows = [] {
+    const int v = g4r_i8_rows_cap();
+    if (v != G4R_I8_MAXM && g4r_getenv("G4R_I8"))
+        std::fprintf(stderr, "g4r: G4R_I8_ROWS=%d: int8 expert kernels on steps of up to %d token rows (build cap %d)\n",
+                     v, v, G4R_I8_MAXM);
     return v;
 }();
 /* The block types gg_i8_kernel has a dot for. */
-static bool q4g_i8_has(int ty) {
+static bool g4r_i8_has(int ty) {
     return ty == GG_IQ2_S || ty == GG_IQ4_NL || ty == GG_IQ3_S || ty == GG_Q2_0 || ty == GG_IQ3_XXS || ty == GG_IQ2_XXS ||
            ty == GG_IQ2_XS || ty == GG_IQ1_M;
 }
-/* Q4G_I8_UPQ2 (default 1, read once at load): q2_0 experts wider than 1024 values (a gate or up) take the int8 kernel's
+/* G4R_I8_UPQ2 (default 1, read once at load): q2_0 experts wider than 1024 values (a gate or up) take the int8 kernel's
  * gate_up forms (GG_Q2_0U: rows issued together, activations held); 0 keeps the down form. The same bits. */
-int q4g_i8_upq2 = std::getenv("Q4G_I8_UPQ2") ? std::atoi(std::getenv("Q4G_I8_UPQ2")) : 1;
-static const bool q4g_force_decode = std::getenv("Q4G_FORCE_DECODE") != nullptr;
-/* The int8 kernel's load forms (gg_i8_kernel's OPT), each off unless its variable is 1; read at load, as Q4G_I8 is.
+int g4r_i8_upq2 = g4r_getenv("G4R_I8_UPQ2") ? std::atoi(g4r_getenv("G4R_I8_UPQ2")) : 1;
+static const bool g4r_force_decode = g4r_getenv("G4R_FORCE_DECODE") != nullptr;
+/* The int8 kernel's load forms (gg_i8_kernel's OPT), each off unless its variable is 1; read at load, as G4R_I8 is.
  * Not static, so a test (moe_bench) can set them. */
-static int q4g_env1(const char* n) { const char* e = std::getenv(n); return e && std::atoi(e) == 1 ? 1 : 0; }
-int q4g_i8_wide = q4g_env1("Q4G_I8_WIDE");     /* gate_up row loads issued together */
-int q4g_i8_tri = q4g_env1("Q4G_I8_TRI");       /* B1: down types at K <= 1024, three rows a wave */
-/* B19: Q4G_I8_HOLD=3, gate_up types, all three units' activations and their scales held in registers; 0 or unset is
+static int g4r_env1(const char* n) { const char* e = g4r_getenv(n); return e && std::atoi(e) == 1 ? 1 : 0; }
+int g4r_i8_wide = g4r_env1("G4R_I8_WIDE");     /* gate_up row loads issued together */
+int g4r_i8_tri = g4r_env1("G4R_I8_TRI");       /* B1: down types at K <= 1024, three rows a wave */
+/* B19: G4R_I8_HOLD=3, gate_up types, all three units' activations and their scales held in registers; 0 or unset is
  * the kernel as it was. Forms 1 and 2 (the scales, and the first unit's activations) lost (docs/attempts): any other
  * value is 0. Rows wider than 3072 values (kI8K4) keep form 1 when 3 isn't asked for. */
-static int q4g_env_hold() {
-    const char* e = std::getenv("Q4G_I8_HOLD");
+static int g4r_env_hold() {
+    const char* e = g4r_getenv("G4R_I8_HOLD");
     const int v = e ? std::atoi(e) : 0;
     if (v != 3) return 0;
-    std::fprintf(stderr, "q4g: Q4G_I8_HOLD=%d: int8 gate_up rows hold their activations in registers\n", v);
+    std::fprintf(stderr, "g4r: G4R_I8_HOLD=%d: int8 gate_up rows hold their activations in registers\n", v);
     return v;
 }
-int q4g_i8_hold = q4g_env_hold();
+int g4r_i8_hold = g4r_env_hold();
 /* G10: see kI8Uni. ON by default (pat, 2026-12-17: bit-identical text over 6 boots, ms/step 18.60 vs 18.70, never more
- * VGPRs); Q4G_I8_UNI=0 turns it off. Off in a wave64 bench build (Q4G_W64_BENCH): readfirstlane is per hardware wave. */
-static int q4g_env_uni() {
-#ifdef Q4G_W64_BENCH
+ * VGPRs); G4R_I8_UNI=0 turns it off. Off in a wave64 bench build (G4R_W64_BENCH): readfirstlane is per hardware wave. */
+static int g4r_env_uni() {
+#ifdef G4R_W64_BENCH
     return 0;
 #else
-    const char* e = std::getenv("Q4G_I8_UNI");
+    const char* e = g4r_getenv("G4R_I8_UNI");
     if (e && std::atoi(e) == 0 && e[0] == '0') return 0;
     return 1;
 #endif
 }
-int q4g_i8_uni = q4g_env_uni();
+int g4r_i8_uni = g4r_env_uni();
 namespace {
 __device__ __forceinline__ int gg_sd4(uint32_t a, uint32_t b, int c) {
     return __builtin_amdgcn_sudot4(true, (int)a, true, (int)b, c, false);
@@ -893,7 +894,7 @@ template <> struct I8U<GG_Q2_0> {
         for (int m = 0; m < RM; ++m) if (m < mc) out[m] = d * (float)(acc[m] - isum[m]);
     }
 };
-#ifdef Q4G_I8
+#ifdef G4R_I8
 template <> struct I8U<GG_IQ3_XXS> {
     static constexpr bool PERM = false;
     template <int RM = 2>
@@ -992,23 +993,23 @@ template <> struct I8U<GG_IQ1_M> {
     }
 };
 template <> struct I8U<GG_Q2_0U> : I8U<GG_Q2_0> {};
-/* OPT: the forms behind the runtime switches (read at load, as Q4G_I8 is; all off is the kernel as it was). Each acts
+/* OPT: the forms behind the runtime switches (read at load, as G4R_I8 is; all off is the kernel as it was). Each acts
  * only on the types it names and changes only when weight loads are issued: the same bytes reach the same registers,
  * and the arithmetic, its order and r4d_wave_sum are as before, so every output is the same. The other bits named
  * forms that lost (EARLY 1, PIPE 2, the silu fold 16, NT 32, QUAD 256, UNIP 2048, pinned waves 4096 and up; see
  * docs/attempts); their values stay unused, so the kernels kept have the names they had.
- *   kI8Wide   Q4G_I8_WIDE=1   gate_up types: the row loop issues a row's three units unconditionally (a lane past
+ *   kI8Wide   G4R_I8_WIDE=1   gate_up types: the row loop issues a row's three units unconditionally (a lane past
  *                             the row's end loads the row's last unit and does not use it), so they go out together.
- *   kI8Tri    Q4G_I8_TRI=1    down types (q2_0, iq4_nl) at K <= 1024 (K = 640: 20 units, lanes 20-31 idle): three
+ *   kI8Tri    G4R_I8_TRI=1    down types (q2_0, iq4_nl) at K <= 1024 (K = 640: 20 units, lanes 20-31 idle): three
  *                             rows a wave, one in each F slot (rows rg, rg + 1, rg + 2 of the item's row groups),
  *                             loaded together (an idle lane loads the row's last unit and does not use it). Each row
  *                             keeps lane = unit, its one F term (0 + scale x unit dot) and the same r4d_wave_sum. */
 constexpr int kI8Wide = 4, kI8Tri = 8;
-/* G10 (Q4G_I8_UNI): the wave-uniform values (the wave's row, the expert, its row range) go through readfirstlane, so the
+/* G10 (G4R_I8_UNI): the wave-uniform values (the wave's row, the expert, its row range) go through readfirstlane, so the
  * row address and loop bounds live in SGPRs. The same arithmetic on the same values: the same bits. With OPT 0, WIDE,
  * TRI and hold 3. */
 constexpr int kI8Uni = 512;
-/* B19 (Q4G_I8_HOLD): bits 6-7 = the hold form, gate_up types only. After the staging barrier each lane loads, once a
+/* B19 (G4R_I8_HOLD): bits 6-7 = the hold form, gate_up types only. After the staging barrier each lane loads, once a
  * pass of token rows, the values the row loop re-reads from LDS for every weight row of the item: form 1 the six
  * activation scales sx[m * ng + V] (3 units x 2 rows), form 3 also all three units' int8 activations (2 x 3 x 8
  * words). They come from the same LDS addresses after the same barrier and nothing writes those addresses until the
@@ -1021,7 +1022,7 @@ constexpr int kI8K4 = 1 << 16;
 /* CH `r4dchain`: the chained form (r4d_chain.h); every block reaches the add. */
 template <int TY, class CH = R4dUnchained, int OPT = 0>
 __global__ __launch_bounds__(kGgThreads) void gg_i8_kernel(GgGemvArgs A) {
-#include "q4g_i8_body.inc"
+#include "g4r_i8_body.inc"
 }
 #endif
 
@@ -1235,7 +1236,7 @@ constexpr GgType kGgTypes[] = {
     { "q4_K", GG_Q4_K, 256, 144, 0 },    { "iq4_xs", GG_IQ4_XS, 256, 136, 64 },
     { "iq2_s", GG_IQ2_S, 256, 82, 8192 }, { "iq3_s", GG_IQ3_S, 256, 110, 2048 },
     { "q2_0", GG_Q2_0, 64, 18, 0 },      { "iq4_nl", GG_IQ4_NL, 32, 18, 64 },
-#ifdef Q4G_I8
+#ifdef G4R_I8
     { "iq3_xxs", GG_IQ3_XXS, 256, 98, 1024 },
 #endif
     { "iq2_xxs", GG_IQ2_XXS, 256, 66, 2048 }, { "iq2_xs", GG_IQ2_XS, 256, 74, 4096 },
@@ -1257,7 +1258,7 @@ int gg_tab_bytes(int t) {
     case GG_IQ2_XXS: return Gg<GG_IQ2_XXS>::TB;
     case GG_IQ2_XS: return Gg<GG_IQ2_XS>::TB;
     case GG_IQ1_M: return Gg<GG_IQ1_M>::TB;
-#ifdef Q4G_I8
+#ifdef G4R_I8
     case GG_IQ3_XXS: return Gg<GG_IQ3_XXS>::TB;
 #endif
     default: return 0;
@@ -1333,7 +1334,7 @@ int gg_launch_gemv(RadStream s, int ty, int rpw, bool moe, bool f32out, const Gg
     case GG_Q3_K: return GG_CALL_GEMV(GG_Q3_K);
     case GG_Q4_0: return GG_CALL_GEMV(GG_Q4_0);
     case GG_Q5_0: return GG_CALL_GEMV(GG_Q5_0);
-#ifdef Q4G_I8
+#ifdef G4R_I8
     case GG_IQ3_XXS: return GG_CALL_GEMV(GG_IQ3_XXS);
 #endif
     case GG_F32: return GG_CALL_GEMV(GG_F32);
@@ -1424,7 +1425,7 @@ int gg_gemm(const RadArgs* a, RadStream s, const char* nN, const char* nK, bool 
     const long long Mb = r4d_geti_or(a, "M", 0);
     if (xp < 0 || yp < 0 || M <= 0 || M > 0x7fffffffLL || (Mb > 0 && M > Mb) || My < M) {
         if (r4d_trace_on())
-            std::fprintf(stderr, "[q4g] gemm N=%lld K=%lld: x rank %u %lldx%lld pitch %lld, y rank %u "
+            std::fprintf(stderr, "[g4r] gemm N=%lld K=%lld: x rank %u %lldx%lld pitch %lld, y rank %u "
                          "%lldx%lldx%lld pitch %lld\n", N, K, x->rank, (long long)x->shape[0],
                          (long long)x->shape[1], xp, y->rank, (long long)y->shape[0],
                          (long long)y->shape[1], (long long)y->shape[2], yp);
@@ -1471,7 +1472,7 @@ int gg_gemm(const RadArgs* a, RadStream s, const char* nN, const char* nK, bool 
     A.y = y->data; A.y_ld = y_ld;
     A.M = (int)M; A.N = (int)N; A.K = (int)K;
     A.x_al = x_al; A.tab_bytes = (int)tb;
-    if (x_al && q4g_wm_ok(ty, A.K)) return q4g_launch_wm(s, ty, false, logits, A);
+    if (x_al && g4r_wm_ok(ty, A.K)) return g4r_launch_wm(s, ty, false, logits, A);
     const long long gy = (N + kTN - 1) / kTN;
     if (gy > 65535) return R4D_NO(RAD_E_SHAPE);
     const int bm = M <= 64 ? 32 : 128;
@@ -1480,13 +1481,13 @@ int gg_gemm(const RadArgs* a, RadStream s, const char* nN, const char* nK, bool 
 }
 
 /* moe_gemm_ggml: y[i] = a[row(i)] . w[e(i)]^T over the expert-sorted rows. */
-#ifdef Q4G_I8
-/* One int8 expert launch: gg_i8_kernel, in its UNI form unless Q4G_I8_UNI=0 (not for the K4 rows). */
+#ifdef G4R_I8
+/* One int8 expert launch: gg_i8_kernel, in its UNI form unless G4R_I8_UNI=0 (not for the K4 rows). */
 template <int T, class CH, int O>
 int gg_i8_emit(RadStream s, dim3 g8, unsigned lds8, const GgGemvArgs& A) {
     constexpr int kHoldForm = (O >> kI8HoldShift) & 3;
     if constexpr (!(O & (kI8K4 | kI8Uni)) && (kHoldForm == 0 || kHoldForm == 3))
-        if (q4g_i8_uni) return gg_i8_emit<T, CH, O | kI8Uni>(s, g8, lds8, A);
+        if (g4r_i8_uni) return gg_i8_emit<T, CH, O | kI8Uni>(s, g8, lds8, A);
     return R4D_EMIT(s, (gg_i8_kernel<T, CH, O>), g8, dim3(kGgThreads), lds8, A);
 }
 #endif
@@ -1537,13 +1538,13 @@ int gg_moe(const RadArgs* a, RadStream s, bool gemv) {
     const long long tb = gg_r16(gg_tab_bytes(ty));
     const long long tokens = a_sorted ? (T + top_k - 1) / top_k : AR;
     const long long L = ne < T ? ne : T;       /* experts that can have rows */
-    /* Q4G_MOE_CHAIN_ROWS (default 4, as before): the expert steps that launch chained. */
-    const bool chain = r4d_geti_or(a, "chain", 0) != 0 && tokens <= q4g_moe_chain_rows() && r4d_chain_rows_ok(tokens);
+    /* G4R_MOE_CHAIN_ROWS (default 4, as before): the expert steps that launch chained. */
+    const bool chain = r4d_geti_or(a, "chain", 0) != 0 && tokens <= g4r_moe_chain_rows() && r4d_chain_rows_ok(tokens);
     /* One kernel for the decode band whichever row (gemv or tiled) the engine picked, so a token's
      * outputs are the same bits whatever else is in the pass. */
     (void)gemv;
-#ifdef Q4G_I8
-    const bool force_dec = q4g_force_decode && q4g_i8_has(ty);
+#ifdef G4R_I8
+    const bool force_dec = g4r_force_decode && g4r_i8_has(ty);
 #else
     const bool force_dec = false;
 #endif
@@ -1572,22 +1573,22 @@ int gg_moe(const RadArgs* a, RadStream s, bool gemv) {
         A.x_al = gg_al16(A_->data, x_ld) ? 1 : 0;
         A.live_off = (int)tb;
         A.x_off = (int)(tb + gg_r16(ne * 4));
-#ifdef Q4G_I8
-        if (q4g_proto_i8 && q4g_i8_has(ty) && q4g_i8_type(ty) &&
+#ifdef G4R_I8
+        if (g4r_proto_i8 && g4r_i8_has(ty) && g4r_i8_type(ty) &&
             (K <= 3072 || (K <= 4096 && (ty == GG_IQ2_XXS || ty == GG_IQ2_XS || ty == GG_IQ3_XXS))) &&
-            (tokens <= q4g_i8_rows || force_dec)) {
+            (tokens <= g4r_i8_rows || force_dec)) {
             const long long lds8 = A.x_off + 2 * K + 4 * (K / 32) * 4;
             const long long items8 = L * ipe;
             const dim3 g8((unsigned)(items8 < 256 ? items8 : 256));
 #define GG_I8_EMIT_O(T, O) { if (chain) return gg_i8_emit<T, r4dchain, O>(s, g8, (unsigned)lds8, A); \
                                 return gg_i8_emit<T, R4dUnchained, O>(s, g8, (unsigned)lds8, A); }
             /* The gate_up types: hold 3 (192) and WIDE (4), each on its switch. */
-#define GG_I8_EMIT_UP(T) { if (q4g_i8_hold == 3) { if (q4g_i8_wide) GG_I8_EMIT_O(T, 196) GG_I8_EMIT_O(T, 192) } \
-                           if (q4g_i8_wide) GG_I8_EMIT_O(T, 4) GG_I8_EMIT_O(T, 0) }
+#define GG_I8_EMIT_UP(T) { if (g4r_i8_hold == 3) { if (g4r_i8_wide) GG_I8_EMIT_O(T, 196) GG_I8_EMIT_O(T, 192) } \
+                           if (g4r_i8_wide) GG_I8_EMIT_O(T, 4) GG_I8_EMIT_O(T, 0) }
             /* The down types: TRI (8) on its switch. */
-#define GG_I8_EMIT(T) { if (q4g_i8_tri) GG_I8_EMIT_O(T, 8) GG_I8_EMIT_O(T, 0) }
-            /* K in (3072, 4096]: WIDE always; Q4G_I8_HOLD=3 takes hold 3, anything else hold 1 (68). */
-#define GG_I8_EMIT_K4(T) { if (q4g_i8_hold == 3) GG_I8_EMIT_O(T, kI8K4 | kI8Uni | 196) GG_I8_EMIT_O(T, kI8K4 | 68) }
+#define GG_I8_EMIT(T) { if (g4r_i8_tri) GG_I8_EMIT_O(T, 8) GG_I8_EMIT_O(T, 0) }
+            /* K in (3072, 4096]: WIDE always; G4R_I8_HOLD=3 takes hold 3, anything else hold 1 (68). */
+#define GG_I8_EMIT_K4(T) { if (g4r_i8_hold == 3) GG_I8_EMIT_O(T, kI8K4 | kI8Uni | 196) GG_I8_EMIT_O(T, kI8K4 | 68) }
             if (K > 3072) {
                 if (ty == GG_IQ2_XXS) GG_I8_EMIT_K4(GG_IQ2_XXS)
                 if (ty == GG_IQ2_XS) GG_I8_EMIT_K4(GG_IQ2_XS)
@@ -1600,7 +1601,7 @@ int gg_moe(const RadArgs* a, RadStream s, bool gemv) {
             if (ty == GG_IQ2_XXS) GG_I8_EMIT_UP(GG_IQ2_XXS)
             if (ty == GG_IQ2_XS) GG_I8_EMIT_UP(GG_IQ2_XS)
             if (ty == GG_IQ1_M) GG_I8_EMIT_UP(GG_IQ1_M)
-            if (ty == GG_Q2_0 && K > 1024 && q4g_i8_upq2) GG_I8_EMIT_UP(GG_Q2_0U)
+            if (ty == GG_Q2_0 && K > 1024 && g4r_i8_upq2) GG_I8_EMIT_UP(GG_Q2_0U)
             if (ty == GG_Q2_0) GG_I8_EMIT(GG_Q2_0)
             GG_I8_EMIT(GG_IQ4_NL)
 #undef GG_I8_EMIT
@@ -1624,7 +1625,7 @@ int gg_moe(const RadArgs* a, RadStream s, bool gemv) {
     A.n_expert = (int)ne; A.top_k = (int)top_k; A.a_sorted = a_sorted ? 1 : 0; A.AR = (int)AR;
     A.x_al = gg_al16(A_->data, x_ld) ? 1 : 0;
     A.tab_bytes = (int)tb;
-    if (A.x_al && q4g_wm_ok(ty, A.K)) return q4g_launch_wm(s, ty, true, false, A);
+    if (A.x_al && g4r_wm_ok(ty, A.K)) return g4r_launch_wm(s, ty, true, false, A);
     /* 32-row tiles while the experts' runs average under 64 rows (prefill over many experts). */
     const int bm = T < 64 * L ? 32 : 128;
     const long long gx = (T + bm - 1) / bm + L, gy = (N + kTN - 1) / kTN;
@@ -1633,13 +1634,13 @@ int gg_moe(const RadArgs* a, RadStream s, bool gemv) {
                            (unsigned)(tb + 32 * (kTP + bm + 4) * 4));
 }
 
-/* ================================================================== q4g_ssm_regroup
+/* ================================================================== g4r_ssm_regroup
  *
  * y[M, n_head_v * head_v] from x of the same shape: head p = r * n_group + k of y takes head
  * k * (n_head_v / n_group) + r of x. */
 /* CH `r4dchain`: the chained form (r4d_chain.h). A block past M skips the copy but still adds to the counter. */
 template <class CH>
-__global__ __launch_bounds__(256) void q4g_regroup_kernel(const uint16_t* x, long long x_ld,
+__global__ __launch_bounds__(256) void g4r_regroup_kernel(const uint16_t* x, long long x_ld,
                                                           uint16_t* y, long long y_ld, int M,
                                                           int head_v, int n_head_v, int n_group) {
     if (CH::on) r4d_chain_wait();
@@ -1660,17 +1661,17 @@ __global__ __launch_bounds__(256) void q4g_regroup_kernel(const uint16_t* x, lon
  * be one buffer: the MTP block reranks in place), then group g of 256 / Rp threads (Rp: R rounded up
  * to a power of two) takes candidate g's dot product with x[m], its lanes striding the row; the
  * group's partial sums are added in LDS as a tree (a fixed order, so a row's value is the same on
- * every launch). Thread 0 pads the ids outside this rank's rows and sorts (q4g_rerank.h). */
+ * every launch). Thread 0 pads the ids outside this rank's rows and sorts (g4r_rerank.h). */
 template <class CH, int T>
-__global__ __launch_bounds__(256) void q4g_rerank_kernel(const uint16_t* x, long long x_ld,
+__global__ __launch_bounds__(256) void g4r_rerank_kernel(const uint16_t* x, long long x_ld,
                                                          const uint8_t* w, long long w_ld,
                                                          const int32_t* idx_in, long long in_ld,
                                                          int32_t* idx, long long idx_ld, float* val,
                                                          long long val_ld, int M, int R, int lg,
                                                          int K, long long voff, long long V) {
     if (CH::on) r4d_chain_wait();
-    __shared__ int   sid[q4g_rr::RMAX];
-    __shared__ float sval[q4g_rr::RMAX];
+    __shared__ int   sid[g4r_rr::RMAX];
+    __shared__ float sval[g4r_rr::RMAX];
     __shared__ float red[256];
     const int m = (int)blockIdx.x, tid = (int)threadIdx.x;
     if (m < M) {
@@ -1680,11 +1681,11 @@ __global__ __launch_bounds__(256) void q4g_rerank_kernel(const uint16_t* x, long
         float acc = 0.f;
         if (g < R) {
             const int id = sid[g];
-            if (q4g_rr::in_rows(id, voff, V)) {
+            if (g4r_rr::in_rows(id, voff, V)) {
                 const uint16_t* xr = x + (long long)m * x_ld;
                 const uint8_t* row = w + ((long long)id - voff) * w_ld;
                 for (int j = lane; j < K; j += G)
-                    acc += q4g_rr::bf16_to_f32(xr[j]) * q4g_rr::row_elem<T>(row, j);
+                    acc += g4r_rr::bf16_to_f32(xr[j]) * g4r_rr::row_elem<T>(row, j);
             }
         }
         red[tid] = acc;
@@ -1695,14 +1696,14 @@ __global__ __launch_bounds__(256) void q4g_rerank_kernel(const uint16_t* x, long
         }
         if (tid == 0) {
             for (int c = 0; c < R; ++c) {
-                if (q4g_rr::in_rows(sid[c], voff, V)) {
+                if (g4r_rr::in_rows(sid[c], voff, V)) {
                     sval[c] = red[c * G];
                 } else {
                     sid[c] = -1;
                     sval[c] = -__builtin_huge_valf();
                 }
             }
-            q4g_rr::sort_pairs(sid, sval, R);
+            g4r_rr::sort_pairs(sid, sval, R);
         }
         __syncthreads();
         if (tid < R) {
@@ -1714,34 +1715,34 @@ __global__ __launch_bounds__(256) void q4g_rerank_kernel(const uint16_t* x, long
 }
 
 template <class CH>
-int q4g_rerank_launch(RadStream s, int ty, const uint16_t* x, long long x_ld, const uint8_t* w,
+int g4r_rerank_launch(RadStream s, int ty, const uint16_t* x, long long x_ld, const uint8_t* w,
                       long long w_ld, const int32_t* in, long long in_ld, int32_t* idx, long long idx_ld,
                       float* val, long long val_ld, int M, int R, int lg, int K, long long voff,
                       long long V) {
-    if (ty == q4g_rr::Q6_K)
-        return R4D_EMIT(s, (q4g_rerank_kernel<CH, q4g_rr::Q6_K>), dim3((unsigned)M), dim3(256), 0, x,
+    if (ty == g4r_rr::Q6_K)
+        return R4D_EMIT(s, (g4r_rerank_kernel<CH, g4r_rr::Q6_K>), dim3((unsigned)M), dim3(256), 0, x,
                         x_ld, w, w_ld, in, in_ld, idx, idx_ld, val, val_ld, M, R, lg, K, voff, V);
-    if (ty == q4g_rr::Q5_K)
-        return R4D_EMIT(s, (q4g_rerank_kernel<CH, q4g_rr::Q5_K>), dim3((unsigned)M), dim3(256), 0, x,
+    if (ty == g4r_rr::Q5_K)
+        return R4D_EMIT(s, (g4r_rerank_kernel<CH, g4r_rr::Q5_K>), dim3((unsigned)M), dim3(256), 0, x,
                         x_ld, w, w_ld, in, in_ld, idx, idx_ld, val, val_ld, M, R, lg, K, voff, V);
-    if (ty == q4g_rr::IQ4_XS)
-        return R4D_EMIT(s, (q4g_rerank_kernel<CH, q4g_rr::IQ4_XS>), dim3((unsigned)M), dim3(256), 0, x,
+    if (ty == g4r_rr::IQ4_XS)
+        return R4D_EMIT(s, (g4r_rerank_kernel<CH, g4r_rr::IQ4_XS>), dim3((unsigned)M), dim3(256), 0, x,
                         x_ld, w, w_ld, in, in_ld, idx, idx_ld, val, val_ld, M, R, lg, K, voff, V);
-    return R4D_EMIT(s, (q4g_rerank_kernel<CH, q4g_rr::Q8_0>), dim3((unsigned)M), dim3(256), 0, x, x_ld,
+    return R4D_EMIT(s, (g4r_rerank_kernel<CH, g4r_rr::Q8_0>), dim3((unsigned)M), dim3(256), 0, x, x_ld,
                     w, w_ld, in, in_ld, idx, idx_ld, val, val_ld, M, R, lg, K, voff, V);
 }
 
 }  // namespace
 
-extern "C" int q4g_gemm_nt_ggml(const RadArgs* a, RadStream s) { return gg_gemm(a, s, "N", "K", false, true); }
+extern "C" int g4r_gemm_nt_ggml(const RadArgs* a, RadStream s) { return gg_gemm(a, s, "N", "K", false, true); }
 /* logits_gemm_ggml: the same rows into f32 logits (the IQ2_XS build's iq4_xs head). */
-extern "C" int q4g_logits_gemm_ggml(const RadArgs* a, RadStream s) { return gg_gemm(a, s, "n_vocab", "n_embd", true, true); }
-extern "C" int q4g_moe_gemm_ggml(const RadArgs* a, RadStream s) { return gg_moe(a, s, true); }
+extern "C" int g4r_logits_gemm_ggml(const RadArgs* a, RadStream s) { return gg_gemm(a, s, "n_vocab", "n_embd", true, true); }
+extern "C" int g4r_moe_gemm_ggml(const RadArgs* a, RadStream s) { return gg_moe(a, s, true); }
 
 /* embed_lookup_ggml: the id's row dequantised, times `mult`, rounded once. A negative id or one
  * outside [vocab_offset, vocab_offset + n_vocab) writes a zero row (libref also refuses an id past
  * the vocabulary on a rank holding all of it, which a device launch cannot see). */
-extern "C" int q4g_embed_lookup_ggml(const RadArgs* a, RadStream s) {
+extern "C" int g4r_embed_lookup_ggml(const RadArgs* a, RadStream s) {
     if (!a || a->n_t < 3) return R4D_NO(RAD_E_INVAL);
     const RadTensor *tok = r4d_opt(a, 0), *w = r4d_opt(a, 1), *x = r4d_opt(a, 2);
     if (!tok || !w || !x || !tok->data || !w->data || !x->data) return R4D_NO(RAD_E_INVAL);
@@ -1780,7 +1781,7 @@ extern "C" int q4g_embed_lookup_ggml(const RadArgs* a, RadStream s) {
 }
 
 
-extern "C" int q4g_ssm_regroup(const RadArgs* a, RadStream s) {
+extern "C" int g4r_ssm_regroup(const RadArgs* a, RadStream s) {
     if (!a || a->n_t < 2) return R4D_NO(RAD_E_INVAL);
     const RadTensor *x = r4d_opt(a, 0), *y = r4d_opt(a, 1);
     if (!x || !y || !x->data || !y->data) return R4D_NO(RAD_E_INVAL);
@@ -1796,19 +1797,19 @@ extern "C" int q4g_ssm_regroup(const RadArgs* a, RadStream s) {
     if (M <= 0 || M > 65535 || (cap > 0 && M > cap)) return R4D_NO(RAD_E_SHAPE);
     const bool chain = r4d_geti_or(a, "chain", 0) != 0 && r4d_chain_rows_ok(M);
     if (chain)
-        return R4D_EMIT(s, (q4g_regroup_kernel<r4dchain>), dim3((unsigned)nh, (unsigned)M), dim3(256), 0,
+        return R4D_EMIT(s, (g4r_regroup_kernel<r4dchain>), dim3((unsigned)nh, (unsigned)M), dim3(256), 0,
                         (const uint16_t*)x->data, x_ld, (uint16_t*)y->data, y_ld, (int)M, (int)hv,
                         (int)nh, (int)ng);
-    return R4D_EMIT(s, (q4g_regroup_kernel<R4dUnchained>), dim3((unsigned)nh, (unsigned)M), dim3(256), 0,
+    return R4D_EMIT(s, (g4r_regroup_kernel<R4dUnchained>), dim3((unsigned)nh, (unsigned)M), dim3(256), 0,
                     (const uint16_t*)x->data, x_ld, (uint16_t*)y->data, y_ld, (int)M, (int)hv,
                     (int)nh, (int)ng);
 }
 
-/* logit_rerank over a GGUF head (q4g_rerank.h). Operands: x [M, n_embd] bf16, head (the weight, u8
+/* logit_rerank over a GGUF head (g4r_rerank.h). Operands: x [M, n_embd] bf16, head (the weight, u8
  * [rows, n_embd / QK * BB] llama.cpp blocks, or the same bytes declared [rows, n_embd]), idx_in
  * [M, R] i32, idx [M, R] i32, val [M, R] f32, pairs (a vocab-parallel head's; not served here:
  * the MTP head runs at one rank). */
-extern "C" int q4g_logit_rerank_ggml(const RadArgs* a, RadStream s) {
+extern "C" int g4r_logit_rerank_ggml(const RadArgs* a, RadStream s) {
     if (!a || a->n_t < 5) return R4D_NO(RAD_E_INVAL);
     const RadTensor *x = r4d_opt(a, 0), *w = r4d_opt(a, 1), *in = r4d_opt(a, 2), *ix = r4d_opt(a, 3),
                     *vl = r4d_opt(a, 4), *pr = a->n_t > 5 ? r4d_opt(a, 5) : nullptr;
@@ -1818,19 +1819,19 @@ extern "C" int q4g_logit_rerank_ggml(const RadArgs* a, RadStream s) {
     const char* tn = r4d_gets(a, "type");
     int ty = -1, qk = 0, bb = 0;
     if (tn && !std::strcmp(tn, "q6_K")) {
-        ty = q4g_rr::Q6_K; qk = q4g_rr::Blk<q4g_rr::Q6_K>::QK; bb = q4g_rr::Blk<q4g_rr::Q6_K>::BB;
+        ty = g4r_rr::Q6_K; qk = g4r_rr::Blk<g4r_rr::Q6_K>::QK; bb = g4r_rr::Blk<g4r_rr::Q6_K>::BB;
     } else if (tn && !std::strcmp(tn, "q8_0")) {
-        ty = q4g_rr::Q8_0; qk = q4g_rr::Blk<q4g_rr::Q8_0>::QK; bb = q4g_rr::Blk<q4g_rr::Q8_0>::BB;
+        ty = g4r_rr::Q8_0; qk = g4r_rr::Blk<g4r_rr::Q8_0>::QK; bb = g4r_rr::Blk<g4r_rr::Q8_0>::BB;
     } else if (tn && !std::strcmp(tn, "q5_K")) {
-        ty = q4g_rr::Q5_K; qk = q4g_rr::Blk<q4g_rr::Q5_K>::QK; bb = q4g_rr::Blk<q4g_rr::Q5_K>::BB;
+        ty = g4r_rr::Q5_K; qk = g4r_rr::Blk<g4r_rr::Q5_K>::QK; bb = g4r_rr::Blk<g4r_rr::Q5_K>::BB;
     } else if (tn && !std::strcmp(tn, "iq4_xs")) {
-        ty = q4g_rr::IQ4_XS; qk = q4g_rr::Blk<q4g_rr::IQ4_XS>::QK; bb = q4g_rr::Blk<q4g_rr::IQ4_XS>::BB;
+        ty = g4r_rr::IQ4_XS; qk = g4r_rr::Blk<g4r_rr::IQ4_XS>::QK; bb = g4r_rr::Blk<g4r_rr::IQ4_XS>::BB;
     } else {
         return R4D_NO(RAD_E_DTYPE);
     }
     const long long K = r4d_geti_or(a, "n_embd", 0), V = r4d_geti_or(a, "n_vocab", 0);
     const long long R = r4d_geti_or(a, "R", 0), voff = r4d_geti_or(a, "vocab_off", 0);
-    if (K <= 0 || K % qk || K > 0x7fffffffLL || V <= 0 || voff < 0 || R < 1 || R > q4g_rr::RMAX)
+    if (K <= 0 || K % qk || K > 0x7fffffffLL || V <= 0 || voff < 0 || R < 1 || R > g4r_rr::RMAX)
         return R4D_NO(RAD_E_SHAPE);
     if (x->dtype != RAD_BF16 || in->dtype != RAD_I32 || ix->dtype != RAD_I32 || vl->dtype != RAD_F32)
         return R4D_NO(RAD_E_DTYPE);
@@ -1852,10 +1853,10 @@ extern "C" int q4g_logit_rerank_ggml(const RadArgs* a, RadStream s) {
     const bool chain = r4d_geti_or(a, "chain", 0) != 0 && r4d_chain_rows_ok(M);
     const long long w_ld = rb;
     if (chain)
-        return q4g_rerank_launch<r4dchain>(s, ty, (const uint16_t*)x->data, x_ld, (const uint8_t*)w->data,
+        return g4r_rerank_launch<r4dchain>(s, ty, (const uint16_t*)x->data, x_ld, (const uint8_t*)w->data,
                                            w_ld, (const int32_t*)in->data, in_ld, (int32_t*)ix->data, ix_ld,
                                            (float*)vl->data, vl_ld, (int)M, (int)R, lg, (int)K, voff, V);
-    return q4g_rerank_launch<R4dUnchained>(s, ty, (const uint16_t*)x->data, x_ld, (const uint8_t*)w->data,
+    return g4r_rerank_launch<R4dUnchained>(s, ty, (const uint16_t*)x->data, x_ld, (const uint8_t*)w->data,
                                            w_ld, (const int32_t*)in->data, in_ld, (int32_t*)ix->data, ix_ld,
                                            (float*)vl->data, vl_ld, (int)M, (int)R, lg, (int)K, voff, V);
 }

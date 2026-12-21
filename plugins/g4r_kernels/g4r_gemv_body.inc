@@ -1,4 +1,4 @@
-/* gg_gemv_kernel's body (q4g_kernels.hip). It had a second user, the folded forms (G3, dropped, docs/attempts); kept in
+/* gg_gemv_kernel's body (g4r_kernels.hip). It had a second user, the folded forms (G3, dropped, docs/attempts); kept in
  * a file of its own so the kernel compiles to the instructions it had: the same function, its argument the same
  * by-value kernel argument. */
     using Q = Gg<T>;

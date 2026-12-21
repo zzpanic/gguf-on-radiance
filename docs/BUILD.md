@@ -27,24 +27,27 @@ then three things, each in that image with the tree mounted at `/p`:
 
 | output | flags | used by |
 |---|---|---|
-| `build/release/radiance_home` | `-DQ4G_I8` | the server (`tools/serve_default.sh`) |
+| `build/release/radiance_home` | `-DG4R_I8` | the server (`tools/serve_default.sh`) |
 | `build/cmake/radiance_home` | none | the pack and the checks |
 | `build/stub_home` | | the pack: stub rows that a CPU conversion needs declared |
 
 `build/release/COMMIT` records the commit it was built from. `build/release/SOURCES` is a hash of the plugin sources
 (`tools/source_id.sh`); `tools/package.sh` packages the build as long as they are unchanged. The first build takes many minutes (the large
-kernel units); `build/ccache` keeps later builds short. With the switched-off forms gone (21 Dec 2026) an `-DQ4G_I8` build
-compiles 493 kernels instead of 3,204, and `q4g_kernels.hip` took 530 s instead of 3,029 s (`q4g_wmma.hip` 187 s instead of
+kernel units); `build/ccache` keeps later builds short. With the switched-off forms gone (21 Dec 2026) an `-DG4R_I8` build
+compiles 493 kernels instead of 3,204, and `g4r_kernels.hip` took 530 s instead of 3,029 s (`g4r_wmma.hip` 187 s instead of
 706 s) in a 4-core cloud container, two builds sharing it, so the figures are rough; not yet timed on the test host. `JOBS=N` sets the parallel jobs (default 2).
 
 ## Compile switches
 
 | switch | effect |
 |---|---|
-| `-DQ4G_I8` | compiles the int8 expert decode kernels (switched on at run time with `Q4G_I8=1`) |
-| `-DQ4G_I8_MAXM=N` | the most token rows the int8 expert kernels are built for, 1-16 (default 4: two requests at MTP depth 1); `Q4G_I8_ROWS` lowers it at run time |
-| `-DQ4G_HC_MAXM=N` | the most rows the plugin's hc rows are built for, 1-16 (default 8); `Q4G_HC_ROWS` picks it at run time |
-| `-DQ4G_I8_XXS_ALLM` | iq3_xxs int8 at every token count (KLD test build only) |
+| `-DG4R_I8` | compiles the int8 expert decode kernels (switched on at run time with `G4R_I8=1`) |
+| `-DG4R_I8_MAXM=N` | the most token rows the int8 expert kernels are built for, 1-16 (default 4: two requests at MTP depth 1); `G4R_I8_ROWS` lowers it at run time |
+| `-DG4R_HC_MAXM=N` | the most rows the plugin's hc rows are built for, 1-16 (default 8); `G4R_HC_ROWS` picks it at run time |
+| `-DG4R_I8_XXS_ALLM` | iq3_xxs int8 at every token count (KLD test build only) |
+
+These were `-DQ4G_*` before the rename to g4r, and the old names still work (`plugins/g4r_flags.h`), as the old run-time
+`Q4G_*` names do (`plugins/g4r_env.h`, `tools/g4r_env.sh`).
 
 `tests/build_variants.sh` makes the other builds the checks expect ([TESTS.md](TESTS.md)); its `i8m16` build takes
 steps of up to 16 rows, for several requests at once ([CONCURRENCY.md](CONCURRENCY.md)).

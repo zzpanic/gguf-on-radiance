@@ -1,7 +1,7 @@
-/* q4g_layout.cpp -- the weight layout of the block types this plugin serves: a GGUF import's affine
+/* g4r_layout.cpp -- the weight layout of the block types this plugin serves: a GGUF import's affine
  * planes joined back into llama.cpp's blocks at load. Adapted from Radiance 2.9.0's
  * libr4d/r4d_ds41_ggml_layout.cpp (Apache-2.0, LICENSE.radiance). Changes: the includes, the
- * q4g_ names, the type list, and no dequantiser is required (nothing here dequantises). */
+ * g4r_ names, the type list, and no dequantiser is required (nothing here dequantises). */
 #include "rad_abi.h"
 #include "rad_plugin.h"
 
@@ -78,7 +78,7 @@ const char* gg_tag(const lq::ggml::PlaneKind* k) {
 
 }  // namespace
 
-extern "C" int q4g_ggml_layout(const RadParam* p, int n_p, int operand, const RadEncoding* enc,
+extern "C" int g4r_ggml_layout(const RadParam* p, int n_p, int operand, const RadEncoding* enc,
                                     const int* sel, const RadTensor* planes, int n_planes,
                                     RadLayout* out) {
     if (n_planes <= 1) return RAD_E_UNSUPPORTED;
@@ -98,7 +98,7 @@ extern "C" int q4g_ggml_layout(const RadParam* p, int n_p, int operand, const Ra
     return RAD_OK;
 }
 
-extern "C" int q4g_ggml_relayout(const RadParam* p, int n_p, int operand,
+extern "C" int g4r_ggml_relayout(const RadParam* p, int n_p, int operand,
                                       const RadEncoding* enc, const int* sel,
                                       const RadTensor* planes, int n_planes, void* dst,
                                       int64_t dst_bytes) {
@@ -118,7 +118,7 @@ extern "C" int q4g_ggml_relayout(const RadParam* p, int n_p, int operand,
     return RAD_OK;
 }
 
-extern "C" int q4g_ggml_unrelayout(const RadParam* p, int n_p, int operand,
+extern "C" int g4r_ggml_unrelayout(const RadParam* p, int n_p, int operand,
                                         const RadEncoding* enc, const int* sel, const void* src,
                                         int64_t src_bytes, const RadTensor* planes, int n_planes) {
     if (n_planes <= 1) return RAD_E_UNSUPPORTED;

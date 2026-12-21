@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The device decoders of q4g_kernels.hip, compiled for the CPU, against llama.cpp's own
+"""The device decoders of g4r_kernels.hip, compiled for the CPU, against llama.cpp's own
 dequantisers (libggml-base's type traits), bit for bit. No GPU.
 
     tests/decoder_check.py build   -- writes build/dec/dec.cpp from the kernel source
@@ -18,7 +18,7 @@ TYPES = {  # name: (our enum, ggml type, values a block, bytes a block)
 }
 
 def build():
-    src = open(f"{root}/plugins/q4g_kernels/q4g_dev.h").read().replace('#include "q4g_grids.h"', open(f"{root}/plugins/q4g_kernels/q4g_grids.h").read().replace("#pragma once", "")) + open(f"{root}/plugins/q4g_kernels/q4g_kernels.hip").read()
+    src = open(f"{root}/plugins/g4r_kernels/g4r_dev.h").read().replace('#include "g4r_grids.h"', open(f"{root}/plugins/g4r_kernels/g4r_grids.h").read().replace("#pragma once", "")) + open(f"{root}/plugins/g4r_kernels/g4r_kernels.hip").read()
     def cut(a, b):
         i = src.index(a)
         return src[i:src.index(b, i)]
@@ -63,7 +63,7 @@ template <int T> static void blocks(const uint8_t* b, long n, float* y) {
             group<T, 2>(r, u, tab, y); group<T, 3>(r, u, tab, y);
         }
 }
-extern "C" void q4g_decode(int t, const uint8_t* b, long n, float* y) {
+extern "C" void g4r_decode(int t, const uint8_t* b, long n, float* y) {
     switch (t) {
     case 0: blocks<GG_Q4_K>(b, n, y); break;
     case 1: blocks<GG_IQ4_XS>(b, n, y); break;
@@ -152,7 +152,7 @@ Q2_0_VALUES = """
 
 def run(libdir, shards):
     dec = C.CDLL(f"{root}/build/dec/dec.so")
-    dec.q4g_decode.argtypes = [C.c_int, C.c_char_p, C.c_long, C.c_void_p]
+    dec.g4r_decode.argtypes = [C.c_int, C.c_char_p, C.c_long, C.c_void_p]
     gg = C.CDLL(f"{libdir}/libggml-base.so", mode=C.RTLD_GLOBAL)
     gg.ggml_get_type_traits.restype = C.POINTER(Traits)
     gg.ggml_get_type_traits.argtypes = [C.c_int]
@@ -189,14 +189,14 @@ def run(libdir, shards):
                 raw = bytes(b)
             gg.ggml_quantize_init(gt)
             a, e = (C.c_float * (n * qk))(), (C.c_float * (n * qk))()
-            dec.q4g_decode(ours, raw, n, a)
+            dec.g4r_decode(ours, raw, n, a)
             C.CFUNCTYPE(None, C.c_char_p, C.c_void_p, C.c_int64)(tr.to_float)(raw, e, n * qk)
             same = bytes(a) == bytes(e)
             failed += not same
             print(f"{what:12.12} {name:7} {n:6} blocks: {'bit-exact' if same else 'MISMATCH'}")
     want = [float(v) for v in Q2_0_VALUES.split()]
     got = (C.c_float * 256)()
-    dec.q4g_decode(4, Q2_0_BLOCKS, 4, got)
+    dec.g4r_decode(4, Q2_0_BLOCKS, 4, got)
     same = len(want) == 256 and bytes(got) == bytes((C.c_float * 256)(*want))
     failed += not same
     print(f"vectors      q2_0         4 blocks: {'bit-exact' if same else 'MISMATCH'}")

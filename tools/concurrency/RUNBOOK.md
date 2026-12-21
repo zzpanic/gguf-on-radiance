@@ -57,32 +57,32 @@ H4=$WT/build/cmake-i8m4/radiance_home; ls -d $H4
 ```
 It needs the SDK image `localhost/radiance-sdk:2.11.0` (`podman images | grep radiance-sdk`); if it is missing, build
 it as tools/build.sh does. On 16 Dec `i8m4` compiled in the cloud with this SDK image in about 25 min (one warning, `cumode` at
-`q4g_kernels.hip:965`, which main has too), the mixed-step split included; it loads in `rad-info --plugins`, and it
+`g4r_kernels.hip:965`, which main has too), the mixed-step split included; it loads in `rad-info --plugins`, and it
 holds every kernel of the served build with the same instructions, registers and LDS (`tools/concurrency/kernel_resources.sh`). If the build fails here, stop and send `build.log`.
 
 ## 2. Stop llama-swap; the 4-row build alone must equal the served one (about 15 min)
 
 ```
 systemctl --user stop llama-swap                          # nothing may start the Coder during the run
-podman ps --format '{{.Names}}' | grep -E 'q4g|radiance' && echo "CARD BUSY: stop here"
+podman ps --format '{{.Names}}' | grep -E 'g4r|radiance' && echo "CARD BUSY: stop here"
 ```
 If llama-swap runs another way (a system unit, a container), stop it that way and note how, for step 6.
 
-Same config, one request, `Q4G_I8_ROWS=2` (the served cap) on the new build, then the served release:
+Same config, one request, `G4R_I8_ROWS=2` (the served cap) on the new build, then the served release:
 ```
 srv() {  # srv HOME YAML LOG [extra podman flags...]
   local h=$1 y=$2 l=$3; shift 3
-  Q4G_HOME=$h Q4G_ENV="--env-file $ENVF $*" $WT/tools/serve.sh $MODEL $y > $l 2>&1 &
+  G4R_HOME=$h G4R_ENV="--env-file $ENVF $*" $WT/tools/serve.sh $MODEL $y > $l 2>&1 &
   until curl -sf 127.0.0.1:5810/v1/models > /dev/null; do sleep 3; done
 }
-stop() { podman stop -t 60 q4g-serve; wait; }
+stop() { podman stop -t 60 g4r-serve; wait; }
 same() {  # same A.json B.json: each request's text and tok/s, a line a request
   python3 -I -c 'import json, sys
 a, b = (json.load(open(p))["requests"] for p in sys.argv[1:3])
 for k in a: print(k, "same" if a[k].get("text") == b[k].get("text") else "DIFFERS", "%.1f %.1f tok/s" % (a[k].get("decode_tps", 0), b[k].get("decode_tps", 0)))' "$1" "$2"
 }
 srv $REL $O/cfg-s1.yaml $O/serve-rel.log;                     python3 -I $WT/tests/conc_bench.py ref $O/ref-rel.json; stop
-srv $H4 $O/cfg-s1.yaml $O/serve-h4-r2.log -e Q4G_I8_ROWS=2;   python3 -I $WT/tests/conc_bench.py ref $O/ref-h4-r2.json; stop
+srv $H4 $O/cfg-s1.yaml $O/serve-h4-r2.log -e G4R_I8_ROWS=2;   python3 -I $WT/tests/conc_bench.py ref $O/ref-h4-r2.json; stop
 same $O/ref-rel.json $O/ref-h4-r2.json | tee $O/step2.txt
 ```
 Pass: every line `same`, and the tok/s within about 1 %. If not, stop here, put llama back (step 6) and send both
@@ -93,8 +93,8 @@ logs.
 ```
 (cd $WT && tools/concurrency/rows_checks.sh $O 4) ; tail -1 $O/rows-check.txt
 ```
-Pass: the last line reads `rows checks: passed`. In `rows-check.txt` the `Q4G_I8_ROWS=4` lines must all say
-`identical` at 1-4 rows; the `Q4G_I8_ROWS=2` lines at 3 and 4 rows are expected to say `DIFFER` (that is today's
+Pass: the last line reads `rows checks: passed`. In `rows-check.txt` the `G4R_I8_ROWS=4` lines must all say
+`identical` at 1-4 rows; the `G4R_I8_ROWS=2` lines at 3 and 4 rows are expected to say `DIFFER` (that is today's
 change when a second request joins). The `median` and `experts touched` columns show what 4 rows cost against 2.
 
 ## 4. Two full-length contexts: the engine's memory plan (about 5 min, no requests sent)
@@ -102,7 +102,7 @@ change when a second request joins). The `median` and `experts touched` columns 
 ```
 sed -E "s/(max-num-seqs:) *1( .*)?$/\1 2/" $O/cfg-s1.yaml > $O/cfg-s2.yaml; grep -nE 'max-num-seqs|max-model-len' $O/cfg-s2.yaml
 for n in 1 2; do
-  Q4G_HOME=$H4 Q4G_ENV="--env-file $ENVF" $WT/tools/serve.sh $MODEL $O/cfg-s$n.yaml --check > $O/check-s$n.log 2>&1
+  G4R_HOME=$H4 G4R_ENV="--env-file $ENVF" $WT/tools/serve.sh $MODEL $O/cfg-s$n.yaml --check > $O/check-s$n.log 2>&1
   echo "s$n: rc=$?"; grep -iE 'kv|vram|placed|expert|refus|error' $O/check-s$n.log | tail -12
 done
 ```
@@ -116,17 +116,17 @@ host-pool reads at every step). If the two-slot check refuses for memory, set `m
 On the two-slot server (`max-num-seqs: 2`, int8 cap 4): first the 8 requests alone (so a `max-num-seqs` effect shows
 apart from a batching effect), then two at a time. Then today's cap of 2 for comparison.
 ```
-srv $H4 $O/cfg-s2.yaml $O/serve-s2.log -e Q4G_I8_ROWS=4
+srv $H4 $O/cfg-s2.yaml $O/serve-s2.log -e G4R_I8_ROWS=4
 python3 -I $WT/tests/conc_bench.py ref $O/ref-s2.json
 python3 -I $WT/tests/conc_bench.py conc 2 $O/conc-s2.json $O/ref-rel.json --runs 3 | tee $O/conc-s2.txt
 stop
 same $O/ref-rel.json $O/ref-s2.json | tee $O/ref-s2-vs-rel.txt
 # Today's cap for comparison: two requests, int8 only up to 2 rows (4-row steps take the exact kernels)
-srv $H4 $O/cfg-s2.yaml $O/serve-s2-r2.log -e Q4G_I8_ROWS=2
+srv $H4 $O/cfg-s2.yaml $O/serve-s2-r2.log -e G4R_I8_ROWS=2
 python3 -I $WT/tests/conc_bench.py conc 2 $O/conc-s2-r2.json $O/ref-rel.json --runs 2 | tee $O/conc-s2-r2.txt; stop
-grep -h 'Q4G_I8_ROWS\|chained launches' $O/serve-s2*.log | sort | uniq -c
+grep -h 'G4R_I8_ROWS\|chained launches' $O/serve-s2*.log | sort | uniq -c
 ```
-`serve-s2-r2.log` should show `q4g: Q4G_I8_ROWS=2: int8 expert kernels on steps of up to 2 token rows` (the cap of 4
+`serve-s2-r2.log` should show `g4r: G4R_I8_ROWS=2: int8 expert kernels on steps of up to 2 token rows` (the cap of 4
 is the build's own and prints nothing), and both logs `chained launches: on`.
 
 Read: the `total` tok/s in `conc-s2.txt` against one request's tok/s in `ref-rel.json` (about 91 on 14 Dec); each
@@ -138,15 +138,15 @@ expected to differ and the steps to be slower.
 ## 5b. A request that arrives while the other generates: the mixed-step split (about 20 min)
 
 Two requests started 3 seconds apart, so the second prompt prefills beside the first request's decode, with the
-expert split off and then on (`Q4G_MOE_MIXED_SPLIT=1`):
+expert split off and then on (`G4R_MOE_MIXED_SPLIT=1`):
 ```
-srv $H4 $O/cfg-s2.yaml $O/serve-s2-st.log -e Q4G_I8_ROWS=4
+srv $H4 $O/cfg-s2.yaml $O/serve-s2-st.log -e G4R_I8_ROWS=4
 python3 -I $WT/tests/conc_bench.py conc 2 $O/conc-s2-st.json $O/ref-rel.json --runs 2 --stagger 3 | tee $O/conc-s2-st.txt; stop
-srv $H4 $O/cfg-s2.yaml $O/serve-s2-split.log -e Q4G_I8_ROWS=4 -e Q4G_MOE_MIXED_SPLIT=1
+srv $H4 $O/cfg-s2.yaml $O/serve-s2-split.log -e G4R_I8_ROWS=4 -e G4R_MOE_MIXED_SPLIT=1
 python3 -I $WT/tests/conc_bench.py conc 2 $O/conc-s2-split.json $O/ref-rel.json --runs 2 --stagger 3 | tee $O/conc-s2-split.txt; stop
 grep -h 'MIXED_SPLIT' $O/serve-s2-split.log | sort | uniq -c
 ```
-The split log must show `q4g: Q4G_MOE_MIXED_SPLIT=1: a mixed step's decode rows get a routed-expert pass of their
+The split log must show `g4r: G4R_MOE_MIXED_SPLIT=1: a mixed step's decode rows get a routed-expert pass of their
 own`; if not, no step mixed (the run line's `mixed` count says so too). Read, with the split off and on: the `mixed`
 step count, the `ms/step`, the `total` tok/s, and which requests say `same text`. The split covers only the experts,
 so `DIFFERS` can remain with it on; fewer differences, or later first differences, show it helping.
@@ -154,7 +154,7 @@ so `DIFFERS` can remain with it on; fewer differences, or later first difference
 ## 6. Put llama back
 
 ```
-podman stop q4g-serve 2>/dev/null; cmp "$SWAP" $O/llama-swap-config.yaml && echo "llama-swap config unchanged"
+podman stop g4r-serve 2>/dev/null; cmp "$SWAP" $O/llama-swap-config.yaml && echo "llama-swap config unchanged"
 systemctl --user start llama-swap; systemctl --user status llama-swap --no-pager | head -3
 ```
 The worktree can stay (`git worktree remove build/conc/src` frees it later).

@@ -3,7 +3,7 @@
 # the build's fingerprint (tools/checks.py fingerprint): a result from another build doesn't count.
 #
 #   command   run by `tools/checks.py run NAME`, with bash, from the checkout. {build} is the build directory, {so} and {exact_so}
-#             its served and exact q4g_kernels .so, {out} a folder of the check's own; pack checks also get {pack},
+#             its served and exact g4r_kernels .so, {out} a folder of the check's own; pack checks also get {pack},
 #             {modeldir} and {donor}. Without a command, a check is recorded from a log (`tools/checks.py record`).
 #   passed    a line of the log that must match this regular expression, besides exit status 0 (omit: the exit status alone)
 #   gate      "required": packaging refuses a missing, failed or stale result; "warn": packaging warns and goes on

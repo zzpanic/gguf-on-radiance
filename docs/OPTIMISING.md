@@ -56,7 +56,7 @@ Maintenance is a short run of the same passes, after the steps in [ABI-REBASE.md
 | 0 | Right. **KL not measured** | Kernels right at its shapes. Model not run yet. **KL not measured: do it first,** a 2-bit pack by others was called too lossy |
 | 1 | Profiled; **kernels never compared with their floors** | Worked out on paper; expert kernels benched (1.9 ms a token, under 0.4 to gain) |
 | 2 | **Open at long context:** 18.8 ms a step at 1K, 29.6 at 246K | Open: likely the largest lever |
-| 3 | Done on the Coder. Open: the draft head's norm, now 2.11.0's, needs its acceptance measured (`Q4G_MTP_GROUPED_NORM=1` against unset) | Open: draft depth first |
+| 3 | Done on the Coder. Open: the draft head's norm, now 2.11.0's, needs its acceptance measured (`G4R_MTP_GROUPED_NORM=1` against unset) | Open: draft depth first |
 | 4 | Expert kernels done. Open: dense rows (51-64 % of bandwidth), the fixed LDS variable, `iq4_xs` experts | Later. Idle lanes in the up kernels are known |
 | 5 | Done: merging lost | - |
 | 6, 7 | v0.1.3 shipped; v0.1.4 waits on its notes | - |

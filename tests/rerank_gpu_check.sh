@@ -1,5 +1,5 @@
 #!/bin/sh
-# Run q4g_kernels' logit_rerank rows over a GGUF head on the GPU, on one case file of
+# Run g4r_kernels' logit_rerank rows over a GGUF head on the GPU, on one case file of
 # tests/rerank_ref_test.cpp's format. Seconds on the card, a few minutes to compile the first time.
 # Normally called by tests/rerank_ref_test.py --gpu, which compares it bit for bit with the
 # host's run of the kernel's order:
@@ -10,14 +10,14 @@ here=$(cd "$(dirname "$0")/.." && pwd)
 mkdir -p "$here/build"
 args=""
 for a in "$@"; do args="$args /p/$(realpath --relative-to="$here" "$a")"; done
-exec podman run --rm --network none --name q4g-rrcheck --memory 8g \
+exec podman run --rm --network none --name g4r-rrcheck --memory 8g \
   --device /dev/kfd --device /dev/dri --group-add keep-groups --ulimit memlock=-1:-1 --ipc=host \
   -v "$here:/p" localhost/radiance-sdk:2.11.0 sh -ec '
-    k=/p/plugins/q4g_kernels
+    k=/p/plugins/g4r_kernels
     b=/p/build/rerank_gpu_check
     if [ ! -x $b ] || [ -n "$(find $k /p/tests/rerank_gpu_check.cpp /p/tests/wmma_shim.h -newer $b -print -quit)" ]; then
       hipcc --offload-arch=gfx1201 -O3 -std=c++20 -ffp-contract=off -I $k -I /opt/radiance/include/radiance \
-        -include /p/tests/wmma_shim.h -x hip $k/q4g_wmma.hip -x hip $k/q4g_kernels.hip -x hip /p/tests/rerank_gpu_check.cpp -o $b -ldl
+        -include /p/tests/wmma_shim.h -x hip $k/g4r_wmma.hip -x hip $k/g4r_kernels.hip -x hip /p/tests/rerank_gpu_check.cpp -o $b -ldl
     fi
     [ $# -eq 0 ] && exit 0
     LD_LIBRARY_PATH=/opt/rocm/lib $b "$@"' sh $args

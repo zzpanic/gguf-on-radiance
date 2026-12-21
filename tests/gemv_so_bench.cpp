@@ -1,8 +1,8 @@
 /* gemv_so_bench -- time a built plugin's dense decode row (gemm_nt_ggml at 1-16 token rows) by loading the plugin .so
  * as the engine does and calling the row's launch, so the served build is what is timed and no kernel file is
- * recompiled. Settings come from the environment as in the server (Q4G_GV_RPW, Q4G_GV_K56: run it once per setting).
+ * recompiled. Settings come from the environment as in the server (G4R_GV_RPW, G4R_GV_K56: run it once per setting).
  *   gemv_so_bench PLUGIN.so TYPE N K M
- * TYPE: q4_K iq4_xs iq4_nl q5_K q6_K (q5_K / q6_K need Q4G_GV_K56=1). Same operands as tests/gemv_bench.cpp.
+ * TYPE: q4_K iq4_xs iq4_nl q5_K q6_K (q5_K / q6_K need G4R_GV_K56=1). Same operands as tests/gemv_bench.cpp.
  * Prints "checksum HASH" and the median, min and max microseconds a launch and GB/s at the median. */
 #include <hip/hip_runtime.h>
 #include <algorithm>
@@ -12,7 +12,7 @@
 #include <cstring>
 #include <random>
 #include <vector>
-#include "q4g_wmma.h"
+#include "g4r_wmma.h"
 
 #include <dlfcn.h>
 #include "rad_abi.h"
@@ -28,11 +28,11 @@ int main(int argc, char** argv) {
     auto count = (int (*)(void))dlsym(h, "rad_kernel_count");
     auto at = (const RadKernelInfo* (*)(int))dlsym(h, "rad_kernel_at");
     const char* want_env = getenv("SOB_ROW");     /* any row by name, e.g. libr4d's gemm_nt_ggml_qk256_gemv */
-    const char* want = want_env && *want_env ? want_env : getenv("Q4G_GV_K56") && atoi(getenv("Q4G_GV_K56")) == 1 && (!strcmp(argv[2], "q5_K") || !strcmp(argv[2], "q6_K"))
-                           ? "q4g_gemm_k56_gemv" : "q4g_gemm_gemv";
-    LaunchFn q4g_gemm_nt_ggml = nullptr;
-    for (int i = 0; i < count(); ++i) if (!strcmp(at(i)->name, want)) q4g_gemm_nt_ggml = at(i)->launch;
-    if (!q4g_gemm_nt_ggml) { std::fprintf(stderr, "no row %s\n", want); return 1; }
+    const char* want = want_env && *want_env ? want_env : getenv("G4R_GV_K56") && atoi(getenv("G4R_GV_K56")) == 1 && (!strcmp(argv[2], "q5_K") || !strcmp(argv[2], "q6_K"))
+                           ? "g4r_gemm_k56_gemv" : "g4r_gemm_gemv";
+    LaunchFn g4r_gemm_nt_ggml = nullptr;
+    for (int i = 0; i < count(); ++i) if (!strcmp(at(i)->name, want)) g4r_gemm_nt_ggml = at(i)->launch;
+    if (!g4r_gemm_nt_ggml) { std::fprintf(stderr, "no row %s\n", want); return 1; }
     ++argv; --argc;
     const char* ty = argv[1];
     const int N = std::atoi(argv[2]), K = std::atoi(argv[3]), M = std::atoi(argv[4]);
@@ -73,7 +73,7 @@ int main(int argc, char** argv) {
                                    tensor(dw + (size_t)wc * wsz, RAD_U8, { N, rb }, { rb, 1 }),
                                    tensor(dy, RAD_BF16, { M, N }, { N, 1 }) };
         RadArgs ra{}; ra.t = ops; ra.n_t = 3; ra.p = par; ra.n_p = 3;
-        return q4g_gemm_nt_ggml(&ra, nullptr);
+        return g4r_gemm_nt_ggml(&ra, nullptr);
     };
     /* checksums */
     std::vector<uint64_t> sums;

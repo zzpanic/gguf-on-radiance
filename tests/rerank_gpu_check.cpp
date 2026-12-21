@@ -1,4 +1,4 @@
-/* rerank_gpu_check -- q4g_kernels' logit_rerank over a GGUF head (q4g_logit_rerank_ggml), on the GPU
+/* rerank_gpu_check -- g4r_kernels' logit_rerank over a GGUF head (g4r_logit_rerank_ggml), on the GPU
  * through the HIP runtime, on a case file of tests/rerank_ref_test.cpp's format. The ids go in as
  * one buffer that is both idx_in and idx, as the MTP block issues it; guard words after each output
  * row block must stay untouched.
@@ -14,7 +14,7 @@
 
 #include "rad_abi.h"
 
-extern "C" int q4g_logit_rerank_ggml(const RadArgs* a, RadStream s);
+extern "C" int g4r_logit_rerank_ggml(const RadArgs* a, RadStream s);
 
 #define HIP(x) do { const hipError_t e_ = (x); if (e_ != hipSuccess) { \
     std::fprintf(stderr, "%s: %s\n", #x, hipGetErrorString(e_)); std::exit(2); } } while (0)
@@ -27,7 +27,7 @@ int main(int argc, char** argv) {
     if (std::fread(h, 8, 6, f) != 6) return 2;
     const int ty = (int)h[0], R = (int)h[3], M = (int)h[4];
     const long long K = h[1], V = h[2], voff = h[5];
-    const long long rb = ty == 1 ? K / 32 * 34 : K / 256 * (ty == 2 ? 176 : ty == 3 ? 136 : 210);   /* q4g_rr::Type */
+    const long long rb = ty == 1 ? K / 32 * 34 : K / 256 * (ty == 2 ? 176 : ty == 3 ? 136 : 210);   /* g4r_rr::Type */
     std::vector<uint16_t> x((size_t)(M * K));
     std::vector<uint8_t> w((size_t)(V * rb));
     std::vector<int32_t> idx((size_t)M * R);
@@ -61,7 +61,7 @@ int main(int argc, char** argv) {
         { "dtype", RAD_P_STR, 0, 0, "bf16", 0 } };
     RadArgs ra{};
     ra.t = ops; ra.n_t = 6; ra.p = par; ra.n_p = 7;
-    const int rc = q4g_logit_rerank_ggml(&ra, nullptr);
+    const int rc = g4r_logit_rerank_ggml(&ra, nullptr);
     if (rc) { std::fprintf(stderr, "launch failed: %d\n", rc); return 1; }
     HIP(hipDeviceSynchronize());
     std::vector<int32_t> oi(idx.size() + G);
@@ -74,7 +74,7 @@ int main(int argc, char** argv) {
     HIP(hipMemset(dv, 0x5a, idx.size() * 4));
     const RadTensor ops2[6] = { ops[0], tensor(dw, RAD_U8, V, K), ops[2], ops[3], ops[4], RadTensor{} };
     ra.t = ops2;
-    const int rc2 = q4g_logit_rerank_ggml(&ra, nullptr);
+    const int rc2 = g4r_logit_rerank_ggml(&ra, nullptr);
     if (rc2) { std::fprintf(stderr, "launch failed with the declared head shape: %d\n", rc2); return 1; }
     HIP(hipDeviceSynchronize());
     std::vector<int32_t> oi2(idx.size());

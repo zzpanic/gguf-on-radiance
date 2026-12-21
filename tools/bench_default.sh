@@ -7,7 +7,7 @@
 #   KEEP=1     leave the server running afterwards (default: stopped)
 #   BETTERBENCH=PATH   if betterbench isn't on PATH
 #
-# Takes the card for the whole run (about an hour for a full run). Starts and stops only q4g-serve.
+# Takes the card for the whole run (about an hour for a full run). Starts and stops only g4r-serve.
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd); cd "$here"
 bb=${BETTERBENCH:-betterbench}
@@ -49,7 +49,7 @@ BETTERBENCH_NO_UPDATE_CHECK=1 "$bb" run --endpoint http://127.0.0.1:5810/v1 --mo
   --note engine=radiance --note engine_version=2.11.0 --note quant=iq1_m --note kv=i8 --note spec=mtp1-coupled --note draft_coupling=on \
   --note tp=1 --note seqs=2 --note ctx=262144 --note vision=ram --note chain=forced --note phase=$phase \
   --note "switches=$(echo "$switches" | sed 's/=1//g; s/ /,/g')" \
-  --note patch=qwen4exp_gguf,q4g_kernels,ggufimport,wmma,i8,iq3xxs-i8,chain \
+  --note patch=qwen4exp_gguf,g4r_kernels,ggufimport,wmma,i8,iq3xxs-i8,chain \
   --note plugins_commit=$commit$dirty --note build_commit=$build \
   2>&1 | tee "$dir/betterbench.log"
 st=${PIPESTATUS[0]}
@@ -64,6 +64,6 @@ fi
 cp serve/coder-default.yaml serve/coder-default.env "$dir"/
 grep -i -E "vision|placement|chain|host.pool|error|warn" "$log" > "$dir/serve-notes.txt" || true
 [ -f "$dir/results.json" ] && "$bb" report "$dir/results.json" > "$dir/summary.md" 2>/dev/null || true
-[ "${KEEP:-0}" = 1 ] || podman stop -t 10 q4g-serve > /dev/null 2>&1 || true
+[ "${KEEP:-0}" = 1 ] || podman stop -t 10 g4r-serve > /dev/null 2>&1 || true
 [ -f "$dir/results.json" ] || die "no results.json in $dir (exit $st); see $dir/betterbench.log"
 echo "saved in benchmark/$name: results.json, results.html, summary.md, run.txt, serve-notes.txt (full serve log: $log)"

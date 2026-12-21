@@ -1,5 +1,5 @@
 #!/bin/bash
-# tools/concurrency/kernel_resources.sh OUT BUILD...: the gfx1201 code objects of each build's q4g_kernels.so
+# tools/concurrency/kernel_resources.sh OUT BUILD...: the gfx1201 code objects of each build's g4r_kernels.so
 # (e.g. cmake-i8 cmake-i8m16), their metadata and disassembly, into OUT/BUILD/; then kernel_resources.py on them.
 # No GPU needed: it reads what tests/build_variants.sh compiled. Needs the SDK image localhost/radiance-sdk:2.11.0.
 set -eu
@@ -8,7 +8,7 @@ for b in "$@"; do
   mkdir -p "$O/$b"
   podman run --rm --network none -v "$here/build:/b:ro" -v "$O/$b:/o" localhost/radiance-sdk:2.11.0 sh -c "
     L=/opt/rocm/llvm/bin
-    \$L/llvm-objcopy -O binary --only-section=.hip_fatbin /b/$b/radiance_home/kernels/q4g_kernels.so /o/fatbin"
+    \$L/llvm-objcopy -O binary --only-section=.hip_fatbin /b/$b/radiance_home/kernels/g4r_kernels.so /o/fatbin"
   python3 -I - "$O/$b/fatbin" "$O/$b/co" <<'PY'
 import struct, sys
 d = open(sys.argv[1], "rb").read(); i = n = 0

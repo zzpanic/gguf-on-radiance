@@ -12,7 +12,7 @@ mkdir -p "$(dirname "$4")"; out=$(realpath "$4")
 rm -rf "$work/skel"
 python3 -I "$here/tools/skeleton.py" "$gguf" "$work/skel" --mmproj "$mm" \
     --src-path "/m/$(basename "$gguf")"
-podman run --rm --network none --memory 24g --name q4g-convert --entrypoint /opt/radiance/bin/rad-convert \
+podman run --rm --network none --memory 24g --name g4r-convert --entrypoint /opt/radiance/bin/rad-convert \
     -v "$here/build:/b:ro" -v "$work:/w" -v "$(dirname "$gguf"):/m:ro" -v "$(dirname "$out"):/o" \
     -e RADIANCE_HOME=/b/cmake/radiance_home:/b/stub_home:/opt/radiance/share/radiance \
     docker.io/stilldeadcode/radiance:2.11.0 \

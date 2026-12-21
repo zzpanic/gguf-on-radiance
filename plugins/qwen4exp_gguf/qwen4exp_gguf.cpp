@@ -82,6 +82,7 @@
  * The vision tower is declared through arch/common/rad_block_vit.h, only when the container
  * carries one and the deployment asked for media; rad-convert writes only declared weights.
  */
+#include "../g4r_env.h"
 #include <cstdlib>
 #include <string>
 #include <vector>
@@ -1842,14 +1843,14 @@ static int declare(RadBuilder* b, const RadModelMeta* meta, const RadBuildCtx* c
              * head's reranked top-8; a plain bf16 head leaves one candidate and nothing to couple
              * over. The engine checks the drafter shape (a linear serial chain). */
             /* --draft-coupling over a GGUF head (v0.1.1): the 2-bit head's candidates are reranked against it when
-             * Q4G_DRAFT_RERANK is set (rerank_ggml below, decided once the head's block type is known), which
+             * G4R_DRAFT_RERANK is set (rerank_ggml below, decided once the head's block type is known), which
              * gives the coupled proposal the same reranked top-8 the stock path couples over. Without the
              * rerank there is nothing to couple over, as before. If the head is of no type the rows read
              * the rerank stays off and MtpHcBlock::declare refuses the coupled rounds (no op_drerank). */
-            const char* rr_env = std::getenv("Q4G_DRAFT_RERANK");
+            const char* rr_env = g4r_getenv("G4R_DRAFT_RERANK");
             const bool rr_on = rr_env && *rr_env && std::strcmp(rr_env, "0");
             if (ctx->draft_coupling && m.gguf && !rr_on) {
-                rad_note(b, "--draft-coupling is off: the head is not reranked over a GGUF lm_head (Q4G_DRAFT_RERANK unset)");
+                rad_note(b, "--draft-coupling is off: the head is not reranked over a GGUF lm_head (G4R_DRAFT_RERANK unset)");
             } else if (ctx->draft_coupling) {
                 if (!m.b_mtp_didx || g.max_spec < 1 || g.max_spec > RAD_MTP_COUPLE_MAX_ROUNDS) {
                     rad_note(b, "--draft-coupling on requires the 2-bit candidate head's reranked "
@@ -1972,16 +1973,16 @@ static int declare(RadBuilder* b, const RadModelMeta* meta, const RadBuildCtx* c
             ts.mlp.cfg.rows = m.moecfg.rows;
             m.mtp.tok_ggml = tok_ty;
             m.mtp.lm_ggml  = head_ty;
-            /* Q4G_DRAFT_RERANK=1: rescore the 2-bit draft head's candidates against the GGUF head
-             * (rad_block_mtp_hc.h, rerank_ggml). The rows are q4g_kernels' (q6_K, q8_0, q5_K, iq4_xs). */
-            if (const char* e = std::getenv("Q4G_DRAFT_RERANK"); e && *e && std::strcmp(e, "0")) {
+            /* G4R_DRAFT_RERANK=1: rescore the 2-bit draft head's candidates against the GGUF head
+             * (rad_block_mtp_hc.h, rerank_ggml). The rows are g4r_kernels' (q6_K, q8_0, q5_K, iq4_xs). */
+            if (const char* e = g4r_getenv("G4R_DRAFT_RERANK"); e && *e && std::strcmp(e, "0")) {
                 if (head_ty && (!std::strcmp(head_ty, "q6_K") || !std::strcmp(head_ty, "q8_0") ||
                                 !std::strcmp(head_ty, "q5_K") || !std::strcmp(head_ty, "iq4_xs"))) {
                     m.mtp.rerank_ggml = true;
-                    rad_note(b, "Q4G_DRAFT_RERANK: the draft head's candidates are rescored against the %s head",
+                    rad_note(b, "G4R_DRAFT_RERANK: the draft head's candidates are rescored against the %s head",
                              head_ty);
                 } else {
-                    rad_note(b, "Q4G_DRAFT_RERANK is ignored: the head is %s, the rerank rows read q6_K, q8_0, q5_K and iq4_xs",
+                    rad_note(b, "G4R_DRAFT_RERANK is ignored: the head is %s, the rerank rows read q6_K, q8_0, q5_K and iq4_xs",
                              head_ty ? head_ty : "not GGUF blocks");
                 }
             }

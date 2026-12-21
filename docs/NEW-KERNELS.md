@@ -79,15 +79,15 @@ These won, and are in the shared kernel source or the default settings. Check th
 
 | Lesson | Gain on the Coder | Applies when | Switch |
 |---|---|---|---|
-| Expert decode in int8: the weights exact, only the activations rounded | experts about 3 times faster a step than the exact kernels, at 6 token rows | the type has an int8 dot (`q4g_i8_has`), up to 4 token rows a step | `Q4G_I8=1` |
-| Hold the activations in registers across weight rows | +5.0 % | the wide ("gate_up") types | `Q4G_I8_HOLD=3` |
-| Fill idle lanes: three rows a wave when a row needs only one pass of 32 lanes | +0.7 % | K up to 1,024, `q2_0` and `iq4_nl` **only**, so far | `Q4G_I8_TRI=1` |
-| Issue a row's loads together | +0.3 % | the wide types | `Q4G_I8_WIDE=1` |
-| Keep row addresses in scalar registers | -0.1 ms a step, 0.3-0.5 % | int8 kernels with no hold, or hold 3 | `Q4G_I8_UNI`, on by default |
-| Load what a kernel will need before its first wait (hyper-connection rows) | +1.5 % | models with Flash-Next's hyper-connections | `Q4G_HC=2` |
+| Expert decode in int8: the weights exact, only the activations rounded | experts about 3 times faster a step than the exact kernels, at 6 token rows | the type has an int8 dot (`g4r_i8_has`), up to 4 token rows a step | `G4R_I8=1` |
+| Hold the activations in registers across weight rows | +5.0 % | the wide ("gate_up") types | `G4R_I8_HOLD=3` |
+| Fill idle lanes: three rows a wave when a row needs only one pass of 32 lanes | +0.7 % | K up to 1,024, `q2_0` and `iq4_nl` **only**, so far | `G4R_I8_TRI=1` |
+| Issue a row's loads together | +0.3 % | the wide types | `G4R_I8_WIDE=1` |
+| Keep row addresses in scalar registers | -0.1 ms a step, 0.3-0.5 % | int8 kernels with no hold, or hold 3 | `G4R_I8_UNI`, on by default |
+| Load what a kernel will need before its first wait (hyper-connection rows) | +1.5 % | models with Flash-Next's hyper-connections | `G4R_HC=2` |
 | Chain launches | part of every figure here | the kernel has a chained form and the engine asks for it | `RADIANCE_AQL_HOST_CHAIN=1` |
-| Matrix cores for prompts | prompts only | the type is in `q4g_wm_ok`, or Radiance has its own | `Q4G_NO_WMMA` turns it off |
-| Draft coupling, with the draft head's top 8 rescored by the real head | acceptance 66 to 76-79 % on sampled text | the model has a 2-bit draft head; needs a rescoring kernel for the output layer's type | `draft-coupling: on`, `Q4G_DRAFT_RERANK=1` |
+| Matrix cores for prompts | prompts only | the type is in `g4r_wm_ok`, or Radiance has its own | `G4R_NO_WMMA` turns it off |
+| Draft coupling, with the draft head's top 8 rescored by the real head | acceptance 66 to 76-79 % on sampled text | the model has a 2-bit draft head; needs a rescoring kernel for the output layer's type | `draft-coupling: on`, `G4R_DRAFT_RERANK=1` |
 
 **The pattern behind them:** fitting a kernel to its shape won. Removing work from registers won. Prefetching, double-buffering and
 merging steps mostly lost, because each adds registers, and more registers mean fewer waves running at once.
@@ -96,7 +96,7 @@ merging steps mostly lost, because each adds registers, and more registers mean 
 
 | Limit | Past it |
 |---|---|
-| 4 token rows a step (`Q4G_I8_MAXM`; requests x (draft depth + 1)) | the exact expert kernels: slower, and slightly different output |
+| 4 token rows a step (`G4R_I8_MAXM`; requests x (draft depth + 1)) | the exact expert kernels: slower, and slightly different output |
 | K above 3,072 | needs the four-unit form (`kI8K4`, up to 4,096), built for `iq2_xxs`, `iq2_xs` and `iq3_xxs` only |
 | K not a multiple of the type's block (256, 64 or 32) | no kernel |
 | 1,024 experts a layer | no kernel |
@@ -106,8 +106,8 @@ merging steps mostly lost, because each adds registers, and more registers mean 
 
 Never carry these settings over on trust: each depends on the shapes, or on how often the drafts are right.
 
-- [ ] **The hold form** (`Q4G_I8_HOLD` 1 or 3) for the model's own K. Register cost grows with K and with the rows in a pass.
-- [ ] **Passes of 4 rows** in the int8 expert kernel. Taken out on 21 Dec (`Q4G_I8_QUAD`, docs/attempts): it helped the Coder at draft
+- [ ] **The hold form** (`G4R_I8_HOLD` 1 or 3) for the model's own K. Register cost grows with K and with the rows in a pass.
+- [ ] **Passes of 4 rows** in the int8 expert kernel. Taken out on 21 Dec (`G4R_I8_QUAD`, docs/attempts): it helped the Coder at draft
       depth 2 and 3, which lost to depth 1 anyway. A model drafting deeper should bring it back from history and test it again.
 - [ ] **Draft depth,** from 0 up, on greedy and sampled text. Depth 1 was best for the Coder. With experts in system RAM, drafts can cost
       more than they save: each wrong one may pull experts over PCIe.
@@ -145,7 +145,7 @@ its own weight format. **None of it has been tested on this repository's kernels
 | Reading weights with or without the non-temporal hint depends on format, rows and whether the weights are cold | 4-12 % either way | Decode: tested, the hint lost. Prompt kernels: not tested |
 | Letting a kernel with a few spills run one wave fewer, or trimming it until one more fits with none | 2-11 % either way | The `iq3_s` prompt kernel spills 1-4 registers outside its loop; little to gain |
 | A scheduling fence after each step's weight loads, so the compiler can't sink them to their first use | 4-row decode 15 % slower without it, with their load-sharing change | Our dense decode has none; section 6's load changes lost, but this one wasn't among them |
-| Three or four weight loads in flight instead of two | 1-8 % for some rates, 4-18 % worse for others | Tested as `Q4G_GV_NEXT`: lost |
+| Three or four weight loads in flight instead of two | 1-8 % for some rates, 4-18 % worse for others | Tested as `G4R_GV_NEXT`: lost |
 | Narrow weights split into more slices along K | 4-7 % in a bench, nothing when served | A warning, not a lead |
 | An expert's weights decoded once for 4 tiles of rows, not 2 | 15-23 % on one prompt kernel, prompts +5-6 % | Tested at 2, 3 and 4 tiles: 3 is best |
 | Staged activations placed by `chunk ^ (row & 15)` to avoid LDS bank conflicts | part of a 14-30 % gain on sparse expert decode, with other changes | Not tried on the int8 expert kernels |
@@ -158,9 +158,9 @@ there, mostly at 210 W. **Not tested here** unless it says so.
 | Finding there | Size there | Here |
 |---|---|---|
 | **Experts in system RAM.** Recently used ones are moved onto the card, per layer. For prompts, a layer's experts are copied over while the layers before it compute. Guessing the next step's experts and copying them early was studied | no figures in the source | Aimed at our largest flag, decode at long context. Radiance's `expert_tiered` already moves busy experts onto the card; whether it copies any ahead of use is still to be read in `core/place/mover.cpp`. Its own settings come first: `expert-profile` with `expert-pin-top`, at long context |
-| Hyper-connection pair as one launch, sum kept in LDS, idle blocks loading the second matrix early, weights read non-temporally | 27.9 to 22.0 µs a mixer at 1 row, 30.4 to 22.2 at 8, on a smaller model | We have a one-launch form (`Q4G_HC=3`, +0.4 %), without the last two parts. Flash-Next has about 96 mixers a step |
+| Hyper-connection pair as one launch, sum kept in LDS, idle blocks loading the second matrix early, weights read non-temporally | 27.9 to 22.0 µs a mixer at 1 row, 30.4 to 22.2 at 8, on a smaller model | We have a one-launch form (`G4R_HC=3`, +0.4 %), without the last two parts. Flash-Next has about 96 mixers a step |
 | An ordinary `__syncthreads()` waits for every load in flight, so it cancels a prefetch. A barrier for LDS only doesn't | expert decode 12 % faster at 1 row, 22 % at 4, with prefetch | Our expert, dense and prompt loops already use `lds_barrier()`. Some stages of the hyper-connection kernels don't |
-| Advancing a 64-bit weight address in vector registers costs carries and stalls; a scalar base plus a 32-bit offset doesn't | 33 to 31 instructions a loop, two stalls fewer | Ours: base tested in scalar registers (`Q4G_I8_UNIP`, nothing); look at the prompt kernels |
+| Advancing a 64-bit weight address in vector registers costs carries and stalls; a scalar base plus a 32-bit offset doesn't | 33 to 31 instructions a loop, two stalls fewer | Ours: base tested in scalar registers (`G4R_I8_UNIP`, nothing); look at the prompt kernels |
 | A row stride of 128 bytes in LDS puts all 16 rows of a read on two banks | one kernel 2.2 times faster without conflicts | Check strides of staged tiles; ours are padded by an eighth |
 | One pass over the weights for 33-64 rows, not one for every 16 or 32 | output layer 35-38 % faster at 35-40 rows | Only for many requests at once |
 | Merging launches | 392 to 312 launches a step, 5 % **slower** | The same lesson as section 6 |
@@ -210,7 +210,7 @@ Re-mined 21 Dec 2026 (`mined.toml` has the commits). Comments and gotchas only; 
 
 | Source | Gotcha | Here |
 |---|---|---|
-| radiance-ktq `aa26e62`, `tools/chain_scalar_audit_oot.py` | **Chained kernels, rule 2:** after the chain's acquire (`global_inv`), a scalar load of data that a previous kernel wrote can hit a stale scalar-cache line unless `s_dcache_inv` follows the acquire. `r4d_chain_wait_vec()` leaves that flush out | **Now in `tests/chain_check.py`.** It found one family, `q4g_hc_read_fused_kernel`; its one late load is the chain record's counter address, read from the argument segment the entry flush already covered (`s_add_nc_u64 s[34:35], s[0:1], 0x3e0`), so it is safe. The check follows addresses computed from the argument pointer |
+| radiance-ktq `aa26e62`, `tools/chain_scalar_audit_oot.py` | **Chained kernels, rule 2:** after the chain's acquire (`global_inv`), a scalar load of data that a previous kernel wrote can hit a stale scalar-cache line unless `s_dcache_inv` follows the acquire. `r4d_chain_wait_vec()` leaves that flush out | **Now in `tests/chain_check.py`.** It found one family, `g4r_hc_read_fused_kernel`; its one late load is the chain record's counter address, read from the argument segment the entry flush already covered (`s_add_nc_u64 s[34:35], s[0:1], 0x3e0`), so it is safe. The check follows addresses computed from the argument pointer |
 | radiance-ktq | Every release gate also checks **zero spills, zero scratch, zero waterfall loops** (`v_cmpx_eq_u64` loops, from a value the compiler can't prove uniform) and runs an ISA hazard audit (`radisa`, not public) | Our check reports spills; waterfalls not yet. Add the `v_cmpx_eq_u64` count |
 | radiance-ktq | Per-dispatch device counters replaced by a mapped pinned-host seqlock: MoE prefill 7 % faster | Our expert grids keep device counters: a candidate |
 | radiance-ktq | Writes over 24 MiB use non-temporal stores | Our prefill outputs at long prompts qualify: a candidate |
@@ -225,7 +225,7 @@ Re-mined 21 Dec 2026 (`mined.toml` has the commits). Comments and gotchas only; 
 | project-maya, `docs/AMD_RDNA4.md` | `dsa_score` 3.84x faster on gfx1201 at 130K with a `v_permlanex16` + row-xmask butterfly reduction | For any cross-lane reduction we write |
 | Strata `498e834`, R9700 report 2026-12-06 | ISTA's Qwen4 GSQ-RCO files need IQ2_XXS, IQ2_XS and IQ2_S down experts; their split tool turns IQ1_S into IQ1_M | We serve the blocks as published: no such step |
 | Strata, `docs/AMD_HIP_PERFORMANCE.md` | Microkernel wins alone didn't pick a configuration: bigger chunks, more tuning rows and a bigger ring gave no consistent end-to-end win | As our rule 5: the server decides |
-| radiance-rdna4-isa-suite `ec779d8` (Code000; the `radisa` radiance-ktq gates on) | A linter for gfx1201 machine code over every path: a register read while its load may be outstanding (`MISSING_WAIT`), an SGPR read before its write commits (`MISSING_ALU_WAIT`), an LDS write still running at a barrier, a WMMA reading the previous one's result too early, `v_permlane` right after `v_cmpx`, a VGPR above the kernel's allocation (the hardware doesn't trap). Three confirmed on an R9700 with broken kernels (wrong results 137-200 of 200 runs). No false errors over 6,448 Radiance kernels. Needs LLVM 20+. A PASS is not a proof | **Not run here yet.** Most rules matter for inline asm, where the compiler repairs nothing: our `r4d_chain.h` and any asm we write. A fork running it found 36 missing chain flushes in Radiance's `r4d_hc_bf16.hip`, the source of our `q4g_hc.hip` (ours pass `chain_check`) |
+| radiance-rdna4-isa-suite `ec779d8` (Code000; the `radisa` radiance-ktq gates on) | A linter for gfx1201 machine code over every path: a register read while its load may be outstanding (`MISSING_WAIT`), an SGPR read before its write commits (`MISSING_ALU_WAIT`), an LDS write still running at a barrier, a WMMA reading the previous one's result too early, `v_permlane` right after `v_cmpx`, a VGPR above the kernel's allocation (the hardware doesn't trap). Three confirmed on an R9700 with broken kernels (wrong results 137-200 of 200 runs). No false errors over 6,448 Radiance kernels. Needs LLVM 20+. A PASS is not a proof | **Not run here yet.** Most rules matter for inline asm, where the compiler repairs nothing: our `r4d_chain.h` and any asm we write. A fork running it found 36 missing chain flushes in Radiance's `r4d_hc_bf16.hip`, the source of our `g4r_hc.hip` (ours pass `chain_check`) |
 | nib `55a8e29` | Releases gate on a spill audit (0 spills, 0 scratch) on every card | As radiance-ktq |
 
 Rules these sources add:
@@ -244,7 +244,7 @@ Rules these sources add:
 ## 8. Proving it
 
 0. **Audit the code, no GPU needed.** Radiance's `tests/gpu_kernel_audit.py` on the source (it looks in folders named as Radiance's, so
-   link `plugins/q4g_kernels` as `libr4d` in an empty folder), then `tests/chain_check.sh PLUGIN.so` on the build: every chained kernel
+   link `plugins/g4r_kernels` as `libr4d` in an empty folder), then `tests/chain_check.sh PLUGIN.so` on the build: every chained kernel
    must empty the scalar cache before its first scalar load. An outside audit of 12 Dec 2026 found 45 kernels here that didn't, which could
    have let one read an earlier launch's record. It also lists kernels that spill.
 1. **Right first.** The decoder against llama.cpp (`decoder_check`), then each output against the same token alone (`rows_check`), then

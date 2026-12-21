@@ -1,14 +1,15 @@
-/* q4g_wmma.hip -- the large-M (prefill) rows of q4g_kernels on v_wmma_f32_16x16x16_bf16.
+/* g4r_wmma.hip -- the large-M (prefill) rows of g4r_kernels on v_wmma_f32_16x16x16_bf16.
  *
  * The kernel and its comment below are Radiance 2.9.0's libr4d/r4d_ds41_ggml.hip (Apache-2.0,
  * LICENSE.radiance), unchanged but for an odd slab count; the per-type decoders are ours. */
+#include "../g4r_env.h"
 #include "r4d.h"
 #include "r4d_args.h"
 #include "r4d_chain.h"
 #include "r4d_common.h"
 #include "r4d_emit.h"
 #include "r4d_plugin.h"
-#include "q4g_wmma.h"
+#include "g4r_wmma.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -18,7 +19,7 @@
 
 namespace {
 
-#include "q4g_dev.h"
+#include "g4r_dev.h"
 
 /* Radiance 2.9.0's description of this kernel:
  *
@@ -115,7 +116,7 @@ __device__ __forceinline__ void gg_wm_signs(uint8_t* lds) {
 
 /* ================================================================== our types
  *
- * Values are Gg<T>::dec's in q4g_kernels.hip (llama.cpp's formulas); here the grid value goes to
+ * Values are Gg<T>::dec's in g4r_kernels.hip (llama.cpp's formulas); here the grid value goes to
  * the WMMA as bf16 and the scale is applied to the group's f32 sum. */
 
 /* IQ2_S. Slab s is half s & 1 of block s >> 1; K step J is sub-block J >> 1, group 2 (J & 1) + h.
@@ -678,7 +679,7 @@ template <> struct Wq<GG_Q5_0> : WqBase {
 
 template <int T, int MT, bool MOE, typename OT>
 __global__ __launch_bounds__(256) void gg_wm_kernel(GgTiledArgs A) {
-#include "q4g_wm_body.inc"
+#include "g4r_wm_body.inc"
 }
 
 constexpr int kWmMT = 3;                 /* 16-row tiles a block */
@@ -695,9 +696,9 @@ int gg_launch_wm_t(RadStream s, bool moe, bool f32out, const GgTiledArgs& A, dim
 
 }  /* namespace */
 
-/* Q4G_NO_WMMA: "1" turns every matrix-core row off, a list ("iq3_s,q2_0") only those types'. */
+/* G4R_NO_WMMA: "1" turns every matrix-core row off, a list ("iq3_s,q2_0") only those types'. */
 static bool wm_off(int ty) {
-    static const char* const e = std::getenv("Q4G_NO_WMMA");
+    static const char* const e = g4r_getenv("G4R_NO_WMMA");
     if (!e || !*e || !std::strcmp(e, "0")) return false;
     const char* name = ty == GG_IQ2_S ? "iq2_s" : ty == GG_IQ3_S ? "iq3_s" : ty == GG_Q2_0 ? "q2_0"
                      : ty == GG_Q4_K ? "q4_K" : ty == GG_IQ4_XS ? "iq4_xs" : ty == GG_IQ2_XS ? "iq2_xs"
@@ -706,7 +707,7 @@ static bool wm_off(int ty) {
     return !std::strcmp(e, "1") || std::strstr(e, name) != nullptr;
 }
 
-bool q4g_wm_ok(int ty, int K) {
+bool g4r_wm_ok(int ty, int K) {
     if (K % kWmS || wm_off(ty)) return false;
     switch (ty) {
     case GG_IQ2_S: return K % 256 == 0;
@@ -724,7 +725,7 @@ bool q4g_wm_ok(int ty, int K) {
     }
 }
 
-int q4g_launch_wm(RadStream s, int ty, bool moe, bool f32out, const GgTiledArgs& A) {
+int g4r_launch_wm(RadStream s, int ty, bool moe, bool f32out, const GgTiledArgs& A) {
     constexpr int BM = 16 * kWmMT;
     /* At most one partial block an expert. */
     const dim3 grid((unsigned)((A.M + BM - 1) / BM + (moe ? A.n_expert : 0)), (unsigned)((A.N + kWmBN - 1) / kWmBN));

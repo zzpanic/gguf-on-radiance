@@ -1,5 +1,6 @@
-/* q4g_kernels -- the device rows: GEMMs and the embedding gather over q4_K, iq4_xs, iq2_s, iq3_s
- * and Q2_0 blocks, logit_rerank over a q6_K / q8_0 head, and q4g_ssm_regroup. gfx1201. */
+/* g4r_kernels -- the device rows: GEMMs and the embedding gather over q4_K, iq4_xs, iq2_s, iq3_s
+ * and Q2_0 blocks, logit_rerank over a q6_K / q8_0 head, and g4r_ssm_regroup. gfx1201. */
+#include "../g4r_env.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -8,27 +9,27 @@
 #include "rad_abi_layout.h"
 #include "rad_op_schemas.h"
 
-#include "q4g_schema.h"
-#include "q4g_shapes.h"
-#include "q4g_rows.h"
+#include "g4r_schema.h"
+#include "g4r_shapes.h"
+#include "g4r_rows.h"
 
 extern "C" {
-int q4g_gemm_nt_ggml(const RadArgs*, RadStream);
-int q4g_moe_gemm_ggml(const RadArgs*, RadStream);
-int q4g_embed_lookup_ggml(const RadArgs*, RadStream);
-int q4g_ssm_regroup(const RadArgs*, RadStream);
-int q4g_logit_rerank_ggml(const RadArgs*, RadStream);
-int q4g_ggml_layout(const RadParam*, int, int, const RadEncoding*, const int*, const RadTensor*, int,
+int g4r_gemm_nt_ggml(const RadArgs*, RadStream);
+int g4r_moe_gemm_ggml(const RadArgs*, RadStream);
+int g4r_embed_lookup_ggml(const RadArgs*, RadStream);
+int g4r_ssm_regroup(const RadArgs*, RadStream);
+int g4r_logit_rerank_ggml(const RadArgs*, RadStream);
+int g4r_ggml_layout(const RadParam*, int, int, const RadEncoding*, const int*, const RadTensor*, int,
                     RadLayout*);
-int q4g_ggml_relayout(const RadParam*, int, int, const RadEncoding*, const int*, const RadTensor*,
+int g4r_ggml_relayout(const RadParam*, int, int, const RadEncoding*, const int*, const RadTensor*,
                       int, void*, int64_t);
-int q4g_ggml_unrelayout(const RadParam*, int, int, const RadEncoding*, const int*, const void*,
+int g4r_ggml_unrelayout(const RadParam*, int, int, const RadEncoding*, const int*, const void*,
                         int64_t, const RadTensor*, int);
-int q4g_logits_gemm_ggml(const RadArgs*, RadStream);
-int q4g_hc_read(const RadArgs*, RadStream);
-int q4g_hc_write_read(const RadArgs*, RadStream);
-int64_t q4g_hc_read_scratch(const RadArgs*);
-int q4g_hc_level(void);
+int g4r_logits_gemm_ggml(const RadArgs*, RadStream);
+int g4r_hc_read(const RadArgs*, RadStream);
+int g4r_hc_write_read(const RadArgs*, RadStream);
+int64_t g4r_hc_read_scratch(const RadArgs*);
+int g4r_hc_level(void);
 }
 
 namespace {
@@ -61,15 +62,15 @@ const RadConstraint cMoeTiled64[] = MOE_C(T64, 64, );
  * rows (30) and below its decode rows (58). Same stored blocks and layout tag as stock. */
 const RadConstraint cTiledNl[] = GEMM_C("iq4_nl", 32, );
 const RadConstraint cMoeTiledNl[] = MOE_C("iq4_nl", 32, );
-#ifdef Q4G_I8
-/* iq3_xxs (experimental, Q4G_I8) and iq2_xxs: stock types; this row takes only the expert steps the int8 kernel takes, up to
- * Q4G_I8_ROWS token rows (q4g_rows.h; default 4: two requests at MTP depth 1), above stock's decode row (58).
- * Read at load, so with the variable unset the row is what it was. Q4G_I8_XXS_ALLM lifts the token cap for the output
+#ifdef G4R_I8
+/* iq3_xxs (experimental, G4R_I8) and iq2_xxs: stock types; this row takes only the expert steps the int8 kernel takes, up to
+ * G4R_I8_ROWS token rows (g4r_rows.h; default 4: two requests at MTP depth 1), above stock's decode row (58).
+ * Read at load, so with the variable unset the row is what it was. G4R_I8_XXS_ALLM lifts the token cap for the output
  * test only. */
-#ifdef Q4G_I8_XXS_ALLM
+#ifdef G4R_I8_XXS_ALLM
 const RadConstraint cMoeXxs[] = MOE_C("iq3_xxs iq2_xxs", 256, );
 #else
-const RadConstraint cMoeXxs[] = MOE_C("iq3_xxs iq2_xxs", 256, RAD_CLE("M", q4g_i8_rows_cap()),);
+const RadConstraint cMoeXxs[] = MOE_C("iq3_xxs iq2_xxs", 256, RAD_CLE("M", g4r_i8_rows_cap()),);
 #endif
 #endif
 const RadConstraint cEmbed[] = { RAD_CGE("M", 1), RAD_CGE("n_embd", 256), RAD_CDIV("n_embd", 256),
@@ -86,8 +87,8 @@ const RadConstraint cRegroup[] = { RAD_CGE("M", 1), RAD_CIN("dtype", "bf16") };
     { .name = nm, .op = opname, .family = fam, .computes = "libr4d's kernel over new blocks",   \
       .shape = "see constraints", .dtypes = "bf16", .domain = RAD_DOMAIN_DEVICE,                \
       .priority = prio, .constraints = c, .n_constraints = N_OF(c), .launch = fn,               \
-      .layout = q4g_ggml_layout, .relayout = q4g_ggml_relayout, .opd_shape = shp,               \
-      .unrelayout = q4g_ggml_unrelayout }
+      .layout = g4r_ggml_layout, .relayout = g4r_ggml_relayout, .opd_shape = shp,               \
+      .unrelayout = g4r_ggml_unrelayout }
 
 
 /* The plain `embed_lookup` op (a DFlash2 drafter reads the target's embedding table with it, rad_block_dflash_common.h) names no
@@ -102,18 +103,18 @@ struct PlainP {
 #define PLAIN_EMBED(ID, TY)                                                                                              \
     int plain_layout_##ID(const RadParam* p, int n, int op, const RadEncoding* e, const int* sel, const RadTensor* pl,  \
                           int np, RadLayout* out) {                                                                      \
-        PlainP q(p, n, TY); return q4g_ggml_layout(q.data(), q.size(), op, e, sel, pl, np, out); }                       \
+        PlainP q(p, n, TY); return g4r_ggml_layout(q.data(), q.size(), op, e, sel, pl, np, out); }                       \
     int plain_relayout_##ID(const RadParam* p, int n, int op, const RadEncoding* e, const int* sel, const RadTensor* pl, \
                             int np, void* dst, int64_t nb) {                                                             \
-        PlainP q(p, n, TY); return q4g_ggml_relayout(q.data(), q.size(), op, e, sel, pl, np, dst, nb); }                 \
+        PlainP q(p, n, TY); return g4r_ggml_relayout(q.data(), q.size(), op, e, sel, pl, np, dst, nb); }                 \
     int plain_unrelayout_##ID(const RadParam* p, int n, int op, const RadEncoding* e, const int* sel, const void* src,   \
                               int64_t nb, const RadTensor* pl, int np) {                                                 \
-        PlainP q(p, n, TY); return q4g_ggml_unrelayout(q.data(), q.size(), op, e, sel, src, nb, pl, np); }               \
+        PlainP q(p, n, TY); return g4r_ggml_unrelayout(q.data(), q.size(), op, e, sel, src, nb, pl, np); }               \
     int plain_shape_##ID(const RadParam* p, int n, int op, RadOpdDesc* out) {                                            \
-        PlainP q(p, n, TY); return q4g::shape_embed(q.data(), q.size(), op, out); }                                      \
+        PlainP q(p, n, TY); return g4r::shape_embed(q.data(), q.size(), op, out); }                                      \
     int plain_launch_##ID(const RadArgs* a, RadStream s) {                                                               \
         PlainP q(a->p, a->n_p, TY); RadArgs b = *a; b.p = q.data(); b.n_p = q.size();                                    \
-        return q4g_embed_lookup_ggml(&b, s); }
+        return g4r_embed_lookup_ggml(&b, s); }
 PLAIN_EMBED(q4k, "q4_K")
 PLAIN_EMBED(iq4xs, "iq4_xs")
 PLAIN_EMBED(iq2s, "iq2_s")
@@ -129,24 +130,24 @@ const RadConstraint cEmbedPlain[] = { RAD_CGE("M", 1), RAD_CGE("n_embd", 256), R
 
 /* The stock `logit_rerank` op (rad_op_schemas.h) over a GGUF head: the MTP block's 2-bit draft head
  * proposes kDraftTopR candidates and this rescores them against the trunk's own q6_K, q8_0, q5_K or iq4_xs head
- * (q4g_rerank.h). Like the plain embed rows, the op names no block type and the weight's encoding
+ * (g4r_rerank.h). Like the plain embed rows, the op names no block type and the weight's encoding
  * does: one row per type, whose hooks add `type`, so the layout is the one logits_gemm_ggml reads
  * (tag ggml_<type>) and the head is stored once. */
 #define RERANK_HOOKS(ID, TY)                                                                                             \
     int rr_layout_##ID(const RadParam* p, int n, int op, const RadEncoding* e, const int* sel, const RadTensor* pl,     \
                        int np, RadLayout* out) {                                                                         \
-        PlainP q(p, n, TY); return q4g_ggml_layout(q.data(), q.size(), op, e, sel, pl, np, out); }                       \
+        PlainP q(p, n, TY); return g4r_ggml_layout(q.data(), q.size(), op, e, sel, pl, np, out); }                       \
     int rr_relayout_##ID(const RadParam* p, int n, int op, const RadEncoding* e, const int* sel, const RadTensor* pl,    \
                          int np, void* dst, int64_t nb) {                                                                \
-        PlainP q(p, n, TY); return q4g_ggml_relayout(q.data(), q.size(), op, e, sel, pl, np, dst, nb); }                 \
+        PlainP q(p, n, TY); return g4r_ggml_relayout(q.data(), q.size(), op, e, sel, pl, np, dst, nb); }                 \
     int rr_unrelayout_##ID(const RadParam* p, int n, int op, const RadEncoding* e, const int* sel, const void* src,      \
                            int64_t nb, const RadTensor* pl, int np) {                                                    \
-        PlainP q(p, n, TY); return q4g_ggml_unrelayout(q.data(), q.size(), op, e, sel, src, nb, pl, np); }               \
+        PlainP q(p, n, TY); return g4r_ggml_unrelayout(q.data(), q.size(), op, e, sel, src, nb, pl, np); }               \
     int rr_shape_##ID(const RadParam* p, int n, int op, RadOpdDesc* out) {                                               \
-        PlainP q(p, n, TY); return q4g::shape_rerank(q.data(), q.size(), op, out); }                                     \
+        PlainP q(p, n, TY); return g4r::shape_rerank(q.data(), q.size(), op, out); }                                     \
     int rr_launch_##ID(const RadArgs* a, RadStream s) {                                                                  \
         PlainP q(a->p, a->n_p, TY); RadArgs b = *a; b.p = q.data(); b.n_p = q.size();                                    \
-        return q4g_logit_rerank_ggml(&b, s); }
+        return g4r_logit_rerank_ggml(&b, s); }
 RERANK_HOOKS(q6k, "q6_K")
 RERANK_HOOKS(q80, "q8_0")
 RERANK_HOOKS(q5k, "q5_K")
@@ -163,55 +164,55 @@ const RadConstraint cRerank32[] = { RAD_CGE("M", 1), RAD_CGE("R", 1), RAD_CLE("R
       .unrelayout = rr_unrelayout_##ID }
 
 const RadKernelInfo kStandard[] = {
-    ROW("q4g_gemm_gemv", "gemm_nt_ggml", "gemm", 58, cGemv256, q4g_gemm_nt_ggml, q4g::shape_gemm),
-    ROW("q4g_gemm64_gemv", "gemm_nt_ggml", "gemm", 58, cGemv64, q4g_gemm_nt_ggml, q4g::shape_gemm),
-    ROW("q4g_gemm_tiled", "gemm_nt_ggml", "gemm", 30, cTiled256, q4g_gemm_nt_ggml, q4g::shape_gemm),
-    ROW("q4g_gemm64_tiled", "gemm_nt_ggml", "gemm", 30, cTiled64, q4g_gemm_nt_ggml, q4g::shape_gemm),
-    ROW("q4g_gemm32_gemv", "gemm_nt_ggml", "gemm", 58, cGemv32, q4g_gemm_nt_ggml, q4g::shape_gemm),
-    ROW("q4g_gemm32_tiled", "gemm_nt_ggml", "gemm", 30, cTiled32, q4g_gemm_nt_ggml, q4g::shape_gemm),
-    ROW("q4g_logits_gemv", "logits_gemm_ggml", "vocab", 58, cLogitsGemv, q4g_logits_gemm_ggml, q4g::shape_logits),
-    ROW("q4g_logits_tiled", "logits_gemm_ggml", "vocab", 30, cLogitsTiled, q4g_logits_gemm_ggml, q4g::shape_logits),
-    ROW("q4g_moe_gemv", "moe_gemm_ggml", "moe", 58, cMoeGemv256, q4g_moe_gemm_ggml, q4g::shape_moe),
-    ROW("q4g_moe64_gemv", "moe_gemm_ggml", "moe", 58, cMoeGemv64, q4g_moe_gemm_ggml, q4g::shape_moe),
-    ROW("q4g_moe_tiled", "moe_gemm_ggml", "moe", 30, cMoeTiled256, q4g_moe_gemm_ggml, q4g::shape_moe),
-    ROW("q4g_moe64_tiled", "moe_gemm_ggml", "moe", 30, cMoeTiled64, q4g_moe_gemm_ggml, q4g::shape_moe),
-    ROW("q4g_gemm_nl_tiled", "gemm_nt_ggml", "gemm", 31, cTiledNl, q4g_gemm_nt_ggml, q4g::shape_gemm),
-    ROW("q4g_moe_nl_tiled", "moe_gemm_ggml", "moe", 31, cMoeTiledNl, q4g_moe_gemm_ggml, q4g::shape_moe),
-#ifdef Q4G_I8
-    ROW("q4g_moe_xxs_gemv", "moe_gemm_ggml", "moe", 59, cMoeXxs, q4g_moe_gemm_ggml, q4g::shape_moe),
+    ROW("g4r_gemm_gemv", "gemm_nt_ggml", "gemm", 58, cGemv256, g4r_gemm_nt_ggml, g4r::shape_gemm),
+    ROW("g4r_gemm64_gemv", "gemm_nt_ggml", "gemm", 58, cGemv64, g4r_gemm_nt_ggml, g4r::shape_gemm),
+    ROW("g4r_gemm_tiled", "gemm_nt_ggml", "gemm", 30, cTiled256, g4r_gemm_nt_ggml, g4r::shape_gemm),
+    ROW("g4r_gemm64_tiled", "gemm_nt_ggml", "gemm", 30, cTiled64, g4r_gemm_nt_ggml, g4r::shape_gemm),
+    ROW("g4r_gemm32_gemv", "gemm_nt_ggml", "gemm", 58, cGemv32, g4r_gemm_nt_ggml, g4r::shape_gemm),
+    ROW("g4r_gemm32_tiled", "gemm_nt_ggml", "gemm", 30, cTiled32, g4r_gemm_nt_ggml, g4r::shape_gemm),
+    ROW("g4r_logits_gemv", "logits_gemm_ggml", "vocab", 58, cLogitsGemv, g4r_logits_gemm_ggml, g4r::shape_logits),
+    ROW("g4r_logits_tiled", "logits_gemm_ggml", "vocab", 30, cLogitsTiled, g4r_logits_gemm_ggml, g4r::shape_logits),
+    ROW("g4r_moe_gemv", "moe_gemm_ggml", "moe", 58, cMoeGemv256, g4r_moe_gemm_ggml, g4r::shape_moe),
+    ROW("g4r_moe64_gemv", "moe_gemm_ggml", "moe", 58, cMoeGemv64, g4r_moe_gemm_ggml, g4r::shape_moe),
+    ROW("g4r_moe_tiled", "moe_gemm_ggml", "moe", 30, cMoeTiled256, g4r_moe_gemm_ggml, g4r::shape_moe),
+    ROW("g4r_moe64_tiled", "moe_gemm_ggml", "moe", 30, cMoeTiled64, g4r_moe_gemm_ggml, g4r::shape_moe),
+    ROW("g4r_gemm_nl_tiled", "gemm_nt_ggml", "gemm", 31, cTiledNl, g4r_gemm_nt_ggml, g4r::shape_gemm),
+    ROW("g4r_moe_nl_tiled", "moe_gemm_ggml", "moe", 31, cMoeTiledNl, g4r_moe_gemm_ggml, g4r::shape_moe),
+#ifdef G4R_I8
+    ROW("g4r_moe_xxs_gemv", "moe_gemm_ggml", "moe", 59, cMoeXxs, g4r_moe_gemm_ggml, g4r::shape_moe),
 #endif
-    ROW("q4g_embed", "embed_lookup_ggml", "vocab", 30, cEmbed, q4g_embed_lookup_ggml, q4g::shape_embed),
-    PLAIN_ROW(q4k, "q4g_embed_plain_q4_K"), PLAIN_ROW(iq4xs, "q4g_embed_plain_iq4_xs"),
-    PLAIN_ROW(iq2s, "q4g_embed_plain_iq2_s"), PLAIN_ROW(iq3s, "q4g_embed_plain_iq3_s"),
-    PLAIN_ROW(q3k, "q4g_embed_plain_q3_K"),
-    RERANK_ROW(q6k, "q4g_logit_rerank_q6_K", cRerank256), RERANK_ROW(q80, "q4g_logit_rerank_q8_0", cRerank32),
-    RERANK_ROW(q5k, "q4g_logit_rerank_q5_K", cRerank256), RERANK_ROW(iq4xs, "q4g_logit_rerank_iq4_xs", cRerank256),
+    ROW("g4r_embed", "embed_lookup_ggml", "vocab", 30, cEmbed, g4r_embed_lookup_ggml, g4r::shape_embed),
+    PLAIN_ROW(q4k, "g4r_embed_plain_q4_K"), PLAIN_ROW(iq4xs, "g4r_embed_plain_iq4_xs"),
+    PLAIN_ROW(iq2s, "g4r_embed_plain_iq2_s"), PLAIN_ROW(iq3s, "g4r_embed_plain_iq3_s"),
+    PLAIN_ROW(q3k, "g4r_embed_plain_q3_K"),
+    RERANK_ROW(q6k, "g4r_logit_rerank_q6_K", cRerank256), RERANK_ROW(q80, "g4r_logit_rerank_q8_0", cRerank32),
+    RERANK_ROW(q5k, "g4r_logit_rerank_q5_K", cRerank256), RERANK_ROW(iq4xs, "g4r_logit_rerank_iq4_xs", cRerank256),
 };
 constexpr int kN = N_OF(kStandard);
 const RadKernelInfo kRegroup = {
-    .name = "q4g_ssm_regroup", .op = "q4g_ssm_regroup", .family = "gdn",
+    .name = "g4r_ssm_regroup", .op = "g4r_ssm_regroup", .family = "gdn",
     .computes = "regroups the delta net's output heads", .shape = "any", .dtypes = "bf16",
     .domain = RAD_DOMAIN_DEVICE, .priority = 30, .constraints = cRegroup, .n_constraints = 2,
-    .launch = q4g_ssm_regroup, .opd_shape = q4g::shape_regroup,
+    .launch = g4r_ssm_regroup, .opd_shape = g4r::shape_regroup,
 };
-/* hc_read / hc_write_read at decode (Q4G_HC=1 or 2, q4g_hc.hip): stock's bf16 constraints, the
- * decode band only (M <= Q4G_HC_ROWS, default 8, read at load; stock's rows serve the rest, and switch to their
- * tiled forms at 9). Off (no rows) unless Q4G_HC is set. */
-const RadConstraint cHcRead[] = { RAD_CGE("M", 1), RAD_CLE("M", q4g_hc_rows_cap()), RAD_CDIV("n", 128), RAD_CLE("n", 7552),
+/* hc_read / hc_write_read at decode (G4R_HC=1 or 2, g4r_hc.hip): stock's bf16 constraints, the
+ * decode band only (M <= G4R_HC_ROWS, default 8, read at load; stock's rows serve the rest, and switch to their
+ * tiled forms at 9). Off (no rows) unless G4R_HC is set. */
+const RadConstraint cHcRead[] = { RAD_CGE("M", 1), RAD_CLE("M", g4r_hc_rows_cap()), RAD_CDIV("n", 128), RAD_CLE("n", 7552),
                                   RAD_CGE("hc", 2), RAD_CLE("hc", 4), RAD_CGE("lowrank", 1),
                                   RAD_CLE("group", 128), RAD_CLE("inject", 1), RAD_CIN("dtype", "bf16"),
                                   RAD_CIN("mix", "bf16") };
 #define HC_ROW(nm, opname, fn)                                                                        \
     { .name = nm, .op = opname, .family = "norm", .computes = "libr4d's hc kernels, decode forms",      \
-      .shape = "M 1..Q4G_HC_ROWS, hc 2..4", .dtypes = "bf16", .domain = RAD_DOMAIN_DEVICE, .priority = 50,       \
+      .shape = "M 1..G4R_HC_ROWS, hc 2..4", .dtypes = "bf16", .domain = RAD_DOMAIN_DEVICE, .priority = 50,       \
       .constraints = cHcRead, .n_constraints = N_OF(cHcRead), .launch = fn,                           \
-      .scratch = q4g_hc_read_scratch }
+      .scratch = g4r_hc_read_scratch }
 const RadKernelInfo kHc[] = {
-    HC_ROW("q4g_hc_read", "hc_read", q4g_hc_read),
-    HC_ROW("q4g_hc_write_read", "hc_write_read", q4g_hc_write_read),
+    HC_ROW("g4r_hc_read", "hc_read", g4r_hc_read),
+    HC_ROW("g4r_hc_write_read", "hc_write_read", g4r_hc_write_read),
 };
 constexpr int kNH = N_OF(kHc);
-const RadPluginInfo kInfo = { RAD_PLUGIN_KERNEL, "q4g_kernels", "0.1.0",
+const RadPluginInfo kInfo = { RAD_PLUGIN_KERNEL, "g4r_kernels", "0.1.0",
                               "GGUF q4_K, iq4_xs, iq2_s, iq3_s, iq2_xs, iq1_m, q3_K, q4_0, q5_0 and Q2_0 blocks", "gfx1201" };
 }  // namespace
 
@@ -222,15 +223,15 @@ extern "C" const RadPluginInfo* rad_plugin_info(void) { return &kInfo; }
  * gemv rows, the embed row, the int8 expert kernels, the regroup) emit it where the engine asks (parameter `chain`), the
  * others ignore the parameter and launch plain. 2: each chained form's wait empties the scalar data cache before it reads
  * its record and again behind the acquire (r4d_chain.h), so its reads, scalar loads included, see what the launches in
- * front wrote. Q4G_NO_CHAIN=1 answers 0 for everything (A/B runs); the answer is read once at load. */
+ * front wrote. G4R_NO_CHAIN=1 answers 0 for everything (A/B runs); the answer is read once at load. */
 extern "C" int rad_kernel_chain(int) {
-    static const int v = [] { const char* e = std::getenv("Q4G_NO_CHAIN"); return (e && *e && std::strcmp(e, "0")) ? 0 : 2; }();
+    static const int v = [] { const char* e = g4r_getenv("G4R_NO_CHAIN"); return (e && *e && std::strcmp(e, "0")) ? 0 : 2; }();
     return v;
 }
-/* The hc rows are there only when Q4G_HC asks for them, so with it unset the plugin's tables are
+/* The hc rows are there only when G4R_HC asks for them, so with it unset the plugin's tables are
  * exactly what they were. Read once. */
 static int nh() {
-    static const int v = q4g_hc_level() >= 1 ? kNH : 0;
+    static const int v = g4r_hc_level() >= 1 ? kNH : 0;
     return v;
 }
 extern "C" int rad_kernel_count(void) { return kN + 1 + nh(); }
@@ -251,5 +252,5 @@ extern "C" int rad_kernel_schema_count(void) { return subset().count + 1 + nhs()
 extern "C" const RadOpSchema* rad_kernel_schema_at(int i) {
     const int n = subset().count;
     if (i < 0 || i >= n + 1 + nhs()) return nullptr;
-    return i < n ? subset().items[i] : i == n ? &kQ4gRegroupSchema : hc_subset().items[i - n - 1];
+    return i < n ? subset().items[i] : i == n ? &kG4rRegroupSchema : hc_subset().items[i - n - 1];
 }

@@ -126,7 +126,7 @@ disks take to read 120 GB. The report is `build/pack/roundtrip/report.jsonl`, a 
 tools/serve_default.sh --check
 ```
 
-(It looks for the plugins in `build/release/radiance_home`. With the prebuilt tarball, set `Q4G_HOME` to its
+(It looks for the plugins in `build/release/radiance_home`. With the prebuilt tarball, set `G4R_HOME` to its
 `radiance_home`.)
 
 The engine reads the config and the pack and exits. Then serve it ([SERVE.md](SERVE.md)) and run the smoke test.

@@ -199,7 +199,7 @@ struct GdnQ {
      * attn_qkv and attn_gate separately and often to different block types: `in` then writes
      * `w.in.x` [max_tok, conv_dim] and `in_z` writes `w.z`. And ssm_out keeps the GGUF's column
      * order, since a block type's columns cannot be permuted without re-quantising: the delta
-     * net's output is permuted into that order in front of it (`q4g_ssm_regroup`, value head
+     * net's output is permuted into that order in front of it (`g4r_ssm_regroup`, value head
      * p = r * n_head_k + k read from grouped head k * R + r). bf16 activations only. */
     bool       split_halves = false;
     LinearQ    in_z{};
@@ -559,13 +559,13 @@ inline int GdnQ::declare(RadBuilder* b, Names& nm, const Geom& geom, const Confi
     if (split_halves) {
         o_in = ActQ{};
         o_in.x = w.o_re;
-        op_re = rw(b, RAD_OP(b, "q4g_ssm_regroup",
+        op_re = rw(b, RAD_OP(b, "g4r_ssm_regroup",
                        RAD_PARAMS(RAD_RANGE("M", 1, g.max_tok), RAD_INT("head_v", cfg.head_v),
                                   RAD_INT("n_head_v", cfg.n_head_v),
                                   RAD_INT("n_group", cfg.n_head_k), RAD_STR("dtype", g.dtype)),
                        RAD_NOWEIGHTS), {w.o.x}, {w.o_re});
         if (!op_re) {
-            fprintf(stderr, "radiance: layer %d: no kernel library serves q4g_ssm_regroup\n", l);
+            fprintf(stderr, "radiance: layer %d: no kernel library serves g4r_ssm_regroup\n", l);
             return RAD_E_UNSUPPORTED;
         }
     }

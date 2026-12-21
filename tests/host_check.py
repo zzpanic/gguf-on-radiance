@@ -5,17 +5,17 @@ random blocks. No GPU. `tests/host_check.py` writes build/dec/host.cpp; tests/ho
   i8    I8U<T>::dot, the int8 expert dot: against the sum of Gg<T>'s values times the same int8 activations, in double
   wm    Wq<T>, the matrix-core prompt fragments: value times scale (plus min) against Gg<T>'s value, position by position
   pack  vendor/libquant's pack_of(type) after its unpack: the same bytes back
-  rr    q4g_rerank.h's elem<T> against Gg<T>'s value
+  rr    g4r_rerank.h's elem<T> against Gg<T>'s value
 Gg<T> itself is checked bit for bit against llama.cpp by tests/decoder_check.sh."""
 import os, re
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-K = f"{root}/plugins/q4g_kernels/"
+K = f"{root}/plugins/g4r_kernels/"
 rd = lambda p: open(p).read()
 def cut(s, a, b):
     i = s.index(a)
     return s[i:s.index(b, i)]
-dev, ker, wm = rd(K + "q4g_dev.h"), rd(K + "q4g_kernels.hip"), rd(K + "q4g_wmma.hip")
-dev = dev.replace('#include "q4g_grids.h"', rd(K + "q4g_grids.h")).replace("#pragma once", "")
+dev, ker, wm = rd(K + "g4r_dev.h"), rd(K + "g4r_kernels.hip"), rd(K + "g4r_wmma.hip")
+dev = dev.replace('#include "g4r_grids.h"', rd(K + "g4r_grids.h")).replace("#pragma once", "")
 dev = dev[:dev.index("/* Expert e's rows of the sorted order")]
 src = r'''#include <algorithm>
 #include <cmath>
@@ -28,11 +28,11 @@ src = r'''#include <algorithm>
 #include <vector>
 #include "lq_ggml_planes.h"
 #include "lq_ggml_port.h"
-#include "q4g_rerank.h"
+#include "g4r_rerank.h"
 #define __device__
 #define __forceinline__ inline
 #define __constant__ static const
-#define Q4G_I8 1
+#define G4R_I8 1
 typedef unsigned r4d_u32x4 __attribute__((ext_vector_type(4)));
 typedef const uint16_t* r4d_gu16;
 static inline uint32_t ldg_u16(const uint16_t* p) { uint16_t v; std::memcpy(&v, p, 2); return v; }
@@ -125,7 +125,7 @@ template <int T> static void i8(const char* ty) {
             const uint32_t* xp[4];
             for (int m = 0; m < 4; ++m) {
                 for (int k = 0; k < 32; ++k) { x[m][k] = (int8_t)((int)rnd(255) - 127); if (i % 8 == 0) x[m][k] = x[m][k] < 0 ? -127 : 127; isum[m] += x[m][k]; }
-                for (int c = 0; c < 8; ++c) {               /* q4g_i8_body.inc's staging order */
+                for (int c = 0; c < 8; ++c) {               /* g4r_i8_body.inc's staging order */
                     uint32_t w = 0;
                     for (int t = 0; t < 4; ++t) w |= (uint32_t)(uint8_t)x[m][I8U<T>::PERM ? (c >> 2) * 16 + 4 * t + (c & 3) : 4 * c + t] << (8 * t);
                     q[m][c] = w;
@@ -198,7 +198,7 @@ template <int T, int R> static void rr(const char* ty) {
     const auto b = blocks<T>(n);
     const auto y = values<T>(b, n);
     long wrong = 0;
-    for (long j = 0; j < (long)n * Gg<T>::QK; ++j) wrong += !(q4g_rr::row_elem<R>(b.data(), (int)j) == y[(size_t)j]);
+    for (long j = 0; j < (long)n * Gg<T>::QK; ++j) wrong += !(g4r_rr::row_elem<R>(b.data(), (int)j) == y[(size_t)j]);
     say("rr", ty, (long)n * Gg<T>::QK, wrong);
 }
 int main() {
@@ -209,7 +209,7 @@ int main() {
     wmq<GG_Q5_0>("q5_0");
     packs<GG_IQ2_XXS>("iq2_xxs", 16); packs<GG_IQ2_XS>("iq2_xs", 17); packs<GG_IQ1_M>("iq1_m", 29); packs<GG_Q3_K>("q3_K", 11);
     packs<GG_Q4_0>("q4_0", 2); packs<GG_Q5_0>("q5_0", 6); packs<GG_Q2_0>("q2_0", 42); packs<GG_IQ2_S>("iq2_s", 22);
-    rr<GG_Q5_K, q4g_rr::Q5_K>("q5_K"); rr<GG_IQ4_XS, q4g_rr::IQ4_XS>("iq4_xs"); rr<GG_Q6_K, q4g_rr::Q6_K>("q6_K");
+    rr<GG_Q5_K, g4r_rr::Q5_K>("q5_K"); rr<GG_IQ4_XS, g4r_rr::IQ4_XS>("iq4_xs"); rr<GG_Q6_K, g4r_rr::Q6_K>("q6_K");
     std::puts(bad ? "FAILED" : "all passed");
     return bad != 0;
 }

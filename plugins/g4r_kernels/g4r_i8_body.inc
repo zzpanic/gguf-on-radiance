@@ -1,5 +1,5 @@
-/* gg_i8_kernel's body (q4g_kernels.hip). It had a second user, the CU-mode twin (C1, dropped, docs/attempts); kept in
- * a file of its own, as q4g_gemv_body.inc is, so the kernel compiles to the instructions it had. */
+/* gg_i8_kernel's body (g4r_kernels.hip). It had a second user, the CU-mode twin (C1, dropped, docs/attempts); kept in
+ * a file of its own, as g4r_gemv_body.inc is, so the kernel compiles to the instructions it had. */
     using Q = Gg<TY>;
     constexpr bool kUp = gg_i8_up(TY);
     constexpr bool kWide = kUp && (OPT & kI8Wide) != 0;
@@ -58,7 +58,7 @@
             for (int idx = tid; idx < mc * ng; idx += kGgThreads) {
                 const int m = idx / ng, g = idx - m * ng;
                 const uint16_t* xr = gg_xrow<true>(A, p0 + m);
-#ifdef Q4G_I8_SKIPQ
+#ifdef G4R_I8_SKIPQ
                 /* TIMING ONLY, never in a served build (plan 0n, T5): the gate_up staging as a copy of rows already
                  * quantised elsewhere, 32 bytes a group from the activation row read as int8, one scale and no sum.
                  * The output is wrong; tests/quant_cost.sh times it against the kernel as it is. */

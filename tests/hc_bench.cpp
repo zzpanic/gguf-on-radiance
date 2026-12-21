@@ -1,12 +1,12 @@
-/* hc_bench -- the q4g hc_read / hc_write_read decode forms (Q4G_HC, q4g_hc.hip) against each other and,
+/* hc_bench -- the g4r hc_read / hc_write_read decode forms (G4R_HC, g4r_hc.hip) against each other and,
  * where the SDK's libr4d can be loaded, against Radiance's own entry points, outside the server.
  *   hc_bench [N HC LOWRANK] [ITERS]          default 2560 4 320 200
- * For each M in 1 2 4 7 8 (and 9 12 16 when the plugin's rows take them: Q4G_HC_ROWS=16 in a -DQ4G_HC_MAXM=16 build),
+ * For each M in 1 2 4 7 8 (and 9 12 16 when the plugin's rows take them: G4R_HC_ROWS=16 in a -DG4R_HC_MAXM=16 build),
  * each output form (no q, i8 q, i8 q + rotated q, e4m3 q) and both ops, it runs HC0 (copy) and HC1 (preload),
  * compares every output byte (x, inj, q, scale, rq, rscale, and h for
  * hc_write_read) with HC0 and with libr4d, and times each form (median microseconds a launch over batches of ITERS).
  * Above 8 rows libr4d's own rows are its tiled forms, another order, so there libr4d is shown but not compared.
- * Row check (the "rows" column): for M > 1 each q4g form's M-row launch must give every row the bytes that M launches
+ * Row check (the "rows" column): for M > 1 each g4r form's M-row launch must give every row the bytes that M launches
  * of that row alone give, so a sequence's bytes do not depend on how many others share the step.
  * Exit status 1 on any byte that differs. Built by tests/hc_bench.sh. */
 #include <hip/hip_runtime.h>
@@ -21,14 +21,14 @@
 #include <string>
 #include <vector>
 #include "rad_abi.h"
-#include "q4g_rows.h"
+#include "g4r_rows.h"
 
-extern "C" int q4g_hc_read(const RadArgs*, RadStream);
-extern "C" int q4g_hc_write_read(const RadArgs*, RadStream);
-extern "C" int64_t q4g_hc_read_scratch(const RadArgs*);
-extern "C" void q4g_hc_set_level(int level);
+extern "C" int g4r_hc_read(const RadArgs*, RadStream);
+extern "C" int g4r_hc_write_read(const RadArgs*, RadStream);
+extern "C" int64_t g4r_hc_read_scratch(const RadArgs*);
+extern "C" void g4r_hc_set_level(int level);
 
-/* r4d_emit.h's dispatch log, which the plugin defines in q4g_kernels.hip. */
+/* r4d_emit.h's dispatch log, which the plugin defines in g4r_kernels.hip. */
 const void** r4d_dispatch_log = nullptr;
 int          r4d_dispatch_cap = 0;
 int          r4d_dispatch_n   = 0;
@@ -72,7 +72,7 @@ int main(int argc, char** argv) {
             ref_read = ref_wread = nullptr; ref_scr = nullptr;
         }
     }
-    if (!ref_read) std::printf("reference: libr4d not found (set LD_LIBRARY_PATH); comparing the q4g forms with HC0 only\n");
+    if (!ref_read) std::printf("reference: libr4d not found (set LD_LIBRARY_PATH); comparing the g4r forms with HC0 only\n");
 
     std::mt19937 rng(17); std::normal_distribution<float> nd(0.0f, 1.0f);
     auto fill_bf = [&](Buf& b, float sc) { auto* p = (uint16_t*)b.init.data(); for (size_t i = 0; i < b.bytes / 2; ++i) p[i] = bf(nd(rng) * sc); };
@@ -91,8 +91,8 @@ int main(int argc, char** argv) {
     const int qforms = 4;   /* 0 none, 1 i8, 2 i8 + rotated, 3 e4m3 */
     const char* qname[] = { "no q", "i8 q", "i8 q+rot", "e4m3 q" };
     int bad = 0;
-    const long cap = q4g_hc_rows_cap();
-    std::printf("plugin hc rows up to %ld (Q4G_HC_ROWS; build cap %d)\n", cap, Q4G_HC_MAXM);
+    const long cap = g4r_hc_rows_cap();
+    std::printf("plugin hc rows up to %ld (G4R_HC_ROWS; build cap %d)\n", cap, G4R_HC_MAXM);
     std::printf("%-14s %-9s %2s  %9s %9s %9s  %-5s %s\n", "op", "q", "M", "libr4d", "HC0", "HC1", "rows", "bytes");
     for (int op = 0; op < 2; ++op)
     for (int qf = 0; qf < qforms; ++qf)
@@ -129,7 +129,7 @@ int main(int argc, char** argv) {
         par1[0].ival = 1;
         RadTensor ops1[12];
         RadArgs a1 = a; a1.p = par1; a1.t = ops1;
-        const int64_t need = std::max<int64_t>(q4g_hc_read_scratch(&a), ref_scr ? ref_scr(&a) : 0);
+        const int64_t need = std::max<int64_t>(g4r_hc_read_scratch(&a), ref_scr ? ref_scr(&a) : 0);
         if (!scr.d || scr.bytes < (size_t)need) { if (scr.d) HIP(hipFree(scr.d)); scr.alloc((size_t)need); }
         a.scratch = scr.d; a.scratch_bytes = need;
 
@@ -143,7 +143,7 @@ int main(int argc, char** argv) {
             if (qf == 2) { add(rq, M * N); add(rqs, M * (N / G) * 4); }
             return o;
         };
-        LaunchFn mine = op ? q4g_hc_write_read : q4g_hc_read;
+        LaunchFn mine = op ? g4r_hc_write_read : g4r_hc_read;
         LaunchFn ref  = op ? ref_wread : ref_read;
         struct Form { const char* name; int level; bool ref; } forms[] = {
             { "libr4d", 0, true }, { "HC0", 1, false }, { "HC1", 2, false } };
@@ -153,7 +153,7 @@ int main(int argc, char** argv) {
             const Form& F = forms[f];
             LaunchFn fn = F.ref ? ref : mine;
             if (!fn) { std::snprintf(cell[f], 16, "-"); continue; }
-            if (!F.ref) q4g_hc_set_level(F.level);
+            if (!F.ref) g4r_hc_set_level(F.level);
             reset();
             int rc = fn(&a, nullptr);
             if (rc != RAD_OK) { std::snprintf(cell[f], 16, "rc %d", rc); if (!F.ref) ++bad; continue; }

@@ -74,7 +74,7 @@ python3 -I "$here/tools/skeleton.py" "$gguf" "$work/skel" --mmproj "$mm" --src-p
 
 convert() {  # convert LOG [extra rad-convert options]. --no-error: nothing is requantised, so there is no error to report
   local log=$1; shift
-  podman run --rm --network none --memory "${PACK_MEMORY:-4g}" --name q4g-pack --entrypoint /opt/radiance/bin/rad-convert \
+  podman run --rm --network none --memory "${PACK_MEMORY:-4g}" --name g4r-pack --entrypoint /opt/radiance/bin/rad-convert \
       -v "$here/build:/b:ro" -v "$work:/w" -v "$mdir:/m:ro" -v "$(dirname "$out"):/o" "${dmount[@]}" \
       -e RADIANCE_HOME=$HOMES $IMAGE \
       /w/skel --recipe /w/skel/recipe.txt --cpu --no-error "${reuse[@]}" -o "/o/$(basename "$out")" "$@" > "$log" 2>&1 & local job=$! last=0 now over
@@ -84,7 +84,7 @@ convert() {  # convert LOG [extra rad-convert options]. --no-error: nothing is r
     sleep 1
     now=$(du -B1 "$out" 2>/dev/null | cut -f1 || true); now=${now:-0}
     over=$(( (now - last) / 1000000 / PACK_MBPS - 1 )); last=$now
-    if [ "$over" -gt 0 ] && podman pause q4g-pack >/dev/null 2>&1; then sleep "$over"; podman unpause q4g-pack >/dev/null 2>&1 || true; fi
+    if [ "$over" -gt 0 ] && podman pause g4r-pack >/dev/null 2>&1; then sleep "$over"; podman unpause g4r-pack >/dev/null 2>&1 || true; fi
   done
   wait $job
 }

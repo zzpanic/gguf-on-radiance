@@ -121,5 +121,5 @@ Decode slows as a request's context grows (greedy, one request, measured under a
 The likely cause is experts moving to host RAM as the KV cache grows
 ([docs/attempts/README.md](attempts/README.md#why-decode-slows-with-context)).
 
-Drafter rescoring (`Q4G_DRAFT_RERANK=1`), measured greedy on Radiance 2.9.0 against the same build with it off,
+Drafter rescoring (`G4R_DRAFT_RERANK=1`), measured greedy on Radiance 2.9.0 against the same build with it off,
 raised acceptance from 74.7 % to 85.4 % and tokens a step from 1.749 to 1.856, with identical text.

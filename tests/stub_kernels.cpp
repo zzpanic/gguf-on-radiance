@@ -9,10 +9,10 @@
 
 #include <cstring>
 
-#define Q4G_HOOK(ret) extern "C" int ret
-Q4G_HOOK(q4g_ggml_layout)(const RadParam*, int, int, const RadEncoding*, const int*, const RadTensor*, int, RadLayout*);
-Q4G_HOOK(q4g_ggml_relayout)(const RadParam*, int, int, const RadEncoding*, const int*, const RadTensor*, int, void*, int64_t);
-Q4G_HOOK(q4g_ggml_unrelayout)(const RadParam*, int, int, const RadEncoding*, const int*, const void*, int64_t, const RadTensor*, int);
+#define G4R_HOOK(ret) extern "C" int ret
+G4R_HOOK(g4r_ggml_layout)(const RadParam*, int, int, const RadEncoding*, const int*, const RadTensor*, int, RadLayout*);
+G4R_HOOK(g4r_ggml_relayout)(const RadParam*, int, int, const RadEncoding*, const int*, const RadTensor*, int, void*, int64_t);
+G4R_HOOK(g4r_ggml_unrelayout)(const RadParam*, int, int, const RadEncoding*, const int*, const void*, int64_t, const RadTensor*, int);
 
 namespace {
 int refuse(const RadArgs*, RadStream) { return RAD_E_UNSUPPORTED; }
@@ -25,8 +25,8 @@ const RadConstraint kLogits[] = { RAD_CIN("type", "iq4_xs") };
 #define STUB(nm, opname, c, nc)                                                              \
     { .name = nm, .op = opname, .family = "stub", .computes = "nothing", .shape = "any",     \
       .dtypes = "bf16", .domain = RAD_DOMAIN_HOST, .priority = 0, .constraints = c,          \
-      .n_constraints = nc, .launch = refuse, .layout = q4g_ggml_layout,                         \
-      .relayout = q4g_ggml_relayout, .unrelayout = q4g_ggml_unrelayout }
+      .n_constraints = nc, .launch = refuse, .layout = g4r_ggml_layout,                         \
+      .relayout = g4r_ggml_relayout, .unrelayout = g4r_ggml_unrelayout }
 
 const RadKernelInfo kStandard[] = {
     STUB("stub_gemm_nt_ggml", "gemm_nt_ggml", kGemm, 1),
@@ -35,7 +35,7 @@ const RadKernelInfo kStandard[] = {
     STUB("stub_logits_gemm_ggml", "logits_gemm_ggml", kLogits, 1),
 };
 constexpr int kNS = (int)(sizeof kStandard / sizeof kStandard[0]);
-const RadKernelInfo kRegroup = STUB("stub_q4g_ssm_regroup", "q4g_ssm_regroup", nullptr, 0);
+const RadKernelInfo kRegroup = STUB("stub_g4r_ssm_regroup", "g4r_ssm_regroup", nullptr, 0);
 
 /* The one op core's vocabulary does not have. */
 const RadParamSpec kRegroupP[] = {
@@ -45,10 +45,10 @@ const RadParamSpec kRegroupP[] = {
 };
 const RadOperandSpec kRegroupO[] = { { "x", RAD_OPD_IN, 0 }, { "y", RAD_OPD_OUT, 0 } };
 const RadOpSchema kRegroupS = {
-    "q4g_ssm_regroup", kRegroupP, 5, kRegroupO, 2,
+    "g4r_ssm_regroup", kRegroupP, 5, kRegroupO, 2,
     "y[M, n_head_v * head_v]: head p = r * n_group + k takes x's head k * (n_head_v / n_group) + r",
 };
-const RadPluginInfo kInfo = { RAD_PLUGIN_KERNEL, "q4g_stub", "0", "test-only stub rows", "host" };
+const RadPluginInfo kInfo = { RAD_PLUGIN_KERNEL, "g4r_stub", "0", "test-only stub rows", "host" };
 }  // namespace
 
 extern "C" uint32_t rad_plugin_abi_version(void) { return RAD_ABI_VERSION; }

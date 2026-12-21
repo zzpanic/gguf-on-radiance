@@ -71,8 +71,8 @@ The method, draft coupling, greedy speeds, how decode slows with context, and ev
 |---|---|
 | `plugins/ggufimport` | reads the GGUF's blocks during conversion |
 | `plugins/qwen4exp_gguf` | the architecture: serves the GGUF's own blocks, with the MTP draft head |
-| `plugins/q4g_kernels` | GPU rows for q4_K, iq4_xs, iq2_s, iq3_s and Q2_0 (stock Radiance had none at 2.9.0, when they were written); matrix-core (WMMA) prompt rows for them and for iq4_nl; int8 expert decode for iq2_s, iq4_nl, iq3_s, q2_0 and iq3_xxs; chained forms of the decode launches; its own decode rows for the bf16 hc mixes (`hc_read`, `hc_write_read`, the four-stream mixing around each layer), copied from Radiance 2.9.0 and sped up; `logit_rerank` rows over the q6_K and q8_0 output layers, which rescore the MTP head's draft candidates |
-| `plugins/q4g_ref` | CPU reference rows, used only by the checks |
+| `plugins/g4r_kernels` | GPU rows for q4_K, iq4_xs, iq2_s, iq3_s and Q2_0 (stock Radiance had none at 2.9.0, when they were written); matrix-core (WMMA) prompt rows for them and for iq4_nl; int8 expert decode for iq2_s, iq4_nl, iq3_s, q2_0 and iq3_xxs; chained forms of the decode launches; its own decode rows for the bf16 hc mixes (`hc_read`, `hc_write_read`, the four-stream mixing around each layer), copied from Radiance 2.9.0 and sped up; `logit_rerank` rows over the q6_K and q8_0 output layers, which rescore the MTP head's draft candidates |
+| `plugins/g4r_ref` | CPU reference rows, used only by the checks |
 
 ## The default setup (Flash-Next Coder)
 
@@ -86,16 +86,16 @@ The method, draft coupling, greedy speeds, how decode slows with context, and ev
 | reasoning effort | medium, for requests that name none | `reasoning-effort: medium` |
 | vision tower | host RAM (857 MiB, pinned) | `vision-tower-placement: ram` |
 | speculative decoding | MTP head, depth 1 | `num-speculative-tokens: 1` |
-| draft coupling | on: the draft is coupled to the request's own sample | `draft-coupling: on` (needs `Q4G_DRAFT_RERANK=1`) |
+| draft coupling | on: the draft is coupled to the request's own sample | `draft-coupling: on` (needs `G4R_DRAFT_RERANK=1`) |
 | KV cache | int8 | `kv-cache-dtype: i8` |
-| expert decode | int8 kernels | `Q4G_I8=1` in `serve/coder-default.env`, with the `-DQ4G_I8` build |
+| expert decode | int8 kernels | `G4R_I8=1` in `serve/coder-default.env`, with the `-DG4R_I8` build |
 | launches | chained, forced on | `RADIANCE_AQL_HOST_CHAIN=1` |
-| down kernels | three rows a wave (B1) | `Q4G_I8_TRI=1` |
-| gate_up kernels | row loads issued together (B2-W) | `Q4G_I8_WIDE=1` |
-| gate_up kernels | activations and their scales held in registers (B19.h3) | `Q4G_I8_HOLD=3` |
-| hc mixes | the plugin's rows, with the prologue loaded up front (HC1) | `Q4G_HC=2` |
-| draft candidates | rescored against the q6_K output layer (G7) | `Q4G_DRAFT_RERANK=1` |
-| int8 expert kernels | wave-uniform values in scalar registers (G10) | on in the build; `Q4G_I8_UNI=0` turns it off |
+| down kernels | three rows a wave (B1) | `G4R_I8_TRI=1` |
+| gate_up kernels | row loads issued together (B2-W) | `G4R_I8_WIDE=1` |
+| gate_up kernels | activations and their scales held in registers (B19.h3) | `G4R_I8_HOLD=3` |
+| hc mixes | the plugin's rows, with the prologue loaded up front (HC1) | `G4R_HC=2` |
+| draft candidates | rescored against the q6_K output layer (G7) | `G4R_DRAFT_RERANK=1` |
+| int8 expert kernels | wave-uniform values in scalar registers (G10) | on in the build; `G4R_I8_UNI=0` turns it off |
 
 [docs/SERVE.md](docs/SERVE.md) explains each setting and the memory it takes.
 

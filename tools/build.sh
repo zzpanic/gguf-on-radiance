@@ -2,7 +2,7 @@
 # tools/build.sh: build everything the default setup needs, in the SDK image (long the first time: the
 # large kernel units take many minutes uncached; build/ccache keeps later builds short).
 #
-#   build/release/radiance_home   the served plugins: -DQ4G_I8 (int8 expert decode, token cap 4)
+#   build/release/radiance_home   the served plugins: -DG4R_I8 (int8 expert decode, token cap 4)
 #   build/cmake/radiance_home     the exact plugins: conversion and the checks use them
 #   build/stub_home               test-only stub rows that a CPU conversion needs declared
 #   build/BUILDINFO, SHA256SUMS   what it was built from and with, and every .so's hash: the build's fingerprint, which the
@@ -23,7 +23,7 @@ build() {  # build DIR "FLAGS"
           '-DCMAKE_CXX_FLAGS=$2' '-DCMAKE_HIP_FLAGS=$2' > /p/build/$1.configure.log &&
     cmake --build /p/build/$1 -j${JOBS:-2}"
 }
-build release "-DQ4G_I8"
+build release "-DG4R_I8"
 build cmake ""
 tests/build_stubs.sh
 git rev-parse HEAD > build/release/COMMIT
@@ -33,5 +33,5 @@ mf() { python3 -I tools/manifest.py get "$1"; }
 dirty=""; [ "$(sed -n 2p build/release/COMMIT)" != dirty ] || dirty=" dirty"
 python3 -I tools/checks.py buildinfo build --sources "$src" --commit "$(head -1 build/release/COMMIT)$dirty" \
     --radiance "$(mf radiance.version) $(mf radiance.commit) $(mf radiance.abi)" \
-    --sdk-image "$(podman image inspect --format '{{.Id}}' "$SDK")" --flags "release=-DQ4G_I8" "cmake="
+    --sdk-image "$(podman image inspect --format '{{.Id}}' "$SDK")" --flags "release=-DG4R_I8" "cmake="
 echo "built $(head -1 build/release/COMMIT): build/release/radiance_home (served), build/cmake/radiance_home, build/stub_home"

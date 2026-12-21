@@ -1,10 +1,10 @@
-/* moe_bench -- time q4g's expert decode kernel through the server's own entry point (q4g_moe_gemm_ggml),
+/* moe_bench -- time g4r's expert decode kernel through the server's own entry point (g4r_moe_gemm_ggml),
  * outside the server: random weights of the real shapes, a fresh random routing a launch (experts drawn at
  * random from 256 so no cache flatters it), median and spread of batches of launches.
  *   moe_bench TYPE N K TOKENS EXPERTS_USED [table|stacked]     e.g. iq2_s 1280 2560 1 10 table
  * TYPE: iq2_s iq3_s q2_0 (the types this plugin serves for decode). Built by tests/moe_bench.sh.
  * The last argument "i8" (int8 against exact) works only in a build of the kernels themselves. Against a finished plugin
- * (so_tests.sh) its switch is not reached and it prints 0.0000 %: run twice, with Q4G_I8=0 and 1, instead. */
+ * (so_tests.sh) its switch is not reached and it prints 0.0000 %: run twice, with G4R_I8=0 and 1, instead. */
 #include <hip/hip_runtime.h>
 #include <algorithm>
 #include <cstdint>
@@ -14,11 +14,11 @@
 #include <cmath>
 #include <random>
 #include <vector>
-#include "q4g_wmma.h"
+#include "g4r_wmma.h"
 #include "block_scales.h"
 
-extern "C" int q4g_moe_gemm_ggml(const RadArgs* a, RadStream s);
-extern int q4g_proto_i8;      /* prototype switch (build with -DQ4G_I8) */
+extern "C" int g4r_moe_gemm_ggml(const RadArgs* a, RadStream s);
+extern int g4r_proto_i8;      /* prototype switch (build with -DG4R_I8) */
 
 #define HIP(x) do { const hipError_t e_ = (x); if (e_ != hipSuccess) { \
     std::fprintf(stderr, "%s: %s\n", #x, hipGetErrorString(e_)); std::exit(2); } } while (0)
@@ -73,14 +73,14 @@ int main(int argc, char** argv) {
             tensor(ds + (size_t)r * T, RAD_I32, { T }, { 1 }), tensor(df + (size_t)r * (E + 1), RAD_I32, { E + 1 }, { 1 }),
             tensor(dy, RAD_BF16, { T, N }, { y_ld, 1 }) };
         RadArgs ra{}; ra.t = ops; ra.n_t = 5; ra.p = par; ra.n_p = 6;
-        return q4g_moe_gemm_ggml(&ra, nullptr);
+        return g4r_moe_gemm_ggml(&ra, nullptr);
     };
     if (argc > 7 && !std::strcmp(argv[7], "i8")) {
         std::vector<uint16_t> ya((size_t)T * y_ld), yb((size_t)T * y_ld);
         double num = 0, den = 0, mx = 0;
         for (int r = 0; r < 4; ++r) {
-            q4g_proto_i8 = 0; launch(r); HIP(hipDeviceSynchronize()); HIP(hipMemcpy(ya.data(), dy, ya.size() * 2, hipMemcpyDeviceToHost));
-            q4g_proto_i8 = 1; launch(r); HIP(hipDeviceSynchronize()); HIP(hipMemcpy(yb.data(), dy, yb.size() * 2, hipMemcpyDeviceToHost));
+            g4r_proto_i8 = 0; launch(r); HIP(hipDeviceSynchronize()); HIP(hipMemcpy(ya.data(), dy, ya.size() * 2, hipMemcpyDeviceToHost));
+            g4r_proto_i8 = 1; launch(r); HIP(hipDeviceSynchronize()); HIP(hipMemcpy(yb.data(), dy, yb.size() * 2, hipMemcpyDeviceToHost));
             for (int i = 0; i < T; ++i) for (int n = 0; n < N; ++n) {
                 uint32_t ua = (uint32_t)ya[(size_t)i * y_ld + n] << 16, ub = (uint32_t)yb[(size_t)i * y_ld + n] << 16; float fa, fb;
                 std::memcpy(&fa, &ua, 4); std::memcpy(&fb, &ub, 4);

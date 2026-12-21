@@ -1,4 +1,4 @@
-"""Registers, LDS and spills of the q4g kernels as compiled, and whether two builds hold the same instructions.
+"""Registers, LDS and spills of the g4r kernels as compiled, and whether two builds hold the same instructions.
    python3 -I tools/concurrency/kernel_resources.py DIR_A [DIR_B]
 DIR is a folder of files that tools/concurrency/kernel_resources.sh writes for one build: NAME.elf (a gfx1201 code
 object), NAME.elf.notes (llvm-readelf --notes) and NAME.elf.dis (llvm-objdump -d). For each code object it prints the

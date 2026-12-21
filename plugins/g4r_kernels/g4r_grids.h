@@ -1,5 +1,5 @@
-/* q4g_grids.h -- the codebooks of the block types ISTA-DASLab's Q2_0, IQ2_XS and IQ3_XXS builds add, from
- * vendor/libquant/lq_ggml_tables.cpp (ggml-common.h's values; MIT, the ggml authors). Included by q4g_dev.h inside its
+/* g4r_grids.h -- the codebooks of the block types ISTA-DASLab's Q2_0, IQ2_XS and IQ3_XXS builds add, from
+ * vendor/libquant/lq_ggml_tables.cpp (ggml-common.h's values; MIT, the ggml authors). Included by g4r_dev.h inside its
  * including file's anonymous namespace. kQgIq1GridP1 holds iq1's entries plus one a byte (0, 1, 2), as Radiance does. */
 #pragma once
 __constant__ __attribute__((aligned(16))) uint64_t kQgIq2xxsGrid[256] = {

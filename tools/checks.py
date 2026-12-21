@@ -173,7 +173,7 @@ def cmd_adopt(a):
     except (subprocess.CalledProcessError, KeyError, tomllib.TOMLDecodeError):
         die(f"can't read sources.toml at {commit}, the commit the build names")
     write_buildinfo(b, sources, commit, radiance, "unknown (adopted: made before tools/build.sh recorded it)",
-                    {"release": "-DQ4G_I8", "cmake": ""})
+                    {"release": "-DG4R_I8", "cmake": ""})
     if not os.path.exists(os.path.join(b, "SHA256SUMS")):
         write_sums(b)
     print(f"{b}: fingerprint {fingerprint(b)}")
@@ -218,7 +218,7 @@ def cmd_run(a):
                    donor=os.path.abspath(a.donor) if a.donor else "--no-mtp")
     for k in ("so", "exact_so"):
         if "{" + k + "}" in c["command"] and not sub[k]:
-            die(f"{a.build}: not one q4g_kernels .so under {'release' if k == 'so' else 'cmake'}/radiance_home")
+            die(f"{a.build}: not one g4r_kernels .so under {'release' if k == 'so' else 'cmake'}/radiance_home")
     cmd = c["command"].format(**sub)
     log = os.path.join(out, "log")
     print(f"== {key(a.name, pack)}: {cmd}")

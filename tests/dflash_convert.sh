@@ -15,7 +15,7 @@
 #     the header at the start of the file is rewritten. --max-spec 7 is required: the block must be a power of two.
 # DRY=1 stops before the conversion. BEFORE: keep `head -c 256 MODEL.rad > before.first256` and `stat -c %s MODEL.rad`. UNDO: truncate -s <old length> MODEL.rad
 # and dd the saved 256 bytes back (conv=notrunc). While the drafter is in the file it REPLACES the MTP head for every
-# config that reads it, and the server needs a build with the plain embed_lookup rows (q4g_embed_plain_*, commit
+# config that reads it, and the server needs a build with the plain embed_lookup rows (g4r_embed_plain_*, commit
 # "plain embed_lookup rows"); an older build stops at startup with "embed_lookup ... does not read 'token_embd.weight'".
 # Serve with serve/coder-dflash2-3.yaml or -7.yaml. Measured: slower than MTP depth 1 (README, "DFlash2 drafter").
 set -eu
@@ -41,7 +41,7 @@ json.dump(idx, open(w + "/skel-df/model.safetensors.index.json", "w"))
 PY
 cat "$here/tools/dflash_df2.rules" "$work/skel/recipe.txt" > "$work/dflash-recipe.txt"
 [ -n "${DRY:-}" ] && { echo "DRY: inputs ready in $work (recipe $work/dflash-recipe.txt); not converting"; exit 0; }
-podman run --rm --network none --memory 24g --name q4g-dfconv --entrypoint /opt/radiance/bin/rad-convert \
+podman run --rm --network none --memory 24g --name g4r-dfconv --entrypoint /opt/radiance/bin/rad-convert \
     -v "$work:/w" -v "$here/build:/b:ro" -v "$here/build/dflash-hf:/d:ro" -v "$(dirname "$gguf"):/m:ro" -v "$(dirname "$rad"):/o" \
     -e RADIANCE_HOME=/b/cmake/radiance_home:/b/stub_home:/opt/radiance/share/radiance \
     docker.io/stilldeadcode/radiance:2.11.0 /w/skel-df --recipe /w/dflash-recipe.txt --cpu --max-spec 7 --draft-model /d \

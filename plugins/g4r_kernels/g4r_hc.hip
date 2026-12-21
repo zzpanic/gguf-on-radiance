@@ -1,24 +1,25 @@
-/* q4g_hc.hip -- hc_read and hc_write_read for bf16 mixing matrices at the decode band (1..8 rows), as
- * plugin rows behind the switch Q4G_HC (q4g_plugin.cpp). Off (0, the default) the rows are not
+/* g4r_hc.hip -- hc_read and hc_write_read for bf16 mixing matrices at the decode band (1..8 rows), as
+ * plugin rows behind the switch G4R_HC (g4r_plugin.cpp). Off (0, the default) the rows are not
  * declared and Radiance serves these ops as before.
  *
  * MODIFIED from Radiance 2.9.0's libr4d/r4d_hc_bf16.hip (tag v2.9.0, commit acd90986; rotated-only outputs as in v2.10.0, 666dc202, Apache-2.0,
  * LICENSE.radiance): only the bf16 per-row decode path is kept (the E4M3, tiled, prefill and G/S
- * forms are left out), the kernels carry a q4g_ prefix, and the forms below are added. The kept
+ * forms are left out), the kernels carry a g4r_ prefix, and the forms below are added. The kept
  * bodies are Radiance's text with the E4M3 branches removed; their comments are Radiance's.
  *
- *   Q4G_HC=1  HC0: the copy. Radiance's launch decisions at rows <= 8 (kernel A or A with the write,
+ *   G4R_HC=1  HC0: the copy. Radiance's launch decisions at rows <= 8 (kernel A or A with the write,
  *             then the fused up-mix, or the unfused fallbacks), so the bytes are Radiance's.
- *   Q4G_HC=2  HC1: as HC0, with kernel A's preloaded prologue (every load of h, the gain and, for
+ *   G4R_HC=2  HC1: as HC0, with kernel A's preloaded prologue (every load of h, the gain and, for
  *             hc_write_read, y issued at once) at hc 4, n 2560 for bf16 too. Radiance has it only
  *             for E4M3, whose N is stored in natural order; here N goes to the transposed layout
  *             (wave_dot_swz) one element at a time. Same values in the same order.
- *   HC2 (Q4G_HC=3, kernels A and B as one grid with a W_up preload) lost to HC1 and is gone
+ *   HC2 (G4R_HC=3, kernels A and B as one grid with a W_up preload) lost to HC1 and is gone
  *             (docs/attempts, 14 Dec); 3 now reads as 2. The up-mix body keeps Radiance's WAIT form
  *             (its E4M3 fused grid's), which no kernel here instantiates.
  *
  * The arrival and ticket counters are hc_mix_ctr's per-stream block, copied: a self-resetting
  * counter cannot live in the engine's scratch, which is neither zeroed nor kept between launches. */
+#include "../g4r_env.h"
 #include <hip/hip_runtime.h>
 
 #include <atomic>
@@ -34,7 +35,7 @@
 #include "r4d_common.h"
 #include "r4d_emit.h"
 #include "r4d_q8.h"
-#include "q4g_rows.h"
+#include "g4r_rows.h"
 
 namespace {
 
@@ -142,7 +143,7 @@ __device__ __forceinline__ void hc_write_body(HC_WRITE_PARAMS) {
 
 template <class CH = R4dUnchained>
 __global__ __launch_bounds__(kThreads)
-void q4g_hc_write_kernel(HC_WRITE_PARAMS) {
+void g4r_hc_write_kernel(HC_WRITE_PARAMS) {
     if (CH::on) r4d_chain_wait();
     hc_write_body(y, inj, h, rows, n, hc, yrow, irow, hrow);
     if (CH::on) r4d_chain_done();
@@ -252,7 +253,7 @@ constexpr long kHcReadAStaticLds = (long)(kWaves * kHcMax + kHcMax) * (long)size
  * is used. The sums and N take the same values in the same order, so the output is bit-identical
  * to the loops below.
  *
- * q4g (HC1): Radiance builds the preloaded forms for E4M3 only, whose dot reads N in natural order.
+ * g4r (HC1): Radiance builds the preloaded forms for E4M3 only, whose dot reads N in natural order.
  * Here they also serve bf16: with `swz`, element e of thread tid (logical offset tid in the chunk
  * starting at e * kThreads) is stored at the transposed position (tid % 32) * 8 + tid / 32 of that
  * chunk, which is where the plain path's 16-byte stores put it. */
@@ -293,7 +294,7 @@ __device__ __forceinline__ void hc_read_a_body(const unsigned short* __restrict_
     const bool swz = (n % kPer == 0) && (((uintptr_t)hp   & 15u) == 0u)
                   && (((uintptr_t)down & 15u) == 0u)
                   && (!injw || ((uintptr_t)injw & 15u) == 0u);
-    /* q4g (HC1): where the preloaded forms put element e of this thread in LDS. */
+    /* g4r (HC1): where the preloaded forms put element e of this thread in LDS. */
     const int  tpos = swz ? (tid & (kWave - 1)) * 8 + tid / kWave : tid;
 
     if constexpr (HCP > 0 && WR) {
@@ -569,7 +570,7 @@ __device__ __forceinline__ void hc_read_a_body(const unsigned short* __restrict_
 template <int HCP = 0, int PER = 0, class CH = R4dUnchained>
 __global__ __launch_bounds__(kThreads)
 __attribute__((amdgpu_waves_per_eu(1, 16)))
-void q4g_hc_read_a_kernel(const unsigned short* __restrict__ h, const float* __restrict__ w,
+void g4r_hc_read_a_kernel(const unsigned short* __restrict__ h, const float* __restrict__ w,
                           const unsigned short* __restrict__ down,
                           const unsigned short* __restrict__ injw,
                           unsigned short* __restrict__ dout, unsigned short* __restrict__ inj,
@@ -587,7 +588,7 @@ void q4g_hc_read_a_kernel(const unsigned short* __restrict__ h, const float* __r
 template <int HCP = 0, int PER = 0, class CH = R4dUnchained>
 __global__ __launch_bounds__(kThreads)
 __attribute__((amdgpu_waves_per_eu(1, 16)))
-void q4g_hc_read_aw_kernel(const unsigned short* __restrict__ h, const float* __restrict__ w,
+void g4r_hc_read_aw_kernel(const unsigned short* __restrict__ h, const float* __restrict__ w,
                            const unsigned short* __restrict__ down,
                            const unsigned short* __restrict__ injw,
                            unsigned short* __restrict__ dout, unsigned short* __restrict__ inj,
@@ -638,7 +639,7 @@ __device__ __forceinline__ void wave_dot_lds_rows(const float* __restrict__ sv, 
 
 template <int RG>
 __global__ __launch_bounds__(kThreads)
-void q4g_hc_up_kernel(const unsigned short* __restrict__ up, const unsigned short* __restrict__ dbuf,
+void g4r_hc_up_kernel(const unsigned short* __restrict__ up, const unsigned short* __restrict__ dbuf,
                       unsigned short* __restrict__ ubuf, long rows, long hn, long lr) {
     extern __shared__ __attribute__((aligned(16))) float sd[];   /* [RG * lr] */
     __shared__ unsigned short s_stage[kWaves][kWave * 8];   /* wave_dot_lds, one slot a wave */
@@ -953,7 +954,7 @@ __device__ __forceinline__ void hc_up_mix_body(const unsigned short* __restrict_
 
 template <int RG, bool I8 = false, class CH = R4dUnchained>
 __global__ __launch_bounds__(kThreads)
-void q4g_hc_up_mix_kernel(const unsigned short* __restrict__ up,
+void g4r_hc_up_mix_kernel(const unsigned short* __restrict__ up,
                           const unsigned short* __restrict__ dbuf,
                           const unsigned short* __restrict__ h, const float* __restrict__ w,
                           const float* __restrict__ scalein,
@@ -976,7 +977,7 @@ void q4g_hc_up_mix_kernel(const unsigned short* __restrict__ up,
  * scale group, so the amax needs no second pass. */
 template <bool I8 = false>
 __global__ __launch_bounds__(kThreads)
-void q4g_hc_mix_kernel(const unsigned short* __restrict__ h, const float* __restrict__ w,
+void g4r_hc_mix_kernel(const unsigned short* __restrict__ h, const float* __restrict__ w,
                        const unsigned short* __restrict__ ubuf, const float* __restrict__ scalein,
                        unsigned short* __restrict__ x, unsigned char* __restrict__ q,
                        float* __restrict__ qs, unsigned char* __restrict__ rq,
@@ -1060,7 +1061,7 @@ static inline int hc_up_launch(const unsigned short* up, const unsigned short* d
                     (unsigned)((rows + rg - 1) / rg));
     const unsigned lds = (unsigned)(rg * lr * sizeof(float));
 #define HC_UP1_CASE(RG_)                                                                         \
-    emit_rc = R4D_EMIT(stream, (q4g_hc_up_kernel<RG_>), grid, dim3(kThreads), lds, up,          \
+    emit_rc = R4D_EMIT(stream, (g4r_hc_up_kernel<RG_>), grid, dim3(kThreads), lds, up,          \
                        dbuf, ubuf, (long)rows, (long)HN, (long)lr)
     switch (rg) {
         case 8:  HC_UP1_CASE(8); break;
@@ -1076,7 +1077,7 @@ static inline int hc_up_launch(const unsigned short* up, const unsigned short* d
     return emit_rc;
 }
 
-/* q4g_hc_up_mix_kernel's launch: hc_up's row group; counter slots are (rows / rg) row groups of
+/* g4r_hc_up_mix_kernel's launch: hc_up's row group; counter slots are (rows / rg) row groups of
  * n / kUpTB scale groups. */
 static inline int hc_up_mix_launch(const unsigned short* up, bool i8,
                                    const unsigned short* dbuf,
@@ -1093,7 +1094,7 @@ static inline int hc_up_mix_launch(const unsigned short* up, bool i8,
     const dim3 grid((unsigned)(n / (kUpRows / hc)), (unsigned)((rows + rg - 1) / rg));
     const unsigned lds = (unsigned)(rg * lr * sizeof(float));
 #define HC_UPMIX_E(RG_, I8_, CH_)                                                                \
-    emit_rc = R4D_EMIT(stream, (q4g_hc_up_mix_kernel<RG_, I8_, CH_>), grid,                      \
+    emit_rc = R4D_EMIT(stream, (g4r_hc_up_mix_kernel<RG_, I8_, CH_>), grid,                      \
                        dim3(kThreads), lds, up, dbuf, h, w, scale, x, q, qs, rq, rqs, ctr,       \
                        (long)rows, (long)n, hc, (long)lr, (long)hrow, (long)xrow, (long)qrow,    \
                        (long)srow, (long)rqrow, (long)rsrow, wadd, hout, (long)horow)
@@ -1166,16 +1167,16 @@ enum { HCR_INJP = HCR_RS + 1 };
 
 /* LDS for kernel A's bf16 N beside its static planes. */
 static const long kHcLdsMaxHN = (65536 - kHcReadAStaticLds) / (long)sizeof(unsigned short);
-/* The band these rows declare (q4g_plugin.cpp): Radiance's per-row decode kernels serve it, 1..8 rows in Radiance.
- * Q4G_HC_ROWS (q4g_rows.h, default 8, at most the build's Q4G_HC_MAXM) widens it to 16 for steps of several
+/* The band these rows declare (g4r_plugin.cpp): Radiance's per-row decode kernels serve it, 1..8 rows in Radiance.
+ * G4R_HC_ROWS (g4r_rows.h, default 8, at most the build's G4R_HC_MAXM) widens it to 16 for steps of several
  * sequences: rows 9..16 run the same per-row kernel A and the up-mix in a second row group of up to 8 rows
  * (hc_up_rg), so each row keeps the sums it has at 8 rows or fewer (tests/hc_bench.cpp checks every row against a
  * launch of that row alone). Above the cap Radiance's own rows serve, which switch to their tiled forms at 9 rows. */
-static const long long kQ4gHcMaxRows = q4g_hc_rows_cap();
+static const long long kG4rHcMaxRows = g4r_hc_rows_cap();
 
-/* The switch, read once; q4g_hc_set_level overrides it (tests). */
+/* The switch, read once; g4r_hc_set_level overrides it (tests). */
 static int g_level = [] {
-    const char* e = std::getenv("Q4G_HC");
+    const char* e = g4r_getenv("G4R_HC");
     const int v = e && *e ? std::atoi(e) : 0;
     return v < 0 ? 0 : v > 2 ? 2 : v;      /* 3, HC2, is gone: it reads as 2 */
 }();
@@ -1192,7 +1193,7 @@ static int hc_common(const RadArgs* a, const RadTensor* h, long long* rows, long
 }
 
 /* Radiance's hc_read_impl at the rows it sends to the per-row kernels for bf16 (1..8), with the
- * q4g forms. `injp`: hc_write_read's previous gains, with `x` holding the previous block's output
+ * g4r forms. `injp`: hc_write_read's previous gains, with `x` holding the previous block's output
  * on entry; null for a plain read. */
 static int hc_read_impl(const RadArgs* a, RadStream s, const RadTensor* injp) {
     int emit_rc = RAD_OK;
@@ -1231,7 +1232,7 @@ static int hc_read_impl(const RadArgs* a, RadStream s, const RadTensor* injp) {
     long long rows = 0, n = 0, hc = 0, hrow = 0;
     const int rc = hc_common(a, h, &rows, &n, &hc, &hrow);
     if (rc != RAD_OK) return rc;
-    if (rows > kQ4gHcMaxRows) return R4D_NO(RAD_E_SHAPE);   /* the tiled forms are Radiance's */
+    if (rows > kG4rHcMaxRows) return R4D_NO(RAD_E_SHAPE);   /* the tiled forms are Radiance's */
     const long long HN = n * hc;
     if (HN > kHcLdsMaxHN) return R4D_NO(RAD_E_SHAPE);
     if (n % kUpTB) return R4D_NO(RAD_E_SHAPE);
@@ -1274,7 +1275,7 @@ static int hc_read_impl(const RadArgs* a, RadStream s, const RadTensor* injp) {
     const float eps  = (float)r4d_getf(a, "eps", 1e-6);
     const float wadd = (float)r4d_getf(a, "wadd", 0.0);
 
-    /* `d`, the scales and `u` at Radiance's offsets for the band's M (q4g_hc_read_scratch). */
+    /* `d`, the scales and `u` at Radiance's offsets for the band's M (g4r_hc_read_scratch). */
     const long long Mband = r4d_geti_or(a, "M", 0);
     if (Mband <= 0) return R4D_NO(RAD_E_SHAPE);
     if (rows > Mband) return R4D_NO(RAD_E_SHAPE);
@@ -1285,11 +1286,11 @@ static int hc_read_impl(const RadArgs* a, RadStream s, const RadTensor* injp) {
     float*          scale = (float*)((unsigned char*)a->scratch + Mband * lr * 2);
     unsigned short* ubuf  = (unsigned short*)((unsigned char*)a->scratch
                                               + Mband * (lr * 2 + kHcMax * 4));
-    const bool ch_dec = chain;            /* rows <= kQ4gHcMaxRows */
+    const bool ch_dec = chain;            /* rows <= kG4rHcMaxRows */
     const unsigned short* const upd = (const unsigned short*)up->data;
 
-    /* hc_write_read: the write rides kernel A (q4g_hc_read_aw_kernel) when kernel B is the fused
-     * up-mix, which writes h' back; otherwise q4g_hc_write_kernel runs in front. */
+    /* hc_write_read: the write rides kernel A (g4r_hc_read_aw_kernel) when kernel B is the fused
+     * up-mix, which writes h' back; otherwise g4r_hc_write_kernel runs in front. */
     bool aw = false;
     long long iprow = 0;
     if (injp) {
@@ -1305,13 +1306,13 @@ static int hc_read_impl(const RadArgs* a, RadStream s, const RadTensor* injp) {
              && (!any_q || hc_mix_ctr(s) != nullptr) && ubytes >= rows * HN * 2;
         if (!aw) {
             const unsigned wb = (unsigned)((n + kThreads - 1) / kThreads);
-#define Q4G_HCW_F(CH_)                                                                           \
-            R4D_EMIT(s, q4g_hc_write_kernel<CH_>, dim3((unsigned)rows, wb), dim3(kThreads), 0,   \
+#define G4R_HCW_F(CH_)                                                                           \
+            R4D_EMIT(s, g4r_hc_write_kernel<CH_>, dim3((unsigned)rows, wb), dim3(kThreads), 0,   \
                      (const unsigned short*)x->data, (const unsigned short*)injp->data,          \
                      (unsigned short*)h->data, (long)rows, (long)n, (int)hc, (long)xrow,         \
                      (long)iprow, (long)hrow)
-            emit_rc = ch_dec ? Q4G_HCW_F(r4dchain) : Q4G_HCW_F(R4dUnchained);
-#undef Q4G_HCW_F
+            emit_rc = ch_dec ? G4R_HCW_F(r4dchain) : G4R_HCW_F(R4dUnchained);
+#undef G4R_HCW_F
             if (emit_rc != RAD_OK) return R4D_NO(RAD_E_DEVICE);
         }
     }
@@ -1344,14 +1345,14 @@ static int hc_read_impl(const RadArgs* a, RadStream s, const RadTensor* injp) {
              (const unsigned short*)x->data, (const unsigned short*)injp->data, ubuf,            \
              (long)xrow, (long)iprow)
     if (aw) {
-        if (pre) emit_rc = ch_dec ? HC_READ_AW((q4g_hc_read_aw_kernel<4, 10, r4dchain>))
-                                  : HC_READ_AW((q4g_hc_read_aw_kernel<4, 10>));
-        else     emit_rc = ch_dec ? HC_READ_AW((q4g_hc_read_aw_kernel<0, 0, r4dchain>))
-                                  : HC_READ_AW((q4g_hc_read_aw_kernel<>));
-    } else if (pre) emit_rc = ch_dec ? HC_READ_A((q4g_hc_read_a_kernel<4, 10, r4dchain>))
-                                     : HC_READ_A((q4g_hc_read_a_kernel<4, 10>));
-    else            emit_rc = ch_dec ? HC_READ_A((q4g_hc_read_a_kernel<0, 0, r4dchain>))
-                                     : HC_READ_A((q4g_hc_read_a_kernel<>));
+        if (pre) emit_rc = ch_dec ? HC_READ_AW((g4r_hc_read_aw_kernel<4, 10, r4dchain>))
+                                  : HC_READ_AW((g4r_hc_read_aw_kernel<4, 10>));
+        else     emit_rc = ch_dec ? HC_READ_AW((g4r_hc_read_aw_kernel<0, 0, r4dchain>))
+                                  : HC_READ_AW((g4r_hc_read_aw_kernel<>));
+    } else if (pre) emit_rc = ch_dec ? HC_READ_A((g4r_hc_read_a_kernel<4, 10, r4dchain>))
+                                     : HC_READ_A((g4r_hc_read_a_kernel<4, 10>));
+    else            emit_rc = ch_dec ? HC_READ_A((g4r_hc_read_a_kernel<0, 0, r4dchain>))
+                                     : HC_READ_A((g4r_hc_read_a_kernel<>));
 #undef HC_READ_AW
 #undef HC_READ_A
     if (emit_rc != RAD_OK) return R4D_NO(RAD_E_DEVICE);
@@ -1387,7 +1388,7 @@ static int hc_read_impl(const RadArgs* a, RadStream s, const RadTensor* injp) {
 
     if (!fused) {
 #define HC_MIX_EMIT(I8_)                                                                         \
-        R4D_EMIT(s, q4g_hc_mix_kernel<I8_>,                                                      \
+        R4D_EMIT(s, g4r_hc_mix_kernel<I8_>,                                                      \
                  dim3((unsigned)rows, (unsigned)(n / kUpTB)),                                    \
                  dim3(kThreads), 0,                                                              \
                  (const unsigned short*)h->data, (const float*)w->data, ubuf, scale,             \
@@ -1410,7 +1411,7 @@ static int hc_read_impl(const RadArgs* a, RadStream s, const RadTensor* injp) {
 /* `d` [M, lowrank] bf16, the per-stream norm scales [M, 8] f32 and `u` [M, hc*n] bf16, at
  * Radiance's offsets. Radiance's hook adds the tiled forms' split-K partials and PF2 planes; the
  * rows here never reach those forms. */
-extern "C" int64_t q4g_hc_read_scratch(const RadArgs* a) {
+extern "C" int64_t g4r_hc_read_scratch(const RadArgs* a) {
     const long long M  = r4d_geti_or(a, "M", 0);
     const long long lr = r4d_geti_or(a, "lowrank", 0);
     const long long n  = r4d_geti_or(a, "n", 0);
@@ -1418,25 +1419,25 @@ extern "C" int64_t q4g_hc_read_scratch(const RadArgs* a) {
     if (M <= 0 || lr <= 0 || n <= 0 || hc <= 0) return R4D_NO(RAD_E_SHAPE);
     return M * ((long long)lr * 2 + (long long)kHcMax * 4) + M * hc * n * 2;
 }
-extern "C" int q4g_hc_read(const RadArgs* a, RadStream s) { return hc_read_impl(a, s, nullptr); }
-extern "C" int q4g_hc_write_read(const RadArgs* a, RadStream s) {
+extern "C" int g4r_hc_read(const RadArgs* a, RadStream s) { return hc_read_impl(a, s, nullptr); }
+extern "C" int g4r_hc_write_read(const RadArgs* a, RadStream s) {
     const RadTensor* injp = r4d_opt(a, HCR_INJP);
     if (!injp) return R4D_NO(RAD_E_INVAL);
     return hc_read_impl(a, s, injp);
 }
-/* The switch as read at load (0 off, 1 HC0, 2 HC1); q4g_plugin.cpp declares the rows from it
+/* The switch as read at load (0 off, 1 HC0, 2 HC1); g4r_plugin.cpp declares the rows from it
  * and says so once on stderr. */
-extern "C" int q4g_hc_level(void) {
+extern "C" int g4r_hc_level(void) {
     static const int v = [] {
         if (g_level > 0)
-            std::fprintf(stderr, "q4g_kernels: hc_read and hc_write_read rows on at 1..%lld rows, "
-                                 "Q4G_HC=%d (%s)\n",
-                         kQ4gHcMaxRows, g_level, g_level == 1 ? "HC0 copy" : "HC1 preload");
+            std::fprintf(stderr, "g4r_kernels: hc_read and hc_write_read rows on at 1..%lld rows, "
+                                 "G4R_HC=%d (%s)\n",
+                         kG4rHcMaxRows, g_level, g_level == 1 ? "HC0 copy" : "HC1 preload");
         return g_level;
     }();
     return v;
 }
 /* Test hook (tests/hc_bench.cpp): the form for later launches. */
-extern "C" void q4g_hc_set_level(int level) {
+extern "C" void g4r_hc_set_level(int level) {
     g_level = level < 1 ? 1 : level > 2 ? 2 : level;
 }

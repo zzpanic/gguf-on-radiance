@@ -26,6 +26,8 @@ sources.schema.json.
   rebased FILE TAG                      after porting upstream's changes into a modified copy by hand: its base is now TAG
   part FILE PARENT CHANGE               record FILE as a piece split out of the modified copy PARENT, and what it holds
   remove FILE                           forget a copy (the file itself stays; git rm it if it should go)
+  moved OLD NEW                         after `git mv OLD NEW` of a copy or of a notice file: the manifest follows it (its
+                                        row, its parts' parent, the notice lists and any change or note that names OLD)
 
 CLONE is a git clone of the source that has the tags or commits involved: git fetch --depth 1 origin tag v2.10.0 tag TAG."""
 import json, os, re, subprocess, sys, tomllib
@@ -408,6 +410,21 @@ def remove(f):
     if kids: die(f"{f} has parts ({', '.join(kids)}): remove them first")
     m["copies"].remove(c); save(m); print(f"{c['file']}: forgotten (the file stays); THIRD_PARTY.md rewritten")
 
+def moved(old, new):
+    m = loaded()
+    if os.path.exists(os.path.join(HERE, old)): die(f"{old} is still there: git mv it to {new} first")
+    if not os.path.exists(os.path.join(HERE, new)): die(f"{new} doesn't exist: git mv {old} {new} first")
+    hits = 0
+    for c in m["copies"]:
+        if c["file"] == old: c["file"] = new; hits += 1
+        if c.get("parent") == old: c["parent"] = new; hits += 1
+        for k in ("change", "note"):
+            if old in c.get(k, ""): c[k] = c[k].replace(old, new); hits += 1
+    for s in m["sources"].values():
+        if old in s["notice"]: s["notice"] = [new if n == old else n for n in s["notice"]]; hits += 1
+    if not hits: die(f"sources.toml names no {old}")
+    save(m); print(f"{old} -> {new}: {hits} places in sources.toml; THIRD_PARTY.md rewritten")
+
 def source(key, name, url, licence, copyright, notice):
     m = loaded()
     if not re.fullmatch(r"[a-z0-9][a-z0-9._-]*", key): die(f"{key}: a source key is lower case letters, digits, . _ -")
@@ -445,7 +462,8 @@ if __name__ == "__main__":
             ("change", 3): lambda: set_field(a[1], "change", a[2]), ("licence", 3): lambda: set_field(a[1], "licence", a[2]),
             ("note", 2): lambda: set_field(a[1], "note", None), ("note", 3): lambda: set_field(a[1], "note", a[2]),
             ("version", 4): lambda: version(*a[1:]),
-            ("rebased", 3): lambda: rebased(a[1], a[2]), ("part", 4): lambda: part(a[1], a[2], a[3]), ("remove", 2): lambda: remove(a[1])}
+            ("rebased", 3): lambda: rebased(a[1], a[2]), ("part", 4): lambda: part(a[1], a[2], a[3]), ("remove", 2): lambda: remove(a[1]),
+            ("moved", 3): lambda: moved(a[1], a[2])}
     if a[:1] == ["check"]: sys.exit(check(parse_clones(a[1:])))
     if a[:1] == ["update"] and len(a) >= 4: update(a[1], a[2], a[3:]); sys.exit(0)
     if a[:1] == ["credit"] and len(a) >= 2: set_field(a[1], "credits", a[2:]); sys.exit(0)

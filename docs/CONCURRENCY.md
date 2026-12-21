@@ -15,11 +15,11 @@ rows, two are 4, four are 8, eight are 16.
 
 | rows of a step | kernel | limit before 16 Dec | why | now |
 |---|---|---|---|---|
-| expert matmuls (gate_up, down) | plugin int8 kernel (`gg_i8_kernel`) | 2 (`Q4G_I8_MAXM`, compiled) | a step past it fell to the exact expert kernels: other bits, slower | built up to 16 (`-DQ4G_I8_MAXM=16`), cap chosen at run time (`Q4G_I8_ROWS`) |
-| | iq3_xxs row constraint | 2 | the same cap, declared to the engine | follows `Q4G_I8_ROWS` |
-| | int8 rows a pass | 2 (passes of 4, `Q4G_I8_QUAD`, were taken out on 21 Dec) | VGPRs: the hold form keeps 24 a row, so 8 a pass would need 192 | a pass is over one expert's rows, so passes of 2 serve any step; an expert rarely has more than 2 rows of a 16-row step, and passes of 4 cost occupancy (below) |
-| | chained launch | 4 rows | launched-ahead blocks hold CUs | run time `Q4G_MOE_CHAIN_ROWS` (default 4), to measure |
-| hc_read, hc_write_read | plugin hc rows | 8 (`kQ4gHcMaxRows`) | past 8, Radiance's own rows serve, and they switch to their tiled forms at 9 (other order) | built up to 16 (`-DQ4G_HC_MAXM=16`), run time `Q4G_HC_ROWS`; rows 9-16 run as a second row group |
+| expert matmuls (gate_up, down) | plugin int8 kernel (`gg_i8_kernel`) | 2 (`G4R_I8_MAXM`, compiled) | a step past it fell to the exact expert kernels: other bits, slower | built up to 16 (`-DG4R_I8_MAXM=16`), cap chosen at run time (`G4R_I8_ROWS`) |
+| | iq3_xxs row constraint | 2 | the same cap, declared to the engine | follows `G4R_I8_ROWS` |
+| | int8 rows a pass | 2 (passes of 4, `G4R_I8_QUAD`, were taken out on 21 Dec) | VGPRs: the hold form keeps 24 a row, so 8 a pass would need 192 | a pass is over one expert's rows, so passes of 2 serve any step; an expert rarely has more than 2 rows of a 16-row step, and passes of 4 cost occupancy (below) |
+| | chained launch | 4 rows | launched-ahead blocks hold CUs | run time `G4R_MOE_CHAIN_ROWS` (default 4), to measure |
+| hc_read, hc_write_read | plugin hc rows | 8 (`kG4rHcMaxRows`) | past 8, Radiance's own rows serve, and they switch to their tiled forms at 9 (other order) | built up to 16 (`-DG4R_HC_MAXM=16`), run time `G4R_HC_ROWS`; rows 9-16 run as a second row group |
 | dense decode rows (gemv, folds) | plugin decode band | 16 (`BAND`) | past 16 the prompt kernels (tiled, WMMA) serve | unchanged: this is the ceiling |
 | exact expert / dense gemv | libr4d decode kernels | 8 rows a pass, 16 in two | | unchanged, row-invariant |
 | q6_K logits head | Radiance's `logits_gemm_ggml` decode band | 48 rows (from the libr4d copy) | row-invariant inside the band | unchanged |
@@ -39,7 +39,7 @@ At temperature 0, a request's text stays the same only if its logits keep the sa
 multiply-add order and wave sum, so a row's bits do not depend on how many rows share the step or the pass
 (`tests/quad_check.sh` showed passes of 2 and 4 give the same bits; `tests/rows_check.sh` checks 1 to 16 rows
 against each token alone). The change came from the cap: a 4-row step took the exact kernels instead, which differ
-from int8 by about 0.56 % rms. With `Q4G_I8_ROWS` at 2 × requests, every request's expert rows stay on the int8
+from int8 by about 0.56 % rms. With `G4R_I8_ROWS` at 2 × requests, every request's expert rows stay on the int8
 kernel. The plugin's hc rows give each row its own workgroups, which should keep a row's bits the same at any row count;
 at 9-16 Radiance's tiled forms took over, and the 16-row build keeps those rows in the plugin.
 `tests/hc_bench.sh` checks each row against itself alone.
@@ -73,27 +73,27 @@ the text (docs/attempts/README.md), and with more requests a deeper draft adds r
 
 ## A 2-request and an 8-request step, kernel by kernel
 
-Depth 1, the `i8m16` build with `Q4G_I8_ROWS` = 2 × requests and (for 8 requests) `Q4G_HC_ROWS=16`.
+Depth 1, the `i8m16` build with `G4R_I8_ROWS` = 2 × requests and (for 8 requests) `G4R_HC_ROWS=16`.
 "Fast" means the kernel a single request uses; "falls back" means another kernel, with other bits or speed. Traced from
 the code; only the 2-request column has been run.
 
 | part of the step | rows (2 req / 8 req) | cap | 2 requests | 8 requests |
 |---|---|---|---|---|
-| expert gate_up and down, int8 (`q4g_kernels.hip:1703`) | 4 / 16 | `Q4G_I8_ROWS` | fast | fast |
+| expert gate_up and down, int8 (`g4r_kernels.hip:1703`) | 4 / 16 | `G4R_I8_ROWS` | fast | fast |
 | the same with the cap of 2 used before 16 Dec | | 2 | falls back to the exact kernels | falls back |
-| hold, tri and wide forms (`q4g_kernels.hip:1715-1721`, `Q4G_I8_HOLD=3`) | | none of their own | fast, in passes of 2 rows an expert | fast |
-| iq3_xxs expert row (`q4g_plugin.cpp:69`) | | `Q4G_I8_ROWS` | fast | fast |
-| expert chaining (`q4g_kernels.hip:1674`) | | `Q4G_MOE_CHAIN_ROWS`, 4 | chained | launched plain (speed only, same bits) unless the cap is raised |
-| dense decode rows: gemv, folds (`q4g_plugin.cpp:47`) | 4 / 16 | 16 | fast | fast, at the edge |
+| hold, tri and wide forms (`g4r_kernels.hip:1715-1721`, `G4R_I8_HOLD=3`) | | none of their own | fast, in passes of 2 rows an expert | fast |
+| iq3_xxs expert row (`g4r_plugin.cpp:69`) | | `G4R_I8_ROWS` | fast | fast |
+| expert chaining (`g4r_kernels.hip:1674`) | | `G4R_MOE_CHAIN_ROWS`, 4 | chained | launched plain (speed only, same bits) unless the cap is raised |
+| dense decode rows: gemv, folds (`g4r_plugin.cpp:47`) | 4 / 16 | 16 | fast | fast, at the edge |
 | qkv projections, one int8 launch (`rad_block_attn_gated_q.h:141, 971`) | 4 / 16 | 16 | fast | fast |
-| hc_read, hc_write_read (`q4g_plugin.cpp:256`, `q4g_hc.hip:1343`) | 4 / 16 | `Q4G_HC_ROWS`, 8 | fast | fast with `Q4G_HC_ROWS=16`; at 8 it falls to Radiance's tiled forms |
+| hc_read, hc_write_read (`g4r_plugin.cpp:256`, `g4r_hc.hip:1343`) | 4 / 16 | `G4R_HC_ROWS`, 8 | fast | fast with `G4R_HC_ROWS=16`; at 8 it falls to Radiance's tiled forms |
 | attention, dense or sparse (`rad_block_attn_gated_q.h:246, 1060`) | 4 / 16 | none | depends on the longest request in the step | the same |
 | gated delta net layers (`rad_block_gdn_q.h:688-705`) | per sequence | none | fast: one workgroup a sequence and head, each with its own state and accepted count | fast |
 | q6_K logits head (Radiance's `logits_gemm_ggml`) | 4 / 16 | 48 | fast | fast |
 | MTP head, history pass and draft round 1 (`rad_block_mtp_hc.h:36-42, 514-521`) | one row a sequence: 2 / 8 | | Radiance's kernels (its experts are trellis weights) | the same |
 | 2-bit draft head (Radiance's `logits_gemm`, `rad_draft_head.h`) | 2 / 8 | | Radiance's | Radiance's |
-| rescoring against the q6_K head (`q4g_plugin.cpp:184`, top 8: `rad_block_mtp_hc.h:94`) | 2 / 8 | any rows, 32 candidates | fast | fast |
-| k-wide draft routing rows | | | only with `Q4G_DRAFT_TOPK`, taken out on 21 Dec | |
+| rescoring against the q6_K head (`g4r_plugin.cpp:184`, top 8: `rad_block_mtp_hc.h:94`) | 2 / 8 | any rows, 32 candidates | fast | fast |
+| k-wide draft routing rows | | | only with `G4R_DRAFT_TOPK`, taken out on 21 Dec | |
 | accept and roll back | per sequence | | Radiance's scheduler; the delta net takes each sequence's accepted count | the same |
 
 **The main fallback left: a step that mixes one request's prompt with another's decode.** When a request arrives
@@ -103,7 +103,7 @@ chunk is at least one chunk quantum (the attention block and the delta net's chu
 step the decoding requests' rows go through the prompt kernels: slower, and other bits, so their text can change from
 the run alone.
 
-The routed experts had a split for this, off unless `Q4G_MOE_MIXED_SPLIT=1` (`MoeQ::mixed_split`; taken out on
+The routed experts had a split for this, off unless `G4R_MOE_MIXED_SPLIT=1` (`MoeQ::mixed_split`; taken out on
 21 Dec after it showed no gain, below). In a mixed step whose decode rows were 16 or fewer, the expert block ran those
 rows as a pass of their own, the height a decode-only step of the same requests has, so their experts took the decode
 kernels; the prompt rows followed in their own passes, as the checkpoint split does.
@@ -129,7 +129,7 @@ on its own kernels (the table), so the drafts it is checked against are checked 
 come from the MTP head and the 2-bit draft head, which run on Radiance's kernels at one row a sequence; if those
 sum differently with more rows, a draft can change, which moves acceptance but never the committed text. Rescoring
 against the q6_K head picks among each row's 8 best candidates on the plugin's per-row kernel, which makes a
-changed draft unlikely. One thing does move with a raised cap: a prompt chunk of up to `Q4G_I8_ROWS` tokens takes
+changed draft unlikely. One thing does move with a raised cap: a prompt chunk of up to `G4R_I8_ROWS` tokens takes
 the int8 kernels too (the expert op does not know prompt from decode), so a short follow-up prompt's cache can
 differ from a cap-2 build's by the int8 error. That changes no kernel at decode.
 
@@ -146,14 +146,14 @@ wave32 VGPRs a SIMD (192 KB), allocated in steps of 24, at most 16 waves a SIMD;
 **The served kernels are unchanged in the 16-row build.** All 886 kernels of the served build are in the 16-row
 build with the same instructions (pc-relative offsets masked) and the same VGPR, SGPR and LDS counts; the hc kernels'
 code object is byte-identical. The row caps live in the host code that picks a kernel, not in the kernels. The 16-row
-build added 72 kernels: the passes-of-4 (`Q4G_I8_QUAD`) forms, which only a cap above 2 compiled. With those taken out
+build added 72 kernels: the passes-of-4 (`G4R_I8_QUAD`) forms, which only a cap above 2 compiled. With those taken out
 (21 Dec) it should add none; not checked.
 
 **No decode kernel spills.** No kernel in the main or hc code object has a VGPR spill or scratch, in either build.
 The only spills are in nine of the matrix-core prompt kernels for iq3_s (`gg_wm_kernel`, `gg_wm_sgb_kernel`: 256
 VGPRs, 1-4 spilled), the same in both builds and not on the decode path.
 
-**The int8 expert kernels, as served** (`Q4G_I8_HOLD=3`, `WIDE`, `TRI`), passes of 2 rows, and the same with passes
+**The int8 expert kernels, as served** (`G4R_I8_HOLD=3`, `WIDE`, `TRI`), passes of 2 rows, and the same with passes
 of 4:
 
 | kernel | VGPRs | LDS a block | waves a SIMD | passes of 4: VGPRs, LDS, waves |
@@ -189,7 +189,7 @@ at a full KV cache now) cost more per read, and a wider step reaches more of the
 
 ## Deeper drafts for one request
 
-The higher cap does not make depth 2 or 3 cheaper. With the cap at 4 (`Q4G_I8_ROWS=4`) a depth-2 or depth-3 verify step
+The higher cap does not make depth 2 or 3 cheaper. With the cap at 4 (`G4R_I8_ROWS=4`) a depth-2 or depth-3 verify step
 stays on the int8 kernels, as the 14 Dec `i8m4` build already allowed, and with the same kernels (above). The 14 Dec
 runs on that build measured 81.2 and 86.4 tok/s at depth 2 and 3 (87.6 and 89.8 with passes of 4) against 90.7 at
 depth 1, and kernel time a step of 17.6, 22.9 and 26.2 ms at depth 1, 2 and 3. The experts explain only part of the
@@ -243,7 +243,7 @@ gave 2,923 to 3,144 tok/s with one slot and 2,962 to 3,230 with two. Its cause i
 **Greedy, two prompts** (code and prose, 600 tokens): 121 to 134 tok/s in total at the 4-row cap, 89 to 93 at a cap of
 2. Each request alone gives the same text on one slot and on two; batched, the text differed at the cap of 4 and of 2.
 
-**Second request 3 s after the first.** `Q4G_MOE_MIXED_SPLIT=1` showed no gain (110 to 112 tok/s with it, 111 to 112
+**Second request 3 s after the first.** `G4R_MOE_MIXED_SPLIT=1` showed no gain (110 to 112 tok/s with it, 111 to 112
 without), but each run had one mixed step, so this hardly tests it.
 
 **Memory.** The KV cache holds up to 291,500 tokens (4.30 GiB; 262,212 with one slot), 1.1 full-length sessions.
@@ -252,7 +252,7 @@ token at 177 s and 269 s; one alone 101 s), with no preemption and no error.
 
 ## Three and four requests, 19 Dec 2026
 
-The 16-row build (`i8m16`) with `max-num-seqs: 4`, `max-model-len: 131072`, `Q4G_I8_ROWS=8` and `Q4G_MOE_CHAIN_ROWS=8`,
+The 16-row build (`i8m16`) with `max-num-seqs: 4`, `max-model-len: 131072`, `G4R_I8_ROWS=8` and `G4R_MOE_CHAIN_ROWS=8`,
 against the default build with two slots; 500-token greedy code prompts, 2 boots a side:
 
 | requests at once | 1 | 2 | 3 | 4 |

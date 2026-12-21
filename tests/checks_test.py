@@ -42,8 +42,8 @@ def fresh(d):
     b = os.path.join(d, "build")
     for sub in ("release/radiance_home/kernels", "cmake/radiance_home/kernels", "stub_home"):
         os.makedirs(os.path.join(b, sub))
-    for sub, data in (("release/radiance_home/kernels/libq4g_kernels.so", b"served"),
-                      ("cmake/radiance_home/kernels/libq4g_kernels.so", b"exact"), ("stub_home/libstub.so", b"stub")):
+    for sub, data in (("release/radiance_home/kernels/libg4r_kernels.so", b"served"),
+                      ("cmake/radiance_home/kernels/libg4r_kernels.so", b"exact"), ("stub_home/libstub.so", b"stub")):
         with open(os.path.join(b, sub), "wb") as f:
             f.write(data)
     return b
@@ -62,7 +62,7 @@ def main():
         with open(notes, "w") as f:
             f.write("Needs Radiance 2.11.0. No KL score for pack-b.\n")
         bi = ["buildinfo", b, "--sources", "s1", "--commit", "c1", "--radiance", "2.11.0 127f164 52", "--sdk-image", "sha256:x",
-              "--flags", "release=-DQ4G_I8", "cmake="]
+              "--flags", "release=-DG4R_I8", "cmake="]
 
         def case(name, code, want, args):
             nonlocal bad

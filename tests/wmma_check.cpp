@@ -1,4 +1,4 @@
-/* wmma_check -- run q4g_wmma.hip's kernels on the GPU through the HIP runtime and hold them to
+/* wmma_check -- run g4r_wmma.hip's kernels on the GPU through the HIP runtime and hold them to
  * llama.cpp's own dequantiser: random blocks, plain and expert-routed (stacked and by table), with
  * dropped slots and guard words past the output.
  *
@@ -19,13 +19,13 @@
 #include <string>
 #include <vector>
 
-#include "q4g_wmma.h"
+#include "g4r_wmma.h"
 #include "block_scales.h"
 
-extern "C" int q4g_moe_gemm_ggml(const RadArgs* a, RadStream s);   /* the server's ways in */
-extern "C" int q4g_gemm_nt_ggml(const RadArgs* a, RadStream s);
-extern "C" int q4g_logits_gemm_ggml(const RadArgs* a, RadStream s);
-extern int q4g_proto_i8;
+extern "C" int g4r_moe_gemm_ggml(const RadArgs* a, RadStream s);   /* the server's ways in */
+extern "C" int g4r_gemm_nt_ggml(const RadArgs* a, RadStream s);
+extern "C" int g4r_logits_gemm_ggml(const RadArgs* a, RadStream s);
+extern int g4r_proto_i8;
 
 namespace {
 
@@ -156,7 +156,7 @@ int run(const Type& t, Dequant dq, const Case& c, bool timing) {
                                  { lg ? "n_embd" : "K", RAD_P_INT, c.K, 0, nullptr, 0 } };
         RadArgs ra{};
         ra.t = ops; ra.n_t = 3; ra.p = par; ra.n_p = 3;
-        rc = (lg ? q4g_logits_gemm_ggml : q4g_gemm_nt_ggml)(&ra, nullptr);
+        rc = (lg ? g4r_logits_gemm_ggml : g4r_gemm_nt_ggml)(&ra, nullptr);
     } else if (c.order) {
         const RadTensor ops[5] = {
             tensor(dx, RAD_BF16, { AR, c.K }, { x_ld, 1 }),
@@ -171,10 +171,10 @@ int run(const Type& t, Dequant dq, const Case& c, bool timing) {
             { "a_order", RAD_P_STR, 0, 0, by_row ? "sorted" : "token", 0 } };
         RadArgs ra{};
         ra.t = ops; ra.n_t = 5; ra.p = par; ra.n_p = 6;
-        rc = q4g_moe_gemm_ggml(&ra, nullptr);
+        rc = g4r_moe_gemm_ggml(&ra, nullptr);
     } else {
-        if (!q4g_wm_ok(t.id, c.K)) { std::fprintf(stderr, "%s K=%d: no matrix-core row\n", t.name, c.K); return 1; }
-        rc = q4g_launch_wm(nullptr, t.id, moe, c.f32out, A);
+        if (!g4r_wm_ok(t.id, c.K)) { std::fprintf(stderr, "%s K=%d: no matrix-core row\n", t.name, c.K); return 1; }
+        rc = g4r_launch_wm(nullptr, t.id, moe, c.f32out, A);
     }
     if ((rc == RAD_E_UNSUPPORTED || rc == RAD_E_DTYPE) && c.order && c.M > 16 && (!std::strcmp(t.name, "iq2_xxs") || !std::strcmp(t.name, "iq3_xxs"))) {
         std::printf("%-7s M=%d N=%d K=%d: refused, as it should be (Radiance's own prompt rows serve this type)\n", t.name, c.M, c.N, c.K);
@@ -212,10 +212,10 @@ int run(const Type& t, Dequant dq, const Case& c, bool timing) {
             if (lim > 0 && err / lim > worst) worst = err / lim;
         }
     }
-    /* An int8 launch (Q4G_I8) rounds the activations to 255 levels a token, so it is judged by the error of the whole
+    /* An int8 launch (G4R_I8) rounds the activations to 255 levels a token, so it is judged by the error of the whole
      * output: 255 levels over +-4 with uniform values give about 0.45 %. */
     const double rms = std::sqrt(e2 / (s2 > 0 ? s2 : 1));
-    const bool i8 = q4g_proto_i8 && c.order && c.order < 3 && bad;
+    const bool i8 = g4r_proto_i8 && c.order && c.order < 3 && bad;
     if (i8 && rms < 0.01) bad = 0;
     long long stray = 0;
     for (size_t b = 0; b < y.size(); ++b)
@@ -231,9 +231,9 @@ int run(const Type& t, Dequant dq, const Case& c, bool timing) {
         hipEvent_t a, b;
         HIP(hipEventCreate(&a));
         HIP(hipEventCreate(&b));
-        for (int i = 0; i < 20; ++i) q4g_launch_wm(nullptr, t.id, moe, c.f32out, A);
+        for (int i = 0; i < 20; ++i) g4r_launch_wm(nullptr, t.id, moe, c.f32out, A);
         HIP(hipEventRecord(a));
-        for (int i = 0; i < 50; ++i) q4g_launch_wm(nullptr, t.id, moe, c.f32out, A);
+        for (int i = 0; i < 50; ++i) g4r_launch_wm(nullptr, t.id, moe, c.f32out, A);
         HIP(hipEventRecord(b));
         HIP(hipEventSynchronize(b));
         float ms = 0;
@@ -257,10 +257,10 @@ int main(int argc, char** argv) {
         Dequant dq = (Dequant)dlsym(ggml, (std::string("dequantize_row_") + t->name).c_str());
         if (!dq && !std::strcmp(t->name, "q2_0")) dq = q2_0_row;
         if (!dq) { std::fprintf(stderr, "ggml has no dequantize_row_%s\n", t->name); return 2; }
-        /* Q4G_CASE_NK=NxK: only the routed experts through the server's entry point, at another model's shape. */
-        if (const char* nk = std::getenv("Q4G_CASE_NK")) {
+        /* G4R_CASE_NK=NxK: only the routed experts through the server's entry point, at another model's shape. */
+        if (const char* nk = std::getenv("G4R_CASE_NK")) {
             int n = 0, k = 0;
-            if (std::sscanf(nk, "%dx%d", &n, &k) != 2) { std::fprintf(stderr, "Q4G_CASE_NK is NxK\n"); return 2; }
+            if (std::sscanf(nk, "%dx%d", &n, &k) != 2) { std::fprintf(stderr, "G4R_CASE_NK is NxK\n"); return 2; }
             for (int m : { 1, 2, 3, 4, 5, 16, 17, 40 }) fails += run(*t, dq, { m, n, k, 24, 10, true, false, 1 }, false);
             continue;
         }
@@ -271,8 +271,8 @@ int main(int argc, char** argv) {
             { 64, 1280, 2560, 24, 10, false, false }, { 33, 2560, K1, 40, 10, true, false },
             { 1, 1280, 2560, 24, 10, true, false },
         };
-        const bool server_only = std::getenv("Q4G_NO_WMMA") != nullptr;   /* the other path: entry cases */
-        if (!server_only && q4g_wm_ok(t->id, K1)) {
+        const bool server_only = std::getenv("G4R_NO_WMMA") != nullptr;   /* the other path: entry cases */
+        if (!server_only && g4r_wm_ok(t->id, K1)) {
             for (const Case& c : cases) fails += run(*t, dq, c, false);
             /* A prompt chunk's expert shape, timed. */
             fails += run(*t, dq, { 128, 1280, t->qk <= 128 ? 640 : 2560, 24, 10, true, false }, true);

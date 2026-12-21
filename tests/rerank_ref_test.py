@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The logit_rerank rows over GGUF heads (plugins/q4g_kernels/q4g_rerank.h), checked on the host.
+"""The logit_rerank rows over GGUF heads (plugins/g4r_kernels/g4r_rerank.h), checked on the host.
 
     python3 tests/rerank_ref_test.py            (builds tests/rerank_ref_test.cpp with c++, needs numpy)
     python3 tests/rerank_ref_test.py --gpu tests/rerank_gpu_check.sh     (on the R9700 box: every case
@@ -29,7 +29,7 @@ if GPU:                                       # the case files must be under the
     subprocess.run([GPU], check=True)         # compile once, before the first case
 T = tempfile.mkdtemp(prefix="rerank-", dir=os.path.join(ROOT, "build") if GPU else None)
 EXE = os.path.join(T, "rerank_ref_test")
-subprocess.run(["c++", "-std=c++17", "-O2", "-ffp-contract=off", "-I", os.path.join(ROOT, "plugins", "q4g_kernels"),
+subprocess.run(["c++", "-std=c++17", "-O2", "-ffp-contract=off", "-I", os.path.join(ROOT, "plugins", "g4r_kernels"),
                 os.path.join(HERE, "rerank_ref_test.cpp"), "-o", EXE], check=True)
 rng = numpy.random.default_rng(7)
 fails = 0

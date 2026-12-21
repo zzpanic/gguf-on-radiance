@@ -1,12 +1,12 @@
-/* rows_check -- does a token's expert output depend on how many tokens share the step? Runs q4g's expert decode
- * kernel through the server's entry point (q4g_moe_gemm_ggml), outside the server, with a routing like the served
+/* rows_check -- does a token's expert output depend on how many tokens share the step? Runs g4r's expert decode
+ * kernel through the server's entry point (g4r_moe_gemm_ggml), outside the server, with a routing like the served
  * model's (each token picks TOP_K distinct experts of 256 at random), and compares, bit for bit, every output row of
  * an M-token launch with the same token launched alone. Then it times M-token launches.
  *   rows_check TYPE N K [TOP_K=10] [M...=1 2 4 8 16]          e.g. iq2_s 1280 2560 10 1 2 4 8 16
  * TYPE: iq2_s iq3_s iq3_xxs q2_0 iq4_nl. A step of S sequences at MTP depth 1 has M = 2 S token rows.
  * Each line says: rows identical or how many differ, the experts the step touched, and the median time a launch.
- * With Q4G_I8=1 the int8 kernels take steps of up to Q4G_I8_ROWS rows (q4g_rows.h); a step past it takes the exact
- * kernels, whose bits differ from the int8 ones, so with Q4G_I8_ROWS=2 the lines for M > 2 show the change that a
+ * With G4R_I8=1 the int8 kernels take steps of up to G4R_I8_ROWS rows (g4r_rows.h); a step past it takes the exact
+ * kernels, whose bits differ from the int8 ones, so with G4R_I8_ROWS=2 the lines for M > 2 show the change that a
  * second request makes today. Built by tests/rows_check.sh. */
 #include <hip/hip_runtime.h>
 #include <algorithm>
@@ -16,12 +16,12 @@
 #include <cstring>
 #include <random>
 #include <vector>
-#include "q4g_wmma.h"
+#include "g4r_wmma.h"
 #include "block_scales.h"
-#include "q4g_rows.h"
+#include "g4r_rows.h"
 
-extern "C" int q4g_moe_gemm_ggml(const RadArgs* a, RadStream s);
-extern int q4g_proto_i8;
+extern "C" int g4r_moe_gemm_ggml(const RadArgs* a, RadStream s);
+extern int g4r_proto_i8;
 
 #define HIP(x) do { const hipError_t e_ = (x); if (e_ != hipSuccess) { \
     std::fprintf(stderr, "%s: %s\n", #x, hipGetErrorString(e_)); std::exit(2); } } while (0)
@@ -56,8 +56,8 @@ int main(int argc, char** argv) {
     const int qk = bt->qk, bb = bt->bb;
     const int E = 256, MMAX = *std::max_element(Ms.begin(), Ms.end());
     const long long rb = (long long)(K / qk) * bb, es = (long long)N * rb, x_ld = K + 8, y_ld = N + 16;
-    std::printf("%s N=%d K=%d top_k=%d; int8 %s, Q4G_I8_ROWS=%d (build cap %d)\n", ty, N, K, top_k,
-                q4g_proto_i8 ? "on" : "off", q4g_i8_rows_cap(), Q4G_I8_MAXM);
+    std::printf("%s N=%d K=%d top_k=%d; int8 %s, G4R_I8_ROWS=%d (build cap %d)\n", ty, N, K, top_k,
+                g4r_proto_i8 ? "on" : "off", g4r_i8_rows_cap(), G4R_I8_MAXM);
 
     std::vector<uint8_t> w((size_t)(es * E));
     uint64_t s = 88172645463325252ull;
@@ -87,7 +87,7 @@ int main(int argc, char** argv) {
             tensor(ds, RAD_I32, { T }, { 1 }), tensor(df, RAD_I32, { E + 1 }, { 1 }),
             tensor(dy, RAD_BF16, { T, N }, { y_ld, 1 }) };
         RadArgs ra{}; ra.t = ops; ra.n_t = 5; ra.p = par; ra.n_p = 6;
-        const int rc = q4g_moe_gemm_ggml(&ra, nullptr);
+        const int rc = g4r_moe_gemm_ggml(&ra, nullptr);
         if (rc) { std::fprintf(stderr, "launch refused (%d)\n", rc); std::exit(1); }
         if (out) { HIP(hipDeviceSynchronize()); out->resize((size_t)T * y_ld); HIP(hipMemcpy(out->data(), dy, out->size() * 2, hipMemcpyDeviceToHost)); }
     };
@@ -132,7 +132,7 @@ int main(int argc, char** argv) {
                 tensor(dsa + (size_t)(i % 64) * T, RAD_I32, { T }, { 1 }), tensor(dfa + (size_t)(i % 64) * (E + 1), RAD_I32, { E + 1 }, { 1 }),
                 tensor(dy, RAD_BF16, { T, N }, { y_ld, 1 }) };
             RadArgs ra{}; ra.t = ops; ra.n_t = 5; ra.p = par; ra.n_p = 6;
-            return q4g_moe_gemm_ggml(&ra, nullptr);
+            return g4r_moe_gemm_ggml(&ra, nullptr);
         };
         for (int i = 0; i < 50; ++i) go(i);
         HIP(hipDeviceSynchronize());

@@ -102,7 +102,7 @@ __device__ __forceinline__ void r4d_chain_acquire(bool scalar = true) {
 template <bool Scalar>
 __device__ __forceinline__ void r4d_chain_wait_impl() {
 #if defined(__GFX12__) && !defined(R4D_CHAIN_SURVEY_NO_SCALAR)
-    // MODIFIED (q4g, after Radiance PR 1104): empty the scalar data cache before the record is read. The record is
+    // MODIFIED (g4r, after Radiance PR 1104): empty the scalar data cache before the record is read. The record is
     // read from the argument segment by scalar loads, and a reused argument slot can still hold last lap's record.
     asm volatile("s_dcache_inv\n\ts_wait_kmcnt 0x0" ::: "memory");
 #endif

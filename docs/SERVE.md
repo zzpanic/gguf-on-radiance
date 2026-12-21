@@ -1,7 +1,7 @@
 # Serving
 
 ```
-tools/serve_default.sh            # foreground; Ctrl-C or `podman stop q4g-serve` stops it
+tools/serve_default.sh            # foreground; Ctrl-C or `podman stop g4r-serve` stops it
 tools/serve_default.sh --bg       # background; returns once /health answers, log in build/serve-default.log
 tools/serve_default.sh --check    # the engine checks the config and the pack, then exits
 ```
@@ -13,8 +13,8 @@ serve the other builds, each with its config in `serve/`.
 The server listens on `127.0.0.1:5810` only and serves the model as `qwen3.8-flash-next-coder` (or `qwen3.8-flash-next`, for every Flash-Next build)
 through Radiance's OpenAI-compatible API. Nothing else may use the card while it runs.
 
-`MODEL=PATH` serves another pack, `Q4G_HOME=DIR` another plugin build (`tools/build.sh` makes
-`build/release/radiance_home`). `Q4G_ENV` adds `podman` flags.
+`MODEL=PATH` serves another pack, `G4R_HOME=DIR` another plugin build (`tools/build.sh` makes
+`build/release/radiance_home`). `G4R_ENV` adds `podman` flags.
 
 ## Smoke test
 
@@ -29,13 +29,16 @@ curl -s http://127.0.0.1:5810/v1/chat/completions -H 'Content-Type: application/
 Two files. `serve/coder-default.yaml` is the engine's config; `serve/coder-default.env` holds the switches,
 passed to the container with `podman --env-file`.
 
+The switches are named `G4R_*`. Before the rename to g4r they were `Q4G_*`, and the old names still work wherever a new one
+isn't set: `serve/coder-default.env` and `Dockerfile.overlay` still use them, and so do the records in `docs/attempts/`.
+
 | setting | key | value |
 |---|---|---|
 | two requests at once | `max-num-seqs` | 2 |
 | KV pool, elastic, shared by both | `flex: kv: min-tokens, max-tokens` | 131072, 524288 |
 | context of each request | `max-model-len` | 262144 |
 | MTP depth | `num-speculative-tokens` | 1 |
-| draft coupling | `draft-coupling` | `on`: on sampled requests the draft is coupled to the request's own sample, so more drafts are accepted and the output keeps the same distribution; greedy requests are unaffected. Needs `Q4G_DRAFT_RERANK=1`: without it the plugin declares no coupled draft and the server stops at startup (`the architecture declared no coupled MTP planes`) |
+| draft coupling | `draft-coupling` | `on`: on sampled requests the draft is coupled to the request's own sample, so more drafts are accepted and the output keeps the same distribution; greedy requests are unaffected. Needs `G4R_DRAFT_RERANK=1`: without it the plugin declares no coupled draft and the server stops at startup (`the architecture declared no coupled MTP planes`) |
 | vision tower placement | `vision-tower-placement` | `ram` |
 | KV cache | `kv-cache-dtype` | `i8` |
 | weight placement | `placement` | `expert_tiered`: experts that don't fit in VRAM live in the host pool |
@@ -50,13 +53,13 @@ passed to the container with `podman --env-file`.
 
 | switch | effect |
 |---|---|
-| `Q4G_I8=1` | the int8 expert decode kernels (needs the `-DQ4G_I8` build) |
+| `G4R_I8=1` | the int8 expert decode kernels (needs the `-DG4R_I8` build) |
 | `RADIANCE_AQL_HOST_CHAIN=1` | chained launches. With a 256 MiB BAR the engine keeps kernel arguments in host memory and leaves chaining off unless this forces it on |
-| `Q4G_I8_TRI=1` | the int8 down kernels take three rows a wave (B1) |
-| `Q4G_I8_WIDE=1` | the int8 gate_up kernels issue their row loads together (B2-W) |
-| `Q4G_I8_HOLD=3` | the int8 gate_up kernels hold the activation scales and all three units' int8 activations in registers, instead of reading them from LDS for every weight row (B19.h3). Stacks on `Q4G_I8_WIDE`. Any other value is the form without it |
-| `Q4G_HC=2` | the plugin declares its own `hc_read` and `hc_write_read` rows for bf16 mixes at up to 8 rows, and their kernel A loads a thread's h and gain values (and y, for the write) before the norm (HC1). Larger batches and prefill stay on Radiance's rows. The serve log says `Q4G_HC=2 (HC1 preload)` once at load |
-| `Q4G_DRAFT_RERANK=1` | the MTP draft head's top 8 candidates are rescored against Flash-Next Coder's own q6_K output layer before the draft is taken (G7). Acceptance rose from 74.7 % to 85.4 % and tokens a step from 1.749 to 1.856 on the test host on 14 Dec, with identical output and no extra VRAM. Ignored, with a note in the serve log, if the output layer is not q6_K or q8_0. `Q4G_DRAFT_RERANK=0` drafts the raw top-1 again. The serve log says `Q4G_DRAFT_RERANK: the draft head's candidates are rescored against the q6_K head` once at load |
+| `G4R_I8_TRI=1` | the int8 down kernels take three rows a wave (B1) |
+| `G4R_I8_WIDE=1` | the int8 gate_up kernels issue their row loads together (B2-W) |
+| `G4R_I8_HOLD=3` | the int8 gate_up kernels hold the activation scales and all three units' int8 activations in registers, instead of reading them from LDS for every weight row (B19.h3). Stacks on `G4R_I8_WIDE`. Any other value is the form without it |
+| `G4R_HC=2` | the plugin declares its own `hc_read` and `hc_write_read` rows for bf16 mixes at up to 8 rows, and their kernel A loads a thread's h and gain values (and y, for the write) before the norm (HC1). Larger batches and prefill stay on Radiance's rows. The serve log says `G4R_HC=2 (HC1 preload)` once at load |
+| `G4R_DRAFT_RERANK=1` | the MTP draft head's top 8 candidates are rescored against Flash-Next Coder's own q6_K output layer before the draft is taken (G7). Acceptance rose from 74.7 % to 85.4 % and tokens a step from 1.749 to 1.856 on the test host on 14 Dec, with identical output and no extra VRAM. Ignored, with a note in the serve log, if the output layer is not q6_K or q8_0. `G4R_DRAFT_RERANK=0` drafts the raw top-1 again. The serve log says `G4R_DRAFT_RERANK: the draft head's candidates are rescored against the q6_K head` once at load |
 
 ### Memory
 
@@ -181,29 +184,29 @@ wasted: it caches the n-gram table.
 
 | switch | effect |
 |---|---|
-| `Q4G_I8_UNI=0` | the int8 expert kernels stop taking their wave-uniform values through scalar registers (on by default, G10) |
-| `Q4G_I8_TYPES=a,b` | the expert types that take the int8 kernel (default all five) |
-| `Q4G_NO_WMMA=1` | the matrix-core prompt rows off |
-| `Q4G_NO_CHAIN=1` | the plugin answers "no chaining" for every row |
-| `Q4G_FORCE_DECODE=1` | test only: the decode kernels on prompts too (KLD) |
-| `Q4G_HC=1` | test only: the plugin's hc rows with Radiance's kernels copied as they are (HC0); proves the rows, no gain |
-| `Q4G_MTP_GROUPED_NORM=1` | test only: the MTP draft head's pre-fc norm grouped, one rsqrt per sub-stream, as before Radiance 2.11.0 (now flat over the whole row, as upstream). For comparing draft acceptance on one build; to be removed once that is measured |
+| `G4R_I8_UNI=0` | the int8 expert kernels stop taking their wave-uniform values through scalar registers (on by default, G10) |
+| `G4R_I8_TYPES=a,b` | the expert types that take the int8 kernel (default all five) |
+| `G4R_NO_WMMA=1` | the matrix-core prompt rows off |
+| `G4R_NO_CHAIN=1` | the plugin answers "no chaining" for every row |
+| `G4R_FORCE_DECODE=1` | test only: the decode kernels on prompts too (KLD) |
+| `G4R_HC=1` | test only: the plugin's hc rows with Radiance's kernels copied as they are (HC0); proves the rows, no gain |
+| `G4R_MTP_GROUPED_NORM=1` | test only: the MTP draft head's pre-fc norm grouped, one rsqrt per sub-stream, as before Radiance 2.11.0 (now flat over the whole row, as upstream). For comparing draft acceptance on one build; to be removed once that is measured |
 | `max-num-seqs: 2` (YAML) | two requests at once; needs the int8 cap at 4 rows (the default). Measured in [CONCURRENCY.md](CONCURRENCY.md#measured-two-slots-16-dec-2026) |
-| `Q4G_I8_ROWS=N` | the most token rows a step may have and still take the int8 expert kernels (default: the build's `-DQ4G_I8_MAXM`, 4 unless set). For S requests at once set 2 S, on a build of at least that ([CONCURRENCY.md](CONCURRENCY.md)) |
-| `Q4G_HC_ROWS=N` | the most rows the plugin's hc rows take (default 8; up to 16 on a `-DQ4G_HC_MAXM=16` build) |
-| `Q4G_MOE_CHAIN_ROWS=N` | the most token rows of an expert step that launch chained (default 4); speed only |
+| `G4R_I8_ROWS=N` | the most token rows a step may have and still take the int8 expert kernels (default: the build's `-DG4R_I8_MAXM`, 4 unless set). For S requests at once set 2 S, on a build of at least that ([CONCURRENCY.md](CONCURRENCY.md)) |
+| `G4R_HC_ROWS=N` | the most rows the plugin's hc rows take (default 8; up to 16 on a `-DG4R_HC_MAXM=16` build) |
+| `G4R_MOE_CHAIN_ROWS=N` | the most token rows of an expert step that launch chained (default 4); speed only |
 | `RAD_R4D_TRACE=1` | `tools/serve.sh` passes it through: a row that refuses its operands prints the exact check (`[r4d] FILE:LINE refused`) |
 
 The switches of ideas that were tried and lost are gone from the code (21 Dec 2026). [attempts/README.md](attempts/README.md)
-lists them, with their results and the commits that held them: among them the drafter round's `Q4G_DRAFT_TOPK` and
-`Q4G_I8_QUAD`, the 18 Dec round's `Q4G_GV_K56` and `Q4G_GV_RPW` forms, and `Q4G_MOE_MIXED_SPLIT`.
+lists them, with their results and the commits that held them: among them the drafter round's `G4R_DRAFT_TOPK` and
+`G4R_I8_QUAD`, the 18 Dec round's `G4R_GV_K56` and `G4R_GV_RPW` forms, and `G4R_MOE_MIXED_SPLIT`.
 
 ## Other configs
 
 These are test configs from before the two-request default: one request at a time, a 4 GiB expert pool, a 1 GiB prefix
 cache, the vision tower in VRAM and no draft coupling. `tools/serve.sh MODEL.rad CONFIG.yaml` serves one with the exact
 build. `tools/serve.sh` passes no switches of its own: run it from the repository root with
-`Q4G_HOME=build/release/radiance_home Q4G_ENV="--env-file serve/coder-default.env"` to give a config the default's
+`G4R_HOME=build/release/radiance_home G4R_ENV="--env-file serve/coder-default.env"` to give a config the default's
 plugin build and switches, rescoring included.
 
 | file | use |

@@ -70,6 +70,7 @@
 #ifndef RAD_BLOCK_MTP_HC_H
 #define RAD_BLOCK_MTP_HC_H
 
+#include "../g4r_env.h"
 #include <arch/rad_block_attn_gated_q.h>
 #include <arch/rad_block_hc.h>
 #include <arch/rad_block_moe_q.h>
@@ -142,10 +143,10 @@ struct MtpHcBlock {
      * before declare. */
     const char* tok_ggml = nullptr;
     const char* lm_ggml  = nullptr;
-    /* Over a GGUF head, rescore the 2-bit head's top kDraftTopR against it (q4g_kernels' rows of the
+    /* Over a GGUF head, rescore the 2-bit head's top kDraftTopR against it (g4r_kernels' rows of the
      * stock logit_rerank over q6_K / q8_0 blocks) before the draft takes column 0, as the stock path
      * does over an int8 or bf16 head. Off, the draft is the 2-bit head's raw top-1. Set before
-     * declare (the plugin reads Q4G_DRAFT_RERANK). */
+     * declare (the plugin reads G4R_DRAFT_RERANK). */
     bool rerank_ggml = false;
     /* The 2-bit draft head's name. The plugin passes it to mtp_draft_head_q2 (which declares the
      * map) and declares the head's buffers if that returns true. */
@@ -215,12 +216,12 @@ inline int MtpHcBlock::declare(RadBuilder* b, Names& nm, const Geom& geom, int l
     /* The pre-fc norm is flat over the whole [hc*n] wide row, one rsqrt, as Radiance 2.11.0 and the
      * reference have it. Before 2.11.0 it was grouped, one rsqrt per sub-stream: both fit the same
      * gain and pass per-op checks; only the acceptance rate tells them apart (docs/OPS.md's
-     * `mtp_enter` row). Q4G_MTP_GROUPED_NORM=1 brings the grouped form back, to compare the two on
+     * `mtp_enter` row). G4R_MTP_GROUPED_NORM=1 brings the grouped form back, to compare the two on
      * one build. */
     static const bool grouped_norm = [] {
-        const char* e = std::getenv("Q4G_MTP_GROUPED_NORM");
+        const char* e = g4r_getenv("G4R_MTP_GROUPED_NORM");
         const bool on = e && *e && std::strcmp(e, "0");
-        if (on) std::fprintf(stderr, "q4g: Q4G_MTP_GROUPED_NORM=1: the draft head's pre-fc norm is grouped, "
+        if (on) std::fprintf(stderr, "g4r: G4R_MTP_GROUPED_NORM=1: the draft head's pre-fc norm is grouped, "
                                      "one rsqrt per sub-stream (as before Radiance 2.11.0)\n");
         return on;
     }();

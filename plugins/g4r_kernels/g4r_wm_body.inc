@@ -1,5 +1,5 @@
-/* gg_wm_kernel's body (q4g_wmma.hip). It had a second user, the set step schedules (SGB, dropped, docs/attempts); kept
- * in a file of its own, as q4g_gemv_body.inc is, so the kernel keeps its name and its code. */
+/* gg_wm_kernel's body (g4r_wmma.hip). It had a second user, the set step schedules (SGB, dropped, docs/attempts); kept
+ * in a file of its own, as g4r_gemv_body.inc is, so the kernel keeps its name and its code. */
     using W = Wq<T>;
     using Pf = typename W::Pf;
     constexpr int BM = 16 * MT;

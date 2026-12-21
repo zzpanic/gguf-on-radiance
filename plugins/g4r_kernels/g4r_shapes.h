@@ -6,7 +6,7 @@
 
 #include <cstring>
 
-namespace q4g {
+namespace g4r {
 
 inline int64_t pint(const RadParam* p, int n, const char* k) {
     const RadParam* q = rad_param_find(p, n, k);
@@ -111,4 +111,4 @@ inline int shape_rerank(const RadParam* p, int n_p, int operand, RadOpdDesc* out
     return pick(out, operand, l);
 }
 
-}  // namespace q4g
+}  // namespace g4r

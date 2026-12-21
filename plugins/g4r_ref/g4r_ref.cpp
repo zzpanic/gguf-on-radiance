@@ -1,13 +1,13 @@
-/* q4g_ref -- TEST ONLY host reference for rad-kbench (`--ref q4g_ref`): Q2_0, which libref has no
- * name for, the other new types alongside, and q4g_ssm_regroup. It multiplies the float logical
+/* g4r_ref -- TEST ONLY host reference for rad-kbench (`--ref g4r_ref`): Q2_0, which libref has no
+ * name for, the other new types alongside, and g4r_ssm_regroup. It multiplies the float logical
  * form, which the engine decodes from the weight's planes, so it shares no code with the device
  * decoders or with the block packing. The arithmetic follows libref's ref_ggml.cpp. */
 #include "rad_abi.h"
 #include "rad_abi_layout.h"
 #include "rad_op_schemas.h"
 
-#include "q4g_schema.h"
-#include "q4g_shapes.h"
+#include "g4r_schema.h"
+#include "g4r_shapes.h"
 
 #include <cstring>
 
@@ -33,7 +33,7 @@ uint16_t* yrow(const RadTensor& t, int64_t i) { return (uint16_t*)t.data + i * t
 int ref_gemm(const RadArgs* a, RadStream) {
     if (!a || a->n_t < 3) return RAD_E_INVAL;
     const RadTensor &x = a->t[0], &w = a->t[1], &y = a->t[2];
-    const int64_t N = q4g::pint(a->p, a->n_p, "N"), K = q4g::pint(a->p, a->n_p, "K"), M = x.shape[0];
+    const int64_t N = g4r::pint(a->p, a->n_p, "N"), K = g4r::pint(a->p, a->n_p, "K"), M = x.shape[0];
     if (x.dtype != RAD_BF16 || y.dtype != RAD_BF16 || w.dtype != RAD_F32 || w.rank != 2 ||
         w.shape[0] != N || w.shape[1] != K)
         return RAD_E_SHAPE;
@@ -52,9 +52,9 @@ int ref_gemm(const RadArgs* a, RadStream) {
 int ref_moe(const RadArgs* a, RadStream) {
     if (!a || a->n_t < 5) return RAD_E_INVAL;
     const RadTensor &x = a->t[0], &w = a->t[1], &so = a->t[2], &of = a->t[3], &y = a->t[4];
-    const int64_t N = q4g::pint(a->p, a->n_p, "N"), K = q4g::pint(a->p, a->n_p, "K");
-    const int64_t ne = q4g::pint(a->p, a->n_p, "n_expert"), tk = q4g::pint(a->p, a->n_p, "top_k");
-    const char* ord = q4g::pstr(a->p, a->n_p, "a_order");
+    const int64_t N = g4r::pint(a->p, a->n_p, "N"), K = g4r::pint(a->p, a->n_p, "K");
+    const int64_t ne = g4r::pint(a->p, a->n_p, "n_expert"), tk = g4r::pint(a->p, a->n_p, "top_k");
+    const char* ord = g4r::pstr(a->p, a->n_p, "a_order");
     const bool sorted_a = ord && !std::strcmp(ord, "sorted");
     if (w.dtype != RAD_F32 || w.rank != 3 || w.stride[0] == 0) return RAD_E_SHAPE;
     const int32_t* sorted = (const int32_t*)so.data;
@@ -81,8 +81,8 @@ int ref_moe(const RadArgs* a, RadStream) {
 int ref_embed(const RadArgs* a, RadStream) {
     if (!a || a->n_t < 3) return RAD_E_INVAL;
     const RadTensor &tok = a->t[0], &w = a->t[1], &x = a->t[2];
-    const int64_t E = q4g::pint(a->p, a->n_p, "n_embd"), V = q4g::pint(a->p, a->n_p, "n_vocab");
-    const int64_t vo = q4g::pint(a->p, a->n_p, "vocab_offset");
+    const int64_t E = g4r::pint(a->p, a->n_p, "n_embd"), V = g4r::pint(a->p, a->n_p, "n_vocab");
+    const int64_t vo = g4r::pint(a->p, a->n_p, "vocab_offset");
     const RadParam* mp = rad_param_find(a->p, a->n_p, "mult");
     const float mult = mp && mp->kind == RAD_P_F64 ? (float)mp->dval : 1.0f;
     if (w.dtype != RAD_F32 || x.dtype != RAD_BF16) return RAD_E_SHAPE;
@@ -100,8 +100,8 @@ int ref_embed(const RadArgs* a, RadStream) {
 int ref_regroup(const RadArgs* a, RadStream) {
     if (!a || a->n_t < 2) return RAD_E_INVAL;
     const RadTensor &x = a->t[0], &y = a->t[1];
-    const int64_t hv = q4g::pint(a->p, a->n_p, "head_v"), nh = q4g::pint(a->p, a->n_p, "n_head_v");
-    const int64_t ng = q4g::pint(a->p, a->n_p, "n_group"), per = nh / ng;
+    const int64_t hv = g4r::pint(a->p, a->n_p, "head_v"), nh = g4r::pint(a->p, a->n_p, "n_head_v");
+    const int64_t ng = g4r::pint(a->p, a->n_p, "n_group"), per = nh / ng;
     for (int64_t m = 0; m < y.shape[0]; ++m)
         for (int64_t r = 0; r < per; ++r)
             for (int64_t k = 0; k < ng; ++k)
@@ -115,12 +115,12 @@ int ref_regroup(const RadArgs* a, RadStream) {
       .shape = "any", .dtypes = "bf16", .domain = RAD_DOMAIN_HOST, .priority = 0, .launch = fn,  \
       .opd_shape = shp }
 const RadKernelInfo kStandard[] = {
-    ROW("q4g_ref_gemm", "gemm_nt_ggml", ref_gemm, q4g::shape_gemm),
-    ROW("q4g_ref_moe", "moe_gemm_ggml", ref_moe, q4g::shape_moe),
-    ROW("q4g_ref_embed", "embed_lookup_ggml", ref_embed, q4g::shape_embed),
+    ROW("g4r_ref_gemm", "gemm_nt_ggml", ref_gemm, g4r::shape_gemm),
+    ROW("g4r_ref_moe", "moe_gemm_ggml", ref_moe, g4r::shape_moe),
+    ROW("g4r_ref_embed", "embed_lookup_ggml", ref_embed, g4r::shape_embed),
 };
-const RadKernelInfo kRegroup = ROW("q4g_ref_regroup", "q4g_ssm_regroup", ref_regroup, q4g::shape_regroup);
-const RadPluginInfo kInfo = { RAD_PLUGIN_KERNEL, "q4g_ref", "0.1.0", "test-only reference rows", "host" };
+const RadKernelInfo kRegroup = ROW("g4r_ref_regroup", "g4r_ssm_regroup", ref_regroup, g4r::shape_regroup);
+const RadPluginInfo kInfo = { RAD_PLUGIN_KERNEL, "g4r_ref", "0.1.0", "test-only reference rows", "host" };
 const RadKernelSchemaSubset& subset() {
     static const RadKernelSchemaSubset s = rad_build_kernel_schema_subset(kStandard, 3);
     return s;
@@ -138,5 +138,5 @@ extern "C" const RadKernelInfo* rad_kernel_at(int i) {
 extern "C" int rad_kernel_schema_count(void) { return subset().count + 1; }
 extern "C" const RadOpSchema* rad_kernel_schema_at(int i) {
     const int n = subset().count;
-    return i < 0 || i > n ? nullptr : i < n ? subset().items[i] : &kQ4gRegroupSchema;
+    return i < 0 || i > n ? nullptr : i < n ? subset().items[i] : &kG4rRegroupSchema;
 }

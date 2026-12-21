@@ -1,5 +1,5 @@
-/* gemv_bench -- time q4g's dense decode rows (gemm_nt_ggml at 1-48 token rows, gg_gemv_kernel) through the server's
- * own entry point (q4g_gemm_nt_ggml), outside the server, with a checksum. (It also compared B6's and RPW1's forms,
+/* gemv_bench -- time g4r's dense decode rows (gemm_nt_ggml at 1-48 token rows, gg_gemv_kernel) through the server's
+ * own entry point (g4r_gemm_nt_ggml), outside the server, with a checksum. (It also compared B6's and RPW1's forms,
  * which lost and are gone: docs/attempts.)
  *   gemv_bench TYPE N K M                e.g. q4_K 6144 2560 1
  * TYPE: any dense type of tests/block_scales.h. Random blocks of the real shape with small f16 scales; enough copies of the weight that
@@ -15,10 +15,10 @@
 #include <cstring>
 #include <random>
 #include <vector>
-#include "q4g_wmma.h"
+#include "g4r_wmma.h"
 #include "block_scales.h"
 
-extern "C" int q4g_gemm_nt_ggml(const RadArgs* a, RadStream s);
+extern "C" int g4r_gemm_nt_ggml(const RadArgs* a, RadStream s);
 
 #define HIP(x) do { const hipError_t e_ = (x); if (e_ != hipSuccess) { \
     std::fprintf(stderr, "%s: %s\n", #x, hipGetErrorString(e_)); std::exit(2); } } while (0)
@@ -58,7 +58,7 @@ int main(int argc, char** argv) {
                                    tensor(dw + (size_t)wc * wsz, RAD_U8, { N, rb }, { rb, 1 }),
                                    tensor(dy, RAD_BF16, { M, N }, { N, 1 }) };
         RadArgs ra{}; ra.t = ops; ra.n_t = 3; ra.p = par; ra.n_p = 3;
-        return q4g_gemm_nt_ggml(&ra, nullptr);
+        return g4r_gemm_nt_ggml(&ra, nullptr);
     };
     /* checksums */
     std::vector<uint64_t> sums;
