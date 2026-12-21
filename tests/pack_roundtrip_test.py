@@ -34,7 +34,8 @@ def regroup(b, nrows, vr, hk=2, hv=4):
     return bytes(out)
 
 
-def build(d, fake, with_mx=False, drop=None, flip=None, conv_wrong=False, narrow=False, head=False):
+def build(d, fake, with_mx=False, drop=None, flip=None, conv_wrong=False, narrow=False, head=False, src16=False, big=False,
+          off_by_one=False):
     rng = random.Random(5)
     gguflib.TYPES.setdefault(MXFP4[0], MXFP4[1])
 
@@ -56,9 +57,14 @@ def build(d, fake, with_mx=False, drop=None, flip=None, conv_wrong=False, narrow
     data = {n: blocks(t, math.prod(ne)) for n, ne, t in quant}
     data["blk.0.attn_norm.weight"] = struct.pack("<64f", *[rng.random() for _ in range(64)])
     data["blk.0.ssm_a"] = struct.pack("<4f", -1.0, -2.0, -3.0, -4.0)
-    data["blk.0.ssm_conv1d.weight"] = struct.pack("<80f", *[rng.randint(-50, 50) / 8 for _ in range(80)])
+    cv = [rng.randint(-50, 50) / 8 for _ in range(80)]
+    if big:
+        cv[3] = 3.4e38       # rounds to infinity in bf16
+    data["blk.0.ssm_conv1d.weight"] = struct.pack("<80e" if src16 else "<80f", *cv)
     floats = [("blk.0.attn_norm.weight", [64]), ("blk.0.ssm_a", [4]), ("blk.0.ssm_conv1d.weight", [4, 20])]
-    gguflib.write(f"{d}/model.gguf", kv, [(n, ne, t, data[n]) for n, ne, t in quant] + [(n, ne, 0, data[n]) for n, ne in floats])
+    ftype = {"blk.0.ssm_conv1d.weight": 1} if src16 else {}
+    gguflib.write(f"{d}/model.gguf", kv, [(n, ne, t, data[n]) for n, ne, t in quant] +
+                  [(n, ne, ftype.get(n, 0), data[n]) for n, ne in floats])
 
     jobs = ["blk.0.attn_output.weight 8 256 1 blk.0.attn_output.weight 0 8 0"]
     for e in range(3):
@@ -84,8 +90,14 @@ def build(d, fake, with_mx=False, drop=None, flip=None, conv_wrong=False, narrow
         src.append(dict(name=p[0], rows=int(p[1]), cols=int(p[2]), pieces=[dict(tensor=p[4 + 4 * i]) for i in range(int(p[3]))],
                         scales=[]))
     a_log = struct.pack("<4f", *[math.log(-x) for x in struct.unpack("<4f", regroup(data["blk.0.ssm_a"], 4, 4))])
-    conv = regroup(data["blk.0.ssm_conv1d.weight"], 20, 0 if conv_wrong else 8)
-    conv_bf16 = b"".join(conv[i + 2:i + 4] for i in range(0, len(conv), 4))
+    conv = regroup(struct.pack("<80f", *cv), 20, 0 if conv_wrong else 8)
+    conv_bf16 = bytearray()
+    for (w,) in struct.iter_unpack("<I", conv):          # round to nearest even, as tools/rewrites.py does
+        w = w if (w & 0x7F800000) == 0x7F800000 else w + 0x7FFF + ((w >> 16) & 1)
+        conv_bf16 += struct.pack("<H", (w >> 16) & 0xFFFF)
+    if off_by_one:
+        conv_bf16[0] ^= 1
+    conv_bf16 = bytes(conv_bf16)
     plain = [("blk.0.attn_norm.weight", "f32", [64], data["blk.0.attn_norm.weight"]), ("blk.0.ssm_a_log", "f32", [4], a_log),
              ("blk.0.ssm_conv1d.weight", "bf16", [20, 4], conv_bf16) if narrow else ("blk.0.ssm_conv1d.weight", "f32", [20, 4], conv)]
     with open(pack, "ab") as f, open(lst, "a") as L, open(pls, "a") as P:
@@ -112,11 +124,19 @@ def build(d, fake, with_mx=False, drop=None, flip=None, conv_wrong=False, narrow
             f.write(bytes([b[0] ^ mask]))
 
 
-def run(d, helper):
+PERMIT = '[[rewrite]]\nmodel = "m"\ntensor = "blk.*.ssm_conv1d.weight"\nkind = "{kind}"\nfrom = "{frm}"\nto = "bf16"\n' \
+         'approved = "2026-12-21"\nnote = "a test"\n'
+LOSSY = PERMIT.format(kind="lossy", frm="f32") + 'kl = "a test"\nspeed = "a test"\n'
+
+
+def run(d, helper, model=None, permit=""):
     tool = os.path.join(TOOLS, "pack_roundtrip.py")
+    with open(f"{d}/rewrites.toml", "w") as f:
+        f.write(permit)
+    extra = ["--rewrites", f"{d}/rewrites.toml"] + (["--model", model] if model else [])
     subprocess.run([sys.executable, "-I", tool, "plan", "--pack", f"{d}/pack.rad", "--list", f"{d}/pack.list",
                     "--planes", f"{d}/pack.planes", "--gguf", f"{d}/model.gguf", "--sources", f"{d}/sources.jsonl",
-                    "--jobs", f"{d}/jobs", "--state", f"{d}/state.json"], check=True, capture_output=True)
+                    "--jobs", f"{d}/jobs", "--state", f"{d}/state.json"] + extra, check=True, capture_output=True)
     with open(f"{d}/jobs") as jobs, open(f"{d}/results", "w") as res:
         subprocess.run([helper, f"{d}/pack.rad", f"{d}/model.gguf"], stdin=jobs, stdout=res, stderr=subprocess.DEVNULL, check=True)
     r = subprocess.run([sys.executable, "-I", tool, "report", "--state", f"{d}/state.json", "--results", f"{d}/results",
@@ -128,6 +148,18 @@ CASES = [  # name, build options, exit code, a line of the output must contain t
     ("as imported", {}, 0, "PASS: 10 source tensors, 0 failed, 7 rebuilt"),
     ("an f32 tensor stored as bf16, every value exact", {"narrow": True}, 1,
      "gguf blk.0.ssm_conv1d.weight: blk.0.ssm_conv1d.weight: is f32 in the source and bf16 in the pack: a type conversion"),
+    ("an f32 tensor stored as bf16, no entry for this pack", {"narrow": True}, 1,
+     "no entry in rewrites.toml permits it for this pack", {"model": "m", "permit": PERMIT.format(kind="exact", frm="f16")}),
+    ("an f32 tensor stored as bf16, a lossy entry", {"narrow": True}, 0,
+     "CONVERTED, as rewrites.toml permits: blk.0.ssm_conv1d.weight: lossy f32 -> bf16", {"model": "m", "permit": LOSSY}),
+    ("a lossy entry, for another pack", {"narrow": True}, 1, "no entry in rewrites.toml permits it", {"model": "x",
+                                                                                                     "permit": LOSSY}),
+    ("a lossy entry, a value that became infinite", {"narrow": True, "big": True}, 1,
+     "permitted by rewrites.toml, but value 3 is", {"model": "m", "permit": LOSSY}),
+    ("an f16 tensor stored as bf16, an exact entry", {"narrow": True, "src16": True}, 0,
+     "exact f16 -> bf16", {"model": "m", "permit": PERMIT.format(kind="exact", frm="f16")}),
+    ("an exact entry, one value not the same", {"narrow": True, "src16": True, "off_by_one": True}, 1,
+     "not the same number", {"model": "m", "permit": PERMIT.format(kind="exact", frm="f16")}),
     ("mxfp4 written as q8_0", {"with_mx": True}, 1, "mxfp4 has no plane layout"),
     ("one code byte flipped", {"flip": ("blk.0.ffn_down_exps.1.weight:codes", 3, 1)}, 1,
      "blk.0.ffn_down_exps.1.weight: rebuilt row 0 (blk.0.ffn_down_exps.weight row 2) differs from block 0"),
@@ -149,10 +181,10 @@ def main():
         sys.exit(__doc__)
     helper, fake = (os.path.abspath(p) for p in sys.argv[1:])
     bad = 0
-    for name, opts, code, want in CASES:
+    for name, opts, code, want, *ro in CASES:
         with tempfile.TemporaryDirectory() as d:
             build(d, fake, **opts)
-            got, out = run(d, helper)
+            got, out = run(d, helper, **(ro[0] if ro else {}))
         ok = got == code and want in out
         bad += not ok
         print(f"{'ok  ' if ok else 'FAIL'} {name}" + ("" if ok else f": exit {got}, wanted {code} and '{want}' in:\n{out}"))

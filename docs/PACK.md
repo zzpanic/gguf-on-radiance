@@ -120,6 +120,13 @@ GGUF's (the Q2_0 build's bf16 `ple_key`) or an `mxfp4` tensor written as `q8_0`.
 vision tower is stock Radiance's, and where it declares bf16 for an f32 tensor of the mmproj the round trip fails it. Each failure names the tensor, its type in the
 GGUF and what the pack holds, and `tools/pack.sh` stops: the same way Radiance stops at a weight that no kernel reads.
 
+The one exception is a conversion that `rewrites.toml` permits for this pack, with the maintainer's explicit permission
+(`AGENTS.md`). `tools/skeleton.py` applies it to the float tensors the entry names, checking every value, and prints each as
+CONVERTED; the round trip checks it again and passes it as CONVERTED by name. An `exact` entry must give every value the
+same number in a format of the same width (+0 and -0 equal, a NaN or infinity fails); a `lossy` one must keep every finite
+value finite, and its KL score and served gain are recorded where the entry says. Block formats can't be entered yet: the
+round trip would first need to decode both sides. `python3 tools/rewrites.py check` validates the file.
+
 `tools/pack.sh` runs it last. It needs the SDK image and the plan pass's `build/pack/sources.jsonl` and `build/pack/skel/`.
 For a pack made before, write those without converting (`PACK_PLAN=1 tools/pack.sh MODELDIR DONOR.rad /tmp/unused.rad`), then
 run it. Where the SDK's headers declare Radiance's encoding functions without defining them, set `RADIANCE_SRC` to a Radiance

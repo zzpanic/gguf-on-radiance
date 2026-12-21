@@ -1,0 +1,24 @@
+# The maintainer's permissions to store a GGUF tensor in another format. Empty: none is permitted.
+#
+# Weights are served as published (AGENTS.md): a type with no kernel gets a kernel that reads its GGUF encoding. An entry
+# here is the exception, made only with the maintainer's explicit permission for that model and tensor type. Two kinds:
+#
+# - exact: a format of the same width in which every value decodes to the same number (+0 and -0 equal; a NaN or
+#   infinity fails).
+# - lossy: a small loss of precision for a format the R9700 runs faster. It needs a KL score against the original with and
+#   without the conversion, a served speed gain (not only a bench), and its own commit and record, apart from other speed
+#   changes (docs/OPTIMISING.md, rule 4).
+#
+# tools/skeleton.py applies an entry; the pack round trip checks each converted tensor against it and fails any tensor
+# stored in another type or format that no entry names. `python3 tools/rewrites.py check` validates this file.
+#
+# [[rewrite]]
+# model    = "qwen3.8-flash-next-coder-iq1_m"   # the pack's name, as tools/pack.sh names it
+# tensor   = "blk.*.ffn_gate_inp.weight"        # GGUF tensor names, a glob; every layer of a leaf must be covered
+# kind     = "lossy"                            # or "exact"
+# from     = "f32"                              # its GGUF type
+# to       = "bf16"                             # the format it is stored in (exact: the same width)
+# approved = "YYYY-MM-DD"                       # when the maintainer allowed it
+# note     = "which kernel reads the GGUF's type too slowly, or not at all, and why this one is faster"
+# kl       = "docs/RESULTS.md, the section that gives the KL score with and without it"     # lossy only
+# speed    = "docs/RESULTS.md, the section that gives the served gain"                     # lossy only

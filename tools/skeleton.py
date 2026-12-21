@@ -28,6 +28,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # also under python -I
 import drafter  # noqa: E402
 import gguflib  # noqa: E402
+import rewrites  # noqa: E402
 import tokenizer  # noqa: E402
 import vision  # noqa: E402
 
@@ -163,32 +164,46 @@ def config_from(g):
     return cfg
 
 
-def float_types(g):
+def conversions(g, entries, model):
+    """{tensor: rewrites.toml entry} for the GGUF's float tensors that the maintainer permitted storing in another format
+    (tools/rewrites.py). None permitted unless MODEL is given and named there."""
+    out = {}
+    for n, t in g.tensors.items():
+        if t.type in gguflib.FLOAT_TYPES and model:
+            e = rewrites.entry_for(entries, model, n, gguflib.FLOAT_TYPES[t.type].lower())
+            if e:
+                out[n] = e
+    return out
+
+
+def float_types(g, conv=None):
     """{leaf: "f32" | "f16" | "bf16"} for the GGUF's float tensors, a leaf being the name less its `blk.N.`. The arch
     declares each such weight in this type (plugins/qwen4exp_gguf/g4r_float_types.h), so its bytes reach the pack as
-    published, never widened or narrowed. Every layer must agree: a leaf stored in two types stops the skeleton."""
+    published, never widened or narrowed: its GGUF type, or the one a permitted conversion (CONV) names. Every layer must
+    agree: a leaf stored in two types stops the skeleton, so a permission must cover every layer of a leaf."""
     kinds, where = {}, {}
+    conv = conv or {}
     for n, t in g.tensors.items():
         if t.type not in gguflib.FLOAT_TYPES:
             continue
         leaf = n.split(".", 2)[2] if n.startswith("blk.") else n
-        kind = gguflib.FLOAT_TYPES[t.type].lower()
+        kind = conv[n]["to"] if n in conv else gguflib.FLOAT_TYPES[t.type].lower()
         if kinds.setdefault(leaf, kind) != kind:
-            raise SystemExit(f"skeleton: '{n}' is GGUF type {kind} and '{where[leaf]}' is {kinds[leaf]}: the arch "
+            raise SystemExit(f"skeleton: '{n}' would be stored as {kind} and '{where[leaf]}' as {kinds[leaf]}: the arch "
                              f"declares one type for every layer's {leaf}, and no kernel is told about two")
         where.setdefault(leaf, n)
     return kinds
 
 
 def float_summary(g, kinds):
-    """Lines: each float type, how many tensors and bytes the GGUF stores in it, and the leaves."""
+    """Lines: each float type the pack stores, how many tensors and bytes, and the leaves."""
     out = []
     for kind in ("f32", "f16", "bf16"):
         leaves = sorted(k for k, v in kinds.items() if v == kind)
         if not leaves:
             continue
         ts = [t for n, t in g.tensors.items() if t.type in gguflib.FLOAT_TYPES
-              and gguflib.FLOAT_TYPES[t.type].lower() == kind]
+              and kinds.get(n.split(".", 2)[2] if n.startswith("blk.") else n) == kind]
         size = sum(t.count * {"f32": 4, "f16": 2, "bf16": 2}[kind] for t in ts)
         out.append(f"  {kind}: {len(ts)} tensors, {size:,} bytes: {', '.join(leaves)}")
     return out
@@ -206,8 +221,10 @@ def refuse_quantised_ple_key(g):
                              "one from another file")
 
 
-def tensors_from(g, stub="I8", plain=None):
-    """Yields (name, dtype, shape, nbytes, data or None for a stub). plain: {name: bf16 bytes} to store in place of blocks."""
+def tensors_from(g, stub="I8", plain=None, conv=None):
+    """Yields (name, dtype, shape, nbytes, data or None for a stub). plain: {name: bf16 bytes} to store in place of blocks.
+    conv: {name: rewrites.toml entry}, float tensors converted as the maintainer permitted, every value checked."""
+    conv = conv or {}
     a = "qwen4exp"
     hk = int(g.get(f"{a}.ssm.group_count", 0))
     hv = int(g.get(f"{a}.ssm.time_step_rank", 0))
@@ -234,12 +251,21 @@ def tensors_from(g, stub="I8", plain=None):
                 data = regroup_rows(data, t.shape[0], inner, hv, hk)
             elif leaf in PER_HEAD:
                 data = regroup_rows(data, t.shape[0], hv, hv, hk)
+        orig = data
+        if name in conv:
+            e = conv[name]
+            try:
+                data = rewrites.encode(rewrites.values(data, dtype.lower()), e["to"], e["kind"])
+            except rewrites.Bad as why:
+                raise SystemExit(f"skeleton: '{name}': the {e['kind']} conversion to {e['to']} that rewrites.toml permits "
+                                 f"fails: {why}")
+            dtype = e["to"].upper()
         yield name, dtype, t.shape, len(data), data
         if leaf == "ssm_a" and layer:
             # llama.cpp stores -exp(A_log); the kernels read A_log. `data` is already regrouped.
             if t.type != 0:
                 raise ValueError(f"{name}: expected F32")
-            values = struct.unpack(f"<{t.count}f", data)
+            values = struct.unpack(f"<{t.count}f", orig)
             if any(not v < 0 for v in values):
                 raise ValueError(f"{name}: every entry must be negative")
             log = struct.pack(f"<{t.count}f", *(math.log(-v) for v in values))
@@ -294,6 +320,9 @@ def main():
     ap.add_argument("--stub-dtype", choices=("I8", "BF16"), default="I8",
                     help="BF16 stubs let the stock bf16 arch plan the skeleton, which checks the "
                          "names, shapes and metadata (rad-convert --plan-only)")
+    ap.add_argument("--model", help="the pack's name, for rewrites.toml (tools/pack.sh gives it); without it nothing is "
+                                    "converted")
+    ap.add_argument("--rewrites", default=rewrites.DEFAULT, help="the maintainer's permissions (default: rewrites.toml)")
     ap.add_argument("--mtp-list", help="`rad-info -v` of a container with the MTP draft head")
     ap.add_argument("--mtp-donor", help="that container, for the head's plain tensors")
     ap.add_argument("--mtp-as-is", action="store_true",
@@ -314,7 +343,12 @@ def main():
     mm = vision.load(args.mmproj) if args.mmproj else None
     with open(os.path.join(args.out, "config.json"), "w") as f:
         cfg = config_from(g)
-        kinds = float_types(g)
+        try:
+            entries = rewrites.load(args.rewrites)
+        except rewrites.Bad as why:
+            sys.exit(f"skeleton: {why}")
+        conv = conversions(g, entries, args.model)
+        kinds = float_types(g, conv)
         cfg.setdefault("qwen4exp", {})["gguf_float_types"] = ",".join(f"{k}={v}" for k, v in sorted(kinds.items()))
         if args.quant_method:
             cfg["quantization_config"] = {"quant_method": args.quant_method}
@@ -323,7 +357,7 @@ def main():
         if args.mtp_list:
             cfg.update(drafter.config(args.mtp_list))
         json.dump(cfg, f, indent=1)
-    parts = tensors_from(g, args.stub_dtype, plain)
+    parts = tensors_from(g, args.stub_dtype, plain, conv)
     if mm:
         parts = itertools.chain(parts, vision.tensors(mm))
         vision.write(mm, args.out)
@@ -350,6 +384,8 @@ def main():
     print(f"{args.out}: {n} tensors, {stubs / 2**30:.2f} GiB of it holes ({args.stub_dtype} stubs)")
     print("float tensors, each kept in its GGUF type:")
     print("\n".join(float_summary(g, kinds)))
+    for n, e in sorted(conv.items()):
+        print(f"CONVERTED, as rewrites.toml permits ({e['kind']}, {e['approved']}): {n} {e['from']} -> {e['to']}")
 
 
 if __name__ == "__main__":

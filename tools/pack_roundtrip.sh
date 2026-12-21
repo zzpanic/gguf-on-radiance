@@ -12,6 +12,7 @@
 #
 # Needs the plan pass's files for this pack in WORK (default build/pack): sources.jsonl and skel/, which tools/pack.sh leaves
 # there. For an older pack, write them without converting: PACK_PLAN=1 tools/pack.sh MODELDIR DONOR.rad /tmp/unused.rad
+# MODEL is the pack's name for rewrites.toml (default: PACK.rad less .rad); tools/pack.sh gives the name it packed under.
 # Where the SDK's headers declare the encoding functions without defining them, RADIANCE_SRC (a Radiance checkout at the
 # version sources.toml names) gives core/format/encoding.cpp, as for tests/run.sh.
 # Writes WORK/roundtrip/: the listings, jobs, results, build.log, report.jsonl (one JSON line a tensor, a summary last) and
@@ -60,7 +61,8 @@ if [ -n "$donor" ]; then
   opt+=(--donor "$donor" --donor-list "$rt/donor.list" --donor-planes "$rt/donor.planes")
 fi
 python3 -I "$here/tools/pack_roundtrip.py" plan --pack "$pack" --list "$rt/pack.list" --planes "$rt/pack.planes" --gguf "$gguf" \
-    --sources "$work/sources.jsonl" --jobs "$rt/jobs" --state "$rt/state.json" "${opt[@]}"
+    --sources "$work/sources.jsonl" --jobs "$rt/jobs" --state "$rt/state.json" --model "${MODEL:-$(basename "$pack" .rad)}" \
+    "${opt[@]}"
 echo "== rebuilding the GGUF's blocks from the pack"
 podman run --rm --network none -i -v "$rt:/w:ro" -v "$(dirname "$pack"):/r:ro" -v "$mdir:/m:ro" "$SDK" \
     /w/pack_roundtrip "/r/$(basename "$pack")" "/m/$(basename "$gguf")" < "$rt/jobs" > "$rt/results" \

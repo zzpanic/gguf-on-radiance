@@ -21,7 +21,9 @@ What counts:
 - A float tensor passes when the pack holds the file's bytes in the file's type, after the skeleton's one declared layout
   change (the delta net's value heads regrouped, tools/skeleton.py's HEAD_ROWS and PER_HEAD). Any type conversion fails,
   lossless or not (an f32 norm stored as bf16, an f16 one as f32): weights are served as published, and a mismatch stops the
-  pack the way Radiance stops at a weight no kernel reads.
+  pack the way Radiance stops at a weight no kernel reads. The one exception is a conversion that rewrites.toml permits for
+  this pack (--model), with the maintainer's explicit permission: an exact one must give every value the same number (+0
+  and -0 equal, no NaN or infinity), a lossy one must keep every finite value finite. Each passes as CONVERTED, by name.
 - Not from the GGUF, each listed by name and checked: the MTP head (its quantised weights byte for byte against the donor's
   planes, its plain weights against the skeleton) and what the skeleton derives (ssm_a_log, the PLE tables: recomputed).
   Without the donor or the skeleton they can't be checked, and fail. A GGUF tensor the pack takes from another file instead
@@ -37,6 +39,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # also under python -I
 import gguflib  # noqa: E402
+import rewrites  # noqa: E402
 from skeleton import HEAD_ROWS, PER_HEAD  # noqa: E402
 from vision import BLOCK as VISION_BLOCK  # noqa: E402
 
@@ -210,12 +213,58 @@ def compare_values(got, got_dtype, want, want_dtype):
     return f"{bad} of {len(got) // size} values differ, the first at index {diff // size}"
 
 
-def compare_stream(pack, off, got_dtype, gguf, t):
+def check_converted(got_dtype, want_dtype, names, ctx):
+    """For a float tensor stored as GOT_DTYPE whose sources NAMES are WANT_DTYPE: (entry, '') when rewrites.toml permits
+    it for this pack, else (None, the reason). ctx: (entries, model)."""
+    entries, model = ctx
+    es = [rewrites.find(entries, model, n, want_dtype, got_dtype) if model else None for n in names]
+    if all(es) and len({id(e) for e in es}) == 1:
+        return es[0], ""
+    return None, converted(got_dtype, want_dtype) + ("; no entry in rewrites.toml permits it for this pack" if model else
+                                                      "; no pack name was given, so rewrites.toml permits nothing")
+
+
+def converted_values(got, got_dtype, want, want_dtype, e):
+    """'' when GOT (stored as GOT_DTYPE) holds WANT's values as entry E allows: exact, the same numbers (+0 = -0, no NaN or
+    infinity); lossy, every value finite in WANT finite in GOT. Else the reason."""
+    w, g = rewrites.values(bytes(want), want_dtype), rewrites.values(bytes(got), got_dtype)
+    return rewrites.same(w, g) if e["kind"] == "exact" else rewrites.finite(w, g)
+
+
+def float_check(got, got_dtype, want, want_dtype, names, ctx, kw):
+    """compare_values, or for a conversion rewrites.toml permits, converted_values. KW gains `converted` when one passes."""
+    if got_dtype == want_dtype:
+        return compare_values(got, got_dtype, want, want_dtype)
+    e, why = check_converted(got_dtype, want_dtype, names, ctx)
+    if not e:
+        return why
+    why = converted_values(got, got_dtype, want, want_dtype, e)
+    if not why:
+        kw["converted"] = dict(kind=e["kind"], frm=want_dtype, to=got_dtype, approved=e["approved"], entry=e["tensor"])
+    return why and f"{e['kind']} conversion {want_dtype} -> {got_dtype} permitted by rewrites.toml, but {why}"
+
+
+def compare_stream(pack, off, got_dtype, gguf, t, names=(), ctx=([], None), kw=None):
     """compare_values over a large tensor stored in the same order, a chunk at a time, so it needn't fit in memory."""
     want_dtype = GGUF_FLOAT[t.type]
+    m = gguf._maps[t.path]
     if got_dtype != want_dtype:
-        return converted(got_dtype, want_dtype)
-    m, size = gguf._maps[t.path], PLAIN[got_dtype]
+        e, why = check_converted(got_dtype, want_dtype, names, ctx)
+        if not e:
+            return why
+        gs, ws = PLAIN[got_dtype], PLAIN[want_dtype]
+        per = CHUNK // ws
+        with open(pack, "rb") as f:
+            f.seek(off)
+            for v in range(0, t.count, per):
+                k = min(per, t.count - v)
+                why = converted_values(f.read(k * gs), got_dtype, m[t.offset + v * ws:t.offset + (v + k) * ws], want_dtype, e)
+                if why:
+                    return f"{e['kind']} conversion {want_dtype} -> {got_dtype} permitted by rewrites.toml, but {why}, counting from value {v}"
+        if kw is not None:
+            kw["converted"] = dict(kind=e["kind"], frm=want_dtype, to=got_dtype, approved=e["approved"], entry=e["tensor"])
+        return ""
+    size = PLAIN[got_dtype]
     with open(pack, "rb") as f:
         f.seek(off)
         for i in range(0, t.count * size, CHUNK):
@@ -290,6 +339,10 @@ def plan(a):
     head = lambda n: n.startswith("mtp.") or n.startswith(f"blk.{layers}.")      # noqa: E731
 
     weights, covers, problems, jobs = {}, {}, [], []
+    try:
+        ctx = (rewrites.load(a.rewrites), a.model)
+    except rewrites.Bad as why:
+        sys.exit(f"pack_roundtrip: {why}")
 
     def cover(kind, tensor, how, weight, first=0, rows=None):
         covers.setdefault(f"{kind}:{tensor}", []).append(dict(how=how, weight=weight, first=first, rows=rows))
@@ -331,7 +384,9 @@ def plan(a):
                     if ts[0].count != count:
                         done(name, "gguf", f"{count} values, its GGUF source {ts[0].count}")
                         continue
-                    done(name, "gguf", compare_stream(a.pack, off, enc, g, ts[0]), stored=enc, source=GGUF_FLOAT[ts[0].type])
+                    kw = {}
+                    why = compare_stream(a.pack, off, enc, g, ts[0], reads, ctx, kw)
+                    done(name, "gguf", why, stored=enc, source=GGUF_FLOAT[ts[0].type], **kw)
                     continue
                 dts = {GGUF_FLOAT[t.type] for t in ts}
                 if len(dts) != 1:
@@ -340,7 +395,9 @@ def plan(a):
                 want = b"".join(regroup(g.data(r), t.shape[0] if t.shape else 1, layout_rows(g, r, t),
                                         int(g.get("qwen4exp.ssm.group_count", 0)), int(g.get("qwen4exp.ssm.time_step_rank", 0)))
                                 for r, t in zip(reads, ts))
-                done(name, "gguf", compare_values(got, enc, want, dts.pop()), stored=enc, source=GGUF_FLOAT[ts[0].type])
+                kw = {}
+                why = float_check(got, enc, want, dts.pop(), reads, ctx, kw)
+                done(name, "gguf", why, stored=enc, source=GGUF_FLOAT[ts[0].type], **kw)
                 continue
             if got is None:
                 done(name, "unknown", f"{size} bytes, too large to compare in memory, and not one GGUF tensor")
@@ -360,8 +417,10 @@ def plan(a):
                     else:
                         parts.append(mm.data(v[0]))
                 dt = {GGUF_FLOAT.get(mm.tensors[s].type) for v in vs for s in v}
-                why = compare_values(got, enc, b"".join(parts), dt.pop()) if len(dt) == 1 else "mixed mmproj types"
-                done(name, "mmproj", why, stored=enc)
+                kw = {}
+                why = float_check(got, enc, b"".join(parts), dt.pop(), [s for v in vs for s in v], ctx, kw) \
+                    if len(dt) == 1 else "mixed mmproj types"
+                done(name, "mmproj", why, stored=enc, **kw)
                 for v in vs:
                     for s in v:
                         cover("mmproj", s, "values" if not why else "values differ", name)
@@ -498,6 +557,9 @@ def report(a):
                    tensors=len(out), tensors_failed=sum(not o["ok"] for o in out),
                    rebuilt=sum("rebuilt" in o["how"] for o in out),
                    not_from_the_files={k: len(v) for k, v in groups.items()},
+                   converted=sorted(f"{n}: {w['converted']['kind']} {w['converted']['frm']} -> {w['converted']['to']}, "
+                                    f"permitted {w['converted']['approved']}" for n, w in weights.items()
+                                    if w["ok"] and w.get("converted")),
                    failures=[f"{o['file']} {o['tensor']}: {o['detail']}" for o in out if not o["ok"]][:20] +
                             [f"pack {n}: {other[n]['detail']}" for n in bad_other][:20] + problems)
     with open(a.out, "w") as f:
@@ -509,6 +571,8 @@ def report(a):
     print(f"{summary['result']}: {summary['tensors']} source tensors, {summary['tensors_failed']} failed, "
           f"{summary['rebuilt']} rebuilt from block planes; not from the GGUF: "
           + (", ".join(f"{v} {k}" for k, v in summary["not_from_the_files"].items()) or "none"))
+    for line in summary["converted"]:
+        print("  CONVERTED, as rewrites.toml permits: " + line)
     for line in summary["failures"]:
         print("  " + line)
     if failed:
@@ -521,8 +585,9 @@ def main():
     p = sub.add_parser("plan")
     for k in ("pack", "list", "planes", "gguf", "sources", "jobs", "state"):
         p.add_argument("--" + k, required=True)
-    for k in ("mmproj", "skeleton", "donor", "donor-list", "donor-planes"):
+    for k in ("mmproj", "skeleton", "donor", "donor-list", "donor-planes", "model"):
         p.add_argument("--" + k)
+    p.add_argument("--rewrites", default=rewrites.DEFAULT)
     r = sub.add_parser("report")
     for k in ("state", "results", "out"):
         r.add_argument("--" + k, required=True)

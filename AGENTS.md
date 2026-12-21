@@ -55,8 +55,14 @@ speed pass or a new kernel, run `tools/mined.py check` and read what moved since
 
 - **Weights are served as published.** Each tensor keeps its GGUF type and bits; only their layout may change. No rounding,
   requantising or type conversion, even a lossless one. A type with no kernel gets a kernel that reads its GGUF encoding:
-  stock Radiance's where one reads that very encoding, ours where none does. The pack round trip fails every tensor stored
-  in another type or format.
+  stock Radiance's only where it is the bit-exact same encoding, ours where none is. That is the expected path.
+
+  The one exception needs the maintainer's explicit permission for that model and tensor type, as an entry in
+  `rewrites.toml`, which only the maintainer approves. It covers two cases. One is a format of the same width in which every value
+  decodes to the same number (`exact`: +0 and -0 equal, a NaN or infinity fails). The other is a small loss of precision for
+  a format the R9700 runs faster (`lossy`), which needs a KL score against the original with and without it, a served speed
+  gain (not only a bench), and its own commit and record, apart from other speed changes (OPTIMISING.md, rule 4). The pack
+  round trip fails every tensor stored in another type or format that no entry names.
 
 - **Our kernels and model ports stay plugins.** Don't plan pull requests to Radiance for them. A bug or gap in Radiance's core goes
   upstream as an issue, with a way to reproduce it and measurements.

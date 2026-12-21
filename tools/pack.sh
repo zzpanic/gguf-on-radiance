@@ -68,7 +68,8 @@ if [ -n "$donor" ]; then
 fi
 
 echo "== skeleton"
-python3 -I "$here/tools/skeleton.py" "$gguf" "$work/skel" --mmproj "$mm" --src-path "/m/$(basename "$gguf")" "${mtp[@]}"
+python3 -I "$here/tools/skeleton.py" "$gguf" "$work/skel" --mmproj "$mm" --src-path "/m/$(basename "$gguf")" --model "$name" \
+    "${mtp[@]}"
 
 convert() {  # convert LOG [extra rad-convert options]. --no-error: nothing is requantised, so there is no error to report
   local log=$1; shift
@@ -108,5 +109,5 @@ echo "packed $out ($(du -h "$out" | cut -f1)); draft head weights: $h"
 [ -z "$donor" ] || [ "$h" -gt 0 ] || die "the pack has no draft head; see $work/convert.log"
 python3 -I "$here/tools/check_pack.py" "$work/pack.list" "$out" || die "don't use $out"
 echo "== round trip: every GGUF tensor rebuilt from the pack (tools/pack_roundtrip.sh)"
-WORK=$work "$here/tools/pack_roundtrip.sh" "$out" "$mdir" "${donor:---no-mtp}" || die "the round trip failed or could not run: don't use $out"
+WORK=$work MODEL=$name "$here/tools/pack_roundtrip.sh" "$out" "$mdir" "${donor:---no-mtp}" || die "the round trip failed or could not run: don't use $out"
 sha256sum "$out" | tee "$work/pack.sha256"
