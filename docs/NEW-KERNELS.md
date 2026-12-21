@@ -42,6 +42,7 @@ An R9700 is RDNA 4, `gfx1201`, 300 W. Sources: **M** measured here, **R** Radian
 | 1,536 vector registers a SIMD in wave32, handed out in steps of 24, at most 16 waves | Up to 96 registers: 16 waves. 120: 12. 144: 10. 192: 8. Crossing a step by one register loses a whole wave | C |
 | 256 registers is the most one kernel can have | Past it, it spills. Spills in a setup section are harmless, in the weight loop they aren't | C |
 | 128 KB of shared fast memory (LDS) a pair of CUs: 16 KB blocks allow 16 waves, 22.5 KB 10, 32 KB 8 | Staged activations compete with waves: `iq4_xs` went from 48 to 76 µs with 32 KB of padding added | C, M |
+| The W16 dense-row forms sit at 95–216 VGPR at RPW=2 (q6_K 112, q5_K 143), with zero weight-loop spills, and win at 2 rows; the count is invariant across the PF bit | The ≤96 / 16-wave gate is not the dense rows' limit: what the staged copy of the token rows moves is the activation reads, not the occupancy | M, 21 Dec step 3 |
 | A wave has 32 lanes | Rows that fill half a wave waste half of it (three rows a wave: +0.7 %) | M |
 
 **Instructions**

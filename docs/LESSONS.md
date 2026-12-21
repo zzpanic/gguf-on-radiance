@@ -14,6 +14,9 @@ in the same commits that record the round (AGENTS.md, Testing: the write-back).
 | FETCH_SIZE per dense launch is the full weight bytes, L2-cold per launch; a dense row's apparent kernel time in a trace is chain-wait attribution, not bytes | 21 Dec step 1 table and T2 round section |
 | A documented error is found, not patched: the cause before the fix, and the guard — a check, a gate, a doc line — in the same round | AGENTS.md (Testing); 21 Dec step 3 |
 | A change counts only beyond its own spread, with checksums and text identical on every arm; the spread is measured per case, not assumed | [OPTIMISING.md](OPTIMISING.md); the worklists' pass lines |
+| The ≤96-VGPR / 16-wave gate is not the dense rows' limit: at RPW=2 the W16 forms are 95–216 VGPR (q6_K 112, q5_K 143) with zero weight-loop spills, and the 2-row speedup is real — the shared staged copy of the token rows (activation reads → one LDS copy per block), not occupancy; VGPR is invariant across PF | 21 Dec step 3 round section (compiler report) |
+| A harness script never run end-to-end can still fail at import time: three `ctx_decode2x2.py` failures (unclosed paren, `os.getsize`, a str token count) each cost a full card boot — `py_compile` the harness before it consumes the card window (`ab3.sh` now guards both decode scripts) | 21 Dec step 3 round section (harness note); `ab3.sh` |
+| Editing a bash script while it runs corrupts the run: bash reads the file incrementally, so a mid-run edit shifts the content and re-executes an already-run line in the wrong scope (a function-local `$tag` at top level → `tag: unbound variable`) — finish every edit before the run starts | 21 Dec step 3 round section (harness note) |
 
 Dated in the rows' full records, and short on purpose: a lesson that needs a paragraph lives in its doc, and this
 line points at it.

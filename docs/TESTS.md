@@ -71,6 +71,13 @@ A new check starts as `warn` and moves to `required` once it has passed on a rel
 | `tests/speed_table.sh` | the card, `betterbench` | BetterBench quick runs at depth 0 and 1 |
 | `tests/spill_count.py`, `tests/prof_delta.py` | a kernel assembly, a profile log | register spills per kernel; device time per op a step |
 
+A harness that consumes the card window is compile-checked before it runs: three import-time failures of the
+21 Dec two-request decode script (an unclosed paren, `os.getsize`, a str token count) each cost a full card
+boot, so the A/B driver now `py_compile`s its decode scripts before any boot. And a bash script is not edited
+while it runs: bash re-reads a shifted file and re-executes an already-run line in the wrong scope (a
+function-local `$tag` at top level — `tag: unbound variable` — killed one A/B). Finish every edit before the
+run starts.
+
 ## Sitting tools
 
 For anyone repeating the speedup work recorded in [attempts/README.md](attempts/README.md). The run sheets are kept as they
