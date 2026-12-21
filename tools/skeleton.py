@@ -163,14 +163,47 @@ def config_from(g):
     return cfg
 
 
+def float_types(g):
+    """{leaf: "f32" | "f16" | "bf16"} for the GGUF's float tensors, a leaf being the name less its `blk.N.`. The arch
+    declares each such weight in this type (plugins/qwen4exp_gguf/g4r_float_types.h), so its bytes reach the pack as
+    published, never widened or narrowed. Every layer must agree: a leaf stored in two types stops the skeleton."""
+    kinds, where = {}, {}
+    for n, t in g.tensors.items():
+        if t.type not in gguflib.FLOAT_TYPES:
+            continue
+        leaf = n.split(".", 2)[2] if n.startswith("blk.") else n
+        kind = gguflib.FLOAT_TYPES[t.type].lower()
+        if kinds.setdefault(leaf, kind) != kind:
+            raise SystemExit(f"skeleton: '{n}' is GGUF type {kind} and '{where[leaf]}' is {kinds[leaf]}: the arch "
+                             f"declares one type for every layer's {leaf}, and no kernel is told about two")
+        where.setdefault(leaf, n)
+    return kinds
+
+
+def float_summary(g, kinds):
+    """Lines: each float type, how many tensors and bytes the GGUF stores in it, and the leaves."""
+    out = []
+    for kind in ("f32", "f16", "bf16"):
+        leaves = sorted(k for k, v in kinds.items() if v == kind)
+        if not leaves:
+            continue
+        ts = [t for n, t in g.tensors.items() if t.type in gguflib.FLOAT_TYPES
+              and gguflib.FLOAT_TYPES[t.type].lower() == kind]
+        size = sum(t.count * {"f32": 4, "f16": 2, "bf16": 2}[kind] for t in ts)
+        out.append(f"  {kind}: {len(ts)} tensors, {size:,} bytes: {', '.join(leaves)}")
+    return out
+
+
 def refuse_quantised_ple_key(g):
-    """The n-gram key projection is read as a float weight. The Q2_0 build's GGUF holds it block-quantised, and nothing here
-    serves that: stop, rather than put another file's bf16 tensor in its place (weights are served as published)."""
+    """The model plugin reads the n-gram key projection as a float weight. The Q2_0 build's GGUF holds it block-quantised,
+    and no kernel reads that yet: stop and say so, rather than put another file's bf16 tensor in its place (weights are
+    served as published). The pack can hold the GGUF's blocks; what is missing is a kernel (docs/NEXT-BUILD.md)."""
     for n, t in g.tensors.items():
         if n.endswith(".ple_key.weight") and t.type not in gguflib.FLOAT_TYPES:
             kind = gguflib.TYPES.get(t.type, (f"type {t.type}",))[0]
-            raise SystemExit(f"skeleton: '{n}' is GGUF type {kind}, and nothing here serves a {kind} ple_key: it is not "
-                             "replaced by a bf16 one from another file")
+            raise SystemExit(f"skeleton: '{n}' is GGUF type {kind}, and no kernel reads a {kind} ple_key yet: use stock "
+                             f"Radiance's if it has one, or write one (docs/NEXT-BUILD.md). It is not replaced by a bf16 "
+                             "one from another file")
 
 
 def tensors_from(g, stub="I8", plain=None):
@@ -194,11 +227,6 @@ def tensors_from(g, stub="I8", plain=None):
             continue
         data = g.data(name)
         dtype = gguflib.FLOAT_TYPES[t.type]
-        if dtype == "F16":
-            # rad-convert won't take f16 where the arch declares bf16, and widening it to f32 first is a type conversion,
-            # lossless or not: refuse it by name, as Radiance refuses a weight no kernel reads.
-            raise SystemExit(f"skeleton: '{name}' is GGUF type f16, and the arch reads its float weights in another type: "
-                             "it is not converted")
         leaf = name.split(".", 2)[-1]
         layer = name.rsplit(".", name.count(".") - 1)[0] if name.startswith("blk.") else None
         if regroup and layer and f"{layer}.ssm_out.weight" in g.tensors:
@@ -286,6 +314,8 @@ def main():
     mm = vision.load(args.mmproj) if args.mmproj else None
     with open(os.path.join(args.out, "config.json"), "w") as f:
         cfg = config_from(g)
+        kinds = float_types(g)
+        cfg.setdefault("qwen4exp", {})["gguf_float_types"] = ",".join(f"{k}={v}" for k, v in sorted(kinds.items()))
         if args.quant_method:
             cfg["quantization_config"] = {"quant_method": args.quant_method}
         if mm:
@@ -318,6 +348,8 @@ def main():
             for glob in globs:
                 f.write(f"{glob}  ggufimport src={src}\n")
     print(f"{args.out}: {n} tensors, {stubs / 2**30:.2f} GiB of it holes ({args.stub_dtype} stubs)")
+    print("float tensors, each kept in its GGUF type:")
+    print("\n".join(float_summary(g, kinds)))
 
 
 if __name__ == "__main__":

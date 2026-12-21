@@ -39,11 +39,17 @@ hf download ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF --include 'IQ3_S/*.gguf'
 mv MODELDIR/IQ3_S/*.gguf MODELDIR/
 ```
 
-For another build, put its name (`IQ3_XXS`, `IQ2_XS`, `Q2_0`) in place of `IQ3_S`. **Q2_0 can't be packed now.** Its GGUF
-holds the projection that reads the n-gram table (`ple_key`) as `q2_0`, where the other builds keep it in bf16, and nothing
-here serves a `q2_0` `ple_key`. Packs made before 21 December took the bf16 one out of the IQ2_XS GGUF in its place
-(`tools/fetch_ple_key.py`); that is a substitution, so `tools/skeleton.py` now stops on it and the round trip fails it, until
-a kernel reads the GGUF's own tensor.
+For another build, put its name (`IQ3_XXS`, `IQ2_XS`, `Q2_0`) in place of `IQ3_S`. **Q2_0 waits on a kernel.** Its GGUF
+holds the projection that reads the n-gram table (`ple_key`) as `q2_0`, where the other builds keep it in bf16, and no kernel
+reads a `q2_0` `ple_key` yet (`docs/NEXT-BUILD.md`, Kernels to write). Packs made before 21 December took the bf16 one out of
+the IQ2_XS GGUF in its place (`tools/fetch_ple_key.py`); that is a substitution, so `tools/skeleton.py` now stops on it and the
+round trip fails it, until a kernel reads the GGUF's own tensor.
+
+Every float tensor keeps its GGUF type: an f32 norm stays f32, an f16 tensor f16. `tools/skeleton.py` records each one's type
+in the checkpoint's config (`qwen4exp.gguf_float_types`), the model plugin declares the weight in that type, and the skeleton
+prints each type with its tensors and bytes. Where no kernel reads a weight in its GGUF type, Radiance refuses it at load and
+names it; that is a kernel to write, or stock Radiance's to use, never a conversion. Packs made before 21 December stored as bf16
+every float tensor that the arch read as bf16, whatever its GGUF type, and the round trip fails any that the GGUF holds in f32.
 
 The n-gram shard (28.8 GB) and the mmproj are the same files in both repositories and for every build.
 
@@ -110,7 +116,8 @@ must be the file's bytes in the file's type: a type conversion fails, lossless o
 Every tensor of the GGUF and the mmproj must be held by some pack weight. What doesn't come from them is listed by name and
 checked: the MTP head against its donor's planes, what `tools/skeleton.py` derives (`ssm_a_log`, the PLE tables) by
 recomputing it. A pack weight that fits none of these fails, and so does a tensor taken from another file in place of the
-GGUF's (the Q2_0 build's bf16 `ple_key`) or an `mxfp4` tensor written as `q8_0`. Each failure names the tensor, its type in the
+GGUF's (the Q2_0 build's bf16 `ple_key`) or an `mxfp4` tensor written as `q8_0`. The mmproj's tensors are compared too: the
+vision tower is stock Radiance's, and where it declares bf16 for an f32 tensor of the mmproj the round trip fails it. Each failure names the tensor, its type in the
 GGUF and what the pack holds, and `tools/pack.sh` stops: the same way Radiance stops at a weight that no kernel reads.
 
 `tools/pack.sh` runs it last. It needs the SDK image and the plan pass's `build/pack/sources.jsonl` and `build/pack/skel/`.

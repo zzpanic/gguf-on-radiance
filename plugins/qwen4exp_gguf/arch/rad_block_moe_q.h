@@ -66,6 +66,7 @@
 #ifndef RAD_BLOCK_MOE_Q_H
 #define RAD_BLOCK_MOE_Q_H
 
+#include "../g4r_float_types.h"
 #include "rad_linear.h"
 #include "rad_block_glm_router.h"
 #include "rad_device.h"
@@ -1086,7 +1087,7 @@ inline int MoeQ::declare(RadBuilder* b, Names& nm, const Geom& geom, int l,
             return RAD_E_INVAL;
     } else {
         RAD_ARCH_TRY(map_copy(b, nm.f("blk.%d.ffn_norm.weight", l), src.norm));
-        w_norm = decl_w(b, nm.f("blk.%d.ffn_norm.weight", l), RAD_F32, {g.n_embd},
+        w_norm = decl_wf(b, nm.f("blk.%d.ffn_norm.weight", l), RAD_F32, {g.n_embd},
                         RAD_ACCESS_PER_TOKEN, RAD_SHARD_NONE, grp_layer(l));
     }
 
@@ -1394,12 +1395,12 @@ inline int MoeQ::declare(RadBuilder* b, Names& nm, const Geom& geom, int l,
      * without a collective. The sigmoid router (GlmRouter) declares its own projection. */
     if (!c.sigmoid_router && !c.ext_router) {
     RAD_ARCH_TRY(map_copy(b, nm.f("blk.%d.ffn_gate_inp.weight", l), src.router));
-    w_router = decl_w(b, nm.f("blk.%d.ffn_gate_inp.weight", l), RAD_BF16,
+    w_router = decl_wf(b, nm.f("blk.%d.ffn_gate_inp.weight", l), RAD_BF16,
                       {c.n_expert_all, g.n_embd},
                       RAD_ACCESS_PER_TOKEN, RAD_SHARD_NONE, grp_layer(l));
     if (src.router_linear_bias) {
         RAD_ARCH_TRY(map_copy(b, nm.f("blk.%d.ffn_gate_inp.bias", l), src.router_linear_bias));
-        w_router_bias = decl_w(b, nm.f("blk.%d.ffn_gate_inp.bias", l), RAD_BF16,
+        w_router_bias = decl_wf(b, nm.f("blk.%d.ffn_gate_inp.bias", l), RAD_BF16,
                                {c.n_expert_all},
                                RAD_ACCESS_PER_TOKEN, RAD_SHARD_NONE, grp_layer(l));
         if (!w_router_bias) return RAD_E_INVAL;
@@ -2484,7 +2485,7 @@ inline int MoeQ::declare(RadBuilder* b, Names& nm, const Geom& geom, int l,
                          {}, {w.sgate});
         } else {
         RAD_ARCH_TRY(map_copy(b, nm.f("blk.%d.ffn_gate_shexp.weight", l), src.shared_gate));
-        w_sgate = decl_w(b, nm.f("blk.%d.ffn_gate_shexp.weight", l), RAD_BF16, {1, g.n_embd},
+        w_sgate = decl_wf(b, nm.f("blk.%d.ffn_gate_shexp.weight", l), RAD_BF16, {1, g.n_embd},
                          RAD_ACCESS_PER_TOKEN, RAD_SHARD_NONE, grp_layer(l));
         op_sgate = rw(b, RAD_OP(b, "gemm_nt",
                          RAD_PARAMS(RAD_RANGE("M", 1, c.rows), RAD_INT("N", 1),
@@ -2527,7 +2528,7 @@ inline int MoeQ::declare(RadBuilder* b, Names& nm, const Geom& geom, int l,
             return RAD_E_UNSUPPORTED;
         }
         RAD_ARCH_TRY(map_copy(b, name, ckpt));
-        *out_w = decl_w(b, name, RAD_BF16, {c.n_expert, width}, RAD_ACCESS_PER_TOKEN,
+        *out_w = decl_wf(b, name, RAD_BF16, {c.n_expert, width}, RAD_ACCESS_PER_TOKEN,
                         c.n_expert < c.n_expert_all ? RAD_SHARD_ROW : RAD_SHARD_NONE, grp_layer(l));
         if (!*out_w) return RAD_E_INVAL;
         *out_op = rw(b, RAD_OP(b, "moe_bias_add",

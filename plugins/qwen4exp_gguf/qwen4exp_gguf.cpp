@@ -98,6 +98,7 @@
 #include "rad_block_ple.h"
 #include <arch/rad_calib_full.h>
 #include "rad_qsa.h"
+#include "g4r_float_types.h"
 #include <arch/rad_block_vit.h>
 
 namespace qwen4exp_gguf {
@@ -439,6 +440,8 @@ static int declare(RadBuilder* b, const RadModelMeta* meta, const RadBuildCtx* c
     RAD_ARCH_TRY(geom_from(m.g, meta, ctx, "bf16", RAD_BF16, /*arch_splits_ff=*/true,
                            /*attn_world_ok=*/true));
     Geom& g = m.g;
+    /* A GGUF's float tensors are declared in their own type (g4r_float_types.h), so nothing converts them. */
+    RAD_ARCH_TRY(g4r::load_float_types(meta, m.gguf ? g.n_layer : 0));
 
     /* Qwen4-Exp's norms are all `x_hat * (1 + w)` (`Qwen3NextRMSNorm.forward` is
      * `_norm(x.float()) * (1.0 + weight.float())`, weight initialised to zeros); the delta net's
@@ -1277,10 +1280,10 @@ static int declare(RadBuilder* b, const RadModelMeta* meta, const RadBuildCtx* c
     const char* const head_ty = weight_enc(b, nm.f("output.weight"), &head_enc)
                                     ? ggml_type_of(head_enc) : nullptr;
     m.w_tok = decl_w(b, nm.f("token_embd.weight"),
-                     tok_ty ? ggml_codes_dtype(tok_enc) : (uint32_t)RAD_BF16,
+                     tok_ty ? ggml_codes_dtype(tok_enc) : g4r::float_type("token_embd.weight", RAD_BF16),
                      {g.n_vocab, g.n_embd}, RAD_ACCESS_VOCAB, RAD_SHARD_ROW, grp_model());
     m.w_lm_head = decl_w(b, nm.f("output.weight"),
-                         weight_codes_dtype(b, nm.f("output.weight"), RAD_BF16),
+                         weight_codes_dtype(b, nm.f("output.weight"), g4r::float_type("output.weight", RAD_BF16)),
                          {g.n_vocab, g.n_embd}, RAD_ACCESS_VOCAB, RAD_SHARD_ROW, grp_model());
     if (!m.w_tok || !m.w_lm_head) return RAD_E_INVAL;
     /* The rank's rows, stated explicitly: a vocabulary the world does not divide (248320 at three

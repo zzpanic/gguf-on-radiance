@@ -15,6 +15,7 @@
 #ifndef RAD_QSA_H
 #define RAD_QSA_H
 
+#include "g4r_float_types.h"
 #include <arch/rad_arch.h>
 #include <arch/rad_linear.h>
 
@@ -185,7 +186,7 @@ inline int QsaIndexer::declare(RadBuilder* b, Names& nm, const Geom& geom, int l
         RAD_ARCH_TRY(proj.declare(b, nm, g, nm.f("blk.%d.qsa_qk", l), nw, g.n_embd,
                                   RAD_SHARD_NONE, grp_layer(l), { c.qk_proj }, in, w.qk));
     RAD_ARCH_TRY(map_copy(b, nm.f("blk.%d.qsa_q_norm.weight", l), c.q_norm));
-    w_qn = decl_w(b, nm.f("blk.%d.qsa_q_norm.weight", l), RAD_F32, { c.head_dim },
+    w_qn = decl_wf(b, nm.f("blk.%d.qsa_q_norm.weight", l), RAD_F32, { c.head_dim },
                   RAD_ACCESS_PER_TOKEN, RAD_SHARD_NONE, grp_layer(l));
     if (!w_qn) return RAD_E_INVAL;
 
@@ -231,7 +232,7 @@ inline int QsaIndexer::declare(RadBuilder* b, Names& nm, const Geom& geom, int l
     /* This layer's tail state: the caller's group holds one state per sequence per bound layer. */
     RAD_ARCH_TRY(rad_bind_layer_kv(b, l, c.kv_tail));
     RAD_ARCH_TRY(map_copy(b, nm.f("blk.%d.qsa_k_norm.weight", l), c.k_norm));
-    w_kn = decl_w(b, nm.f("blk.%d.qsa_k_norm.weight", l), RAD_F32, { c.head_dim },
+    w_kn = decl_wf(b, nm.f("blk.%d.qsa_k_norm.weight", l), RAD_F32, { c.head_dim },
                   RAD_ACCESS_PER_TOKEN, RAD_SHARD_NONE, grp_layer(l));
     if (!w_kn) return RAD_E_INVAL;
 

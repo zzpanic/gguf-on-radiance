@@ -53,6 +53,7 @@
 #ifndef RAD_BLOCK_PLE_H
 #define RAD_BLOCK_PLE_H
 
+#include "g4r_float_types.h"
 #include <arch/rad_arch.h>
 #include <arch/rad_linear.h>
 
@@ -230,7 +231,7 @@ inline int PleLayer::declare(RadBuilder* b, Names& nm, const Geom& geom, const C
      * reads its Engram table. A scale over a whole row or the whole table is the E4M3 form. */
     const RadEncPlane* tsc = known ? rad_enc_plane(&te, "scale") : nullptr;
     if (table_bf16) {
-        w_table = decl_w(b, tn, RAD_BF16, {c.rows, HD}, RAD_ACCESS_VOCAB, RAD_SHARD_NONE,
+        w_table = decl_wf(b, tn, RAD_BF16, {c.rows, HD}, RAD_ACCESS_VOCAB, RAD_SHARD_NONE,
                          grp_model());
     } else if (tsc && tsc->block[0] == 1 && tsc->block[1] > 0) {
         const RadEncPlane* cp = rad_enc_plane(&te, "codes");
@@ -285,19 +286,19 @@ inline int PleLayer::declare(RadBuilder* b, Names& nm, const Geom& geom, const C
     RAD_ARCH_TRY(map_copy(b, nm.f("blk.%d.ple_value.weight", layer), src.value_proj));
 
     RAD_ARCH_TRY(map_copy(b, nm.f("blk.%d.ple_norm_key.weight", layer), src.norm_key));
-    w_nk = decl_w(b, nm.f("blk.%d.ple_norm_key.weight", layer), RAD_F32, {HN},
+    w_nk = decl_wf(b, nm.f("blk.%d.ple_norm_key.weight", layer), RAD_F32, {HN},
                   RAD_ACCESS_PER_TOKEN, RAD_SHARD_NONE, grp_model());
     RAD_ARCH_TRY(map_copy(b, nm.f("blk.%d.ple_norm_query.weight", layer), src.norm_query));
-    w_nq = decl_w(b, nm.f("blk.%d.ple_norm_query.weight", layer), RAD_F32, {HN},
+    w_nq = decl_wf(b, nm.f("blk.%d.ple_norm_query.weight", layer), RAD_F32, {HN},
                   RAD_ACCESS_PER_TOKEN, RAD_SHARD_NONE, grp_model());
     RAD_ARCH_TRY(map_copy(b, nm.f("blk.%d.ple_norm_conv.weight", layer), src.norm_conv));
-    w_nc = decl_w(b, nm.f("blk.%d.ple_norm_conv.weight", layer), RAD_F32, {HN},
+    w_nc = decl_wf(b, nm.f("blk.%d.ple_norm_conv.weight", layer), RAD_F32, {HN},
                   RAD_ACCESS_PER_TOKEN, RAD_SHARD_NONE, grp_model());
 
     /* The checkpoint stores it [hc*n, 1, width]; the op wants [hc*n, width], which is the same
      * bytes with the depthwise group axis dropped. */
     RAD_ARCH_TRY(map_copy(b, nm.f("blk.%d.ple_conv.weight", layer), src.conv1d));
-    w_conv = decl_w(b, nm.f("blk.%d.ple_conv.weight", layer), RAD_BF16, {HN, c.conv_width},
+    w_conv = decl_wf(b, nm.f("blk.%d.ple_conv.weight", layer), RAD_BF16, {HN, c.conv_width},
                     RAD_ACCESS_PER_TOKEN, RAD_SHARD_NONE, grp_model());
 
     if (!w_table || (!table_bf16 && !w_scale) || !w_mult || !w_vsz || !w_off ||

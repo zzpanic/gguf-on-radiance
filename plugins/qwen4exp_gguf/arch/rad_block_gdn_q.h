@@ -35,6 +35,7 @@
 #ifndef RAD_BLOCK_GDN_Q_H
 #define RAD_BLOCK_GDN_Q_H
 
+#include "../g4r_float_types.h"
 #include "rad_linear.h"
 
 #include <cmath>
@@ -263,7 +264,7 @@ inline int GdnQ::declare(RadBuilder* b, Names& nm, const Geom& geom, const Confi
         RAD_ARCH_TRY(map_copy  (b, nm.f("blk.%d.ssm_dt.bias", l),       s.dt_bias));
         RAD_ARCH_TRY(map_copy  (b, nm.f("blk.%d.ssm_norm.weight", l),   s.out_norm));
         RAD_ARCH_TRY(map_copy  (b, nm.f("blk.%d.ssm_out.weight", l),    s.out));
-        w_norm = decl_w(b, nm.f("blk.%d.attn_norm.weight", l), RAD_F32, {g.n_embd},
+        w_norm = decl_wf(b, nm.f("blk.%d.attn_norm.weight", l), RAD_F32, {g.n_embd},
                         RAD_ACCESS_PER_TOKEN, RAD_SHARD_NONE, grp_layer(l));
         const LinearBF16 inl = decl_linear_bf16(b, g, nm.f("blk.%d.ssm_in.weight", l),
                                                 {in_dim, g.n_embd}, RAD_SHARD_ROW, grp_layer(l),
@@ -273,14 +274,14 @@ inline int GdnQ::declare(RadBuilder* b, Names& nm, const Geom& geom, const Confi
                                                 {v_dim, g.n_embd}, RAD_SHARD_ROW, grp_layer(l));
         in.w = inl.w; in.bf16 = true; in.N = in_dim; in.K = g.n_embd;
         w_z = zl.w;
-        w_conv     = decl_w(b, nm.f("blk.%d.ssm_conv1d.weight", l), RAD_BF16,
+        w_conv     = decl_wf(b, nm.f("blk.%d.ssm_conv1d.weight", l), RAD_BF16,
                             {conv_dim, cfg.conv_width}, RAD_ACCESS_PER_TOKEN, RAD_SHARD_ROW,
                             grp_layer(l), 0, {cfg.k_dim(), cfg.k_dim(), cfg.v_dim()});
         w_a_log    = decl_w(b, nm.f("blk.%d.ssm_a_log", l), RAD_F32, {cfg.n_head_v},
                             RAD_ACCESS_PER_TOKEN, RAD_SHARD_ROW, grp_layer(l));
-        w_dt_bias  = decl_w(b, nm.f("blk.%d.ssm_dt.bias", l), RAD_F32, {cfg.n_head_v},
+        w_dt_bias  = decl_wf(b, nm.f("blk.%d.ssm_dt.bias", l), RAD_F32, {cfg.n_head_v},
                             RAD_ACCESS_PER_TOKEN, RAD_SHARD_ROW, grp_layer(l));
-        w_out_norm = decl_w(b, nm.f("blk.%d.ssm_norm.weight", l), RAD_F32, {cfg.head_v},
+        w_out_norm = decl_wf(b, nm.f("blk.%d.ssm_norm.weight", l), RAD_F32, {cfg.head_v},
                             RAD_ACCESS_PER_TOKEN, RAD_SHARD_NONE, grp_layer(l));
         const LinearBF16 outl = decl_linear_bf16(b, g, nm.f("blk.%d.ssm_out.weight", l),
                                                  {g.n_embd, v_dim}, RAD_SHARD_COL, grp_layer(l));
@@ -350,7 +351,7 @@ inline int GdnQ::declare(RadBuilder* b, Names& nm, const Geom& geom, const Confi
         if (!w.h.x || (!g.w_bf16 && (!w.h.q || !w.h.s)) || ar_in != kArNone) return RAD_E_INVAL;
     } else {
         RAD_ARCH_TRY(map_copy(b, nm.f("blk.%d.attn_norm.weight", l), s.norm));
-        w_norm = decl_w(b, nm.f("blk.%d.attn_norm.weight", l), RAD_F32, {g.n_embd},
+        w_norm = decl_wf(b, nm.f("blk.%d.attn_norm.weight", l), RAD_F32, {g.n_embd},
                         RAD_ACCESS_PER_TOKEN, RAD_SHARD_NONE, grp_layer(l));
     }
     /* Maps before weights: weight encodings are looked up through the map. */
@@ -362,19 +363,19 @@ inline int GdnQ::declare(RadBuilder* b, Names& nm, const Geom& geom, const Confi
     /* The decay and beta projections, bf16 as in the checkpoint. Row-sharded with their value
      * heads: the two-part split gives rank r rows [r*n_head_v, (r+1)*n_head_v) of each of a and
      * b, which a contiguous slice of the concatenation would not. */
-    w_ab       = decl_w(b, nm.f("blk.%d.ssm_ab.weight", l),     RAD_BF16, {ab_dim, g.n_embd},
+    w_ab       = decl_wf(b, nm.f("blk.%d.ssm_ab.weight", l),     RAD_BF16, {ab_dim, g.n_embd},
                         RAD_ACCESS_PER_TOKEN, RAD_SHARD_ROW, grp_layer(l), 0,
                         {cfg.n_head_v, cfg.n_head_v});
     /* The depthwise convolution shards with its channels, [q|k|v] (three parts). */
-    w_conv     = decl_w(b, nm.f("blk.%d.ssm_conv1d.weight", l), RAD_BF16,
+    w_conv     = decl_wf(b, nm.f("blk.%d.ssm_conv1d.weight", l), RAD_BF16,
                         {conv_dim, cfg.conv_width},
                         RAD_ACCESS_PER_TOKEN, RAD_SHARD_ROW, grp_layer(l), 0,
                         {cfg.k_dim(), cfg.k_dim(), cfg.v_dim()});
     w_a_log    = decl_w(b, nm.f("blk.%d.ssm_a_log", l),         RAD_F32, {cfg.n_head_v},
                         RAD_ACCESS_PER_TOKEN, RAD_SHARD_ROW, grp_layer(l));
-    w_dt_bias  = decl_w(b, nm.f("blk.%d.ssm_dt.bias", l),       RAD_F32, {cfg.n_head_v},
+    w_dt_bias  = decl_wf(b, nm.f("blk.%d.ssm_dt.bias", l),       RAD_F32, {cfg.n_head_v},
                         RAD_ACCESS_PER_TOKEN, RAD_SHARD_ROW, grp_layer(l));
-    w_out_norm = decl_w(b, nm.f("blk.%d.ssm_norm.weight", l),   RAD_F32, {cfg.head_v},
+    w_out_norm = decl_wf(b, nm.f("blk.%d.ssm_norm.weight", l),   RAD_F32, {cfg.head_v},
                         RAD_ACCESS_PER_TOKEN, RAD_SHARD_NONE, grp_layer(l));
 
     /* Norm and quantise in one op (rad_linear.h: NormQuant); the qkv|z and a|b projections read

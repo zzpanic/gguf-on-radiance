@@ -20,6 +20,7 @@
 #ifndef RAD_BLOCK_ATTN_GATED_Q_H
 #define RAD_BLOCK_ATTN_GATED_Q_H
 
+#include "../g4r_float_types.h"
 #include "rad_linear.h"
 
 #include <cstring>
@@ -360,7 +361,7 @@ inline int AttnGatedQ::declare(RadBuilder* b, Names& nm, const Geom& geom, int l
         RAD_ARCH_TRY(map_copy(b, nm.f("blk.%d.attn_q_norm.weight", l), src.q_norm));
         RAD_ARCH_TRY(map_copy(b, nm.f("blk.%d.attn_k_norm.weight", l), src.k_norm));
         RAD_ARCH_TRY(map_copy(b, nm.f("blk.%d.attn_output.weight", l), src.o));
-        w_norm = decl_w(b, nm.f("blk.%d.attn_norm.weight", l), RAD_F32, {g.n_embd},
+        w_norm = decl_wf(b, nm.f("blk.%d.attn_norm.weight", l), RAD_F32, {g.n_embd},
                         RAD_ACCESS_PER_TOKEN, RAD_SHARD_NONE, grp_layer(l));
         const LinearBF16 qgl = decl_linear_bf16(b, g, nm.f("blk.%d.attn_qg.weight", l),
                                                 {qg_dim, g.n_embd}, RAD_SHARD_ROW, grp_layer(l));
@@ -371,9 +372,9 @@ inline int AttnGatedQ::declare(RadBuilder* b, Names& nm, const Geom& geom, int l
         qg.w = qgl.w; qg.bf16 = true; qg.N = qg_dim; qg.K = g.n_embd;
         kp.w = kpl.w; kp.bf16 = true; kp.N = kv_dim; kp.K = g.n_embd;
         vp.w = vpl.w; vp.bf16 = true; vp.N = kv_dim; vp.K = g.n_embd;
-        w_q_norm = decl_w(b, nm.f("blk.%d.attn_q_norm.weight", l), RAD_F32, {g.head_dim},
+        w_q_norm = decl_wf(b, nm.f("blk.%d.attn_q_norm.weight", l), RAD_F32, {g.head_dim},
                           RAD_ACCESS_PER_TOKEN, RAD_SHARD_NONE, grp_layer(l));
-        w_k_norm = decl_w(b, nm.f("blk.%d.attn_k_norm.weight", l), RAD_F32, {g.head_dim},
+        w_k_norm = decl_wf(b, nm.f("blk.%d.attn_k_norm.weight", l), RAD_F32, {g.head_dim},
                           RAD_ACCESS_PER_TOKEN, RAD_SHARD_NONE, grp_layer(l));
         const LinearBF16 out = decl_linear_bf16(b, g, nm.f("blk.%d.attn_output.weight", l),
                                                 {g.n_embd, q_dim}, RAD_SHARD_COL, grp_layer(l));
@@ -456,14 +457,14 @@ inline int AttnGatedQ::declare(RadBuilder* b, Names& nm, const Geom& geom, int l
         if (g.w_bf16 && !w.gate) return RAD_E_INVAL;
     } else {
         RAD_ARCH_TRY(map_copy(b, nm.f("blk.%d.attn_norm.weight", l), src.norm));
-        w_norm = decl_w(b, nm.f("blk.%d.attn_norm.weight", l), RAD_F32, {g.n_embd},
+        w_norm = decl_wf(b, nm.f("blk.%d.attn_norm.weight", l), RAD_F32, {g.n_embd},
                         RAD_ACCESS_PER_TOKEN, RAD_SHARD_NONE, grp_layer(l));
     }
     RAD_ARCH_TRY(map_copy(b, nm.f("blk.%d.attn_q_norm.weight", l), src.q_norm));
     RAD_ARCH_TRY(map_copy(b, nm.f("blk.%d.attn_k_norm.weight", l), src.k_norm));
-    w_q_norm = decl_w(b, nm.f("blk.%d.attn_q_norm.weight", l), RAD_F32, {g.head_dim},
+    w_q_norm = decl_wf(b, nm.f("blk.%d.attn_q_norm.weight", l), RAD_F32, {g.head_dim},
                       RAD_ACCESS_PER_TOKEN, RAD_SHARD_NONE, grp_layer(l));
-    w_k_norm = decl_w(b, nm.f("blk.%d.attn_k_norm.weight", l), RAD_F32, {g.head_dim},
+    w_k_norm = decl_wf(b, nm.f("blk.%d.attn_k_norm.weight", l), RAD_F32, {g.head_dim},
                       RAD_ACCESS_PER_TOKEN, RAD_SHARD_NONE, grp_layer(l));
 
     /* One norm+quantise op feeds all three input projections (rad_linear.h: NormQuant). */
