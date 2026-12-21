@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <dlfcn.h>
+#include <string>
 
 typedef int (*LaunchFn)(const RadArgs*, RadStream);
 static LaunchFn row(const char* name) {
@@ -19,8 +20,16 @@ static LaunchFn row(const char* name) {
     }
     auto count = (int (*)(void))dlsym(h, "rad_kernel_count");
     auto at = (const RadKernelInfo* (*)(int))dlsym(h, "rad_kernel_at");
-    for (int i = 0; i < count(); ++i)
-        if (!std::strcmp(at(i)->name, name)) return at(i)->launch;
+    /* 21 Dec: the v0.1.4 release .so registered these rows as q4g_*; a g4r_* lookup falls back to the same name with
+     * the old prefix, so so_tests gates run against ~/engine/releases/q4g-radiance-2.10.1-fd5831c unchanged. */
+    auto find = [&](const char* n) -> LaunchFn {
+        for (int i = 0; i < count(); ++i)
+            if (!std::strcmp(at(i)->name, n)) return at(i)->launch;
+        return nullptr;
+    };
+    if (auto f = find(name)) return f;
+    std::string alt(name);
+    if (alt.rfind("g4r_", 0) == 0) { alt.replace(0, 4, "q4g_"); if (auto f = find(alt.c_str())) return f; }
     std::fprintf(stderr, "no row %s in this plugin\n", name);
     std::exit(2);
 }
