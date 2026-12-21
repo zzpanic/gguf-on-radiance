@@ -19,7 +19,7 @@ if [ "$t" = rerank_gpu_check ]; then   # its case files: paths under the checkou
   [ $# -gt 0 ] || exit 0
   set -- "/p/$(realpath --relative-to="$here" "$1")" "/p/$(realpath --relative-to="$here" "$2")"
 fi
-env | grep -E '^(G4R_|Q4G_)' | grep -v "^G4R_SO=" > "$here/build/so/env.$$" || true   # 21 Dec: Q4G_* too - the v0.1.4 release .so only reads the old names
+env | grep -E '^(G4R_|Q4G_|EXPERT_)' | grep -v "^G4R_SO=" > "$here/build/so/env.$$" || true   # 21 Dec: Q4G_* too - the v0.1.4 release .so only reads the old names; EXPERT_* for the moe_bench decoy (step 4)
 trap 'rm -f "$here/build/so/env.$$"' EXIT
 so=$(realpath "${SO:-$here/build/release/radiance_home/kernels/g4r_kernels.so}")
 [ "$t" = wmma_check ] && set -- /llama/libggml-base.so "$@"
