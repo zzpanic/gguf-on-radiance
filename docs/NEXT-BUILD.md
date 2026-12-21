@@ -20,6 +20,18 @@ In this order: each makes the next safer.
 
 Each item is its own commit. No served config changes without the maintainer's approval.
 
+## Kernels to write
+
+Packs that the checks stop because no kernel reads a tensor in its GGUF type. Each needs a kernel, not a conversion: stock
+Radiance's form first where it has one for that type, ours only where it has none. Until then the check stays a hard failure.
+
+| What | Stopped by | Stock Radiance |
+|---|---|---|
+| Flash-Next Q2_0: `blk.1.ple_key.weight` is `q2_0` | `tools/skeleton.py` | No `q2_0` kernel in the copied `r4d.h`. Our libquant packs and unpacks `q2_0` planes, so the pack can hold the blocks; the n-gram path needs a GEMM that reads them |
+| NemoChonk-Nano: two `mxfp4` expert tensors | `ggufimport` | Stock has an OCP MXFP4 expert format (`mxfp4a8`: e2m1 codes, an e8m0 scale per 32) and its GEMMs, prompt and decode (`r4d.h`). Check against a 2.11.0 clone that its libquant packs ggml's `mxfp4` blocks; the model plugin may need its expert format chosen per tensor |
+| Floats kept in their GGUF type where the GGUF stores f32 or f16 and the arch read bf16: router weight and bias, shared-expert gate, `ssm_conv1d`, `ssm_alpha`/`ssm_beta`, `ple_conv`, and `token_embd`/`output` when float | Radiance at load, naming the weight | Norms already read f32. The router GEMM reads bf16 weights only in the kernels seen here; a 2.11.0 clone says what else reads f32. `tools/skeleton.py` prints which leaves are f32 or f16 in each GGUF |
+| The vision tower's f32 tensors in the mmproj | the round trip | The tower is stock (`arch/common/rad_block_vit.h`): check in a 2.11.0 clone which types it declares |
+
 ## 2. One speed pass, per docs/OPTIMISING.md
 
 On the model chosen for it, starting from pass 0: right output, and a KL score or a written reason why there isn't one. The card has
@@ -27,7 +39,7 @@ to be free: no pass runs while another job uses it.
 
 ## Paused: NemoChonk-Nano
 
-Kernels pass at its shapes (`docs/NEW-KERNELS.md`). The pack failed on 21 Dec: the importer turns the GGUF's two `mxfp4` expert
+Kernels pass at its shapes (`docs/NEW-KERNELS.md`). Its `mxfp4` experts are in Kernels to write, above. The pack failed on 21 Dec: the importer turns the GGUF's two `mxfp4` expert
 tensors into `q8_0`, and 37,613 blocks have scales below f16's range. **That conversion is wrong in principle: this repository serves
 blocks as published and never rewrites weights.** To resume: serve those tensors as MXFP4 through Radiance's own MXFP4 expert
 format (the same 32 values and power-of-two scale, bytes reordered only, checked bit for bit against the GGUF's decode); the model plugin

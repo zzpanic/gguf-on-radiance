@@ -24,8 +24,8 @@
  * activation in front of it instead.
  *
  * blk=N reads block N of the GGUF for the weights the rule names, where the two number their layers differently.
- * Every tensor keeps its GGUF type. One with no plane layout here (mxfp4) is refused, never converted: weights are served as
- * published (AGENTS.md), so it needs a format that holds its blocks.
+ * Every tensor keeps its GGUF type. One with no plane layout here yet (mxfp4) is refused by name, never converted: weights
+ * are served as published (AGENTS.md). What it needs is a layout and a kernel, stock Radiance's where it has them.
  *
  * Float tensors are declined, which leaves the skeleton's (real) data in place. A name with no
  * source is an error, never a decline: the skeleton's block tensors are zero stubs. */
@@ -172,7 +172,8 @@ int make_plan(const Source& s, const RadParam* o, int n_o, const RadQuantWeight*
     }
     if (ti->block == 1) return RAD_E_UNSUPPORTED;
     if (!lq::ggml::plane_kind(p->type)) {
-        std::fprintf(stderr, "ggufimport: '%s' is GGUF type %s, which no plane layout here holds as published; it is not "
+        std::fprintf(stderr, "ggufimport: '%s' is GGUF type %s, and there is no plane layout or kernel for it here yet: "
+                             "use stock Radiance's where it has one, or write one (docs/NEXT-BUILD.md). It is not "
                              "converted to another type\n", w->name, ti->name);
         return RAD_E_INVAL;
     }

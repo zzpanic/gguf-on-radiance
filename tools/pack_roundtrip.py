@@ -319,7 +319,7 @@ def plan(a):
                 if any(t.type not in GGUF_FLOAT for t in ts):
                     if replaced:
                         done(name, "gguf", f"is {gguf_type(ts[0])} in the GGUF and {enc} in the pack, taken from another file "
-                                           "(ple_key-bf16.bin): not the GGUF's tensor, and nothing here serves a block-quantised ple_key")
+                                           "(ple_key-bf16.bin): not the GGUF's tensor; a kernel for the GGUF's own is still to come")
                     else:
                         done(name, "gguf", f"is {gguf_type(ts[0])} in the GGUF and {enc} in the pack: a type conversion, so the "
                                            "pack doesn't hold it as published")

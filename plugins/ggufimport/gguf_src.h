@@ -37,7 +37,7 @@ inline const TypeInfo* type_info(uint32_t id) {
         { T_IQ4_XS, 256, 136, "iq4_xs" },{ T_Q2_0, 64, 18, "q2_0" },
         { T_Q5_0, 32, 22, "q5_0" },      { T_Q3_K, 256, 110, "q3_K" },   { T_IQ2_XXS, 256, 66, "iq2_xxs" },
         { T_IQ2_XS, 256, 74, "iq2_xs" }, { T_IQ1_M, 256, 56, "iq1_m" },
-        { T_MXFP4, 32, 17, "mxfp4" },   /* read here so ggufimport can refuse it by name: nothing holds its blocks yet */
+        { T_MXFP4, 32, 17, "mxfp4" },   /* read here so ggufimport can refuse it by name: no layout or kernel for it here yet */
     };
     for (const TypeInfo& t : k)
         if (t.id == id) return &t;
