@@ -735,6 +735,9 @@ static int g4r_env1_note(const char* n, const char* what) {
 }
 static const int g4r_gv_w16 = g4r_env1_note("G4R_GV_W16", "dense decode rows in 16-wave blocks at 2+ token rows");
 static const int g4r_gv_fence = g4r_env1_note("G4R_GV_FENCE", "dense decode rows issue all their weight loads first");
+/* G4R_MOE_SPLIT: the expert decode grids (exact and int8) split rows so live experts x items never pass the grid's 256
+ * blocks (gg_moe). The same bits. */
+static const int g4r_moe_split = g4r_env1_note("G4R_MOE_SPLIT", "expert decode grids split with no second round");
 static bool gg_gv_pf_type(int ty) { return ty == GG_Q4_K || ty == GG_IQ4_XS || ty == GG_IQ4_NL || ty == GG_IQ2_S; }
 /* The PF form for a dense decode launch of type ty at M token rows: 0 is the served kernel. */
 static int gg_gv_pf(int ty, long long M) {
@@ -1633,6 +1636,16 @@ int gg_moe(const RadArgs* a, RadStream s, bool gemv) {
         const int rpw = ((ty == GG_Q4_K || ty == GG_IQ4_XS) && N >= 1024) ? 2 : 1;
         const long long nrg = (N + 8 * rpw - 1) / (8 * rpw);
         long long rgpi = (L * nrg + 255) / 256;
+        if (g4r_moe_split) {
+            /* G4R_MOE_SPLIT: at most 256 / L items an expert, so live experts x items never pass the 256-block grid
+             * and no block takes a second item after the rest have finished. Rows are independent: the same bits. */
+            const long long ipe0 = L < 256 ? 256 / L : 1;
+            rgpi = (nrg + ipe0 - 1) / ipe0;
+#ifdef G4R_I8
+            /* The three-rows-a-wave downs walk row groups three at a time: whole passes. */
+            if (g4r_proto_i8 && g4r_i8_tri && (ty == GG_Q2_0 || ty == GG_IQ4_NL) && K <= 1024) rgpi = (rgpi + 2) / 3 * 3;
+#endif
+        }
         if (rgpi < 1) rgpi = 1;
         const long long ipe = (nrg + rgpi - 1) / rgpi;
         A.rgpi = (int)rgpi; A.ipe = (int)ipe;
