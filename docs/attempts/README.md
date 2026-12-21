@@ -263,6 +263,7 @@ below run on the quiet card, the service started again after.
 |---|---|---|---|---|
 | Step 0 build + correctness gates | `tests/build_variants.sh i8` on the branch; `chain_check`, `so_tests` bench checksums vs the saved release, each switch alone | **PASS.** Builds on 2.11.0 after `d1c0e66` (one-token scope fix, `qwen4exp_gguf`). `chain_check`: 210 chained of 541 kernels, 0 loads before flush / after acquire; scratch memory only in the 3 `gg_wm_kernel` forms (prefill WMMA), none in `gg_i8_kernel`. Checksums on the card, identical in all of: 4 dense gemv types (q4_K, iq4_xs, iq4_nl, iq2_s at 6144x2560, M=1); 5 expert types (iq2_s/iq3_s/iq3_xxs/q2_0 at 1280x2560, iq4_nl at 2560x640, 1 token, 10 experts) both exact (I8=0) and int8 (I8=1), v0.1.4 `.so` (`q4g-radiance-2.10.1-fd5831c`) vs the new build; and with `G4R_GV_W16`, `G4R_GV_FENCE`, `G4R_MOE_SPLIT` each set alone. Fix C1 moved nothing on bench data, as promised; side note: int8 experts beat exact at the bench medians (iq2_s 38 vs 56 us) | gates passed; the switch-off build serves exactly what v0.1.4 serves, so steps 1-7 ride it | ledgers `build/step0/`, `build/step0b/` (53 runs; card window: llama-swap stopped with `sudo systemctl stop llama-swap`, started again after; two test-tool fixes were needed: `tests/so_shim.cpp` row-name fallback for v0.1.4's old `q4g_*` registrations, `tests/so_tests.sh` passing `Q4G_*` through as well) |
 | Step 1: pass-1 ceiling table for the Coder (replaces the review's estimate table) | CPU only: `tools/g9/trace_excl.py` on the frozen 1K depth-1 trace (`build/attn/prof/run5/out-t1a`), `tools/rows/prof/shapes.py`, tensor map from `tools/gguflib.py` over both IQ1_M GGUF shards (download complete, 29.6+28.8 GB) | Done — the table below. Own time 17.39 ms a step over an 18.53 ms span (1048 launches a step, idle 1.0 ms). Largest gap: the exact `iq2_s` expert rows, 10× over their bytes floor | keeps the worklist order: step 4's launch-split evidence sits above step 3's dense gap | ledger `wt/build/` (g1-tensors.txt, iq2s-tensors.txt, iq2s-gemv-calls.txt) |
+| Step 2: the expert tail at long context (pass 2) | unchained traced boot + counters + settings A/B | **Trace done (21 Dec night); counters and A/B pending.** See "Step 2's trace" below | The tail is not in the kernels; the record redirects the step's A/B | ledgers `wt/build/step2/` |
 
 ### Step 1's table
 
@@ -308,6 +309,56 @@ Answers to step 1 item 4 (the 13 Dec question):
 Order check (rule 2): the table puts step 4's second-round cost (88 launches a step on `iq2_s`, and the same
 grids under the int8 rows) above step 3's dense gap (1.9-2.8× over floor, ~1.6 ms to win). The worklist order
 (3 before 4) stands only because step 4 is host-only and cheap; both stay.
+
+### Step 2's trace (unchained, 21 Dec night)
+
+One boot, `RADIANCE_AQL_HOST_CHAIN=0`, rocprofv3 kernel trace, the step-0 build, the default config
+(`serve/coder-default.yaml` + `coder-default.env` + `Q4G_I8_ROWS=4`), frozen document (a snapshot of the
+2767 files `ctx_decode2.py`/`needle.py` filter from the source tree, pinned for the round; it differs from
+g8-vattn's gone scratchpad doc — depth and method identical, gates are within-round). Worklist 2.1's gates
+verified in the serve log: `expert prefetch on: 2 copies a routed layer by DMA, ring 12.47 MiB`, and
+`chained launches: off`. No `--deterministic` anywhere. Depths 1K/32K/128K/246K; ledger `build/step2/tr/`
+(trace CSV 508 MB, `analysis-s2a-own.txt`, `families-s2a.txt`). The traced unchained ms/step (28.88/23.68/
+25.03/26.19) is not comparable with g8-vattn's chained numbers or with served times — the trace's job was
+the launch structure, and the A/B's boots (untraced) give the times.
+
+**The tail is not in the kernels.** Unchained, a `gg_i8` launch's duration is its own: p50 38-40 µs at every
+depth, totals 4.04/3.82/4.19/4.51 ms a step, and the >120 µs tail nearly vanishes — 1.4/0.4/1.6/2.9 launches
+a step carrying 0.29/0.06/0.32/0.66 ms, against the chained read's 21.8 a step carrying 7.75 ms at 246K.
+No slow launch overlapped any copy, prefetch or KV kernel on the other queues (zero of 751 at 246K; the
+expert-prefetch DMA queue runs ~0.14-0.18 ms a step, flat with context), and the gap before a slow launch is
+no larger than before a fast one (263 vs 243 µs at 246K — the gap is the rest of the step's queue-2 work).
+The g8-vattn "expert tail" was chain-wait attribution: a chained `gg_i8`'s own time includes the wait behind
+the chain, and at 246K that wait was large. Unchained, the expert kernels are fast at every depth.
+
+**Where the 246K step actually goes** (unchained own time, ms a step; launch counts flat, so these are
+per-launch slowdowns, not more launches):
+
+| Part | 1K | 246K | Δ | Notes |
+|---|---|---|---|---|
+| `gg_gemv` dense rows | 8.10 | 7.95 | −0.15 | flat |
+| `gg_i8` experts (ours) | 4.04 | 4.51 | +0.47 | 95 launches a step, 42.5→47.5 µs each |
+| `hc` hyper-connections | 3.18 | 3.19 | +0.01 | flat |
+| stock MoE `moe_gemm_q_kernel` | 0.05 | 0.86 | **+0.81** | 1 launch a step, 52→860 µs (×16.7) |
+| stock MoE `moe_down_dec_kernel` | 0.03 | 0.46 | **+0.43** | 1 launch a step, 30→460 µs (×15) |
+| QSA sparse attention (`qsa_score_mx`+`qsa_merge`+`qsa_local`) | 0 | 1.04 | **+1.04** | 13 launches each a step, 0 at 1K/32K: the path switches on at 128K+; `KV-STREAMING.md`: `qsa_score` reads every complete `kv_qsa_bkey` block each step (208 MiB at 262K) |
+| stock `iqr_gemv_kernel` | 0.06 | 0.26 | +0.20 | 4 launches a step, 14.5→64 µs (×4.4) |
+| GDN linear attn, router, gather, elementwise | ~1.4 | ~1.5 | ~0 | flat (`r4d_gdn` 0.68 both) |
+
+The three stock MoE/IQR kernels are Radiance's (`libr4d/r4d_moe.hip`), and the trunk's experts are all ours
+(95 `gg_i8` a step) — the 1-a-step counts point at the **draft head's expert path** [inference, not proven:
+who calls them at decode was not traced]. If the draft head's experts sit in the host pool at long context
+(the KV pool's ceiling grows with context), each draft reads them over PCIe — which would explain a fixed
+shape getting 15× slower. The step-2.4 arm the trace suggests: `draft-expert-placement: host` (the key exists
+for exactly this: "the drafter's experts fit beside a trunk that already fills the card").
+
+**Consequences for step 2.4.** The `place-shadow-slots: 8` / `place-turnover-floor: 8` arm **cannot run as
+written**: neither is a key of radiance 2.11.0 (the parser refuses `place-shadow-slots` with "is not a key";
+no such flag in `--help`, no such string in the binary) — the mover's slot counts are compile-time constants
+(`RAD_PLACE_SHADOW_SLOTS` 32, `RAD_PLACE_TURNOVER_SLOTS` 3×moves−32). Recorded, not run. The expert-profile
+arms stand: the profile is built (`--expert-stats` at 128K+246K, `profiles/ep-long.json`, 49 layers × 256
+experts, 499,200 decode picks). The trace does not rule a placement win out — served mode is chained, and
+the A/B measures served ms a step — but it says where to look first.
 
 ## Earlier write-offs
 
