@@ -31,7 +31,8 @@ What to tune again afterwards is in [OPTIMISING.md](OPTIMISING.md).
    - A changed copy is ported by hand (`upstream CLONE NEW FILE` gives the patch), then `rebased FILE NEW`.
    - `import CLONE NEW PATH FILE` brings in a new file; `modified FILE` records that we changed it and adds its MODIFIED line.
 
-   Then `THIRD_PARTY.md`. `tools/manifest.py check --radiance CLONE` says when the files, the manifest and that page disagree.
+   Each of these rewrites `THIRD_PARTY.md`'s tables; `change FILE TEXT` rewords what a port changed. `tools/manifest.py check --radiance CLONE`
+   says when the files, the manifest and that page disagree.
 3. **Look for work we no longer need.** If Radiance now serves a block type or has the fix, drop ours, or check that ours is still faster.
 4. **Make the SDK image** from the new runtime image (`sdk/Containerfile`), and build into a new directory. **Never build over saved release
    kernels.** Any edit under `plugins/`, `vendor/`, `CMakeLists.txt`, `exports.map` or `tests/stub_kernels.cpp` means a 40-minute build.
@@ -85,8 +86,8 @@ Compared with 2.11.0, 30 of our 38 copied files have no upstream changes. The ot
 - [ ] Flash-Next and the Coder served on 2.11.0 against 2.10.1
 - [x] `sources.toml` says 2.11.0; `tools/package.sh` reads it
 - [ ] `tools/manifest.py update CLONE v2.11.0 --same` (r4d.h, r4d_plugin.h, r4d_ggml_wmma.hip take upstream's changes), then a build and tests
-- [ ] Generate `THIRD_PARTY.md`'s tables from `sources.toml` (licence and change note per entry). Until then the check only looks for each
-      file's name on that page, so a name already mentioned for another reason passes
+- [x] Generate `THIRD_PARTY.md`'s tables from `sources.toml` (licence and change note per entry): `tools/manifest.py render`, and `check`
+      fails when the page and the manifest differ
 - [ ] `tools/manifest.py check` passes: today it lists `README.md`, `docs/BUILD.md` and `THIRD_PARTY.md`. Also change the `engine_version` notes in `tools/measure.sh` and `tools/bench_default.sh` (the check doesn't read those)
 - [ ] Then, each as its own commit: take out the switched-off experiments, and rename to `g4r`
 - [ ] Remove this page's import from `AGENTS.md`

@@ -2,12 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "sources.schema.json",
   "title": "gguf-on-radiance sources.toml",
-  "description": "What the plugins build against, and every file copied from another project. Written by tools/manifest.py; don't edit by hand.",
+  "description": "What the plugins build against, every project copied from or credited, and every copied file. Written by tools/manifest.py; don't edit by hand.",
   "type": "object",
-  "required": ["schema", "radiance", "check", "copies"],
+  "required": ["schema", "radiance", "check", "sources", "copies"],
   "additionalProperties": false,
   "properties": {
-    "schema": {"const": 1},
+    "schema": {"const": 2},
     "radiance": {
       "type": "object",
       "required": ["version", "commit", "abi", "image", "sdk", "repo"],
@@ -32,19 +32,42 @@
       "additionalProperties": false,
       "properties": {"historical": {"type": "array", "items": {"type": "string"}}}
     },
+    "sources": {
+      "description": "Each project a file here was copied from, or whose work a copied file carries, keyed by a short name that copies use in `from` and `credits`.",
+      "type": "object",
+      "propertyNames": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$"},
+      "additionalProperties": {
+        "type": "object",
+        "required": ["name", "licence", "copyright", "notice"],
+        "additionalProperties": false,
+        "properties": {
+          "name":      {"type": "string", "minLength": 1},
+          "url":       {"description": "where it is published; left out only where we know no address for it", "type": "string", "pattern": "^https://"},
+          "licence":   {"type": "string", "minLength": 1},
+          "copyright": {"type": "string", "minLength": 1},
+          "notice":    {"description": "the licence or notice texts kept in this repository for it", "type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+          "versions":  {"description": "tag or release -> commit, for every base its copies use", "type": "object",
+                        "additionalProperties": {"type": "string", "pattern": "^[0-9a-f]{7,40}$"}}
+        }
+      }
+    },
     "copies": {
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["file", "path", "state"],
+        "required": ["file", "path", "state", "licence"],
         "additionalProperties": false,
         "properties": {
-          "file":  {"type": "string", "pattern": "^(plugins|vendor|tools|tests|sdk)/[A-Za-z0-9_./-]+$"},
-          "from":  {"enum": ["radiance", "llama.cpp"]},
-          "path":  {"type": "string", "minLength": 1},
-          "base":  {"type": "string", "pattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+$"},
-          "state": {"enum": ["same", "modified", "part"]},
-          "note":  {"type": "string"}
+          "file":    {"type": "string", "pattern": "^(plugins|vendor|tools|tests|sdk)/[A-Za-z0-9_./-]+$"},
+          "from":    {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$"},
+          "path":    {"type": "string", "minLength": 1},
+          "base":    {"description": "the source's tag, release or commit the copy was taken at", "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]*$"},
+          "state":   {"enum": ["same", "modified", "part"]},
+          "licence": {"description": "an SPDX licence expression for this file", "type": "string", "minLength": 1},
+          "parent":  {"type": "string", "pattern": "^(plugins|vendor|tools|tests|sdk)/[A-Za-z0-9_./-]+$"},
+          "credits": {"type": "array", "items": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$"}},
+          "change":  {"type": "string", "minLength": 1},
+          "note":    {"type": "string", "minLength": 1}
         }
       }
     }

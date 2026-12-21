@@ -67,11 +67,14 @@ speed pass or a new kernel, run `tools/mined.py check` and read what moved since
   already saved.
 - Docs, configs, tests and tools don't invalidate a build.
 - **Never build over saved release kernels.** Use a new directory.
-- **`sources.toml` is the one place** that says which Radiance this builds against and where every copied file came from. Scripts read it.
-  **Only `tools/manifest.py` writes it** (`import`, `update`, `modified`, `rebased`, `set-radiance`; run it with no arguments for the list),
-  against `sources.schema.json`.
-  A copied file keeps its MODIFIED line and its row in `THIRD_PARTY.md` too; `tools/manifest.py check --radiance CLONE` must pass before
-  a commit that touches any of them.
+- **`sources.toml` is the one place** that says which Radiance this builds against, which projects we copy from or credit, and where
+  every copied file came from, under which licence and what we changed. Scripts read it.
+  **Only `tools/manifest.py` writes it** (`source`, `import`, `update`, `modified`, `rebased`, `set-radiance`; run it with no arguments
+  for the list), against `sources.schema.json`, and it rewrites `THIRD_PARTY.md`'s tables from it each time.
+- **Open-source code from any project may be used, as long as it is cited:** a `[sources.NAME]` entry (`tools/manifest.py source`) with its
+  licence, copyright and its notice texts kept here (a project's whole NOTICE file when it has one), then `import`, then `modified` with
+  what changed. A copied file keeps its MODIFIED line; `tools/manifest.py check --radiance CLONE` (and `--clone NAME=CLONE` for other
+  sources) must pass before a commit that touches any of them.
 - **A new switch** gets a default, a line in the docs, and a served test. If it loses, record it in `docs/attempts/` and take it out.
 - **One subject a commit.** A Radiance move, a rename and a new kernel are three commits.
 

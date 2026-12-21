@@ -23,6 +23,7 @@ kernels; [NEW-KERNELS.md](NEW-KERNELS.md) is the checklist for a new type, shape
 | script | needs | checks |
 |---|---|---|
 | `tests/run.sh GGUF`, `tests/decoder_check.sh`, `tests/host_check.sh`, `tests/plan_check.sh`, `tests/tokenizer_check.sh` | CPU, `LLAMA_CPP_DIR`, `RADIANCE_SRC` | import, the block decoders (bit-exact against llama.cpp), the int8 dots, prompt fragments and packers, the conversion plan, the tokenizer |
+| `tests/manifest_test.sh` | CPU, git | `tools/manifest.py` on a throwaway copy: an import writes its row, `check` fails on an edited `same` copy, a hand-edited `THIRD_PARTY.md` or a manifest whose page wasn't rendered; it must end `all passed` |
 | `tests/rerank_ref_test.py` (`tests/rerank_ref_test.cpp`) | CPU, a C++ compiler, numpy | the `logit_rerank` rows over q6_K and q8_0 heads: the kernel's order run on the host against a float64 dot product, ties, pads and rescoring in place |
 | `tests/rerank_ref_test.py --gpu tests/rerank_gpu_check.sh` | the card, the SDK image | the same cases on the GPU, which must match the host's run bit for bit, with the head given both as `[rows, row bytes]` and as declared (`[rows, n_embd]`); it must end `all passed` |
 | `tests/chain_check.sh PLUGIN.so` (`tests/chain_check.py`) | the SDK image, no GPU | a built plugin's machine code: every chained kernel empties the scalar cache before its first scalar load (exit 1 if not); lists kernels that spill or use all 256 vector registers. About a minute |
