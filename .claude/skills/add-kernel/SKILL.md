@@ -11,8 +11,11 @@ Read `docs/NEW-KERNELS.md` first, and search `docs/attempts/README.md` for the i
    the kernel's floor and the time a step it could save. Under 0.1 ms a step: stop.
 2. **Batch the edits.** Any edit under `plugins/` invalidates saved release kernels, and a full build takes 40 minutes or more.
 3. **The usual places for a new type:** block layout and device decoder (`g4r_dev.h`, `g4r_grids.h`), rows and int8 dot (`g4r_kernels.hip`,
-   `g4r_i8_body.inc`), matrix cores for prompts (`g4r_wmma.hip`), shape limits (`g4r_shapes.h`), registration (`g4r_plugin.cpp`), the
-   importer (`plugins/ggufimport`), stubs for conversion (`tests/stub_kernels.cpp`), and the tests' type lists.
+   `g4r_i8_body.inc`), matrix cores for prompts (`g4r_wmma.hip`), shape limits (`g4r_shapes.h`), the host-side type tables in
+   `g4r_kernels.hip` (`kGgTypes` for `gg_type`, `gg_tab_bytes`) and the dispatch switches it calls from, registration (`g4r_plugin.cpp`),
+   the importer (`plugins/ggufimport`), stubs for conversion (`tests/stub_kernels.cpp`), and the tests' type lists. A type missing from
+   any of these is `RAD_E_DTYPE` at runtime: `launch refused` in its `so_tests` gate, invisible on a served model (NEW-KERNELS.md,
+   section 4).
 4. **CPU first:** `tests/decoder_check.sh` and `tests/host_check.sh` against llama.cpp.
 5. **Apply section 3** (what won) where the shape allows it, and note each item that doesn't apply and why.
 6. **Build into a new directory,** then `tests/chain_check.sh PLUGIN.so`. Spills or a missing cache flush: fix before using the card.
