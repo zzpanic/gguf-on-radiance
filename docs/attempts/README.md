@@ -255,13 +255,13 @@ The [WORKLIST-2026-12-21-coder.md](WORKLIST-2026-12-21-coder.md) steps, run in i
 in the worktree (never over the saved release kernels), against the 2.11.0 SDK per Patrick's ruling. All four plugins
 compile — the ABI-REBASE tick "all plugins compile" predates `5e0d843`: `qwen4exp_gguf` failed in
 `g4r_float_types.h` (`decl_wf` called `decl_w` unqualified; `decl_w` lives in `rad::arch`, and braced shape lists
-do not deduce through a template pack). Fixed as its own commit, `d1c0e66`, no behaviour change. The card is
-serving the 27B entry, so step 0's gates (`chain_check`, `so_tests` checksums against v0.1.4, each switch alone)
-wait for a window; nothing of this round has used card time yet.
+do not deduce through a template pack). Fixed as its own commit, `d1c0e66`, no behaviour change. The card window
+for step 0 came from pat (21 Dec evening): llama-swap stopped with `sudo systemctl stop llama-swap`, everything
+below run on the quiet card, the service started again after.
 
 | Idea | Switch / how | Result | Why kept / left open | Code |
 |---|---|---|---|---|
-| Step 0 build + fix C1 gate | `tests/build_variants.sh i8` on the branch | Builds on 2.11.0 after `d1c0e66` (one-token scope fix, `qwen4exp_gguf`); kernels `.so` and both architecture `.so` produced, 2.11.0 ABI | Gates not run: card busy with the 27B (started 19:47 by pat, outside this round; not to be unloaded). Resume when a window is agreed | this branch; fix `d1c0e66` |
+| Step 0 build + correctness gates | `tests/build_variants.sh i8` on the branch; `chain_check`, `so_tests` bench checksums vs the saved release, each switch alone | **PASS.** Builds on 2.11.0 after `d1c0e66` (one-token scope fix, `qwen4exp_gguf`). `chain_check`: 210 chained of 541 kernels, 0 loads before flush / after acquire; scratch memory only in the 3 `gg_wm_kernel` forms (prefill WMMA), none in `gg_i8_kernel`. Checksums on the card, identical in all of: 4 dense gemv types (q4_K, iq4_xs, iq4_nl, iq2_s at 6144x2560, M=1); 5 expert types (iq2_s/iq3_s/iq3_xxs/q2_0 at 1280x2560, iq4_nl at 2560x640, 1 token, 10 experts) both exact (I8=0) and int8 (I8=1), v0.1.4 `.so` (`q4g-radiance-2.10.1-fd5831c`) vs the new build; and with `G4R_GV_W16`, `G4R_GV_FENCE`, `G4R_MOE_SPLIT` each set alone. Fix C1 moved nothing on bench data, as promised; side note: int8 experts beat exact at the bench medians (iq2_s 38 vs 56 us) | gates passed; the switch-off build serves exactly what v0.1.4 serves, so steps 1-7 ride it | ledgers `build/step0/`, `build/step0b/` (53 runs; card window: llama-swap stopped with `sudo systemctl stop llama-swap`, started again after; two test-tool fixes were needed: `tests/so_shim.cpp` row-name fallback for v0.1.4's old `q4g_*` registrations, `tests/so_tests.sh` passing `Q4G_*` through as well) |
 | Step 1: pass-1 ceiling table for the Coder (replaces the review's estimate table) | CPU only: `tools/g9/trace_excl.py` on the frozen 1K depth-1 trace (`build/attn/prof/run5/out-t1a`), `tools/rows/prof/shapes.py`, tensor map from `tools/gguflib.py` over both IQ1_M GGUF shards (download complete, 29.6+28.8 GB) | Done — the table below. Own time 17.39 ms a step over an 18.53 ms span (1048 launches a step, idle 1.0 ms). Largest gap: the exact `iq2_s` expert rows, 10× over their bytes floor | keeps the worklist order: step 4's launch-split evidence sits above step 3's dense gap | ledger `wt/build/` (g1-tensors.txt, iq2s-tensors.txt, iq2s-gemv-calls.txt) |
 
 ### Step 1's table
