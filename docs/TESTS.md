@@ -26,6 +26,8 @@ kernels; [NEW-KERNELS.md](NEW-KERNELS.md) is the checklist for a new type, shape
 | `tests/manifest_test.sh` | CPU, git | `tools/manifest.py` on a throwaway copy: an import writes its row, `check` fails on an edited `same` copy, a hand-edited `THIRD_PARTY.md` or a manifest whose page wasn't rendered; it must end `all passed` |
 | `tests/rerank_ref_test.py` (`tests/rerank_ref_test.cpp`) | CPU, a C++ compiler, numpy | the `logit_rerank` rows over q6_K and q8_0 heads: the kernel's order run on the host against a float64 dot product, ties, pads and rescoring in place |
 | `tests/rerank_ref_test.py --gpu tests/rerank_gpu_check.sh` | the card, the SDK image | the same cases on the GPU, which must match the host's run bit for bit, with the head given both as `[rows, row bytes]` and as declared (`[rows, n_embd]`); it must end `all passed` |
+| `tools/pack_roundtrip.sh PACK.rad MODELDIR [DONOR.rad]` (`tools/pack_roundtrip.py`, `.cpp`) | the SDK image, the plan pass's files, no GPU | every GGUF and mmproj tensor rebuilt from the pack, byte for byte ([PACK.md](PACK.md#the-round-trip)); `tools/pack.sh` runs it. It must end `PASS` |
+| `tests/pack_roundtrip_test.sh` (`tests/pack_roundtrip_test.py`) | the SDK image | the round trip's own cases on a made-up GGUF and pack: a flipped code, an ignored bit, mxfp4 as q8_0, a changed float, a missing tensor. It must end `all passed` |
 | `tests/chain_check.sh PLUGIN.so` (`tests/chain_check.py`) | the SDK image, no GPU | a built plugin's machine code: every chained kernel empties the scalar cache before its first scalar load (exit 1 if not); lists kernels that spill or use all 256 vector registers. About a minute |
 | `tests/wmma_check.sh TYPE...` | the card, `LLAMA_CPP_DIR` | the matrix-core kernels against llama.cpp's dequantiser, plain and expert-routed |
 | `tests/kld_run.sh`, `tests/kld_refs.sh`, `tests/kld.py` | a running server, numpy, `RADIANCE_SRC` | full next-token distributions from a build, and the KL divergence between builds |
@@ -78,6 +80,7 @@ All need the card except `regs`, `tools/g7`'s conversion and `tools/drafter`'s r
 | `tools/fetch_mtp_head.py` | the donor for `tools/pack.sh`: the MTP head's byte ranges of StillDeadcode's container, as a sparse file |
 | `tools/changed.py` | run by `tools/pack.sh`: the tensors the converter must not copy from the donor |
 | `tools/check_pack.py` | run by `tools/pack.sh`: fails if any weight of a pack is all zeros |
+| `tests/pack_roundtrip_fake.cpp` | writes the made-up pack's planes for `tests/pack_roundtrip_test.py`, as `ggufimport` would |
 | `tools/convert.sh` | the conversion without the MTP head; `tools/pack.sh` replaced it, and `tests/dflash_convert.sh` still builds on it |
 | `tests/dflash_convert.sh`, `tools/dflash_gguf.py`, `tools/lm_head_shard.py` | add the dropped DFlash2 drafter to a pack |
 | `tools/fill_placeholders.py` | filled the 14 Dec release's numbers into the documents; not used since |

@@ -21,7 +21,8 @@
 # Needs tools/build.sh first (build/cmake and build/stub_home). Writes build/pack/: skel/, the logs, and
 # donor.list. A plan-only pass runs first, so a rule the plugins refuse stops before anything is written
 # (PACK_PLAN=1 stops after it). The
-# finished pack is checked for empty weights (tools/check_pack.py).
+# finished pack is checked for empty weights (tools/check_pack.py), then rebuilt into the GGUF's tensors and compared with
+# them (tools/pack_roundtrip.sh: needs the SDK image, and RADIANCE_SRC where its headers say so).
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
 IMAGE=docker.io/stilldeadcode/radiance:2.11.0
@@ -48,6 +49,7 @@ out=${3:-$here/build/model/$name.rad}
 mkdir -p "$(dirname "$out")"; out=$(realpath "$out")
 [ ! -e "$out" ] || die "$out exists; move it aside first (nothing is overwritten)"
 [ -d "$here/build/cmake/radiance_home" ] && [ -d "$here/build/stub_home" ] || die "run tools/build.sh first"
+podman image exists localhost/radiance-sdk:2.11.0 || die "no SDK image, which the round-trip check builds in: run tools/build.sh first"
 work=$here/build/pack; rm -rf "$work/skel"; mkdir -p "$work"
 
 mtp=() dmount=() reuse=()
@@ -107,4 +109,6 @@ h=$(grep -c "blk\.48\.\|mtp\." "$work/pack.list" || true)
 echo "packed $out ($(du -h "$out" | cut -f1)); draft head weights: $h"
 [ -z "$donor" ] || [ "$h" -gt 0 ] || die "the pack has no draft head; see $work/convert.log"
 python3 -I "$here/tools/check_pack.py" "$work/pack.list" "$out" || die "don't use $out"
+echo "== round trip: every GGUF tensor rebuilt from the pack (tools/pack_roundtrip.sh)"
+WORK=$work "$here/tools/pack_roundtrip.sh" "$out" "$mdir" "${donor:---no-mtp}" || die "the round trip failed or could not run: don't use $out"
 sha256sum "$out" | tee "$work/pack.sha256"

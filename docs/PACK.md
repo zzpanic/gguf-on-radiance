@@ -86,7 +86,8 @@ What it does:
    matches by name, shape and encoding, and the donor is empty outside the head.
 4. Converts, and stops if anything but the head's quantised weights was copied from the donor.
 5. Lists the pack, and stops if the head is missing or any weight is all zeros (`tools/check_pack.py`).
-   `build/pack/pack.sha256` holds its hash.
+6. Rebuilds every tensor of the GGUF and the mmproj from the pack and compares it with the file, and stops on any difference
+   (`tools/pack_roundtrip.sh`, below). `build/pack/pack.sha256` holds the pack's hash.
 
 **A pack that v0.1.2's `tools/pack.sh` made from the sparse donor is broken:** some of its weights are zeros, and the
 model writes gibberish. Build it again. To check a pack, run `rad-info -v PACK.rad > PACK.list` in the runtime image
@@ -101,6 +102,23 @@ It never overwrites a pack: move the old one aside first. `tools/pack.sh MODELDI
 head, for the configs that don't draft. A third argument writes the pack somewhere else.
 
 Logs: `build/pack/plan.log`, `build/pack/convert.log`.
+
+## The round trip
+
+A pack holds the GGUF's blocks unpacked into Radiance's planes. `tools/pack_roundtrip.sh PACK.rad MODELDIR [DONOR.rad]` packs
+them back (`vendor/libquant`'s `pack_of`) and compares every block with the GGUF's, byte for byte, and unpacks the GGUF's blocks
+and compares them with the pack's planes, since packing back ignores a few bits (`iq2_xxs`'s eighth sign bit). Float tensors
+are compared value for value; one stored in another float type passes only if every value is exact, and the summary names it.
+Every tensor of the GGUF and the mmproj must be held by some pack weight. What doesn't come from them is listed by name: the
+MTP head (compared with the donor's planes when it is given), what `tools/skeleton.py` derives (`ssm_a_log`, the PLE tables:
+recomputed), and the Q2_0 build's `ple_key` (compared with `ple_key-bf16.bin`). A pack with a weight that fits none of these
+fails, and so does an `mxfp4` tensor written as `q8_0` (NemoChonk-Nano's importer path): the bytes aren't the GGUF's.
+
+`tools/pack.sh` runs it last. It needs the SDK image and the plan pass's `build/pack/sources.jsonl` and `build/pack/skel/`.
+For a pack made before, write those without converting (`PACK_PLAN=1 tools/pack.sh MODELDIR DONOR.rad /tmp/unused.rad`), then
+run it. Where the SDK's headers declare Radiance's encoding functions without defining them, set `RADIANCE_SRC` to a Radiance
+checkout at the version `sources.toml` names. It reads the pack and the GGUF whole: for Flash-Next Coder, about as long as the
+disks take to read 120 GB. The report is `build/pack/roundtrip/report.jsonl`, a line a tensor and a summary last.
 
 ## Check the pack
 
