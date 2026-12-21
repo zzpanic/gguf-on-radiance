@@ -22,13 +22,15 @@ Each item is its own commit. No served config changes without the maintainer's a
 
 ## Kernels to write
 
-Packs that the checks stop because no kernel reads a tensor in its GGUF type. Each needs a kernel, not a conversion: stock
-Radiance's form first where it has one for that type, ours only where it has none. Until then the check stays a hard failure.
+Packs that the checks stop because no kernel reads a tensor in its GGUF type. Each needs a kernel that reads the GGUF's own
+encoding, not a conversion: stock Radiance's where one reads that very encoding, ours where none does. A format of the same
+width is not the same encoding until each value is shown to decode to the same number. Until then the check stays a hard
+failure, and the pack round trip fails any tensor stored in another type or format.
 
 | What | Stopped by | Stock Radiance |
 |---|---|---|
 | Flash-Next Q2_0: `blk.1.ple_key.weight` is `q2_0` | `tools/skeleton.py` | No `q2_0` kernel in the copied `r4d.h`. Our libquant packs and unpacks `q2_0` planes, so the pack can hold the blocks; the n-gram path needs a GEMM that reads them |
-| NemoChonk-Nano: two `mxfp4` expert tensors | `ggufimport` | Stock has an OCP MXFP4 expert format (`mxfp4a8`: e2m1 codes, an e8m0 scale per 32) and its GEMMs, prompt and decode (`r4d.h`). Check against a 2.11.0 clone that its libquant packs ggml's `mxfp4` blocks; the model plugin may need its expert format chosen per tensor |
+| NemoChonk-Nano: two `mxfp4` expert tensors | `ggufimport` | Stock has an OCP MXFP4 expert format (`mxfp4a8`: e2m1 codes, an e8m0 scale per 32) and its GEMMs, prompt and decode (`r4d.h`). Same codes, values, block of 32 and scale byte as ggml's `mxfp4`, with the values in another order, but the two decode differently at a scale byte of 255 (ggml 2^127, OCP NaN) and at code 8 (ggml +0, OCP -0), so it is not assumed equal (read in radiance-ktq's copy of libquant). Check against a 2.11.0 clone that its libquant packs ggml's `mxfp4` blocks; the model plugin may need its expert format chosen per tensor |
 | Floats kept in their GGUF type where the GGUF stores f32 or f16 and the arch read bf16: router weight and bias, shared-expert gate, `ssm_conv1d`, `ssm_alpha`/`ssm_beta`, `ple_conv`, and `token_embd`/`output` when float | Radiance at load, naming the weight | Norms already read f32. The router GEMM reads bf16 weights only in the kernels seen here; a 2.11.0 clone says what else reads f32. `tools/skeleton.py` prints which leaves are f32 or f16 in each GGUF |
 | The vision tower's f32 tensors in the mmproj | the round trip | The tower is stock (`arch/common/rad_block_vit.h`): check in a 2.11.0 clone which types it declares |
 

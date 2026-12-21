@@ -54,7 +54,9 @@ speed pass or a new kernel, run `tools/mined.py check` and read what moved since
 ## Where things stay
 
 - **Weights are served as published.** Each tensor keeps its GGUF type and bits; only their layout may change. No rounding,
-  requantising or type conversion, even a lossless one. A type with no kernel gets a kernel.
+  requantising or type conversion, even a lossless one. A type with no kernel gets a kernel that reads its GGUF encoding:
+  stock Radiance's where one reads that very encoding, ours where none does. The pack round trip fails every tensor stored
+  in another type or format.
 
 - **Our kernels and model ports stay plugins.** Don't plan pull requests to Radiance for them. A bug or gap in Radiance's core goes
   upstream as an issue, with a way to reproduce it and measurements.
