@@ -1,6 +1,7 @@
 // r4d_chain.h -- a chained launch's wait and completion (RadKernelChainFn, abi/rad_abi.h).
 // MODIFIED from Radiance 2.9.0's copy: r4d_chain_wait_impl empties the scalar data cache before it reads the record
-// (see the comment there; matches upstream PR 1104). Otherwise unchanged.
+// (see the comment there; matches upstream PR 1104), and in a build with -DG4R_CHAIN_TRAP_MS=N its wait traps after
+// N ms instead of spinning for ever (debug builds only; off unless defined). Otherwise unchanged.
 //
 // Between two dependent kernels on one queue the packet processor waits for the first to finish
 // before it launches the second (the AQL barrier bit): on 4x R9700, ~1.3 ms of a 14 ms DFlash2 step
@@ -113,7 +114,16 @@ __device__ __forceinline__ void r4d_chain_wait_impl() {
         unsigned long long* ctr = r->ctr;
         const unsigned nblk = gridDim.x * gridDim.y * gridDim.z;
         int n = 0;
+#ifdef G4R_CHAIN_TRAP_MS
+        /* g4r, debug builds only: a wait that never ends (a predecessor lost, a block that never counted) traps after
+         * G4R_CHAIN_TRAP_MS ms, so the queue can be torn down instead of hanging the card (boosts f31236c; qwen4 and
+         * ds41 trap after 0.5 s). wall_clock64() counts at a constant rate, assumed 100 MHz here: check hipDeviceAttributeWallClockRate. */
+        const unsigned long long t0 = wall_clock64();
+#endif
         while (__hip_atomic_load(ctr, __ATOMIC_RELAXED, __HIP_MEMORY_SCOPE_AGENT) < target) {
+#ifdef G4R_CHAIN_TRAP_MS
+            if (wall_clock64() - t0 > (unsigned long long)(G4R_CHAIN_TRAP_MS) * 100000ull) __builtin_trap();
+#endif
             if (n < R4D_CHAIN_FAST) {
                 __builtin_amdgcn_s_sleep(1);
                 ++n;

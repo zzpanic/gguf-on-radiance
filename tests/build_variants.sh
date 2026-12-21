@@ -7,6 +7,8 @@
 #   i8m16   build/cmake-i8m16           -DG4R_I8 -DG4R_I8_MAXM=16 -DG4R_HC_MAXM=16: int8 experts and the plugin's hc rows on
 #                                        steps of up to 16 rows (eight requests at MTP depth 1). Run-time caps G4R_I8_ROWS
 #                                        (default 16) and G4R_HC_ROWS (default 8); G4R_I8_ROWS=2 gives the earlier cap's bits.
+#   chaintrap build/cmake-chaintrap     -DG4R_I8 -DG4R_CHAIN_TRAP_MS=500: debug only, a chained wait traps after 0.5 s
+#                                        instead of hanging the queue. Never served
 #   i8x     build/cmake-i8x             -DG4R_I8 -DG4R_I8_XXS_ALLM: iq3_xxs int8 at any token count, for the KLD test (tests/kld_run.sh)
 # Default: exact and i8. Needs the SDK image (podman build -t localhost/radiance-sdk:2.11.0 -f sdk/Containerfile sdk).
 set -eu
@@ -26,6 +28,7 @@ for v in ${*:-exact i8}; do
     i8m4)  build cmake-i8m4 "-DG4R_I8 -DG4R_I8_MAXM=4" ;;
     i8m16) build cmake-i8m16 "-DG4R_I8 -DG4R_I8_MAXM=16 -DG4R_HC_MAXM=16" ;;
     i8x)   build cmake-i8x "-DG4R_I8 -DG4R_I8_XXS_ALLM" ;;
+    chaintrap) build cmake-chaintrap "-DG4R_I8 -DG4R_CHAIN_TRAP_MS=500" ;;   # debug only: bounded chained waits
     fma)   build cmake-fma "-DG4R_I8 -DG4R_I8_MAXM=4 -DG4R_FMA" ;;   # sizing only: fused multiply-add, not the same bits
     *) echo "unknown variant $v"; exit 1 ;;
   esac
