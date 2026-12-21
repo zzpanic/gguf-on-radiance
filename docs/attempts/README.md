@@ -429,10 +429,10 @@ the engine's 60 s watchdog kills the boot, and the last attempt hung the server 
 Ledger `build/step2/tr/serve-s2c{,u}.log`, `serve-s2c3{,u}.log`. Excluding the stuck kernel does not help:
 it is a rocprofv3 × live-chain-pipeline interaction, not a counter mis-configuration.
 
-**Route 3 — the bench counters (T2 pattern, standalone kernels, no server, `profile_standard`): FETCH_SIZE
-done, the rest running.** `counters-bench.sh` plus the gemv re-run (the T2 case strings' `table`/`env`
-suffixes are case kinds of the old `gemv_bench_DQ4GI8` binary; the current `build/so/gemv_bench` takes
-`TYPE N K M`):
+**Route 3 — the bench counters (T2 pattern, standalone kernels, no server, `profile_standard`): done.**
+`counters-bench.sh` plus the gemv re-run (the T2 case strings' `table`/`env` suffixes are case kinds of the
+old `gemv_bench_DQ4GI8` binary; the current `build/so/gemv_bench` takes `TYPE N K M`), then `counters-t2.sh`
+with the rest of T2's set:
 - The three-counter set `FETCH_SIZE GL2C_HIT GL2C_MISS` SIGSEGVs rocprofv3 in every case: the multi-counter
   SIGSEGV reproduces off-pipeline too — a profiler bug on gfx1201 (SDK 2.11.0), not served-specific.
 - `FETCH_SIZE` alone works everywhere and reads **nonzero** — the 13 Dec T2 "everything reads 0" was the
@@ -451,6 +451,38 @@ suffixes are case kinds of the old `gemv_bench_DQ4GI8` binary; the current `buil
 n = 4254 (moe) / 4258 (gemv) launches each; `__amd_rocclr_copyBuffer` (the table copies) reads 3.0-10.5 KiB.
 Ledger `build/step2/tr/bench-pmc/`, `counters-bench.log`.
 
+`counters-t2.sh` then re-ran the 13 Dec T2 step that couldn't measure, with the lessons: every T2 counter
+singly (the multi-counter sets SIGSEGV rocprofv3, on- and off-pipeline), `profile_standard` (counters read 0
+at `manual`), the bench route (the served boot deadlocks under `--pmc`). All 40 runs (8 counters × 5 cases)
+completed. Per-launch medians:
+
+| Counter | moe iq2_s 10 experts | moe iq4_nl 10 downs | gemv q4_K 640x2560 | gemv iq4_nl 2560x640 |
+|---|---|---|---|---|
+| FETCH_SIZE (KiB) | 10,310 (M1) / 10,315 (M2) | 9,028 | 917 | 903 |
+| GL2C_MISS | 41,344 (M1) / 41,364 (M2) | 36,313 | 3,678 | 3,652 |
+| GL2C_HIT | 64,480 (M1) / 65,799 (M2) | 74,456 | 9,250 | 11,777 |
+| GL2C_EA_RDREQ | 41,241 (M1) / 41,262 (M2) | 36,109 | 3,668 | 3,612 |
+| SQ_INSTS_VALU | 5,164,190 | 3,224,750 | 886,080 | 1,135,040 |
+| SQ_INSTS_SALU | 1,472,490 | 1,613,700 | 393,600 | 766,080 |
+| SQ_INSTS_LDS | 358,710 | 135,500 | 33,920 | 126,400 |
+| SQ_WAVES | 1,840 | 2,000 | 640 | 2,560 |
+| GRBM_GUI_ACTIVE | 145,833 | 114,280 | 64,602 | 45,800 |
+
+Ledger `build/step2/tr/t2/`, `counters-t2.log`. What it answers:
+- **T2's main question is settled:** per-launch FETCH_SIZE is the full weight bytes, and M=2 ≈ M=1 — the
+  second token row comes from cache and the kernels only stream weights; no fetched staging or activation
+  traffic (the GL2C counters' extra over the weight bytes are in-cache re-reads: L2 hits exceed misses,
+  ~1.5× in the expert kernels and ~2.5× in the dense ones, while fetched bytes stay at the weight count).
+- **GL2C_EA_RDREQ is the external/DRAM path, not host/PCIe:** it equals the L2 misses to within 1 % in every
+  kernel, so L2 misses reach DRAM 1:1 and the weight stream is L2-cold per launch (misses ≈ the weight
+  bytes in 256-B units: 41,344 × 256 B ≈ 10.6 MB ≈ T2's ~10.5 MB). It cannot count in-place host reads —
+  the gauge (route 1) is the host-read answer.
+- **The instruction mix is unpack/multiply-heavy:** VALU is 57-66 % of VALU+SALU+LDS per dispatch (SALU,
+  the loop and addressing overhead, is 20-40 %; LDS small), so the kernels are busy issuing, not idle
+  waiting on loads — GRBM_GUI_ACTIVE (per-dispatch active cycles, 45.8k-145.8k) is the time to check
+  against, in its own units.
+- `WRITE_SIZE` is still not offered at `profile_standard` (as at `manual`), so write traffic stays unmeasured.
+
 **What step 2.3 settles so far.** (a) Displaced experts are not read in place over the link at any depth —
 the gauge is 0, the prefetch queue copies them — so the 246K draft-head slowdown is not "reading them from
 host" in the default config either (consistent with `drafthost`'s loss; what slows them 15× there is still
@@ -458,8 +490,9 @@ open). (b) Row 5 of step 1's table is half-settled: the bench proves the gemv fa
 weight bytes per launch (no staging or activation traffic beyond the weights), so the dense rows' floor is
 real — the served stock row's 0.61 ms own time cannot be that read at 640 GB/s (2.2 GB in 0.61 ms is
 3.6 TB/s), and keeps the trace's chain-wait caveat until the stock kernel itself is counted. (c) The level
-gate is confirmed: counters need a `profile_*` level. The 13 Dec T2 row below is being re-run with these
-lessons (`counters-t2.sh`): every T2 counter singly, `profile_standard`, the bench route.
+gate is confirmed: counters need a `profile_*` level. The 13 Dec T2 row below is re-run and settled with
+these lessons (`counters-t2.sh`: every T2 counter singly, `profile_standard`, the bench route) — see the
+counter table above.
 
 ## Earlier write-offs
 
@@ -490,7 +523,7 @@ lessons (`counters-t2.sh`): every T2 counter singly, `profile_standard`, the ben
 
 | Test | Result | What it means | Where |
 |---|---|---|---|
-| Cache counters on the expert and dense benches (T2 of `tools/g9/CACHE.md`, 13 Dec) under `rocprofv3 --pmc` in `radiance-sdk:2.9.0` on gfx1201 | `FETCH_SIZE`, `GL2C_HIT`, `GL2C_MISS`, `GL2C_EA_WRREQ` and `GL2C_EA_WRREQ_64B` read zero on every dispatch; `WRITE_SIZE` isn't offered | These counters can't size cache traffic on this card with this profiler, so bytes fetched and L2 hits stay unmeasured. **21 Dec: likely cause found, not retested.** Radiance 2.11.0's notes say these counters read 0 at performance level `manual`, which the test host uses, and need a `profile_*` level | `tools/g9/CACHE.md` T2 |
+| Cache counters on the expert and dense benches (T2 of `tools/g9/CACHE.md`, 13 Dec) under `rocprofv3 --pmc` in `radiance-sdk:2.9.0` on gfx1201 | `FETCH_SIZE`, `GL2C_HIT`, `GL2C_MISS`, `GL2C_EA_WRREQ` and `GL2C_EA_WRREQ_64B` read zero on every dispatch; `WRITE_SIZE` isn't offered | These counters can't size cache traffic at level `manual`, which is why 13 Dec read zero. **21 Dec: cause settled and the step re-measured** ("Step 2.3 counters" above): `profile_standard` + each counter singly + the bench route, 40/40 runs — FETCH_SIZE = the full weight bytes per launch (M=2 ≈ M=1, second token row from cache), L2 misses ≈ the weight bytes and EA_RDREQ ≈ misses (the external/DRAM path, not host/PCIe), L2 hits exceed misses (in-launch re-reads, no fetched staging traffic), VALU-heavy instruction mix. Still unmeasured: write traffic (`WRITE_SIZE` not offered at any level) and the served kernels themselves (the served boot deadlocks under `--pmc`) | `tools/g9/CACHE.md` T2 |
 
 ## Earlier write-ups
 
