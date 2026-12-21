@@ -1,4 +1,4 @@
-// MODIFIED from Radiance 2.10.0 arch/common/rad_block_attn_gated_q.h (Apache-2.0, see LICENSE.radiance and NOTICE.radiance). Changes: see THIRD_PARTY.md.
+// MODIFIED from Radiance 2.11.0 arch/common/rad_block_attn_gated_q.h (Apache-2.0, see LICENSE.radiance and NOTICE.radiance). Changes: see THIRD_PARTY.md.
 /* rad_block_attn_gated_q.h -- gated GQA attention over LinearQ projections.
  *
  * The architecture (interleaved q|gate projection, partial M-RoPE, separate k and v, sigmoid
@@ -1075,7 +1075,11 @@ inline void AttnGatedQ::step(RadCtx* c, const RadBatch* batch, bool own_ar,
     const int64_t st_blocks =
         (st && st->block_bytes > 0) ? st->host_layer_stride / st->block_bytes : 0;
     const bool ring_addressed = st && st->slots > 0 && st_blocks > 0 && st->slots < st_blocks;
-    const bool ring_bound = ring_addressed && !kv_stage_layer(c, kv, kvb, layer);
+    const bool covered_prefill = st && st->covered && batch->draft_pass == 0 &&
+                                 batch->phase == RAD_PHASE_PREFILL && batch->n_seq == 1 &&
+                                 batch->n_tok_decode == 0 && T > 1 &&
+                                 qsa_exact_to > 0 && reach <= qsa_exact_to;
+    const bool ring_bound = ring_addressed && !covered_prefill && !kv_stage_layer(c, kv, kvb, layer);
     const bool    sparse = qsa_sel && qsa_sequ &&
                            (ring_bound || T == batch->n_seq || qsa_exact_to <= 0 ||
                             reach > qsa_exact_to);
