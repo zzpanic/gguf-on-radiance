@@ -93,9 +93,11 @@ inline uint32_t float_type(const char* name, uint32_t dflt) {
 
 }  // namespace g4r
 
-/* decl_w, with a GGUF float tensor's own type in place of `dt` (g4r::float_type). */
-template <class N, class... A>
-inline auto decl_wf(RadBuilder* b, N&& name, uint32_t dt, A&&... a) {
-    const std::string s(name);
-    return decl_w(b, std::forward<N>(name), g4r::float_type(s.c_str(), dt), std::forward<A>(a)...);
+/* decl_w, with a GGUF float tensor's own type in place of `dt` (g4r::float_type). The parameters are decl_w's own, not a
+ * template pack: the call sites pass braced shape lists, which a pack cannot deduce, and decl_w lives in rad::arch, where
+ * argument lookup does not reach (RadBuilder is global). */
+inline rad_weight decl_wf(RadBuilder* b, const char* name, uint32_t dt,
+                          std::initializer_list<int64_t> shape, int access, int shard, RadWeightGroup group,
+                          int optional = 0, std::initializer_list<int64_t> row_parts = {}) {
+    return rad::arch::decl_w(b, name, g4r::float_type(name, dt), shape, access, shard, group, optional, row_parts);
 }
