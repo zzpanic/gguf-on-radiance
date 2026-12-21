@@ -108,11 +108,12 @@ Logs: `build/pack/plan.log`, `build/pack/convert.log`.
 A pack holds the GGUF's blocks unpacked into Radiance's planes. `tools/pack_roundtrip.sh PACK.rad MODELDIR [DONOR.rad]` packs
 them back (`vendor/libquant`'s `pack_of`) and compares every block with the GGUF's, byte for byte, and unpacks the GGUF's blocks
 and compares them with the pack's planes, since packing back ignores a few bits (`iq2_xxs`'s eighth sign bit). Float tensors
-are compared value for value; one stored in another float type passes only if every value is exact, and the summary names it.
-Every tensor of the GGUF and the mmproj must be held by some pack weight. What doesn't come from them is listed by name: the
-MTP head (compared with the donor's planes when it is given), what `tools/skeleton.py` derives (`ssm_a_log`, the PLE tables:
-recomputed), and the Q2_0 build's `ple_key` (compared with `ple_key-bf16.bin`). A pack with a weight that fits none of these
-fails, and so does an `mxfp4` tensor written as `q8_0` (NemoChonk-Nano's importer path): the bytes aren't the GGUF's.
+must be the file's bytes in the file's type: a type conversion fails, lossless or not, such as an f32 norm stored as bf16.
+Every tensor of the GGUF and the mmproj must be held by some pack weight. What doesn't come from them is listed by name and
+checked: the MTP head against its donor's planes, what `tools/skeleton.py` derives (`ssm_a_log`, the PLE tables) by
+recomputing it. A pack weight that fits none of these fails, and so does a tensor taken from another file in place of the
+GGUF's (the Q2_0 build's bf16 `ple_key`) or an `mxfp4` tensor written as `q8_0`. Each failure names the tensor, its type in the
+GGUF and what the pack holds, and `tools/pack.sh` stops: the same way Radiance stops at a weight that no kernel reads.
 
 `tools/pack.sh` runs it last. It needs the SDK image and the plan pass's `build/pack/sources.jsonl` and `build/pack/skel/`.
 For a pack made before, write those without converting (`PACK_PLAN=1 tools/pack.sh MODELDIR DONOR.rad /tmp/unused.rad`), then

@@ -5,8 +5,8 @@
 #
 #   tools/pack_roundtrip.sh PACK.rad MODELDIR [DONOR.rad]
 #
-# MODELDIR is the folder tools/pack.sh read (the GGUF's two shards, the mmproj, for Q2_0 ple_key-bf16.bin). DONOR.rad, the MTP
-# head's donor, lets the head's quantised weights be compared with it. CPU only, no card: the C++ part
+# MODELDIR is the folder tools/pack.sh read (the GGUF's two shards and the mmproj). DONOR.rad is the MTP head's donor, which
+# the head's quantised weights are compared with; a pack with a head fails without it. CPU only, no card: the C++ part
 # (tools/pack_roundtrip.cpp) is built and run in the SDK image, which must exist (tools/build.sh makes it), and reads both
 # files whole, about as long as the disks take to read them.
 #
@@ -54,7 +54,6 @@ echo "== listing the pack"
 radinfo "$pack" -v > "$rt/pack.list"
 radinfo "$pack" --planes '*' > "$rt/pack.planes"
 opt=(--mmproj "$mm" --skeleton "$work/skel")
-[ ! -f "$mdir/ple_key-bf16.bin" ] || opt+=(--ple-key "$mdir/ple_key-bf16.bin")
 if [ -n "$donor" ]; then
   radinfo "$donor" -v > "$rt/donor.list"
   radinfo "$donor" --planes '*' > "$rt/donor.planes"

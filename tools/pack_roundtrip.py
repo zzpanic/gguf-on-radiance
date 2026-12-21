@@ -3,7 +3,7 @@
 file it came from. A pack that changed any weight can't pass. tools/pack_roundtrip.sh runs it; tools/pack.sh runs that last.
 
   python3 tools/pack_roundtrip.py plan   --pack PACK.rad --list PACK.list --planes PACK.planes --gguf GGUF --sources SOURCES.jsonl
-                                         [--mmproj MMPROJ] [--skeleton SKELDIR] [--ple-key FILE]
+                                         [--mmproj MMPROJ] [--skeleton SKELDIR]
                                          [--donor DONOR.rad --donor-planes DONOR.planes] --jobs JOBS --state STATE.json
   python3 tools/pack_roundtrip.py report --state STATE.json --results RESULTS --out REPORT.jsonl
 
@@ -18,12 +18,14 @@ What counts:
   for byte and whose planes are exactly the blocks unpacked (tools/pack_roundtrip.cpp). Which weight holds which rows is
   ggufimport's documented map (plugins/ggufimport/ggufimport.cpp), written again here, and must agree with the tensors
   the plan pass says each weight reads.
-- A float tensor passes when the pack's values are the file's values, bit for bit, after the skeleton's one declared
-  layout change (the delta net's value heads regrouped, tools/skeleton.py's HEAD_ROWS and PER_HEAD). Stored wider
-  (f16 as f32) or narrower with every value exact is reported, and passes; a value that changed fails.
-- Not from the GGUF, each listed by name: the MTP head (compared with the donor's planes when --donor is given, its plain
-  weights with the skeleton), what the skeleton derives (ssm_a_log, the PLE tables: recomputed), and the Q2_0 build's
-  ple_key, which the pack takes in bf16 from the IQ2_XS GGUF (docs/PACK.md; compared with --ple-key's file).
+- A float tensor passes when the pack holds the file's bytes in the file's type, after the skeleton's one declared layout
+  change (the delta net's value heads regrouped, tools/skeleton.py's HEAD_ROWS and PER_HEAD). Any type conversion fails,
+  lossless or not (an f32 norm stored as bf16, an f16 one as f32): weights are served as published, and a mismatch stops the
+  pack the way Radiance stops at a weight no kernel reads.
+- Not from the GGUF, each listed by name and checked: the MTP head (its quantised weights byte for byte against the donor's
+  planes, its plain weights against the skeleton) and what the skeleton derives (ssm_a_log, the PLE tables: recomputed).
+  Without the donor or the skeleton they can't be checked, and fail. A GGUF tensor the pack takes from another file instead
+  (the Q2_0 build's ple_key, docs/PACK.md) fails too.
 - A pack weight that fits none of these, or a source tensor no weight holds, fails."""
 import argparse
 import json
@@ -113,6 +115,10 @@ def read(path, off, n):
     return data
 
 
+def gguf_type(t):
+    return gguflib.TYPES.get(t.type, (f"type {t.type}",))[0] if t.type != MXFP4 else "mxfp4"
+
+
 def rows_of(t):
     return math.prod(t.ne[1:])
 
@@ -184,57 +190,40 @@ def to_f32_bits(data, dtype):
     raise ValueError(dtype)
 
 
+def converted(got_dtype, want_dtype):
+    return (f"is {want_dtype} in the source and {got_dtype} in the pack: a type conversion, so the pack doesn't hold it as "
+            "published")
+
+
 def compare_values(got, got_dtype, want, want_dtype):
-    """'' when the values are the same, bit for bit (dtypes may differ), else the reason. Integer tables by bytes."""
-    if got_dtype == want_dtype or got_dtype not in FLOAT_SIZE or want_dtype not in FLOAT_SIZE:
-        if got_dtype != want_dtype:
-            return f"stored as {got_dtype}, the source is {want_dtype}"
-        if bytes(got) == bytes(want):
-            return ""
-        i = next(i for i in range(len(got)) if got[i] != want[i])
-        return f"byte {i} differs"
-    n = len(want) // FLOAT_SIZE[want_dtype]
-    if len(got) // FLOAT_SIZE[got_dtype] != n:
-        return f"{len(got) // FLOAT_SIZE[got_dtype]} values, the source has {n}"
-    changed, first = 0, None
-    step = CHUNK // 4
-    for i in range(0, n, step):
-        k = min(step, n - i)
-        a = to_f32_bits(got[i * FLOAT_SIZE[got_dtype]:(i + k) * FLOAT_SIZE[got_dtype]], got_dtype)
-        b = to_f32_bits(want[i * FLOAT_SIZE[want_dtype]:(i + k) * FLOAT_SIZE[want_dtype]], want_dtype)
-        if a != b:
-            for j in range(k):
-                if a[4 * j:4 * j + 4] != b[4 * j:4 * j + 4]:
-                    changed += 1
-                    if first is None:
-                        first = i + j
-    if changed:
-        return f"stored as {got_dtype} from {want_dtype}: {changed} of {n} values changed, the first at index {first}"
-    return ""
+    """'' when the pack holds the source's bytes in the source's type, else the reason. A type conversion fails, lossless or
+    not: weights are served as published (AGENTS.md)."""
+    if got_dtype != want_dtype:
+        return converted(got_dtype, want_dtype)
+    if len(got) != len(want):
+        return f"{len(got)} bytes in the pack, {len(want)} in the source"
+    if bytes(got) == bytes(want):
+        return ""
+    size = PLAIN.get(got_dtype, 1)
+    diff = next(i for i in range(len(got)) if got[i] != want[i])
+    bad = sum(got[i:i + size] != want[i:i + size] for i in range(0, len(got), size))
+    return f"{bad} of {len(got) // size} values differ, the first at index {diff // size}"
 
 
 def compare_stream(pack, off, got_dtype, gguf, t):
-    """compare_values over a large float tensor stored in the same order, a chunk at a time, so it needn't fit in memory."""
+    """compare_values over a large tensor stored in the same order, a chunk at a time, so it needn't fit in memory."""
     want_dtype = GGUF_FLOAT[t.type]
-    gs, ws = PLAIN[got_dtype], PLAIN[want_dtype]
-    m = gguf._maps[t.path]
-    step, changed, first, why = CHUNK // 4, 0, None, ""
+    if got_dtype != want_dtype:
+        return converted(got_dtype, want_dtype)
+    m, size = gguf._maps[t.path], PLAIN[got_dtype]
     with open(pack, "rb") as f:
         f.seek(off)
-        for i in range(0, t.count, step):
-            k = min(step, t.count - i)
-            got = f.read(k * gs)
-            want = m[t.offset + i * ws:t.offset + (i + k) * ws]
-            why = compare_values(got, got_dtype, want, want_dtype)
-            if why and got_dtype in FLOAT_SIZE and want_dtype in FLOAT_SIZE and "values changed" in why:
-                n, at = re.search(r": (\d+) of \d+ values changed, the first at index (\d+)", why).groups()
-                changed += int(n)
-                first = i + int(at) if first is None else first
-                why = ""
-            elif why:
-                return f"{why} (in the values from {i})"
-    if changed:
-        return f"stored as {got_dtype} from {want_dtype}: {changed} of {t.count} values changed, the first at index {first}"
+        for i in range(0, t.count * size, CHUNK):
+            k = min(CHUNK, t.count * size - i)
+            got, want = f.read(k), m[t.offset + i:t.offset + i + k]
+            if got != want:
+                j = next(j for j in range(k) if got[j] != want[j])
+                return f"values differ, the first at index {(i + j) // size}"
     return ""
 
 
@@ -328,14 +317,12 @@ def plan(a):
                     cover("gguf", r, "replaced by the bf16 ple_key from the IQ2_XS GGUF (docs/PACK.md)" if replaced else "values",
                           name)
                 if any(t.type not in GGUF_FLOAT for t in ts):
-                    if replaced and a.ple_key and got is not None:
-                        with open(a.ple_key, "rb") as f:
-                            want = f.read()
-                        done(name, "ple-key file", compare_values(got, enc, want, "bf16"))
-                    elif replaced:
-                        done(name, "ple-key file", "the GGUF holds it quantised and no --ple-key file was given to compare with")
+                    if replaced:
+                        done(name, "gguf", f"is {gguf_type(ts[0])} in the GGUF and {enc} in the pack, taken from another file "
+                                           "(ple_key-bf16.bin): not the GGUF's tensor, and nothing here serves a block-quantised ple_key")
                     else:
-                        done(name, "gguf", f"plain {enc}, but its GGUF source {reads[0]} is block-quantised: a conversion")
+                        done(name, "gguf", f"is {gguf_type(ts[0])} in the GGUF and {enc} in the pack: a type conversion, so the "
+                                           "pack doesn't hold it as published")
                     continue
                 if got is None and (len(ts) > 1 or layout_rows(g, reads[0], ts[0])):
                     done(name, "gguf", f"{size} bytes, too large to compare in memory, and joined or regrouped")
@@ -401,7 +388,8 @@ def plan(a):
                 why = compare_values(got, enc, read(spath, soff, sn), sdt)
                 frm += ", compared with the skeleton"
             else:
-                frm += ", not compared" + ("" if skel else " (no --skeleton)")
+                why = ("not compared: give the skeleton (--skeleton) that the pack was made from" if not skel else
+                       "not compared: the skeleton has no tensor it reads")
             done(name, frm, why)
             continue
         # ---------------------------------------------------------------------------- quantised weights
@@ -434,7 +422,7 @@ def plan(a):
                 bad = [r for (r, o, b), (_, o2, _) in zip(sorted(mine), theirs) if read(a.pack, o, b) != read(a.donor, o2, b)]
                 done(name, "head (donor), compared with the donor", f"plane {bad[0]} differs from the donor's" if bad else "")
             else:
-                done(name, "head (donor), not compared (no --donor)", "")
+                done(name, "head (donor)", "not compared: give the donor the head came from (--donor), or pack with --no-mtp")
             continue
         done(name, "unknown", f"a quantised weight with rule '{rule}', neither ggufimport's nor the head's")
 
@@ -500,7 +488,7 @@ def report(a):
         out.append(dict(file=kind, tensor=name, ok=not why, how=sorted({c["how"] for c in cs}),
                         weights=sorted({c["weight"] for c in cs})[:4] + (["..."] if len({c["weight"] for c in cs}) > 4 else []),
                         detail=why))
-    other = {n: w for n, w in weights.items() if w["frm"] not in ("gguf", "mmproj", "ple-key file")}
+    other = {n: w for n, w in weights.items() if w["frm"] not in ("gguf", "mmproj")}
     bad_other = [n for n, w in other.items() if not w["ok"]]
     failed += len(bad_other) + len(problems)
     groups = {}
@@ -509,8 +497,6 @@ def report(a):
     summary = dict(summary=True, pack=s["pack"], gguf=s["gguf"], mmproj=s["mmproj"], result="FAIL" if failed else "PASS",
                    tensors=len(out), tensors_failed=sum(not o["ok"] for o in out),
                    rebuilt=sum("rebuilt" in o["how"] for o in out),
-                   stored_otherwise=sorted({f"{w['source']} as {w['stored']}" for w in weights.values()
-                                            if w.get("stored") and w.get("source") and w["stored"] != w["source"] and w["ok"]}),
                    not_from_the_files={k: len(v) for k, v in groups.items()},
                    failures=[f"{o['file']} {o['tensor']}: {o['detail']}" for o in out if not o["ok"]][:20] +
                             [f"pack {n}: {other[n]['detail']}" for n in bad_other][:20] + problems)
@@ -523,8 +509,6 @@ def report(a):
     print(f"{summary['result']}: {summary['tensors']} source tensors, {summary['tensors_failed']} failed, "
           f"{summary['rebuilt']} rebuilt from block planes; not from the GGUF: "
           + (", ".join(f"{v} {k}" for k, v in summary["not_from_the_files"].items()) or "none"))
-    for k in summary["stored_otherwise"]:
-        print(f"  stored otherwise, every value exact: {k}")
     for line in summary["failures"]:
         print("  " + line)
     if failed:
@@ -537,7 +521,7 @@ def main():
     p = sub.add_parser("plan")
     for k in ("pack", "list", "planes", "gguf", "sources", "jobs", "state"):
         p.add_argument("--" + k, required=True)
-    for k in ("mmproj", "skeleton", "ple-key", "donor", "donor-list", "donor-planes"):
+    for k in ("mmproj", "skeleton", "donor", "donor-list", "donor-planes"):
         p.add_argument("--" + k)
     r = sub.add_parser("report")
     for k in ("state", "results", "out"):

@@ -34,7 +34,7 @@ def regroup(b, nrows, vr, hk=2, hv=4):
     return bytes(out)
 
 
-def build(d, fake, with_mx=False, drop=None, flip=None, conv_wrong=False):
+def build(d, fake, with_mx=False, drop=None, flip=None, conv_wrong=False, narrow=False, head=False):
     rng = random.Random(5)
     gguflib.TYPES.setdefault(MXFP4[0], MXFP4[1])
 
@@ -86,8 +86,8 @@ def build(d, fake, with_mx=False, drop=None, flip=None, conv_wrong=False):
     a_log = struct.pack("<4f", *[math.log(-x) for x in struct.unpack("<4f", regroup(data["blk.0.ssm_a"], 4, 4))])
     conv = regroup(data["blk.0.ssm_conv1d.weight"], 20, 0 if conv_wrong else 8)
     conv_bf16 = b"".join(conv[i + 2:i + 4] for i in range(0, len(conv), 4))
-    plain = [("blk.0.attn_norm.weight", "f32", [64], data["blk.0.attn_norm.weight"]),
-             ("blk.0.ssm_a_log", "f32", [4], a_log), ("blk.0.ssm_conv1d.weight", "bf16", [20, 4], conv_bf16)]
+    plain = [("blk.0.attn_norm.weight", "f32", [64], data["blk.0.attn_norm.weight"]), ("blk.0.ssm_a_log", "f32", [4], a_log),
+             ("blk.0.ssm_conv1d.weight", "bf16", [20, 4], conv_bf16) if narrow else ("blk.0.ssm_conv1d.weight", "f32", [20, 4], conv)]
     with open(pack, "ab") as f, open(lst, "a") as L, open(pls, "a") as P:
         for n, dt, sh, b in plain:
             f.write(bytes(-f.tell() % 256))
@@ -95,10 +95,11 @@ def build(d, fake, with_mx=False, drop=None, flip=None, conv_wrong=False):
             P.write(f"{f.tell()} {len(b)} {n}\n")
             f.write(b)
             src.append(dict(name=n, pieces=[dict(tensor=n)], scales=[]))
-        f.write(bytes(-f.tell() % 256))
-        L.write(f"  mtp.draft_head.weight u2 4x64 64 B  @{f.tell()}  rtn codes=u2\n")
-        P.write(f"{f.tell()} 64 mtp.draft_head.weight:codes\n")
-        f.write(rng.randbytes(64))
+        if head:
+            f.write(bytes(-f.tell() % 256))
+            L.write(f"  mtp.draft_head.weight u2 4x64 64 B  @{f.tell()}  rtn codes=u2\n")
+            P.write(f"{f.tell()} 64 mtp.draft_head.weight:codes\n")
+            f.write(rng.randbytes(64))
     with open(f"{d}/sources.jsonl", "w") as f:
         f.writelines(json.dumps(s) + "\n" for s in src)
     if flip:
@@ -125,7 +126,8 @@ def run(d, helper):
 
 CASES = [  # name, build options, exit code, a line of the output must contain this
     ("as imported", {}, 0, "PASS: 10 source tensors, 0 failed, 7 rebuilt"),
-    ("narrowed to bf16, every value exact", {}, 0, "stored otherwise, every value exact: f32 as bf16"),
+    ("an f32 tensor stored as bf16, every value exact", {"narrow": True}, 1,
+     "gguf blk.0.ssm_conv1d.weight: blk.0.ssm_conv1d.weight: is f32 in the source and bf16 in the pack: a type conversion"),
     ("mxfp4 written as q8_0", {"with_mx": True}, 1, "mxfp4 has no plane layout"),
     ("one code byte flipped", {"flip": ("blk.0.ffn_down_exps.1.weight:codes", 3, 1)}, 1,
      "blk.0.ffn_down_exps.1.weight: rebuilt row 0 (blk.0.ffn_down_exps.weight row 2) differs from block 0"),
@@ -133,10 +135,12 @@ CASES = [  # name, build options, exit code, a line of the output must contain t
      "plane 'signs' holds bits the GGUF's blocks don't give"),
     ("a joined weight's second half", {"flip": ("blk.0.ssm_inz.weight:codes", 64 * 13, 1)}, 1,
      "gguf blk.0.attn_gate.weight: blk.0.ssm_inz.weight: rebuilt row 13"),
-    ("a float value changed", {"flip": ("blk.0.attn_norm.weight", 9, 4)}, 1, "gguf blk.0.attn_norm.weight: blk.0.attn_norm.weight: byte 9"),
-    ("float value heads not regrouped", {"conv_wrong": True}, 1, "values changed"),
+    ("a float value changed", {"flip": ("blk.0.attn_norm.weight", 9, 4)}, 1,
+     "gguf blk.0.attn_norm.weight: blk.0.attn_norm.weight: 1 of 64 values differ, the first at index 2"),
+    ("float value heads not regrouped", {"conv_wrong": True}, 1, "blk.0.ssm_conv1d.weight: blk.0.ssm_conv1d.weight: 14 of 80 values differ, the first at index 56"),
     ("a tensor no weight holds", {"drop": "blk.0.ssm_out"}, 1, "gguf blk.0.ssm_out.weight: no pack weight holds it"),
     ("a shared plane changed", {"flip": ("blk.0.ffn_down_exps.2.weight:grid", 7, 1)}, 1, "shared plane 'grid' differs"),
+    ("a head with no donor to check it", {"head": True}, 1, "pack mtp.draft_head.weight: not compared: give the donor"),
 ]
 
 
