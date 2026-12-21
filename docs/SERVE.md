@@ -71,6 +71,7 @@ one that loses comes out of the source again.
 | switch | effect |
 |---|---|
 | `G4R_GV_W16=1` | the plugin's dense decode rows of q4_K, iq4_xs, iq4_nl and iq2_s run in 16-wave blocks at two or more token rows, so one staged copy of the token rows serves 16 weight rows and the LDS no longer caps them at 10 waves a SIMD. The serve log says `G4R_GV_W16=1` once at load |
+| `G4R_GV_FENCE=1` | the same dense rows put a scheduling fence between their weight loads and the decode, so every load of a pass is in flight before the first wait. Instruction order only. Stacks on `G4R_GV_W16`. The serve log says `G4R_GV_FENCE=1` once at load |
 
 ### Memory
 
