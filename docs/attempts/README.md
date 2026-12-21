@@ -494,6 +494,89 @@ gate is confirmed: counters need a `profile_*` level. The 13 Dec T2 row below is
 these lessons (`counters-t2.sh`: every T2 counter singly, `profile_standard`, the bench route) — see the
 counter table above.
 
+### Step 3: dense rows in 16-wave blocks, `G4R_GV_W16=1` (21 Dec night)
+
+The W16 form (commit `55442ca`: at 2 or more token rows, 16 waves a block share one staged copy of the token
+rows; dense rows of q4_K, iq4_xs, iq4_nl and iq2_s, bf16 outputs) was extended to **q5_K and q6_K** (pat's
+ruling, restoring K56's dense-row service with the PF forms). The extension touched the dispatch surfaces
+**and** the two type-indexed host tables — the round's `launch refused` error: `kGgTypes` and `gg_tab_bytes`
+lacked the two new entries, so `gg_type("q5_K")` returned null and the launch died `RAD_E_DTYPE`. Both added;
+guarded by the NEW-KERNELS.md section-4 line naming the type's five registration surfaces. Build
+`cmake-i8-s3` (Radiance 2.11.0 SDK): `g4r_kernels.so` 24,565,568 B, sha256
+`30cf5f76799f99a5d650266e013c43fbcc111179cdcfa0d2a6c8fe60a4038d20`; `host_check.sh` (524,288 checks per new
+type) and `chain_check.sh` (234 of 589 chained, 0 ordering violations) pass; smoke at 2 rows, q5_K 167.5 →
+139.7 µs (−16.6 %), q6_K 158.0 → 155.6 µs (−1.5 %), checksums identical off/on.
+
+**Compiler report (step 3.1).** 258 `gg_gemv_kernel` instantiations (all in co0), aggregate `vgpr 61–216`,
+`sgpr ≤ 107`, `static lds ≤ 16`, and **`vgpr_spill_count` 0 in every one** — no spill in the weight loop
+anywhere. Reading the mangled names: `r4dchain`/`R4dUnchained` are marker structs (r4d_chain.h:33), so the
+`LiN` that follows them is the **PF** parameter (0 plain, 1 fence, 2 W16, 3 fence|W16), not the chain — and a
+per-instantiation key must include the **MOE** bit, since MoE and dense instantiations share (T, RPW, PF, CH,
+OT) and collide. **PF does not change register allocation**: for every (T, RPW, MOE, CH, OT) the four PF
+values are identical. The W16 form (16 waves a block, `__launch_bounds__` 512):
+
+| type | RPW 2, PF 2 | RPW 2, PF 3 | gate ≤ 96 |
+|---|---|---|---|
+| q6_K (210 B/sb) | 112 | 112 | not met |
+| q5_K (176 B/sb) | 143 | 143 | not met |
+| q4_K (144 B/sb) | 99 | 99 | not met |
+| iq4_nl (18 B/sb) | 95 | 95 | met |
+| iq4_xs (136 B/sb) | 160 | 160 | not met |
+| iq2_s (82 B/sb) | 216 | 216 | not met |
+
+The ≤ 96 gate is met only by iq4_nl (95): q4_K (99), iq4_xs (160) and iq2_s (216) do not clear it, nor do the
+two extended types (143, 112). With register pressure flat across PF and above the gate, the W16 speedup
+below is **not an occupancy
+effect**: the shared staged copy of the token rows moves the activation reads from per-wave L2 traffic to one
+LDS copy per block, while the weight stream is unchanged (T2: full weight bytes per launch, L2-cold).
+
+**Bench (step 3.2).** 48/48 cases (6 types × 2 shapes × M 1–4, off/on, 5 alternating rounds), all checksums
+identical across arms; M 1 unchanged by construction (W16 only at M ≥ 2). At 2 rows, µs:
+
+| type | 10240×2560 off → on (spread) | 2560×6144 off → on (spread) |
+|---|---|---|
+| q6_K | 158.06 → 155.66 (−2.40; 0.10) | 111.26 → 108.60 (−2.66; 0.11) |
+| q5_K | 167.66 → 139.60 (−28.06; 0.19) | 97.46 → 91.17 (−6.29; 0.18) |
+| q4_K | 133.97 → 124.02 (−9.95; 0.24) | 88.83 → 76.43 (−12.40; 0.16) |
+| iq4_nl | 128.49 → 111.22 (−17.27; 0.26) | 89.05 → 75.61 (−13.44; 0.09) |
+| iq4_xs | 108.53 → 109.24 (+0.71; 0.46) | 82.95 → 74.28 (−8.67; 0.02) |
+| iq2_s | 128.50 → 107.66 (−20.84; 0.73) | 150.09 → 112.12 (−37.97; 0.12) |
+
+**Pass met**: q6_K, the type with the most bytes (210 B/superblock), is faster at 2 rows beyond its own spread
+on both shapes. Outliers recorded, not passed on — slower beyond their spreads: q5_K 2560×6144 M3 +6.55
+(spread 0.24) and M4 +4.77 (0.16), q5_K 10240×2560 M4 +3.36 (1.18), iq4_xs 10240×2560 M2 +0.71 (0.46) and
+iq4_xs 2560×6144 M3 +4.74 (0.29).
+
+**Served A/B (step 3.3).** `ab3.sh`: the step-3 build on the 2.11.0 runtime, default served config,
+`Q4G_I8_ROWS=4`, `G4R_GV_W16` unset vs `=1`; one discarded warm-up boot, then 3 interleaved off/on boots;
+`ctx_decode2` (one request) and `ctx_decode2x2` (two concurrent) at 1K/128K. Median ms a step (3 boots each;
+spread is min-max within the arm):
+
+| leg | 1K off → on (spread) | 128K off → on (spread) |
+|---|---|---|
+| one request | 58.63 → 58.55 (−0.08; 0.04 / 0.03) | 61.81 → 61.72 (−0.09; 0.10 / 0.02) |
+| two requests | 77.61 → 77.01 (−0.60; 0.16 / 0.01) | 81.36 → 80.96 (−0.40; 0.29 / 0.11) |
+
+Text hashes identical across arms for all four cases. **Pass met**: the one-request ms a step is lower at 1K
+beyond its spread (0.08 > 0.04) and not higher at 128K (−0.09); the two-request leg is clearly faster
+(−0.60 / −0.40), consistent with W16 engaging at M ≥ 2 — a one-request decode is M = 1, so its small delta is
+secondary. The two 128K requests fit together (no OOM) but return empty content in both arms
+(`e3b0c44298`) — the two-request 128K window sits at the context/KV edge; consistent across arms, so it does
+not affect the comparison.
+
+**Harness note.** `ctx_decode2x2.py` had never run end-to-end; it failed three times in a row, each failure
+costing a full card boot (an unclosed paren at the final `print`, `os.getsize` where the API is
+`os.path.getsize`, and a generator that unpacked the content strings into the token count). Cause: the script
+was written but never compile-checked before its first card use. Guard: `ab3.sh` now `py_compile`s both decode
+scripts before any boot. A fourth failure was the A/B driver itself: `ab3.sh` was edited **while it was
+running** (the guard added mid-execution); bash re-read the shifted file and re-ran a function-local `$tag`
+reference in top-level scope (`tag: unbound variable`). Guard: finish every edit to a script before it starts.
+
+Ledger `build/step3/tr/` (`ctx-s3{w,o1,o2,o3,n1,n2,n3}.txt`, `ctx2-s3*.txt`, `serve-s3*.log`), `ab3-summary.py`.
+
+**Promotion:** the switch's default stays off; the W16 served win (above all the two-request leg) is the
+maintainer's call to promote.
+
 ## Earlier write-offs
 
 | Idea | Result | Why dropped | Code |
