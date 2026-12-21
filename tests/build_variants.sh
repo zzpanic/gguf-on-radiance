@@ -9,6 +9,8 @@
 #                                        (default 16) and G4R_HC_ROWS (default 8); G4R_I8_ROWS=2 gives the earlier cap's bits.
 #   chaintrap build/cmake-chaintrap     -DG4R_I8 -DG4R_CHAIN_TRAP_MS=500: debug only, a chained wait traps after 0.5 s
 #                                        instead of hanging the queue. Never served
+#   chslow8, chslow4  build/cmake-chslow8, -chslow4   -DG4R_I8 -DR4D_CHAIN_SLOW=8 or 4: wide chained grids poll every 8 or 4
+#                                        x 64 clocks instead of 16 x 64 (review candidate 5). The same bits; a served A/B only
 #   i8x     build/cmake-i8x             -DG4R_I8 -DG4R_I8_XXS_ALLM: iq3_xxs int8 at any token count, for the KLD test (tests/kld_run.sh)
 # Default: exact and i8. Needs the SDK image (podman build -t localhost/radiance-sdk:2.11.0 -f sdk/Containerfile sdk).
 set -eu
@@ -29,6 +31,8 @@ for v in ${*:-exact i8}; do
     i8m16) build cmake-i8m16 "-DG4R_I8 -DG4R_I8_MAXM=16 -DG4R_HC_MAXM=16" ;;
     i8x)   build cmake-i8x "-DG4R_I8 -DG4R_I8_XXS_ALLM" ;;
     chaintrap) build cmake-chaintrap "-DG4R_I8 -DG4R_CHAIN_TRAP_MS=500" ;;   # debug only: bounded chained waits
+    chslow8) build cmake-chslow8 "-DG4R_I8 -DR4D_CHAIN_SLOW=8" ;;
+    chslow4) build cmake-chslow4 "-DG4R_I8 -DR4D_CHAIN_SLOW=4" ;;
     fma)   build cmake-fma "-DG4R_I8 -DG4R_I8_MAXM=4 -DG4R_FMA" ;;   # sizing only: fused multiply-add, not the same bits
     *) echo "unknown variant $v"; exit 1 ;;
   esac
