@@ -581,21 +581,28 @@ maintainer's call to promote.
 
 Read against the ledgers, not the session notes. What holds, what doesn't, and what the 2.12.0 redo changes.
 
-- **Steps 3 and 4's served A/Bs ran on a build that served a third slower than the step-0 build, switches off.**
-  Step 3 (`7fb8a6d`) put q5_K and q6_K into `cGemv256`, the default gemv row, at stock's priority 58. Every kernel
-  checksum held, but with every switch off the plugin claimed stock's q5_K/q6_K dense decode rows (the serve log's
-  kernel selection: `g4r_kernels 932, libr4d 1664` against the step-0 build's `769, 1827`). On identical config,
-  env, text (`cc7652a8c9`) and step counts, step 2.4's control decoded at 21.37 ms a step at 1K (85.6 tok/s) and
-  step 3's off arm at 58.62 (31.3 tok/s); prefill at 128K 42.5 s against 78.2 s. The build flags are the same
-  (`-DG4R_I8`), and `7fb8a6d` is the only plugin-source commit between the two builds. So step 3's
-  (−0.08/−0.60 ms) and step 4's (−0.27 ms) served deltas describe that build, not the served config; neither is
-  a served result. Fix: `3e00246` (the two types in their own row behind `G4R_GV_K56=1`, as v0.1.4's
-  `Q4G_GV_K56`). Guard: `tests/claims_check.sh` (`e49d837`), the default claims against a committed list; on
-  the step-3 build it fails on exactly that line. Why it wasn't seen: step 0's gates are kernel checksums, which
-  can't see a claim, and no served comparison against the build before ran.
+- **Every served run from 22:07 on 21 Dec ran on a card whose memory path was capped at about a quarter of its
+  bandwidth** (corrected 22 Dec; this bullet first blamed the claim change below). The step-2 counter boot
+  (`s2cnt`, 22:07, the step-0 build, no plugin change) decoded at 57.8 ms a step against 21.1-21.4 for the same
+  build minutes before, and every later served boot, steps 3 and 4 on every build, ran at 58.2-58.7. The counter
+  scripts (`counters2.sh` and the three after it) set `profile_standard` and on exit wrote `manual` back. That
+  does not undo `profile_standard`'s clock limits: the card stayed at `manual` with the data-fabric clock held at
+  its lowest level (313 MHz while 100 % busy), and on 22 Dec a plain read of a VRAM-sized buffer still ran at
+  158.9 GB/s (a buffer inside the 64 MB Infinity Cache: 1,860 GB/s). The level file was last written at 22:48:18,
+  three seconds after the last of 300 kernel `failed to disable PTL` messages (16:15-22:48, the counter sessions).
+  Separately, LACT has applied nothing since the 20 Dec boot (its config names the card at PCI 00:07.0; it is at
+  00:08.0). So steps 3 and 4's served deltas (−0.08/−0.60 ms, −0.27 ms) were measured on a capped card and are
+  not served results.
+- **Step 3's claim change was real, and its served cost is unmeasured.** `7fb8a6d` put q5_K and q6_K into
+  `cGemv256`, the default gemv row, at stock's priority 58: with every switch off the plugin claimed stock's
+  q5_K/q6_K dense decode rows (kernel selection `g4r_kernels 932, libr4d 1664` against the step-0 build's
+  `769, 1827`), every checksum the same. Fix: `3e00246` (their own row behind `G4R_GV_K56=1`, as v0.1.4).
+  Guard: `tests/claims_check.sh` (`e49d837`); on the step-3 build it fails on exactly that line. Why it wasn't
+  seen: step 0's gates are kernel checksums, which can't see a claim, and no served comparison against the build
+  before ran.
 - **Step 3's one-request pass was inside the noise anyway:** −0.08 ms at 1K is under rule 10's 0.1 ms, whatever
   its spread. The record's "pass met" for that leg doesn't hold. The two-request leg (−0.60) was beyond it, on
-  the slow build.
+  the capped card.
 - **Step 3's build hash is not the served binary's.** The record gives `30cf5f76…` (24,565,568 B); the
   `g4r_kernels.so` in `cmake-i8-s3` that the bench (00:40) and the A/B (01:30) loaded is `862402fc…`
   (24,565,728 B), relinked at 23:49 (`cmake-i8-s3c.log`) after the hash was taken.
