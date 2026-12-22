@@ -88,8 +88,8 @@ byte-identical to the v2.12.0 source (`45bdf76`, all 34 `abi/` files). Copies wh
 - [x] SDK image for 2.12.0 (`localhost/radiance-sdk:2.12.0`); `set-radiance v2.12.0`; every script and doc that names the current version
 - [x] `rad_qsa.h` recorded as modified (it was changed by `5e0d843` and still marked `same`)
 - [x] The Coder's copies ported (table above); `tools/manifest.py check --radiance CLONE` passes
-- [ ] Build (`tests/build_variants.sh i8`), `chain_check`, `claims_check`, `so_tests` checksums against v0.1.4 and the 2.11.0 build
-- [ ] The Coder served on 2.12.0 against v0.1.4 on 2.10.1 (and the 2.11.0 build): text, draft acceptance, speed, one full-length prompt
+- [x] Build (`tests/build_variants.sh i8`), `chain_check`, `claims_check`, `so_tests` checksums against v0.1.4 and the 2.11.0 build
+- [x] The Coder served on 2.12.0 against v0.1.4 on 2.10.1 (and the 2.11.0 build): text, draft acceptance, speed, one full-length prompt. Same text and speed as v0.1.4 (attempts README, "Step 0 on 2.12.0")
 - [ ] Port the NemoChonk copies (row above)
 - [ ] Carried from 2.11.0: `g4r_kernels.hip`'s and `g4r_hc.hip`'s upstream changes since 2.9.0 (read for fixes); Flash-Next served; rename to `g4r`; remove this page's import from `AGENTS.md`
 

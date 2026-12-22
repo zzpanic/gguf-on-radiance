@@ -634,6 +634,38 @@ Read against the ledgers, not the session notes. What holds, what doesn't, and w
 The 2.12.0 redo (below) starts again at step 0, with the gates made stricter: claims, M=2 cases, 2-token expert
 cases, and the served comparison against v0.1.4 that the 2.11.0 move never ran.
 
+### Step 0 on 2.12.0 (22 Dec)
+
+**PASS: the 2.12.0 build answers and runs like v0.1.4.** One pack and one config (`serve/coder-default.yaml`,
+`Q4G_I8_ROWS=4`), every switch off. R = v0.1.4 on Radiance 2.10.1, O = the 2.11.0 round's step-0 build on 2.11.0,
+N = this branch (`e49d837`) on 2.12.0.
+
+Card: 69 of 69 checksum comparisons identical (R/O/N; N against N with `G4R_GV_W16` or `G4R_MOE_SPLIT`), and q5_K/q6_K
+8 of 8 between R and N (O has no such kernel). `chain_check` 210 of 541, 0 and 0. `claims_check` 26 rows; `G4R_GV_K56=1` adds
+exactly the one row. `gemv_bench` times of identical code differ 3-6 % between builds: every slow case is a kernel whose
+code straddles a 64 KiB boundary of the code object (a correlation over six types, not yet shown by moving one kernel).
+
+Served: 3 interleaved boots an arm after a discarded one, greedy, median ms a step (min-max), VRAM 639.1 GB/s before and after:
+
+| | R | O | N |
+|---|---|---|---|
+| 1K, one request | 19.05 (19.04-19.06) | 21.15 (21.13-21.36) | 19.03 (19.02-19.05) |
+| 128K, one request | 25.32 (25.21-25.38) | 23.54 (23.52-23.57) | 25.29 (25.27-25.29) |
+| 1K, two requests | 29.18 (29.08-29.91) | 30.13 (30.07-30.23) | 28.98 (28.95-29.83) |
+| Drafts accepted, 1K | 237 of 262 | 228 of 272 | 235 of 264 |
+| Drafts accepted, 128K | 240 of 259 | 241 of 259 | 237 of 262 |
+| 128K prefill, s | 42.4 | 41.9 | 42.0 |
+
+One-request text is identical on all three at both depths. The 246K needle is exact on R and N, same message hash.
+
+Open:
+
+- **2.11.0 was 2.1 ms slower at 1K and 1.8 ms faster at 128K,** both far beyond the spreads. Not explained. Its draft
+  head used the flat norm, and its boots moved fewer experts (first cycle: 6,570 demotions against 7,984 on N); neither is
+  shown to be the cause. The 128K gain is worth finding: it is as large as any gap in step 1's corrected table.
+- **The two-request text is no gate.** `ctx_decode2x2.py` hashes only the answer, which is empty when the 500 tokens go
+  to reasoning (`e3b0c44298` is the hash of nothing), and R disagrees with itself between boots.
+
 ### Step 1's table, corrected (22 Dec)
 
 The first table read stock's kernel names with our type numbers. `libr4d` and this plugin both have a
