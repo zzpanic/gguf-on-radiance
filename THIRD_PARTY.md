@@ -22,7 +22,7 @@ that isn't in this table.
 
 | source | where | licence | copyright | texts kept here | versions copied from |
 |---|---|---|---|---|---|
-| Radiance | <https://codeberg.org/StillDeadcode/radiance> | Apache-2.0 | Copyright 2026 Deadcode and the Radiance contributors | `NOTICE.radiance`, `plugins/g4r_kernels/LICENSE.radiance`, `plugins/qwen4exp_gguf/LICENSE.radiance`, `plugins/nemochonk_gguf/LICENSE.radiance`, `vendor/libquant/LICENSE.radiance` | `v2.9.0` (`acd90986`), `v2.10.0` (`666dc202`), `v2.11.0` (`127f164`) |
+| Radiance | <https://codeberg.org/StillDeadcode/radiance> | Apache-2.0 | Copyright 2026 Deadcode and the Radiance contributors | `NOTICE.radiance`, `plugins/g4r_kernels/LICENSE.radiance`, `plugins/qwen4exp_gguf/LICENSE.radiance`, `plugins/nemochonk_gguf/LICENSE.radiance`, `vendor/libquant/LICENSE.radiance` | `v2.9.0` (`acd90986`), `v2.10.0` (`666dc202`), `v2.11.0` (`127f164`), `v2.12.0` (`45bdf76`) |
 | llama.cpp / ggml | <https://github.com/ggml-org/llama.cpp> | MIT | Copyright (c) 2023-2026 The ggml authors | `LICENSE.llama-cpp` | copied with no recorded version |
 | mikoskinen/r9700-exact-serving | no address known; named in `NOTICE.radiance` | Apache-2.0 | Copyright 2026 Mikael Koskinen | `NOTICE.radiance` | credited in copies, not copied from directly |
 
@@ -34,7 +34,7 @@ Byte for byte the source's file at that version; `tools/manifest.py check --clon
 
 | here | from | path there | version | licence | notes |
 |---|---|---|---|---|---|
-| `plugins/g4r_kernels/r4d.h` | Radiance | `libr4d/r4d.h` | `v2.10.0` (`666dc202`) | Apache-2.0 |  |
+| `plugins/g4r_kernels/r4d.h` | Radiance | `libr4d/r4d.h` | `v2.12.0` (`45bdf76`) | Apache-2.0 |  |
 | `plugins/g4r_kernels/r4d_args.h` | Radiance | `libr4d/r4d_args.h` | `v2.10.0` (`666dc202`) | Apache-2.0 |  |
 | `plugins/g4r_kernels/r4d_common.h` | Radiance | `libr4d/r4d_common.h` | `v2.10.0` (`666dc202`) | Apache-2.0 |  |
 | `plugins/g4r_kernels/r4d_ds41_elem.h` | Radiance | `libr4d/r4d_ds41_elem.h` | `v2.10.0` (`666dc202`) | Apache-2.0 | block layouts and decoders follow llama.cpp's |
@@ -43,7 +43,7 @@ Byte for byte the source's file at that version; `tools/manifest.py check --clon
 | `plugins/g4r_kernels/r4d_ds41_walk.h` | Radiance | `libr4d/r4d_ds41_walk.h` | `v2.10.0` (`666dc202`) | Apache-2.0 | includes work from mikoskinen/r9700-exact-serving (Apache-2.0) |
 | `plugins/g4r_kernels/r4d_emit.h` | Radiance | `libr4d/r4d_emit.h` | `v2.10.0` (`666dc202`) | Apache-2.0 |  |
 | `plugins/g4r_kernels/r4d_fwht.h` | Radiance | `libr4d/r4d_fwht.h` | `v2.10.0` (`666dc202`) | Apache-2.0 | the rotation `r4d_q8.h` uses |
-| `plugins/g4r_kernels/r4d_plugin.h` | Radiance | `libr4d/r4d_plugin.h` | `v2.10.0` (`666dc202`) | Apache-2.0 |  |
+| `plugins/g4r_kernels/r4d_plugin.h` | Radiance | `libr4d/r4d_plugin.h` | `v2.12.0` (`45bdf76`) | Apache-2.0 |  |
 | `plugins/g4r_kernels/r4d_q8.h` | Radiance | `libr4d/r4d_q8.h` | `v2.10.0` (`666dc202`) | Apache-2.0 | the int8 and E4M3 row quantisers that `g4r_hc.hip`'s up-mix writes with |
 | `plugins/nemochonk_gguf/chat.h` | Radiance | `arch/mistrallarge5/chat.h` | `v2.11.0` (`127f164`) | Apache-2.0 |  |
 | `plugins/nemochonk_gguf/rad_block_gdp.h` | Radiance | `arch/mistrallarge5/rad_block_gdp.h` | `v2.11.0` (`127f164`) | Apache-2.0 |  |
