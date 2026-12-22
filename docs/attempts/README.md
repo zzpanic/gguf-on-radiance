@@ -900,3 +900,19 @@ Reading only: nothing below is built or timed. The gap is about 1.0 ms a step (3
 
 The profile changes no text with one request. `IQ4DOT` does, and has no KL yet; bench: 25-28 % faster on the 10240 x 2560 rows, 5-11 %
 on the others. The profile was recorded on this same kind of document, so it may flatter itself. Needle exact at 250K with all on.
+
+### `hc`: Radiance 2.12.0's own kernels replace ours (22 Dec)
+
+Bench (`tests/hc_bench.sh`, `hc_write_read`, i8 output, us a launch): HC1 20.6 / 23.4 / 31.4 / 47.0 at 1 / 2 / 4 / 8 rows, stock
+19.3 / 19.3 / 20.5 / 22.0. Served, `K56` + `FACT=2` in every arm, three interleaved boots, ms a step (tok/s):
+
+| | 1K | 128K | Two requests |
+|---|---|---|---|
+| ours, `G4R_HC=2` | 18.04 (105.4) | 24.61 (78.5) | 27.79 (135.8) |
+| **stock, `G4R_HC=0`** | **17.53** (107.2) | **23.62** (81.4) | **26.54** (143.3) |
+| stock, `RADIANCE_HC_WRITE_READ=0` | 17.52 (107.3) | 23.63 (81.4) | 26.76 (142.1) |
+
+One of stock's six 1K boots read 18.29; the other five 17.50-17.53. Needle exact at 250K. The split write gives the same text and no
+speed, so it stays at Radiance's default. Default changed on the maintainer's word; KL against llama.cpp is running. The pair and
+one-launch forms written the same day (`G4R_HC_UP2`, `_DN2`, `_ONE`) tie with stock at 2 rows and lose from 4, except one launch at
+1 row (16.5 against 19.3 us, no drafting).

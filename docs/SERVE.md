@@ -61,7 +61,7 @@ picked, lowered or switched off quietly.
 | `G4R_I8_TRI=1` | the int8 down kernels take three rows a wave (B1) |
 | `G4R_I8_WIDE=1` | the int8 gate_up kernels issue their row loads together (B2-W) |
 | `G4R_I8_HOLD=3` | the int8 gate_up kernels hold the activation scales and all three units' int8 activations in registers, instead of reading them from LDS for every weight row (B19.h3). Stacks on `G4R_I8_WIDE`. Any other value is the form without it |
-| `G4R_HC=2` | the plugin declares its own `hc_read` and `hc_write_read` rows for bf16 mixes at up to 8 rows, and their kernel A loads a thread's h and gain values (and y, for the write) before the norm (HC1). Larger batches and prefill stay on Radiance's rows. The serve log says `G4R_HC=2 (HC1 preload)` once at load |
+| `G4R_HC=2` | the plugin declares its own `hc_read` and `hc_write_read` rows for bf16 mixes at up to 8 rows, and their kernel A loads a thread's h and gain values (and y, for the write) before the norm (HC1). Larger batches and prefill stay on Radiance's rows. The serve log says `G4R_HC=2 (HC1 preload)` once at load. **Off in the Coder's default config since 22 Dec:** Radiance 2.12.0's own kernels are faster |
 | `G4R_DRAFT_RERANK=1` | the MTP draft head's top 8 candidates are rescored against Flash-Next Coder's own q6_K output layer before the draft is taken (G7). Acceptance rose from 74.7 % to 85.4 % and tokens a step from 1.749 to 1.856 on the test host on 14 Dec, with identical output and no extra VRAM. Ignored, with a note in the serve log, if the output layer is not q6_K or q8_0. `G4R_DRAFT_RERANK=0` drafts the raw top-1 again. The serve log says `G4R_DRAFT_RERANK: the draft head's candidates are rescored against the q6_K head` once at load |
 
 Switches under test, off by default and not in the served config. Each gives the same bits as the served kernels unless
@@ -204,10 +204,10 @@ wasted: it caches the n-gram table.
 | `G4R_NO_WMMA=1` | the matrix-core prompt rows off |
 | `G4R_NO_CHAIN=1` | the plugin answers "no chaining" for every row |
 | `G4R_FORCE_DECODE=1` | test only: the decode kernels on prompts too (KLD) |
-| `G4R_HC=1` | test only: the plugin's hc rows with Radiance's kernels copied as they are (HC0); proves the rows, no gain |
+| `G4R_HC=1` | test only: the plugin's hc rows with Radiance's kernels copied as they are (HC0); proves the rows, no gain. **Off in the Coder's default config since 22 Dec:** Radiance 2.12.0's own kernels are faster |
 | `max-num-seqs: 2` (YAML) | two requests at once; needs the int8 cap at 4 rows (the default). Measured in [CONCURRENCY.md](CONCURRENCY.md#measured-two-slots-16-dec-2026) |
 | `G4R_I8_ROWS=N` | the most token rows a step may have and still take the int8 expert kernels (default: the build's `-DG4R_I8_MAXM`, 4 unless set). For S requests at once set 2 S, on a build of at least that ([CONCURRENCY.md](CONCURRENCY.md)) |
-| `G4R_HC_ROWS=N` | the most rows the plugin's hc rows take (default 8; up to 16 on a `-DG4R_HC_MAXM=16` build) |
+| `G4R_HC_ROWS=N` | the most rows the plugin's hc rows take (default 8; up to 16 on a `-DG4R_HC_MAXM=16` build). **Off in the Coder's default config since 22 Dec:** Radiance 2.12.0's own kernels are faster |
 | `G4R_MOE_CHAIN_ROWS=N` | the most token rows of an expert step that launch chained (default 4); speed only |
 | `RAD_R4D_TRACE=1` | `tools/serve.sh` passes it through: a row that refuses its operands prints the exact check (`[r4d] FILE:LINE refused`) |
 
