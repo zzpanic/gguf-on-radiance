@@ -6,7 +6,8 @@
     extern __shared__ __attribute__((aligned(16))) uint8_t gg_smem[];
     __shared__ int s_nlive;
     const int tid = (int)threadIdx.x, lane = tid & 31, wave = tid >> 5;
-    gg_load_table<T>(gg_smem);
+    if constexpr ((PF & kGvDot) && gg_iq4_type<T>()) gg_load_iq4_pairs(gg_smem);
+    else gg_load_table<T>(gg_smem);
     const void* tab = gg_smem;
     int* live = (int*)(gg_smem + A.live_off);
     float* xs = (float*)(gg_smem + A.x_off);

@@ -6,7 +6,7 @@
  * a launch reads one the Infinity Cache does not hold (>= 256 MB in all, a fresh copy a launch); four activation
  * sets of gaussian bf16. It prints
  *   checksum HASH  (FNV-1a over the bf16 outputs of the four activation sets on two weight copies)
- * with BENCH_REF=1 (q4_K, q5_K, q6_K), the error of the first 64 weight rows against a double-precision sum on the CPU,
+ * with BENCH_REF=1 (q4_K, q5_K, q6_K, iq4_xs, iq4_nl), the error of the first 64 weight rows against a double-precision sum on the CPU,
  * decoded by llama.cpp's formulas: rms and max of |y - ref| over the rms of ref (bf16 rounding alone is about 1e-3);
  * with BENCH_ROWS=1, how many outputs change when each token row is launched alone (should be 0);
  * then the median, min and max microseconds a launch and GB/s at the median. Built by tests/gemv_bench.sh. */
@@ -42,6 +42,23 @@ static bool ref_block(const std::string& ty, const uint8_t* b, double* y) {
             const int h = i / 128, j = i % 128, q = j / 32, l = j % 32;
             const int nib = (b[64 * h + 32 * (q & 1) + l] >> (q >= 2 ? 4 : 0)) & 15, hb = (b[128 + 32 * h + l] >> (2 * q)) & 3;
             y[i] = d * (int8_t)b[192 + i / 16] * ((nib | (hb << 4)) - 32);
+        }
+        return true;
+    }
+    static const int kv[16] = { -127, -104, -83, -65, -49, -35, -22, -10, 1, 13, 25, 38, 53, 69, 89, 113 };
+    if (ty == "iq4_xs") {
+        const double d = h2d(u16(b));
+        for (int i = 0; i < 256; ++i) {
+            const int s = i / 32, l = i % 32;
+            const int ls = ((b[4 + s / 2] >> (4 * (s & 1))) & 15) | (((u16(b + 2) >> (2 * s)) & 3) << 4);
+            y[i] = d * (ls - 32) * kv[(b[8 + 16 * s + l % 16] >> (l < 16 ? 0 : 4)) & 15];
+        }
+        return true;
+    }
+    if (ty == "iq4_nl") {                                /* eight 32-value blocks */
+        for (int i = 0; i < 256; ++i) {
+            const uint8_t* e = b + 18 * (i / 32);
+            y[i] = h2d(u16(e)) * kv[(e[2 + i % 16] >> (i % 32 < 16 ? 0 : 4)) & 15];
         }
         return true;
     }
@@ -129,7 +146,7 @@ int main(int argc, char** argv) {
             for (int m = 0; m < M; ++m) {
                 double t = 0;
                 for (int k = 0; k < K && have; k += 256) {
-                    have = ref_block(ty, &w[(size_t)n * rb + (size_t)(k / 256) * bb], bl);
+                    have = ref_block(ty, &w[(size_t)n * rb + (size_t)(k / qk) * bb], bl);
                     for (int i = 0; i < 256; ++i) t += bl[i] * bf(x[(size_t)m * K + k + i]);
                 }
                 const double er = std::fabs(bf(yc[(size_t)m * N + n]) - t);

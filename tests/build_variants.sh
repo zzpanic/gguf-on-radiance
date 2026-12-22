@@ -29,6 +29,7 @@ for v in ${*:-exact i8}; do
     exact) build cmake "" ;;
     i8)    build cmake-i8 "-DG4R_I8"; rm -rf build/serve-i8-5; mkdir -p build/serve-i8-5; cp -a build/cmake-i8/radiance_home build/serve-i8-5/ ;;
     i8next) build cmake-i8next "-DG4R_I8" ;;   # the served flags in a second directory: a change under test, beside a finished i8
+    i8alt) build cmake-i8alt "-DG4R_I8" ;;    # a third, for when i8next is being served
     i8m4)  build cmake-i8m4 "-DG4R_I8 -DG4R_I8_MAXM=4" ;;
     i8m16) build cmake-i8m16 "-DG4R_I8 -DG4R_I8_MAXM=16 -DG4R_HC_MAXM=16" ;;
     i8x)   build cmake-i8x "-DG4R_I8 -DG4R_I8_XXS_ALLM" ;;

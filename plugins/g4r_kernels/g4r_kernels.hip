@@ -135,6 +135,15 @@ template <> struct Gg<GG_IQ4_XS> {
             w[t] = dl * kv[G >= 2 ? (by >> 4) : (by & 0xFu)];
         }
     }
+    /* As Gg<GG_Q4_K>::fs, value = a * codebook[code]: gg_unit_dot's lookup (G4R_GV_IQ4DOT). */
+    template <int G>
+    __device__ static __forceinline__ void fs(const uint32_t* r, int u, uint32_t* c, float& a, float& o) {
+        const uint32_t lo = (gg_byte(r[1], u >> 1) >> (4 * (u & 1))) & 0xFu, hi = ((r[0] >> 16) >> (2 * u)) & 3u;
+        a = gg_h2f(r[0] & 0xffffu) * (float)((int)(lo | (hi << 4)) - 32);
+        o = 0.0f;
+#pragma unroll
+        for (int i = 0; i < 2; ++i) c[i] = (G >= 2 ? (r[2 + 2 * (G & 1) + i] >> 4) : r[2 + 2 * (G & 1) + i]) & 0x0F0F0F0Fu;
+    }
 };
 
 /* IQ2_S: d, qs[64] (32 index bytes, then 32 sign bytes), qh[8], scales[8]. Sub-block ib, group l:
@@ -235,6 +244,13 @@ template <> struct Gg<GG_IQ4_NL> {
             const uint32_t by = gg_byte(r[1 + 2 * (G & 1) + t / 4], t % 4);
             w[t] = d * kv[G >= 2 ? (by >> 4) : (by & 0xFu)];
         }
+    }
+    template <int G>
+    __device__ static __forceinline__ void fs(const uint32_t* r, int, uint32_t* c, float& a, float& o) {
+        a = gg_h2f(r[0]);
+        o = 0.0f;
+#pragma unroll
+        for (int i = 0; i < 2; ++i) c[i] = (G >= 2 ? (r[1 + 2 * (G & 1) + i] >> 4) : r[1 + 2 * (G & 1) + i]) & 0x0F0F0F0Fu;
     }
 };
 
@@ -763,6 +779,15 @@ __device__ __forceinline__ void gg_unit_fs(const uint32_t (&raw)[RPW][Gg<T>::NR]
  * values an instruction. The codes (0..63) and their products with a bf16 value are exact. 32 values take 80 bytes: 64 of
  * bf16, then their four groups' f32 sums. Stock uses the same instruction for iq1_s and iq2_xxs (mdd_unit). */
 typedef __bf16 gg_bf16x2 __attribute__((ext_vector_type(2)));
+/* iq4_xs and iq4_nl: the codes index a codebook of 16 small integers (-127..113, exact in bf16). The table holds all 256
+ * pairs of them as bf16 pairs, so one LDS read gives two values and there is nothing to convert. */
+template <int T> constexpr bool gg_iq4_type() { return T == GG_IQ4_XS || T == GG_IQ4_NL; }
+constexpr int kGgIq4PairBytes = 1024;
+__device__ __forceinline__ void gg_load_iq4_pairs(uint8_t* lds) {
+    const float* kv = (const float*)(const void*)kGgIq4nlValues;
+    for (int i = (int)threadIdx.x; i < 256; i += (int)blockDim.x)
+        ((uint32_t*)lds)[i] = (__float_as_uint(kv[i & 15]) >> 16) | (__float_as_uint(kv[i >> 4]) & 0xffff0000u);
+}
 __device__ __forceinline__ float gg_dot2(uint32_t a, uint32_t b, float c) {
     return __builtin_amdgcn_fdot2_f32_bf16(__builtin_bit_cast(gg_bf16x2, a), __builtin_bit_cast(gg_bf16x2, b), c, false);
 }
@@ -785,7 +810,8 @@ __device__ __forceinline__ void gg_stage16(const GgGemvArgs& A, float* xs, int p
 }
 template <int T, int RPW>
 __device__ __forceinline__ void gg_unit_dot(const uint32_t (&raw)[RPW][Gg<T>::NR], int U, const float* xs, int xr,
-                                            int kb, int mc, const bool (&ok)[RPW], float (&acc)[RPW][kGgXM]) {
+                                            int kb, int mc, const void* tab, const bool (&ok)[RPW],
+                                            float (&acc)[RPW][kGgXM]) {
     using Q = Gg<T>;
     const int b = U / Q::UPB, u = U - b * Q::UPB;
     gg_for<4>([&](auto gi) {
@@ -800,6 +826,11 @@ __device__ __forceinline__ void gg_unit_dot(const uint32_t (&raw)[RPW][Gg<T>::NR
                 Q::template fs<G>(raw[r], u, c, a[r], o[r]);
 #pragma unroll
                 for (int i = 0; i < 4; ++i) {
+                    if constexpr (gg_iq4_type<T>()) {
+                        const uint32_t p = c[i >> 1] | (c[i >> 1] >> 4);      /* bytes 0 and 2: two codes each */
+                        q[r][i] = ((const uint32_t*)tab)[(p >> (16 * (i & 1))) & 0xffu];
+                        continue;
+                    }
                     const uint32_t w = c[i >> 1] >> (16 * (i & 1));
                     q[r][i] = (__float_as_uint((float)(w & 0xffu)) >> 16) | __float_as_uint((float)((w >> 8) & 0xffu));
                 }
@@ -809,14 +840,16 @@ __device__ __forceinline__ void gg_unit_dot(const uint32_t (&raw)[RPW][Gg<T>::NR
             if (m < mc) {
                 const float* xp = xs + m * xr + (kk >> 5) * 20;
                 const r4d_u32x4 xv = *(const r4d_u32x4*)(const void*)(xp + ((kk & 31) >> 1));
-                const float X = xp[16 + ((kk >> 3) & 3)];
+                float X = 0.0f;
+                if constexpr (!gg_iq4_type<T>()) X = xp[16 + ((kk >> 3) & 3)];
 #pragma unroll
                 for (int r = 0; r < RPW; ++r)
                     if (ok[r]) {
                         float s = 0.0f;
 #pragma unroll
                         for (int i = 0; i < 4; ++i) s = gg_dot2(xv[i], q[r][i], s);
-                        acc[r][m] = __builtin_fmaf(o[r], X, __builtin_fmaf(a[r], s, acc[r][m]));
+                        acc[r][m] = __builtin_fmaf(a[r], s, acc[r][m]);
+                        if constexpr (!gg_iq4_type<T>()) acc[r][m] = __builtin_fmaf(o[r], X, acc[r][m]);
                     }
             }
         }
@@ -859,7 +892,7 @@ __device__ __forceinline__ void gg_row(const GgGemvArgs& A, const uint8_t* wb, c
             constexpr int F = decltype(fi)::value;
             const int V = U + 32 * F;
             if (V < U1) {
-                if constexpr (PF & kGvDot) gg_unit_dot<T, RPW>(raw[F], V, xs, xr, kb, mc, ok, acc);
+                if constexpr (PF & kGvDot) gg_unit_dot<T, RPW>(raw[F], V, xs, xr, kb, mc, tab, ok, acc);
                 else if constexpr (PF & kGvFact) gg_unit_fs<T, RPW>(raw[F], V, xs, xr, kb, mc, ok, acc);
                 else gg_unit<T, RPW>(raw[F], V, xs, xr, kb, mc, tab, ok, acc);
             }
@@ -875,11 +908,14 @@ __device__ __forceinline__ void gg_row(const GgGemvArgs& A, const uint8_t* wb, c
  *               reach 16. Each wave computes its rows exactly as before: the same bits.
  *   kGvFact (4) G4R_GV_FACT=1: q4_K, q5_K and q6_K with each group's scale applied once to its sums (gg_unit_fs): not
  *               the served kernel's bits.
- *   kGvDot (8)  G4R_GV_FACT=2: kGvFact on bf16 token rows, two values an instruction (gg_unit_dot): other bits again. */
+ *   kGvDot (8)  G4R_GV_FACT=2: kGvFact on bf16 token rows, two values an instruction (gg_unit_dot): kGvFact's bits.
+ *               G4R_GV_IQ4DOT=1: the same for iq4_xs and iq4_nl. */
 template <int T, int RPW, bool MOE, typename OT, class CH = R4dUnchained, int PF = 0>
 __global__ __launch_bounds__((PF & kGvW16) ? 2 * kGgThreads : kGgThreads) void gg_gemv_kernel(GgGemvArgs A) {
     static_assert(PF == 0 || (!MOE && (PF & ~(kGvW16 | kGvFact | kGvDot)) == 0), "PF: dense-row forms only");
-    static_assert(!(PF & (kGvFact | kGvDot)) || (gg_fs_type<T>() && (PF & kGvFact)), "the factored form: K-quants only");
+    static_assert(!(PF & (kGvFact | kGvDot)) ||
+                      ((PF & kGvFact) && (gg_fs_type<T>() || (gg_iq4_type<T>() && (PF & kGvDot)))),
+                  "the factored form: K-quants, and the iq4 types on bf16 pairs");
     constexpr int GW = (PF & kGvW16) ? 2 * kGgWaves : kGgWaves;   /* waves a block */
 #include "g4r_gemv_body.inc"
 }
@@ -905,6 +941,7 @@ static const int g4r_gv_fact = [] {
                      v, v == 2 ? ", bf16 pairs" : "");
     return v == 1 || v == 2 ? v : 0;
 }();
+static const int g4r_gv_iq4dot = g4r_env1_note("G4R_GV_IQ4DOT", "dense iq4_xs and iq4_nl decode rows on bf16 pairs (other last bits)");
 /* G4R_MOE_SPLIT: the expert decode grids (exact and int8) split rows so live experts x items never pass the grid's 256
  * blocks (gg_moe). The same bits. */
 static const int g4r_moe_split = g4r_env1_note("G4R_MOE_SPLIT", "expert decode grids split with no second round");
@@ -916,6 +953,7 @@ static int gg_gv_pf(int ty, long long M) {
     int pf = 0;
     if (g4r_gv_w16 && M >= 2) pf |= kGvW16;
     if (g4r_gv_fact && (ty == GG_Q4_K || ty == GG_Q5_K || ty == GG_Q6_K)) pf |= g4r_gv_fact == 2 ? kGvFact | kGvDot : kGvFact;
+    if (g4r_gv_iq4dot && (ty == GG_IQ4_XS || ty == GG_IQ4_NL)) pf |= kGvFact | kGvDot;
     return pf;
 }
 
@@ -1535,6 +1573,11 @@ int gg_launch_gemv_pf_t(RadStream s, int rpw, const GgGemvArgs& A, unsigned grid
 }
 template <int T, class CH>
 int gg_launch_gemv_pf_c(RadStream s, int rpw, const GgGemvArgs& A, unsigned grid, unsigned lds, int pf) {
+    if constexpr (gg_iq4_type<T>()) switch (pf) {
+    case kGvFact | kGvDot: return gg_launch_gemv_pf_t<T, CH, kGvFact | kGvDot>(s, rpw, A, grid, lds);
+    case kGvFact | kGvDot | kGvW16: return gg_launch_gemv_pf_t<T, CH, kGvFact | kGvDot | kGvW16>(s, rpw, A, grid, lds);
+    default: break;
+    }
     if constexpr (gg_fs_type<T>()) switch (pf) {
     case kGvFact: return gg_launch_gemv_pf_t<T, CH, kGvFact>(s, rpw, A, grid, lds);
     case kGvFact | kGvW16: return gg_launch_gemv_pf_t<T, CH, kGvFact | kGvW16>(s, rpw, A, grid, lds);
@@ -1718,8 +1761,9 @@ int gg_gemm(const RadArgs* a, RadStream s, const char* nN, const char* nK, bool 
         const long long nrg = (N + gw * rpw - 1) / (gw * rpw);
         A.rgpi = 1; A.ipe = (int)nrg;
         A.x_al = x_al;
-        A.live_off = (int)tb; A.x_off = (int)tb;
-        const long long lds = tb + xbuf * 4;
+        const long long tbd = (pf & kGvDot) && (ty == GG_IQ4_XS || ty == GG_IQ4_NL) ? kGgIq4PairBytes : tb;
+        A.live_off = (int)tbd; A.x_off = (int)tbd;
+        const long long lds = tbd + xbuf * 4;
         /* A block per row group, not capped: a decode pass over more blocks is faster than one capped at 256
          * blocks, and a cap of 64 is clearly slower. The rows are independent, so the bits do not change. */
         const unsigned grid = (unsigned)nrg;
