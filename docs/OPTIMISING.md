@@ -97,3 +97,11 @@ a second row adds between none and all of that again. Floors at the measured 639
 - **Missing:** a pair form for dense `q3_K` (Q2_0 pack) and `iq3_s` (IQ3_XXS, IQ2_XS), and for the output layer in any type.
 - `IQ4DOT` matters most on IQ2_XS, where iq4_xs is two thirds of the dense bytes. The int8 expert kernels for
   `iq2_xs`, `iq2_xxs` and `iq1_m` are right (packs served with their needle test on 21 Dec), but nobody has tuned their speed.
+
+## Where a measurement goes
+
+- A kernel bench, a trace or a short served A/B: `docs/attempts/README.md`, wins and losses alike.
+- A pack's published speed: `tools/measure.sh NAME speed` from a clean checkout and build of a commit, which fills its row in
+  [RESULTS.md](RESULTS.md). Never an A/B's figure: the prompts, passes and settings differ.
+- When a default changes, every published row measured before it is out of date: re-run it, and update the Radiance version and
+  commit named above the table with it.
