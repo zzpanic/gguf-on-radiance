@@ -224,6 +224,12 @@ const RadKernelInfo kK56[] = {
     ROW("g4r_gemm_k56_gemv", "gemm_nt_ggml", "gemm", 59, cGemvK56, g4r_gemm_nt_ggml, g4r::shape_gemm),
 };
 constexpr int kNK = N_OF(kK56);
+/* G4R_GV_LOGITS=1 with G4R_GV_K56=1: stock's q5_K and q6_K output layer at the decode band taken here too, one priority above. */
+const RadConstraint cLogitsK56[] = { RAD_CGE("M", 1), BAND RAD_CGE("n_vocab", 1), RAD_CGE("n_embd", 256), RAD_CDIV("n_embd", 256),
+                                     RAD_CIN("type", "q5_K q6_K"), RAD_CIN("dtype", "bf16") };
+const RadKernelInfo kL56[] = {
+    ROW("g4r_logits_k56_gemv", "logits_gemm_ggml", "vocab", 59, cLogitsK56, g4r_logits_gemm_ggml, g4r::shape_logits),
+};
 const RadPluginInfo kInfo = { RAD_PLUGIN_KERNEL, "g4r_kernels", "0.1.0",
                               "GGUF q4_K, iq4_xs, iq2_s, iq3_s, iq2_xs, iq1_m, q3_K, q4_0, q5_0 and Q2_0 blocks", "gfx1201" };
 }  // namespace
@@ -255,9 +261,19 @@ static int nk() {
     }();
     return v;
 }
-extern "C" int rad_kernel_count(void) { return kN + 1 + nh() + nk(); }
+static int nl() {
+    static const int v = [] {
+        const char *e = g4r_getenv("G4R_GV_LOGITS"), *f = g4r_getenv("G4R_GV_FACT");
+        const bool on = nk() && e && std::atoi(e) == 1 && f && std::atoi(f) == 2;
+        if (on) std::fprintf(stderr, "g4r: G4R_GV_LOGITS=1: q5_K and q6_K output layer decode rows served by the plugin\n");
+        return on ? (int)N_OF(kL56) : 0;
+    }();
+    return v;
+}
+extern "C" int rad_kernel_count(void) { return kN + 1 + nh() + nk() + nl(); }
 extern "C" const RadKernelInfo* rad_kernel_at(int i) {
-    if (i < 0 || i >= kN + 1 + nh() + nk()) return nullptr;
+    if (i < 0 || i >= kN + 1 + nh() + nk() + nl()) return nullptr;
+    if (i >= kN + 1 + nh() + nk()) return &kL56[i - kN - 1 - nh() - nk()];
     if (i >= kN + 1 + nh()) return &kK56[i - kN - 1 - nh()];
     return i < kN ? &kStandard[i] : i == kN ? &kRegroup : &kHc[i - kN - 1];
 }

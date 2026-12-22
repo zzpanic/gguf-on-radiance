@@ -6,7 +6,7 @@
  * a launch reads one the Infinity Cache does not hold (>= 256 MB in all, a fresh copy a launch); four activation
  * sets of gaussian bf16. It prints
  *   checksum HASH  (FNV-1a over the bf16 outputs of the four activation sets on two weight copies)
- * with BENCH_REF=1 (q4_K, q5_K, q6_K, iq4_xs, iq4_nl), the error of the first 64 weight rows against a double-precision sum on the CPU,
+ * with BENCH_REF=1 (every type but the iq2 and iq1 grids and iq3_xxs), the error of the first 64 weight rows against a double-precision sum on the CPU,
  * decoded by llama.cpp's formulas: rms and max of |y - ref| over the rms of ref (bf16 rounding alone is about 1e-3);
  * with BENCH_ROWS=1, how many outputs change when each token row is launched alone (should be 0);
  * then the median, min and max microseconds a launch and GB/s at the median. Built by tests/gemv_bench.sh. */
@@ -22,8 +22,10 @@
 #include <vector>
 #include "g4r_wmma.h"
 #include "block_scales.h"
+#include "grid_iq3s.h"
 
 extern "C" int g4r_gemm_nt_ggml(const RadArgs* a, RadStream s);
+extern "C" int g4r_logits_gemm_ggml(const RadArgs* a, RadStream s);
 
 #define HIP(x) do { const hipError_t e_ = (x); if (e_ != hipSuccess) { \
     std::fprintf(stderr, "%s: %s\n", #x, hipGetErrorString(e_)); std::exit(2); } } while (0)
@@ -59,6 +61,39 @@ static bool ref_block(const std::string& ty, const uint8_t* b, double* y) {
         for (int i = 0; i < 256; ++i) {
             const uint8_t* e = b + 18 * (i / 32);
             y[i] = h2d(u16(e)) * kv[(e[2 + i % 16] >> (i % 32 < 16 ? 0 : 4)) & 15];
+        }
+        return true;
+    }
+    if (ty == "q4_0" || ty == "q5_0" || ty == "q2_0") {      /* blocks of 32, 32 and 64 values */
+        const int qk = ty == "q2_0" ? 64 : 32, bb = ty == "q5_0" ? 22 : 18;
+        for (int i = 0; i < 256; ++i) {
+            const uint8_t* e = b + bb * (i / qk);
+            const int j = i % qk;
+            int v;
+            if (ty == "q2_0") v = ((e[2 + j / 4] >> (2 * (j % 4))) & 3) - 1;
+            else if (ty == "q4_0") v = ((e[2 + j % 16] >> (j < 16 ? 0 : 4)) & 15) - 8;
+            else v = (((e[6 + j % 16] >> (j < 16 ? 0 : 4)) & 15) | (((e[2 + j / 8] >> (j % 8)) & 1) << 4)) - 16;
+            y[i] = h2d(u16(e)) * v;
+        }
+        return true;
+    }
+    if (ty == "q3_K") {                                  /* hmask[32], qs[64], scales[12], d */
+        const double d = h2d(u16(b + 108));
+        for (int i = 0; i < 256; ++i) {
+            const int k = i / 16, l = i % 32, r = i / 32;                  /* sixteen scales; run r of 32 */
+            const int lo = k < 8 ? b[96 + k] & 15 : b[96 + k - 8] >> 4, hi = (b[104 + k % 4] >> (2 * (k / 4))) & 3;
+            const int q = (b[32 + 32 * (r / 4) + l] >> (2 * (r % 4))) & 3, h = (b[l] >> r) & 1;
+            y[i] = d * ((lo | (hi << 4)) - 32) * (q + 4 * h - 4);
+        }
+        return true;
+    }
+    if (ty == "iq3_s") {                                 /* d, qs[64], qh[8], signs[32], scales[4] */
+        const double d = h2d(u16(b));
+        for (int i = 0; i < 256; ++i) {
+            const int s = i / 32, l = (i % 32) / 4, t = i % 4;
+            const uint32_t g = kGrid3s[b[2 + 8 * s + l] | (((b[66 + s] >> l) & 1) << 8)];
+            const double v = d * (1 + 2 * ((b[106 + s / 2] >> (4 * (s & 1))) & 15)) * ((g >> (8 * t)) & 255);
+            y[i] = (b[74 + i / 8] >> (i % 8)) & 1 ? -v : v;
         }
         return true;
     }
@@ -106,30 +141,37 @@ int main(int argc, char** argv) {
     { std::mt19937 xr(11); std::normal_distribution<float> nd(0.0f, 1.0f);
       for (auto& v : x) { const float f = nd(xr); uint32_t u; std::memcpy(&u, &f, 4); v = (uint16_t)((u + 0x7fffu + ((u >> 16) & 1u)) >> 16); } }
     uint16_t* dx; HIP(hipMalloc(&dx, x.size() * 2)); HIP(hipMemcpy(dx, x.data(), x.size() * 2, hipMemcpyHostToDevice));
-    uint16_t* dy; HIP(hipMalloc(&dy, (size_t)M * N * 2 + 64));
+    /* BENCH_LOGITS=1: the output layer's row (logits_gemm_ggml, f32 outputs) in place of the dense one */
+    const char* lg = std::getenv("BENCH_LOGITS");
+    const bool logits = lg && std::atoi(lg) == 1;
+    const int ob = logits ? 4 : 2;
+    uint8_t* dy; HIP(hipMalloc(&dy, (size_t)M * N * ob + 64));
+    auto run = [&](const RadArgs* ra) { return logits ? g4r_logits_gemm_ggml(ra, nullptr) : g4r_gemm_nt_ggml(ra, nullptr); };
     auto tensor = [](void* d, uint32_t dtp, std::initializer_list<int64_t> shape, std::initializer_list<int64_t> stride) {
         RadTensor r{}; r.data = d; r.dtype = dtp; r.rank = (uint32_t)shape.size();
         std::copy(shape.begin(), shape.end(), r.shape); std::copy(stride.begin(), stride.end(), r.stride); return r; };
-    const RadParam par[] = { { "type", RAD_P_STR, 0, 0, ty, 0 }, { "N", RAD_P_INT, N, 0, nullptr, 0 }, { "K", RAD_P_INT, K, 0, nullptr, 0 } };
+    const RadParam par[] = { { "type", RAD_P_STR, 0, 0, ty, 0 }, { logits ? "n_vocab" : "N", RAD_P_INT, N, 0, nullptr, 0 },
+                             { logits ? "n_embd" : "K", RAD_P_INT, K, 0, nullptr, 0 } };
     auto launch = [&](int wc, int xi) {
         const RadTensor ops[3] = { tensor(dx + (size_t)xi * M * K, RAD_BF16, { M, K }, { K, 1 }),
                                    tensor(dw + (size_t)wc * wsz, RAD_U8, { N, rb }, { rb, 1 }),
-                                   tensor(dy, RAD_BF16, { M, N }, { N, 1 }) };
+                                   tensor(dy, logits ? RAD_F32 : RAD_BF16, { M, N }, { N, 1 }) };
         RadArgs ra{}; ra.t = ops; ra.n_t = 3; ra.p = par; ra.n_p = 3;
-        return g4r_gemm_nt_ggml(&ra, nullptr);
+        return run(&ra);
     };
     /* checksums */
     std::vector<uint64_t> sums;
-    std::vector<uint16_t> yc((size_t)M * N);
+    std::vector<uint8_t> yc((size_t)M * N * ob);
+    auto out = [&](const std::vector<uint8_t>& v, size_t i) { uint32_t u = 0; std::memcpy((uint8_t*)&u + 4 - ob, &v[i * ob], ob); float f; std::memcpy(&f, &u, 4); return (double)f; };
     for (int pf : pfs) {
         (void)pf;
         uint64_t h = 1469598103934665603ull;
         for (int wc = 0; wc < 2; ++wc)
             for (int xi = 0; xi < XS; ++xi) {
-                HIP(hipMemset(dy, 0xA5, (size_t)M * N * 2));
+                HIP(hipMemset(dy, 0xA5, (size_t)M * N * ob));
                 if (launch(wc, xi)) { std::fprintf(stderr, "launch refused\n"); return 1; }
-                HIP(hipDeviceSynchronize()); HIP(hipMemcpy(yc.data(), dy, yc.size() * 2, hipMemcpyDeviceToHost));
-                for (uint16_t v : yc) { h ^= v; h *= 1099511628211ull; }
+                HIP(hipDeviceSynchronize()); HIP(hipMemcpy(yc.data(), dy, yc.size(), hipMemcpyDeviceToHost));
+                for (size_t i = 0; i < yc.size(); i += ob) { uint32_t v = 0; std::memcpy(&v, &yc[i], ob); h ^= v; h *= 1099511628211ull; }
             }
         sums.push_back(h);
         std::printf("checksum %016llx\n", (unsigned long long)h);
@@ -138,7 +180,7 @@ int main(int argc, char** argv) {
         const int R = std::min(N, 64);
         HIP(hipMemcpy(w.data(), dw, w.size(), hipMemcpyDeviceToHost));
         if (launch(0, 0)) return 1;
-        HIP(hipDeviceSynchronize()); HIP(hipMemcpy(yc.data(), dy, yc.size() * 2, hipMemcpyDeviceToHost));
+        HIP(hipDeviceSynchronize()); HIP(hipMemcpy(yc.data(), dy, yc.size(), hipMemcpyDeviceToHost));
         auto bf = [](uint16_t v) { const uint32_t u = (uint32_t)v << 16; float f; std::memcpy(&f, &u, 4); return (double)f; };
         double se = 0, sr = 0, mx = 0, bl[256];
         bool have = true;
@@ -149,7 +191,7 @@ int main(int argc, char** argv) {
                     have = ref_block(ty, &w[(size_t)n * rb + (size_t)(k / qk) * bb], bl);
                     for (int i = 0; i < 256; ++i) t += bl[i] * bf(x[(size_t)m * K + k + i]);
                 }
-                const double er = std::fabs(bf(yc[(size_t)m * N + n]) - t);
+                const double er = std::fabs(out(yc, (size_t)m * N + n) - t);
                 se += er * er; sr += t * t; mx = std::max(mx, er);
             }
         if (have) std::printf("against f64: rms %.3e  max %.3e  (over the rms output)\n", std::sqrt(se / sr), mx / std::sqrt(sr / (R * M)));
@@ -157,16 +199,16 @@ int main(int argc, char** argv) {
     }
     if (const char* rf = std::getenv("BENCH_ROWS"); rf && std::atoi(rf) == 1 && M > 1) {   /* each token row alone: the same bits? */
         if (launch(0, 0)) return 1;
-        HIP(hipDeviceSynchronize()); HIP(hipMemcpy(yc.data(), dy, yc.size() * 2, hipMemcpyDeviceToHost));
-        std::vector<uint16_t> y1((size_t)N);
+        HIP(hipDeviceSynchronize()); HIP(hipMemcpy(yc.data(), dy, yc.size(), hipMemcpyDeviceToHost));
+        std::vector<uint8_t> y1((size_t)N * ob);
         long long bad = 0;
         for (int m = 0; m < M; ++m) {
             const RadTensor ops[3] = { tensor(dx + (size_t)m * K, RAD_BF16, { 1, K }, { K, 1 }), tensor(dw, RAD_U8, { N, rb }, { rb, 1 }),
-                                       tensor(dy, RAD_BF16, { 1, N }, { N, 1 }) };
+                                       tensor(dy, logits ? RAD_F32 : RAD_BF16, { 1, N }, { N, 1 }) };
             RadArgs ra{}; ra.t = ops; ra.n_t = 3; ra.p = par; ra.n_p = 3;
-            if (g4r_gemm_nt_ggml(&ra, nullptr)) return 1;
-            HIP(hipDeviceSynchronize()); HIP(hipMemcpy(y1.data(), dy, y1.size() * 2, hipMemcpyDeviceToHost));
-            for (int n = 0; n < N; ++n) bad += y1[(size_t)n] != yc[(size_t)m * N + n];
+            if (run(&ra)) return 1;
+            HIP(hipDeviceSynchronize()); HIP(hipMemcpy(y1.data(), dy, y1.size(), hipMemcpyDeviceToHost));
+            for (int n = 0; n < N; ++n) bad += std::memcmp(&y1[(size_t)n * ob], &yc[((size_t)m * N + n) * ob], ob) != 0;
         }
         std::printf("rows alone: %lld of %lld outputs differ\n", bad, (long long)M * N);
     }
