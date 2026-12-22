@@ -35,7 +35,11 @@ int main(int argc, char** argv) {
     const long long rb = (long long)(K / qk) * bb, wsz = (long long)N * rb;
     const int C = (int)std::max(2LL, (256LL << 20) / wsz + 1);          /* weight copies */
     std::vector<uint8_t> w((size_t)wsz);
+    /* BENCH_PAD_MB: a buffer allocated first, which moves where the weights land in VRAM (22 Dec: the same kernel code
+     * timed 9-11 % apart from one build to the next; the weights' placement is the variable tested). */
+    if (const char* pad = std::getenv("BENCH_PAD_MB")) { void* dp; HIP(hipMalloc(&dp, (size_t)std::atoll(pad) << 20)); }
     uint8_t* dw; HIP(hipMalloc(&dw, (size_t)wsz * C));
+    std::fprintf(stderr, "weights at %p (%lld MB)\n", (void*)dw, (long long)(wsz * C >> 20));
     uint64_t s = 88172645463325252ull;
     for (int c = 0; c < C; ++c) {
         for (size_t i = 0; i < w.size(); i += 8) { s ^= s << 13; s ^= s >> 7; s ^= s << 17; std::memcpy(&w[i], &s, std::min<size_t>(8, w.size() - i)); }
