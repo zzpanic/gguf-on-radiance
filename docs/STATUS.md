@@ -37,11 +37,14 @@ Decided on 22 December: `G4R_I8_LEAN`, `G4R_OVERLAP`, `G4R_GV_TIGHT`, `G4R_GV_LO
   default stop, which was never swept; two more token rows cost 10.1 ms then and 8.0 now. Settings only; then KL.
 - **Prompts:** work out the compute ceiling, then trace one on Q2_0, which copies more experts. Bigger chunks (`max-num-batched-tokens` 4096) only on the
   packs larger than the card: 3072 was slower on the Coder (19 December). **Images:** time one, small and full size, before deciding anything.
+- **The n-gram wait (1.6 ms a step):** `io_uring` changed nothing, so perhaps it isn't the read but the round trip: the CPU can't look a row up until the
+  card has given it the token. Test: time the token's arrival, the read and the upload apart. If so, fetch the rows of the draft's likeliest tokens early.
+- **Kernel arguments cross the PCIe link at every launch,** because the card's window is 256 MB (no resizable BAR). A refetch cost 0.85 us in a bench,
+  so at most about 0.9 ms a step over 1,100 launches. Routes: resizable BAR on the host, or asking upstream to keep a replayed step's arguments in VRAM.
 - One launch over two small matrices with the same input and type (the shared expert's gate and up), the kernel otherwise unchanged. Trace first:
   `G4R_OVERLAP` may already hide the cost.
 
-- After the release: take out our hyper-connection rows and `G4R_MOE_SPLIT`; the DFlash2 code in `qwen4exp_gguf`; the n-gram wait (1.6 ms a
-  step); the expert profile on other text; the other three Flash-Next packs, tuned one at a time ([OPTIMISING.md](OPTIMISING.md)).
+- After the release: take out our hyper-connection rows and `G4R_MOE_SPLIT`; the DFlash2 code in `qwen4exp_gguf`; the expert profile on other text; the other three Flash-Next packs, tuned one at a time ([OPTIMISING.md](OPTIMISING.md)).
 
 - NemoChonk-Nano: paused. Its plugin's files aren't ported to 2.12.0, and two of its tensors need a kernel
   ([record](attempts/2026-12-21-nemochonk-nano.md)).
