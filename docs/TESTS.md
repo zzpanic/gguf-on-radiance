@@ -24,6 +24,7 @@ anything timed: a profiling level that isn't undone properly leaves the card at 
 | Run | Needs | Checks |
 |---|---|---|
 | `tests/run.sh GGUF` (`make_synthetic.py` or `subset_gguf.py` make a small one), `decoder_check.sh`, `host_check.sh`, `plan_check.sh`, `tokenizer_check.sh` | CPU, llama.cpp, Radiance | import, block decoders bit for bit against llama.cpp, int8 sums, the plan, the tokenizer |
+| `tests/ngram_check.sh` | SDK image, or g++ and `ABI=` Radiance's `abi/` | the decode gather of n-gram rows against its definition, bit for bit |
 | `tests/chain_check.sh PLUGIN.so` | SDK image | each chained kernel empties the scalar cache before it reads; kernels that spill. A minute |
 | `tests/claims_check.sh PLUGIN.so` | SDK image | which operations the plugin takes from Radiance with no switch set, against `tests/claims.expected`. No checksum shows a change here. A change you meant: `--write`, with a served A/B |
 | `tests/so_tests.sh TEST ARGS` | card | `wmma_check` against llama.cpp; `rows_check`, `moe_bench`, `gemv_bench`, `rerank_gpu_check`. All on a finished plugin: `SO=PLUGIN.so`. Run it alone first, to build them |
@@ -56,7 +57,9 @@ says where to look:
 | `tests/conc_bench.py ref OUT`, then `conc N OUT REF` | a server | N requests at once against each alone |
 | `tests/wmma_peak.cpp` | card | the matrix cores' peak rate |
 | `tools/profile/kernel_static.py`, `tools/profile/kernel_resources.sh` | SDK image | registers, waves and spills of every kernel |
+| `tools/profile/trace.sh TAG -- DEPTH...` | card, SDK image | makes a kernel trace of a served reply |
 | `tools/profile/trace_excl.py`, `trace_steps.py`, `step_spread.py` | a kernel trace | each kernel's own time a step, and how steps differ |
+| `tools/profile/row_cost.py`, `ngram_wait.py` | a kernel trace | what more token rows cost, part by part; what the n-gram wait is made of |
 
 - **Never compare times from two builds.** A kernel whose code crosses a 64 KiB boundary runs 3-6 % slower, and where it lands changes from
   build to build. Compare switches in one build.

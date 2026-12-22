@@ -102,6 +102,16 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [`G4R_GV_DOTX` on Q2_0, served and scored (22 Dec)](2026-12-22-radiance-2.12.md#g4r_gv_dotx-on-q2_0-served-and-scored-22-dec) | **On by default:** 1.8 ms a step at 1K (11 % faster), 0.9 at 128K (6 %), no measurable KL |
 | [Where a 128K prompt's time goes (22 Dec, traced)](2026-12-22-radiance-2.12.md#where-a-128k-prompts-time-goes-22-dec-traced) | Experts and dense layers a third each; up to 13 % waiting |
 
+### [23 December 2026: what an extra token row costs, and the n-gram wait](2026-12-23-rows-and-ngram.md)
+
+| Section | Outcome |
+|---|---|
+| [Where an extra token row's time goes (23 Dec, from traces)](2026-12-23-rows-and-ngram.md#where-an-extra-token-rows-time-goes-23-dec-from-traces) | About a third is the experts' own bytes, a third is dense arithmetic with no bytes to read; about 0.9 of the 4.0 ms isn't in any trace yet |
+| [What the n-gram wait is made of (23 Dec, from traces)](2026-12-23-rows-and-ngram.md#what-the-n-gram-wait-is-made-of-23-dec-from-traces) | Reading rows from the drive, not the hand-over: with the rows in RAM the wait is gone. Our served tests do read cold rows |
+| [Written, not built: the scales in RAM, `G4R_NGRAM_SCALES=1` (23 Dec)](2026-12-23-rows-and-ngram.md#written-not-built-the-scales-in-ram-g4r_ngram_scales1-23-dec) | Expected 0.6 to 0.8 ms a step on text whose rows aren't in RAM, nothing on text whose rows are; costs 3 GiB of system RAM. Not built, not run |
+| [Written, not built: 16-wave dense blocks from three token rows, `G4R_GV_W16=2` (23 Dec)](2026-12-23-rows-and-ngram.md#written-not-built-16-wave-dense-blocks-from-three-token-rows-g4r_gv_w162-23-dec) | Expected 0.67 ms a step with two requests (23.65 to 22.98) and no change with one. Not built, not run |
+| [The runs, in order (23 Dec)](2026-12-23-rows-and-ngram.md#the-runs-in-order-23-dec) | Five steps; the first needs no build and can end the n-gram idea by itself |
+
 ### [Earlier write-offs, and tests that could not measure](earlier-write-offs.md)
 
 | Section | Outcome |
