@@ -6,7 +6,7 @@ Updated 22 December 2026, evening. Rewritten as things change; the history is in
 models remade and benchmarked: **the Coder and Flash-Next Q2_0** (maintainer, 22 December; Q2_0 uses the most of what is new). The release notes say the other three should work but were not tested in this build (maintainer).
 
 **Now:** about 17.3 ms a step with one request at 1K (109 tok/s) and 23.3 at 128K (83 tok/s), against 19.0 and 25.8 this morning. No build from
-this branch is released; v0.1.4 is. The plugin sources are frozen for v0.2.0: a change to them means a new build and every check again.
+this branch is released; v0.1.4 is. The plugin sources are frozen for v0.1.5: a change to them means a new build and every check again.
 
 ## On the card, in order
 
@@ -21,7 +21,7 @@ this branch is released; v0.1.4 is. The plugin sources are frozen for v0.2.0: a 
 
 1. The maintainer picks the default switches (below); they go into `serve/coder-default.env`, renamed to `G4R_*` throughout.
 2. Published benchmarks with those defaults: Q2_0, then the Coder in a new pack. Then RESULTS.md, the front page and the `@@` marks in
-   [the release notes](releases/v0.2.0.md).
+   [the release notes](releases/v0.1.5.md).
 3. Copy the new packs over the old ones on the main drive; the Coder's only with the maintainer's word, together with the live plugins.
 4. Package, unpack somewhere new, start a server from it. Publishing is the maintainer's decision.
 

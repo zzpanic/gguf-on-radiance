@@ -3,9 +3,9 @@
 One entry per release. Each release's notes (what is in it, what was checked, the known limits) are in
 `docs/releases/`; what was tried and dropped along the way is in [docs/attempts/README.md](docs/attempts/README.md).
 
-## v0.2.0 (not released)
+## v0.1.5 (not released)
 
-For Radiance 2.12.0 (plugin ABI 52), gfx1201. [Release notes](docs/releases/v0.2.0.md). Faster Flash-Next Coder, every tensor in its published
+For Radiance 2.12.0 (plugin ABI 52), gfx1201. [Release notes](docs/releases/v0.1.5.md). Faster Flash-Next Coder, every tensor in its published
 type, and the settings renamed.
 
 - **Faster decode:** dense layers on bf16 pairs (`G4R_GV_FACT=2`, `G4R_GV_IQ4DOT=1`, with `G4R_GV_K56=1`) and Radiance's own hyper-connection
