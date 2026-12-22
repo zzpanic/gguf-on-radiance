@@ -994,3 +994,24 @@ The 197 warnings, all looked at:
 
 It takes the GPU code object, not the .so: cut the bundles out first, or it checks 0 kernels and says INCOMPLETE. It doesn't check
 arithmetic, or this release's new forms, which need their own run.
+
+### Hardware counters: the kernels wait for memory, not arithmetic (22 Dec)
+
+`profile_standard`, one bench launch at two token rows, weights too large for the card's cache. Arithmetic: vector-instruction
+cycles over the launch's cycles on 128 SIMDs. The counts cover the whole card: the wave count equals the launch's (10,240 for
+1,280 blocks of 8). The tool's own `VALUBusy` reads four times this, past 100 %, so it's scaled wrongly for this card.
+
+| Kernel | Arithmetic busy | Memory units busy |
+|---|---|---|
+| Dense q6_K 10240x2560, before / `FACT=2` | 46 / 31 % | 87 / 89 % |
+| Dense q6_K 2560x6144, `FACT=2` | 23 % | 82 % |
+| Dense iq4_xs 10240x2560, before / `IQ4DOT` | 54 / 36 % | 79 / 83 % |
+| Experts iq2_s gate and up, int8 | 36 % | 71 % |
+| Experts iq4_nl down, int8 | 26 % | 73 % |
+
+- The pair forms cut the arithmetic by a third and it is far from full. Less arithmetic still will gain little: look at loads in
+  flight, launch start and end, and the gaps between launches.
+- `LDSBankConflict` reads 33-74 (iq4_nl experts highest, dense iq4_xs 0 before and 39 after). Its unit isn't known here, and
+  there are few LDS instructions, so it's a lead, not a finding: the int8 activations sit 32 bytes a lane apart, which puts 32
+  lanes on part of the banks.
+- The counters work under `profile_standard`; under the served `manual` level they read 0 (August).
