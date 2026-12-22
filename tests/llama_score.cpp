@@ -4,7 +4,7 @@
  * and the log-probability of each id, over the whole vocabulary, given everything before it.
  * The n-gram table stays in mapped host memory, as do the experts of the first CPU_EXPERT_LAYERS layers (the rest must fit on the
  * card). WARM_FILE is read once after loading: the table's lookups are random, far too slow from a hard disk.
- * Build against a prebuilt llama.cpp and headers of the same version (docs/KL.md). */
+ * LLAMA_LIBS=the prebuilt llama.cpp's folder: its backends are found there. Build against a prebuilt llama.cpp and headers of the same version (docs/KL.md). */
 #include "ggml-backend.h"
 #include "llama.h"
 #include <algorithm>
@@ -19,7 +19,7 @@
 int main(int argc, char** argv) {
     if (argc < 4) { std::fprintf(stderr, "usage: llama_score MODEL SEQS SCORES [CPU_EXPERT_LAYERS] [WARM_FILE]\n"); return 1; }
     const int cpu_layers = argc > 4 ? std::atoi(argv[4]) : 6;
-    ggml_backend_load_all();
+    ggml_backend_load_all_from_path(std::getenv("LLAMA_LIBS"));      /* unset: beside this program */
     llama_backend_init();
     std::vector<std::string> pat = { "ngram" };
     for (int i = 0; i < cpu_layers; ++i) pat.push_back("blk\\." + std::to_string(i) + "\\.ffn_.*_exps");

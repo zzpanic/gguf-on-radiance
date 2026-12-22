@@ -12,7 +12,8 @@ those tokens and says what it gives the same alternatives (tests/llama_score.cpp
 KL is sum p log(p / q) over the arm's listed tokens plus one bucket for the rest, p = llama.cpp, q = the arm: a lower bound on the full
 KL, the same for every arm. The first token of each text comes from the prompt kernels and is left out. Arms are compared
 on the steps where they had written the same tokens so far; the +- is a bootstrap over whole texts.
-KLD_TEXTS (48), KLD_TOKENS (64), KLD_TOP (20) set the size."""
+KLD_TEXTS (48), KLD_TOKENS (64), KLD_TOP (20) set the size. KLD_PROMPTS=FILE.jsonl takes the texts from a file instead, one
+{"prompt": ...} a line, all of them: use HumanEval and WikiText-2 (docs/KL.md) for numbers others can repeat."""
 import glob
 import json
 import math
@@ -31,6 +32,9 @@ def post(path, body):
 
 
 def prompts(src):
+    if os.environ.get("KLD_PROMPTS"):
+        yield from (json.loads(line)["prompt"] for line in open(os.environ["KLD_PROMPTS"]))
+        return
     def text(pattern):
         return "".join(open(f, errors="ignore").read() for f in sorted(glob.glob(os.path.join(src, pattern))))
     code, prose = text("core/*.cpp"), text("docs/*.md")
