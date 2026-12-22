@@ -77,6 +77,7 @@ one that loses comes out of the source again.
 | `G4R_GV_DOTX=1` | the same form for dense q3_K, q4_0, q5_0, q2_0 and iq3_s decode rows (the other Flash-Next packs). Off: not yet measured (22 Dec) |
 | `G4R_GV_LOGITS=1` | the same form for the output layer's decode rows: q4_K, q5_K and q6_K with `G4R_GV_FACT=2` (q5_K and q6_K also need `G4R_GV_K56=1`), iq4_xs with `G4R_GV_IQ4DOT=1`. Off: not yet measured (22 Dec) |
 | `G4R_I8_XS=1` | iq4_xs experts in the int8 kernel (one gate_up layer of the Coder and of IQ3_S). Off: not yet measured (22 Dec) |
+| `G4R_GV_TIGHT=1` or `2` | where the pair forms (`G4R_GV_FACT=2`, `G4R_GV_IQ4DOT`, `G4R_GV_DOTX`, `G4R_GV_LOGITS`) are on, steps of one or two token rows run a kernel built for exactly that count: no tests on the token rows, a row's weights of 2,560 values loaded in one go, one barrier of staging. `2` also decodes iq4_xs and iq4_nl from registers, with no lookup table in LDS. The same bits as the pair forms. **Not timed yet** |
 | `G4R_MOE_SPLIT=1` | the expert decode grids (exact and int8) give each expert at most 256 / L work items (L the experts that can have rows), so the live experts' items never pass the 256-block grid and no block runs a second item after the rest have finished; the three-rows-a-wave downs (`G4R_I8_TRI`) get whole passes of three. Rows are independent of which block computes them. The serve log says `G4R_MOE_SPLIT=1` once at load |
 
 ### Memory
