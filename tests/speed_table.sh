@@ -9,7 +9,7 @@ for d in 0 1; do
   spec=none; [ $d = 1 ] && spec=mtp1
   BETTERBENCH_NO_UPDATE_CHECK=1 ${BETTERBENCH:-betterbench} run --endpoint http://127.0.0.1:5810/v1 --model qwen3.8-flash-next-coder \
     --quick --no-concurrency --name flashnext-coder-iq1m-i8-d$d \
-    --note engine=radiance --note engine_version=2.9.0 --note quant=iq1_m --note kv=i8 --note spec=$spec --note tp=1 --note seqs=1 \
+    --note engine=radiance --note engine_version=2.12.0 --note quant=iq1_m --note kv=i8 --note spec=$spec --note tp=1 --note seqs=1 \
     --note phase=quick-no-concurrency --note patch=qwen4exp_gguf,g4r_kernels,ggufimport,wmma,i8,iq3xxs-i8,chain --note plugins_commit=$commit \
     > build/table/bb-d$d.log 2>&1
 done

@@ -288,7 +288,8 @@ def check(clones):
         if re.search(r"MODIFIED from |copy of Radiance|Radiance [0-9.]+'s (libr4d|arch|libquant)", open(os.path.join(HERE, f), errors="replace").read(600)):
             bad.append(f"{f}: says it came from another project, but isn't in sources.toml (tools/manifest.py import or modified)")
     v, abi, hist = m["radiance"]["version"], m["radiance"]["abi"], tuple(m["check"]["historical"])
-    pat = re.compile(r"radiance(?:-sdk)?:(\d+\.\d+\.\d+)|Radiance (\d+\.\d+\.\d+)|rad=(\d+\.\d+\.\d+)|abi=(\d+)")
+    # engine_version=X: the bench notes in tools/measure.sh and tools/bench_default.sh (missed by the 2.12.0 move's first pass, 22 Dec)
+    pat = re.compile(r"radiance(?:-sdk)?:(\d+\.\d+\.\d+)|Radiance (\d+\.\d+\.\d+)|(?:rad|engine_version)=(\d+\.\d+\.\d+)|abi=(\d+)")
     record = re.compile(r"[Mm]easured|[Ee]arlier|20\d\d|\(arch/|tested with")
     for f in files:
         if f.startswith(hist) or not f.endswith((".sh", ".py", ".md", ".yaml", "Containerfile", ".overlay", ".txt")): continue

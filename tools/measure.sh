@@ -26,7 +26,7 @@ else
   trap 'podman stop -t 10 g4r-serve >/dev/null 2>&1 || true' EXIT
   SERVE_LOG=$out/serve.log tools/serve_default.sh "$name" --bg
   bb() { BETTERBENCH_NO_UPDATE_CHECK=1 "$BB" run --endpoint http://127.0.0.1:5810/v1 --model "$model_id" --config benchmark/release/config.json \
-    --note engine=radiance --note engine_version=2.11.0 --note quant="${pack##*-}" --note kv=i8 --note spec=mtp1-coupled --note tp=1 \
+    --note engine=radiance --note engine_version=2.12.0 --note quant="${pack##*-}" --note kv=i8 --note spec=mtp1-coupled --note tp=1 \
     --note seqs=2 --note maxlen=131072 --note patch="$(tools/source_id.sh | cut -c1-12)" "$@"; }
   bb --quick --name "$pack-warm" --note phase=warm --no-html --out "$out/warm.json" > "$out/warm.log" 2>&1
   bb --name "$pack" --note phase=full --out "$out/results.json" > "$out/bench.log" 2>&1
