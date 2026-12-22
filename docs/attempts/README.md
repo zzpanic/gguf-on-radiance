@@ -734,6 +734,20 @@ and after. Median ms a step (min-max):
 gives them to us. One-request text is identical in every boot. Not checked: long context, the 246K needle, a long run.
 Both stay off by default until those are done.
 
+### Wide dense rows staged whole: lost (22 Dec)
+
+`G4R_GV_WHOLE=1` (`35731c0`, taken out after) let a pass stage its token rows whole up to 64 KiB of LDS instead of in
+chunks past 36 KiB. `gemv_bench`, 2560x6144, 2 token rows, us (control repeated within 0.5 %; same checksums throughout):
+
+| Type | MB | Chunked | Whole | Chunked, 16 waves | Whole, 16 waves |
+|---|---|---|---|---|---|
+| q6_K | 12.9 | 39.8 | 43.9 | **34.5** | 34.8 |
+| q5_K | 10.8 | 43.2 | 49.4 | **35.3** | 38.5 |
+| q4_K | 8.8 | 39.2 | 45.1 | **31.1** | 33.9 |
+
+Fewer blocks fit at 54 KiB each, which costs more than the restaging. **q4_K takes as long as q6_K with a third fewer
+bytes:** these rows are held back by arithmetic, not by memory, as radiance-gguf-pack says (NEW-KERNELS.md).
+
 ## Earlier write-offs
 
 | Idea | Result | Why dropped | Code |
