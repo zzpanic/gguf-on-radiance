@@ -11,7 +11,7 @@ models:
     model: /model/qwen3.8-flash-next-iq2_xs.rad
     tp: 1
     max-model-len: 262144            # 256K tokens
-    max-num-seqs: 1                  # one request at a time; two need more host RAM (docs/UNPRUNED.md)
+    max-num-seqs: 1                  # one request at a time; two need more host RAM (docs/SERVE.md)
     flex:                            # elastic KV pool; what the request doesn't hold is lent to the experts
       kv:
         min-tokens: 131072           # 128K

@@ -40,7 +40,7 @@ second model. The plugin code is v0.1.1's.
 - `tools/pack.sh` stops if the converter copies anything else from the donor, or if a weight of the finished pack is
   all zeros (`tools/check_pack.py`, which also checks an existing pack).
 - Flash-Next, the unpruned model, as IQ3_S: `tools/pack.sh` packs it, `tools/serve_default.sh flash-next` serves it,
-  one request at a time with up to 256K tokens on a 40 GB machine ([docs/UNPRUNED.md](docs/UNPRUNED.md)).
+  one request at a time with up to 256K tokens on a 40 GB machine ([docs/RESULTS.md](docs/RESULTS.md#flash-next-the-unpruned-model)).
 - [README](README.md#what-fits-in-your-system-ram): how many 256K contexts fit in your system RAM, for each model and KV
   format.
 - `tools/pack.sh` runs the converter in 4 GB of RAM instead of 24, and without its error report.

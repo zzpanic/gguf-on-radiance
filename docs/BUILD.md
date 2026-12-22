@@ -31,30 +31,21 @@ then three things, each in that image with the tree mounted at `/p`:
 | `build/cmake/radiance_home` | none | the pack and the checks |
 | `build/stub_home` | | the pack: stub rows that a CPU conversion needs declared |
 
-`build/release/COMMIT` records the commit it was built from. `build/release/SOURCES` is a hash of the plugin sources
-(`tools/source_id.sh`); `tools/package.sh` packages the build as long as they are unchanged. The sources must be final before the build
-starts: a compiler reads them at parse time, so an edit made mid-build is not in the object, and nothing warns about it (21 Dec: the
-`gg_launch_gemv_pf` case edited after the parse forced a kill and a full rebuild). A raw `podman`/`cmake` invocation, as against
-`tools/build.sh`, bypasses the `source_id.sh` record, so check the intended edit set against `git diff` before starting. The first build
-takes many minutes (the large
-kernel units); `build/ccache` keeps later builds short. With the switched-off forms gone (21 Dec 2026) an `-DG4R_I8` build
-compiles 493 kernels instead of 3,204, and `g4r_kernels.hip` took 530 s instead of 3,029 s (`g4r_wmma.hip` 187 s instead of
-706 s) in a 4-core cloud container, two builds sharing it, so the figures are rough; not yet timed on the test host. `JOBS=N` sets the parallel jobs (default 2).
+Commit your changes first and leave the sources alone until it finishes: an edit made during a build isn't in the result, and nothing says
+so. `build/release/COMMIT` and `SOURCES` record what it was built from.
+
+The first build takes 40 minutes or more; `build/ccache` makes later ones short. `JOBS=N` sets the parallel jobs (default 2).
 
 ## Compile switches
 
 | switch | effect |
 |---|---|
 | `-DG4R_I8` | compiles the int8 expert decode kernels (switched on at run time with `G4R_I8=1`) |
-| `-DG4R_I8_MAXM=N` | the most token rows the int8 expert kernels are built for, 1-16 (default 8: four requests at MTP depth 1; 4 up to v0.1.4); `G4R_I8_ROWS` lowers it at run time |
+| `-DG4R_I8_MAXM=N` | the most token rows the int8 expert kernels are built for, 1-16 (default 8: four requests at MTP depth 1); `G4R_I8_ROWS` lowers it at run time |
 | `-DG4R_HC_MAXM=N` | the most rows the plugin's hc rows are built for, 1-16 (default 8); `G4R_HC_ROWS` picks it at run time |
 | `-DG4R_I8_XXS_ALLM` | iq3_xxs int8 at every token count (KLD test build only) |
 
-These were `-DQ4G_*` before the rename to g4r, and the old names still work (`plugins/g4r_flags.h`), as the old run-time
-`Q4G_*` names do (`plugins/g4r_env.h`, `tools/g4r_env.sh`).
-
-`tests/build_variants.sh` makes the other builds the checks expect ([TESTS.md](TESTS.md)); its `i8m16` build takes
-steps of up to 16 rows, for several requests at once ([CONCURRENCY.md](CONCURRENCY.md)).
+`tests/build_variants.sh` makes the builds the tests need ([TESTS.md](TESTS.md#test-builds)).
 
 ## A new Radiance release
 

@@ -18,7 +18,7 @@ released; v0.1.4 is.
 ## Next
 
 1. Judge those results; run radisa on the new kernels.
-2. Published benchmarks: the four Flash-Next packs, then the Coder (`tools/measure.sh`). Then RESULTS.md, UNPRUNED.md and the front page,
+2. Published benchmarks: the four Flash-Next packs, then the Coder (`tools/measure.sh`). Then RESULTS.md and the front page,
    which still have v0.1.4's figures.
 3. The fixed cost of a launch: load the first weights before the chained wait; one launch for matrices with the same input.
 4. The n-gram wait, 1.6 ms a step: `io_uring` was not the cause.
@@ -32,6 +32,7 @@ released; v0.1.4 is.
 |---|---|
 | Which new kernels go in the first published set | item 2 on the card; all are faster in the bench |
 | `G4R_HEAT_DECODE` by default: +18 % tok/s at 128K, but `=1` costs 2 % at 1K | item 1 on the card: whether `=2` avoids the cost |
+| Flash-Next Q2_0: one tensor (`ple_key`) has no kernel, so it can't be packed under the rules. Write the kernel, permit the swap v0.1.4 made, or leave Q2_0 out | nothing; it decides whether Q2_0 is in the published set |
 | `G4R_GV_W16=1` by default: helps two requests most, and the new kernels need it on wide matrices | item 2 on the card |
 
 ## Later

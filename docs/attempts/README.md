@@ -103,9 +103,8 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 ## Also here
 
 - `patches/`: code that never merged, so a lost idea can be rebuilt.
-- [REVIEW-2026-12-21-coder.md](REVIEW-2026-12-21-coder.md): candidates from reading the code, ranked. Its worklist, with how each is
-  measured: [WORKLIST-2026-12-21-coder.md](WORKLIST-2026-12-21-coder.md).
-- `history/`: old READMEs, release notes and the roadmap, as they stood when later ones replaced them.
+- `history/`: the 21 December review of the kernels and its worklist, and the December 13-15 release notes. Older pages are in git:
+  `git log --diff-filter=D --name-only -- docs/attempts/history`.
 
 Switches named here may be gone from the source: on 21 December the losing forms were taken out (`98fc050` is the last commit that
 has them). `build/...` paths and "shared folder" are on the author's machine and not published. "Patrick" is the maintainer.
