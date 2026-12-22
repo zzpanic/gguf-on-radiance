@@ -239,7 +239,8 @@ template <int T, int MR, bool PERM> static void exact1(int K, int KC, long& cnt,
             const int k1 = min(k0 + KC, K), U0 = k0 / Q::QK * Q::UPB, U1 = k1 / Q::QK * Q::UPB;
             for (threadIdx.x = 0; threadIdx.x < 256; ++threadIdx.x) gg_stage16<256>(A, (float*)xs.data(), 0, MR, k0, k1, xr);
             gg_row<T, 1, kGvFact | kGvDot>(A, b.data(), (const float*)xs.data(), xr, k0, U0, U1, 0, MR, lane, tb, p);
-            gg_row_exact<T, 1, MR, PERM>(A, wr, (const float*)xs.data(), xr, k0, U0, U1, lane, tb, q);
+            uint32_t raw[kGvExactUF][1][Q::NR];
+            gg_row_exact<T, 1, MR, PERM>(wr, (const float*)xs.data(), xr, k0, U0, U1, lane, tb, raw, false, q);
         }
         for (int m = 0; m < MR; ++m) { ++cnt; wrong += std::memcmp(&p[0][m], &q[0][m], 4) != 0; }
     }
