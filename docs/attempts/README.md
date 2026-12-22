@@ -880,3 +880,9 @@ Reading only: nothing below is built or timed. The gap is about 1.0 ms a step (3
   limit. The reference there is another kernel's exact bits, and every other summation order it tried read about the same
   (0.012-0.013), so that limit asks for identical bits; it doesn't show which order is nearer exact arithmetic. This model
   turns any last-bit change into about that much KL. An hc form would change bits, so it needs f64 errors and `kld_decode`.
+- **Found afterwards in Radiance's pull requests (22 Dec): stock may already have the better kernel.** #1226 (closed as "manually
+  merged", in the 2.12.0 source) gives bf16 hyper-connections the matrix-core forms G and B3 at hc 4, n 2560, lr 320, one to eight
+  rows, with `W_up` loaded before the chain wait. That is this model's shape. Our rows (`G4R_HC=2`) are a copy of 2.9.0's per-row
+  kernels and take priority over them. To test before writing more: `G4R_HC=0`, and with `RADIANCE_HC_WRITE_READ=0` (#1344 measured
+  5 % for that on an R9700 with Qwen4-35B on 2.10; #1362 has since changed it). Forms G and B3 give other last bits, so KL applies.
+  **The lesson:** when moving to a new Radiance, re-time every kernel we override against the new stock one.
