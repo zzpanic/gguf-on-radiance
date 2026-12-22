@@ -748,6 +748,46 @@ chunks past 36 KiB. `gemv_bench`, 2560x6144, 2 token rows, us (control repeated 
 Fewer blocks fit at 54 KiB each, which costs more than the restaging. **q4_K takes as long as q6_K with a third fewer
 bytes:** these rows are held back by arithmetic, not by memory, as radiance-gguf-pack says (NEW-KERNELS.md).
 
+### K-quant dense rows with the scale applied once: `G4R_GV_FACT` (22 Dec)
+
+For q4_K, q5_K and q6_K, `sum(x (a q + o)) = a sum(x q) + o sum(x)` over each eight values, after llama.cpp and
+radiance-gguf-pack (NEW-KERNELS.md). The weights are unchanged; the last bits of the output are not. The maintainer
+agreed to try it, to be judged by KL against llama.cpp on the original GGUF.
+
+- **`=1`, f32 token rows: no gain at 2 rows** (q6_K 2560x6144 41.7 us against 40.8), 2-5 % at 1 row, 5-9 % at 4. Less
+  arithmetic, the same LDS reads. LDS gives 64 bytes a clock a CU, which is the likely second limit (inferred from `=2`).
+  Four units in flight instead of two was tried on it and lost on most shapes (47.4 us there).
+- **`=2`, bf16 token rows and `v_dot2_f32_bf16`: wins.** Half the LDS bytes, two values an instruction; stock does this for
+  iq1_s and iq2_xxs. The checksums equal `=1`'s, so the bf16 step itself loses nothing. bf16 staging alone lost on 18 Dec
+  (R6) because each value was widened again.
+
+`gemv_bench`, 2 token rows, us:
+
+| Type, N x K | Served form, 16 waves | `=2` | `=2`, 16 waves |
+|---|---|---|---|
+| q6_K 10240x2560 | 52.1 | **43.2** | 44.1 |
+| q6_K 6144x2560 | 35.0 | **29.4** | 29.6 |
+| q6_K 2560x6144 | 34.4 | 32.2 | **29.9** |
+| q6_K 640x2560 | 10.6 | **9.3** | 9.5 |
+| q5_K 10240x2560 | 59.1 | 44.5 | **44.4** |
+| q4_K 10240x2560 | 53.9 | 43.6 | **43.2** |
+
+Error against a double-precision CPU sum (`BENCH_REF=1`) equals the served form's on all three types. A token row's bits
+don't depend on the others: 0 outputs differ over 21 cases (`BENCH_ROWS=1`; 2, 4 and 11 rows).
+
+Served, 1K context, one build (`8d72171`), 3 interleaved boots an arm after a discarded one, 639.1 GB/s before and after.
+Median ms a step (min-max):
+
+| Arm | One request | tok/s | Two requests | tok/s |
+|---|---|---|---|---|
+| off | 18.98 (18.88-18.99) | 99.8 | 27.06 (26.99-27.14) | 140.0 |
+| K56 + W16 | 18.64 (18.64-18.66) | 101.6 | 26.71 (26.66-28.22) | 141.8 |
+| K56 + `FACT=2` | **17.99** (17.97-18.01) | 105.7 | 25.63 (25.62-26.35) | 147.2 |
+| K56 + `FACT=2` + W16 | 18.03 (18.02-18.07) | 105.4 | **25.27** (25.02-25.29) | 149.3 |
+
+About 1 ms a step (5 %). The text differs from the served form's, as it must; acceptance is the same (236 of 263 against
+235 of 264). Not done yet: 128K, the needle, KL.
+
 ## Earlier write-offs
 
 | Idea | Result | Why dropped | Code |
