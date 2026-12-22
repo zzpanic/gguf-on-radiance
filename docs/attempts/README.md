@@ -955,3 +955,27 @@ Dual-issue instructions: none in any hot loop; a post-link patcher for that was 
 | the same, plus `G4R_GV_IQ4DOT=1` | 0.01095 +- 0.00187 | 96.75 % | +0.00001 +- 0.00047 against the row above |
 
 No measurable loss from either. Both are the Coder's default. Long context isn't covered.
+
+### Headroom, stock's hc and every accepted dense form plus `W16` and an expert profile (22 Dec, traced)
+
+One request at 1K, ms a step. "Alone": unchained durations. Floor: the bytes read at 639 GB/s.
+
+| Part | Alone | Floor | Above the floor | Bandwidth reached |
+|---|---|---|---|---|
+| Dense rows | 5.21 | 3.31 | 1.9 | 63 % (q6_K 71, q5_K 68, iq4_xs 52, q4_K 47, iq4_nl 26) |
+| Experts (int8) | 3.59 | 1.6-3.2 | 0.4-2.0 | 45-90 % (not known how many experts the two token rows share) |
+| hc | 2.83 | 2.0 | 0.8 | 71 % |
+| Output layer (stock's q6_K) | 1.01 | 0.82 | 0.2 | 81 % |
+| Linear attention update | 0.71 | - | - | |
+| Draft head (stock) | 0.29 | 0.27 | 0.0 | 94 % |
+| Everything else | 1.9 | - | - | |
+| The card idle, chained | 1.9 | 0 | 1.9 | |
+
+The step is 18.0 ms chained; the parts add to 15.5 alone. Two things a median step hides (`tools/g9/step_spread.py`):
+
+- **1.6 ms of the idle is one wait,** in 209 of 249 steps: the first n-gram (`ple`) layer, about 77 kernels in, waits for the
+  step's rows of the 26.8 GiB n-gram table, which the CPU reads from the pack's mapping. The same at 128K (1.4 ms).
+- **After a 128K prompt the first steps are slow.** 54, 58, 55, 52, 48, 72 ms, then falling to about 19 over some 150 steps:
+  median 20.6, mean 22.9 (24.6 over the whole reply). The int8 experts take the difference: 15.2 ms in the slowest 60 steps,
+  4.8 in the fastest. They read experts from host RAM over the link until the engine has moved the reply's experts into VRAM.
+  The profile was on, so it doesn't cure this. A long reply gets close to the 1K speed; a short one after a long prompt doesn't.
