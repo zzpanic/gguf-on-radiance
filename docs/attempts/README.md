@@ -89,6 +89,7 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [Every dense launch costs about 5-6 us before it moves a byte (22 Dec, unchained trace)](2026-12-22-radiance-2.12.md#every-dense-launch-costs-about-5-6-us-before-it-moves-a-byte-22-dec-unchained-trace) | Fixed 5-6 us a launch, about 1.5 ms a step; two untried ideas |
 | [IQ3_XXS experts: ours against Radiance's int8 kernel (22 Dec)](2026-12-22-radiance-2.12.md#iq3_xxs-experts-ours-against-radiances-int8-kernel-22-dec) | **Ours kept:** about 0.9 ms a step faster at 128K and with two requests, level at 1K |
 | [The two waits: `io_uring`, and prompts left out of expert placement (22 Dec)](2026-12-22-radiance-2.12.md#the-two-waits-io_uring-and-prompts-left-out-of-expert-placement-22-dec) | **`G4R_HEAT_DECODE=1` saves 3.6 ms a step at 128K (+18 % tok/s)** but costs 0.3 at 1K; not decided. `io_uring`: nothing |
+| [Do more waves pay in the int8 gate and up kernels? `G4R_I8_WIDE=0` (22 Dec)](2026-12-22-radiance-2.12.md#do-more-waves-pay-in-the-int8-gate-and-up-kernels-g4r_i8_wide0-22-dec) | No: `G4R_I8_WIDE=1` stays. Fewer registers don't make up for loading the rows one at a time |
 
 ### [Earlier write-offs, and tests that could not measure](earlier-write-offs.md)
 
