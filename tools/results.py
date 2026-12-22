@@ -64,7 +64,9 @@ def speed(pack, out, model):
     kv = re.search(r"grow to ([\d.]+) GiB a card -- (\d+) tokens of context.*?([\d.]+) KiB a token at kv-cache-dtype (\w+)", log)
     mem = dict(l.split()[:2] for l in open(os.path.join(out, "memory.txt")) if len(l.split()) == 2)
     ram = sum(int(mem[k]) for k in ("anon", "shmem", "kernel"))
+    ver = os.path.join(out, "betterbench.txt")
     save(pack, "speed", dict(
+        betterbench=open(ver).read().split()[-1] if os.path.exists(ver) else None,
         decode=round(sum(med[c] * w[c] for c in med) / sum(w[c] for c in med), 1), total=conc, prefill=pre,
         kv_tokens=int(kv[2]), kv_kib_token=float(kv[3]), kv=kv[4], ram_gib=round(ram / 2**30, 1),
         pack_gib=round(os.path.getsize(model) / 2**30, 1)))
