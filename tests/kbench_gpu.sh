@@ -10,6 +10,6 @@ exec podman run --rm --network none --name g4r-kbench --memory 24g \
     --device /dev/kfd --device /dev/dri --group-add keep-groups --ulimit memlock=-1:-1 --ipc=host \
     -v "$here/build:/b:ro" -v "$(dirname "$model"):/model:ro" \
     -e RADIANCE_HOME=/b/cmake/radiance_home:/b/cmake/ref_home:/opt/radiance/share/radiance \
-    -t --entrypoint /opt/radiance/bin/rad-kbench docker.io/stilldeadcode/radiance:2.11.0 \
+    -t --entrypoint /opt/radiance/bin/rad-kbench docker.io/stilldeadcode/radiance:2.12.0 \
     -m "/model/$(basename "$model")" --ref g4r_ref --cache-dir /tmp/kbench \
     "$@"

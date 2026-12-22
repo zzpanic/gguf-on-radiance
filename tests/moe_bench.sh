@@ -14,7 +14,7 @@ mkdir -p "$here/build"
 env | grep -E '^(G4R_|Q4G_|EXPERT_)' > "$here/build/moe_bench.env" || true   # one job on the card at a time: one file
 exec podman run --rm --network none --name g4r-moebench --memory 8g --env-file "$here/build/moe_bench.env" \
   --device /dev/kfd --device /dev/dri --group-add keep-groups --ulimit memlock=-1:-1 --ipc=host \
-  -v "$here:/p" localhost/radiance-sdk:2.11.0 sh -ec '
+  -v "$here:/p" localhost/radiance-sdk:2.12.0 sh -ec '
     k=/p/plugins/g4r_kernels; b=/p/build/moe_bench'"${defs:+_$(echo $defs | tr -dc 'A-Za-z0-9=')}"'
     if [ ! -x $b ] || [ -n "$(find $k /p/tests/moe_bench.cpp /p/tests/wmma_shim.h -newer $b -print -quit)" ]; then
       hipcc --offload-arch=gfx1201 -O3 -std=c++20 -ffp-contract=off '"$defs"' -I $k -I /opt/radiance/include/radiance \

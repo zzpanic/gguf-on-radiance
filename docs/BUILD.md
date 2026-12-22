@@ -22,7 +22,7 @@ Everything compiles in a container, so the host needs no ROCm compiler.
 tools/build.sh
 ```
 
-It builds the SDK image from `sdk/Containerfile` if podman doesn't have `localhost/radiance-sdk:2.11.0` yet,
+It builds the SDK image from `sdk/Containerfile` if podman doesn't have `localhost/radiance-sdk:2.12.0` yet,
 then three things, each in that image with the tree mounted at `/p`:
 
 | output | flags | used by |

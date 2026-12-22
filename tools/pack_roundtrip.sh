@@ -19,8 +19,8 @@
 # summary.txt, the lines it prints, which `tools/checks.py record roundtrip` takes as the release check's log.
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
-IMAGE=docker.io/stilldeadcode/radiance:2.11.0
-SDK=localhost/radiance-sdk:2.11.0
+IMAGE=docker.io/stilldeadcode/radiance:2.12.0
+SDK=localhost/radiance-sdk:2.12.0
 HOMES=/b/cmake/radiance_home:/b/stub_home:/opt/radiance/share/radiance
 die() { echo "pack_roundtrip: $*" >&2; exit 1; }
 [ $# -ge 2 ] || die "usage: tools/pack_roundtrip.sh PACK.rad MODELDIR [DONOR.rad]"

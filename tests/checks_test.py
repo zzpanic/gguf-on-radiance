@@ -60,7 +60,7 @@ def main():
         log = os.path.join(d, "log")
         notes = os.path.join(d, "notes.md")
         with open(notes, "w") as f:
-            f.write("Needs Radiance 2.11.0. No KL score for pack-b.\n")
+            f.write("Needs Radiance 2.12.0. No KL score for pack-b.\n")
         bi = ["buildinfo", b, "--sources", "s1", "--commit", "c1", "--radiance", "2.11.0 127f164 52", "--sdk-image", "sha256:x",
               "--flags", "release=-DG4R_I8", "cmake="]
 
@@ -92,9 +92,9 @@ def main():
         sh(["run", "unit", b], env)
         with open(notes, "w") as f:
             f.write("Needs Radiance v2.10.1.\n")
-        case("notes name another Radiance", 1, "doesn't name Radiance 2.11.0", ["gate", b, "--notes", notes])
+        case("notes name another Radiance", 1, "doesn't name Radiance 2.12.0", ["gate", b, "--notes", notes])
         with open(notes, "w") as f:
-            f.write("Needs Radiance 2.11.0.\n")
+            f.write("Needs Radiance 2.12.0.\n")
         case("notes silent on missing KL: warns", 0, "doesn't say that 2 pack(s) have no KL score", ["gate", b, "--notes", notes])
         with open(notes, "w") as f:
             f.write("Needs Radiance 2.11.0. KL not measured.\n")

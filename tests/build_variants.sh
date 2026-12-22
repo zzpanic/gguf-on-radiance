@@ -12,12 +12,12 @@
 #   chslow8, chslow4  build/cmake-chslow8, -chslow4   -DG4R_I8 -DR4D_CHAIN_SLOW=8 or 4: wide chained grids poll every 8 or 4
 #                                        x 64 clocks instead of 16 x 64 (review candidate 5). The same bits; a served A/B only
 #   i8x     build/cmake-i8x             -DG4R_I8 -DG4R_I8_XXS_ALLM: iq3_xxs int8 at any token count, for the KLD test (tests/kld_run.sh)
-# Default: exact and i8. Needs the SDK image (podman build -t localhost/radiance-sdk:2.11.0 -f sdk/Containerfile sdk).
+# Default: exact and i8. Needs the SDK image (podman build -t localhost/radiance-sdk:2.12.0 -f sdk/Containerfile sdk).
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd); cd "$here"
 mkdir -p build/ccache
 build() {  # build DIR "FLAGS"
-  podman run --rm --network none -v "$here:/p" -e CCACHE_DIR=/p/build/ccache localhost/radiance-sdk:2.11.0 sh -c "
+  podman run --rm --network none -v "$here:/p" -e CCACHE_DIR=/p/build/ccache localhost/radiance-sdk:2.12.0 sh -c "
     cmake -G Ninja -S /p -B /p/build/$1 -Dradiance_DIR=/opt/radiance/lib/cmake/radiance \\
           -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_HIP_COMPILER_LAUNCHER=ccache \\
           '-DCMAKE_CXX_FLAGS=$2' '-DCMAKE_HIP_FLAGS=$2' > /p/build/$1.configure.log &&

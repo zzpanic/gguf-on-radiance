@@ -14,7 +14,7 @@ defs=""; while [ $# -gt 0 ] && [ "${1#-D}" != "$1" ]; do defs="$defs $1"; shift;
 mkdir -p "$here/build"
 exec podman run --rm --network none --name g4r-hcbench --memory 8g ${G4R_HC_ROWS:+-e G4R_HC_ROWS=$G4R_HC_ROWS} \
   --device /dev/kfd --device /dev/dri --group-add keep-groups --ulimit memlock=-1:-1 --ipc=host \
-  -v "$here:/p" localhost/radiance-sdk:2.11.0 sh -ec '
+  -v "$here:/p" localhost/radiance-sdk:2.12.0 sh -ec '
     k=/p/plugins/g4r_kernels; b=/p/build/hc_bench'"${defs:+_$(echo $defs | tr -dc 'A-Za-z0-9=')}"'
     if [ ! -x $b ] || [ -n "$(find $k /p/tests/hc_bench.cpp -newer $b -print -quit)" ]; then
       hipcc --offload-arch=gfx1201 -O3 -std=c++20 -ffp-contract=off '"$defs"' -I $k -I /opt/radiance/include/radiance \

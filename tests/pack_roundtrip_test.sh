@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 mkdir -p build/roundtrip-test
 rs=""; [ -z "${RADIANCE_SRC:-}" ] || rs="-v $(realpath "$RADIANCE_SRC"):/radiance:ro"
 # shellcheck disable=SC2086
-exec podman run --rm --network none -v "$PWD:/p:ro" -v "$PWD/build/roundtrip-test:/w" $rs localhost/radiance-sdk:2.11.0 sh -ec '
+exec podman run --rm --network none -v "$PWD:/p:ro" -v "$PWD/build/roundtrip-test:/w" $rs localhost/radiance-sdk:2.12.0 sh -ec '
   inc="-I /opt/radiance/include/radiance -I /p/vendor/libquant -I /p/plugins/ggufimport"
   enc=""; [ ! -d /radiance ] || { inc="$inc -I /radiance/core -I /radiance/core/format"; enc=/radiance/core/format/encoding.cpp; }
   lq="/p/vendor/libquant/lq_ggml_planes.cpp /p/vendor/libquant/lq_ggml_tables.cpp"

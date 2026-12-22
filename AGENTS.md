@@ -9,7 +9,7 @@ The rules and the order of work:
 
 @docs/OPTIMISING.md
 
-While the move to Radiance 2.11.0 is open (branch `nemochonk`), its steps and what is left. Remove this import when the move is done:
+While the move to Radiance 2.12.0 is open (it carries the 2.11.0 move's open items, branch `nemochonk`), its steps and what is left. Remove this import when the move is done:
 
 @docs/ABI-REBASE.md
 

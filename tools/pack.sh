@@ -26,7 +26,7 @@
 # them (tools/pack_roundtrip.sh: needs the SDK image, and RADIANCE_SRC where its headers say so).
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
-IMAGE=docker.io/stilldeadcode/radiance:2.11.0
+IMAGE=docker.io/stilldeadcode/radiance:2.12.0
 HOMES=/b/cmake/radiance_home:/b/stub_home:/opt/radiance/share/radiance
 die() { echo "pack: $*" >&2; exit 1; }
 [ $# -ge 2 ] || die "usage: tools/pack.sh MODELDIR DONOR.rad|--no-mtp [OUT.rad]"
@@ -50,7 +50,7 @@ out=${3:-$here/build/model/$name.rad}
 mkdir -p "$(dirname "$out")"; out=$(realpath "$out")
 [ ! -e "$out" ] || die "$out exists; move it aside first (nothing is overwritten)"
 [ -d "$here/build/cmake/radiance_home" ] && [ -d "$here/build/stub_home" ] || die "run tools/build.sh first"
-podman image exists localhost/radiance-sdk:2.11.0 || die "no SDK image, which the round-trip check builds in: run tools/build.sh first"
+podman image exists localhost/radiance-sdk:2.12.0 || die "no SDK image, which the round-trip check builds in: run tools/build.sh first"
 work=$here/build/pack; rm -rf "$work/skel"; mkdir -p "$work"
 
 mtp=() dmount=() reuse=()

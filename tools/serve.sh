@@ -19,4 +19,4 @@ exec podman run --rm --replace --name g4r-serve --memory "${G4R_MEMORY:-31g}" \
     -v "$here/build/cache:/cache" -v "$here/build/tune:/opt/radiance/share/radiance/tune" \
     -v "$config:/config.yaml:ro" \
     -e RADIANCE_HOME=/plugins:/opt/radiance/share/radiance ${RAD_R4D_TRACE:+-e RAD_R4D_TRACE=1} ${G4R_ENV:-} \
-    docker.io/stilldeadcode/radiance:2.11.0 --config /config.yaml "$@"
+    docker.io/stilldeadcode/radiance:2.12.0 --config /config.yaml "$@"

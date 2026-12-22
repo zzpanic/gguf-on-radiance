@@ -59,7 +59,7 @@ url       = "https://codeberg.org/StillDeadcode/radiance"
 licence   = "Apache-2.0"
 copyright = "Copyright 2026 Deadcode and the Radiance contributors"
 notice    = ["NOTICE.radiance", "plugins/g4r_kernels/LICENSE.radiance", "plugins/qwen4exp_gguf/LICENSE.radiance", "plugins/nemochonk_gguf/LICENSE.radiance", "vendor/libquant/LICENSE.radiance"]
-versions  = { "v2.9.0" = "acd90986", "v2.10.0" = "666dc202", "v2.11.0" = "127f164" }
+versions  = { "v2.9.0" = "acd90986", "v2.10.0" = "666dc202", "v2.11.0" = "127f164", "v2.12.0" = "45bdf76" }
 
 [sources."llama.cpp"]
 name      = "llama.cpp / ggml"
@@ -75,11 +75,11 @@ copyright = "Copyright 2026 Mikael Koskinen"
 notice    = ["NOTICE.radiance"]
 
 [radiance]
-version = "2.11.0"
-commit  = "127f164"
+version = "2.12.0"
+commit  = "45bdf76"
 abi     = 52
-image   = "docker.io/stilldeadcode/radiance:2.11.0"
-sdk     = "localhost/radiance-sdk:2.11.0"
+image   = "docker.io/stilldeadcode/radiance:2.12.0"
+sdk     = "localhost/radiance-sdk:2.12.0"
 repo    = "https://codeberg.org/StillDeadcode/radiance"
 
 [llamacpp]   # the reference the checks compare with; not built or shipped

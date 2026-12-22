@@ -13,7 +13,7 @@ exec podman run --rm --network none --name g4r-rowscheck --memory 8g \
   ${G4R_I8:+-e G4R_I8=$G4R_I8} ${G4R_I8_ROWS:+-e G4R_I8_ROWS=$G4R_I8_ROWS} \
   ${G4R_I8_HOLD:+-e G4R_I8_HOLD=$G4R_I8_HOLD} ${G4R_I8_TRI:+-e G4R_I8_TRI=$G4R_I8_TRI} ${G4R_I8_WIDE:+-e G4R_I8_WIDE=$G4R_I8_WIDE} \
   --device /dev/kfd --device /dev/dri --group-add keep-groups --ulimit memlock=-1:-1 --ipc=host \
-  -v "$here:/p" localhost/radiance-sdk:2.11.0 sh -ec '
+  -v "$here:/p" localhost/radiance-sdk:2.12.0 sh -ec '
     k=/p/plugins/g4r_kernels; b=/p/build/rows_check'"${defs:+_$(echo $defs | tr -dc 'A-Za-z0-9=')}"'
     if [ ! -x $b ] || [ -n "$(find $k /p/tests/rows_check.cpp /p/tests/wmma_shim.h -newer $b -print -quit)" ]; then
       hipcc --offload-arch=gfx1201 -O3 -std=c++20 -ffp-contract=off '"$defs"' -I $k -I /opt/radiance/include/radiance \

@@ -1,6 +1,6 @@
 # gguf-on-radiance: Qwen3.8 Flash-Next and Flash-Next Coder (GGUF) on one AMD R9700
 
-Plugins that let the **Radiance 2.11.0** inference server run llama.cpp **GGUF** files on a single 32 GB **Radeon AI PRO
+Plugins that let the **Radiance 2.12.0** inference server run llama.cpp **GGUF** files on a single 32 GB **Radeon AI PRO
 R9700** (gfx1201), with up to 256K tokens of context.
 
 Currently supported models, ISTA-DASLab's **Qwen3.8-Flash-Next GSQ-RCO** GGUFs:
@@ -105,7 +105,7 @@ You need an R9700, the ROCm kernel driver, podman, and 32 GB of host RAM for Fla
 GB for Flash-Next ([docs/SERVE.md](docs/SERVE.md#how-much-system-ram)). Making Flash-Next Coder's pack takes about 160 GB of
 disk at its peak and serving it about 65 GB; Flash-Next takes about 210 and 90 ([docs/BUILD.md](docs/BUILD.md#host)).
 
-gfx1201 only, for stock Radiance 2.11.0 (releases up to v0.1.4 are for 2.10.1: use that image in the commands below).
+gfx1201 only, for stock Radiance 2.12.0 (releases up to v0.1.4 are for 2.10.1: use that image in the commands below).
 Download the tarball and its `.sha256` from
 [Releases](https://github.com/zzpanic/gguf-on-radiance/releases), then:
 
@@ -118,7 +118,7 @@ podman run --rm --device /dev/kfd --device /dev/dri --group-add keep-groups --ul
     -e RADIANCE_HOME=/plugins:/opt/radiance/share/radiance \
     -v "$PWD/radiance_home:/plugins:ro" -v "$PWD/serve/coder-default.yaml:/config.yaml:ro" \
     -v /path/to/model-dir:/model:ro -v "$PWD/cache:/cache" \
-    docker.io/stilldeadcode/radiance:2.11.0 --config /config.yaml
+    docker.io/stilldeadcode/radiance:2.12.0 --config /config.yaml
 ```
 
 Make `cache/` first. `model-dir` holds `qwen3.8-flash-next-coder-iq1_m.rad`, which you convert yourself
@@ -127,7 +127,7 @@ command above. To convert: clone this repository at the release tag, copy the ta
 into it as `build`, and run `tools/pack.sh`.
 
 To bake the plugins into an image instead, run this from the clone, pointing at the unpacked tarball:
-`podman build -f Dockerfile.overlay -t gguf-on-radiance:2.11.0 path/to/gguf-on-radiance-*-gfx1201/`. Run that image with
+`podman build -f Dockerfile.overlay -t gguf-on-radiance:2.12.0 path/to/gguf-on-radiance-*-gfx1201/`. Run that image with
 the command above, without `--env-file`, `-e RADIANCE_HOME` and the `/plugins` mount; it still needs the config, the
 model and the cache mounted.
 

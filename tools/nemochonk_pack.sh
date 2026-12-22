@@ -4,7 +4,7 @@
 # `tools/nemochonk.py fetch` made. PACK_PLAN=1 stops after the plan, which needs no tensor data.
 set -eu
 . "$(dirname "$0")/../tools/g4r_env.sh"     # old Q4G_* settings still count
-here=$(cd "$(dirname "$0")/.." && pwd); IMAGE=docker.io/stilldeadcode/radiance:2.11.0
+here=$(cd "$(dirname "$0")/.." && pwd); IMAGE=docker.io/stilldeadcode/radiance:2.12.0
 die() { echo "nemochonk: $*" >&2; exit 1; }
 [ $# = 3 ] || die "usage: tools/nemochonk_pack.sh RELEASE_DIR GGUF OUT.rad"
 rel=$(realpath "$1"); gguf=$(realpath "$2"); mkdir -p "$(dirname "$3")"; out=$(realpath "$3"); vendor=$here/vendor/nemochonk

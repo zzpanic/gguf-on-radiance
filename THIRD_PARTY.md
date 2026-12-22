@@ -26,7 +26,7 @@ that isn't in this table.
 | llama.cpp / ggml | <https://github.com/ggml-org/llama.cpp> | MIT | Copyright (c) 2023-2026 The ggml authors | `LICENSE.llama-cpp` | copied with no recorded version |
 | mikoskinen/r9700-exact-serving | no address known; named in `NOTICE.radiance` | Apache-2.0 | Copyright 2026 Mikael Koskinen | `NOTICE.radiance` | credited in copies, not copied from directly |
 
-The plugins are built against **Radiance 2.11.0** (commit `127f164`, plugin ABI 52), run on its image `docker.io/stilldeadcode/radiance:2.11.0` (pulled, not bundled), and built in `localhost/radiance-sdk:2.11.0`, made from that image by `sdk/Containerfile`.
+The plugins are built against **Radiance 2.12.0** (commit `45bdf76`, plugin ABI 52), run on its image `docker.io/stilldeadcode/radiance:2.12.0` (pulled, not bundled), and built in `localhost/radiance-sdk:2.12.0`, made from that image by `sdk/Containerfile`.
 
 ## Copied unchanged
 
