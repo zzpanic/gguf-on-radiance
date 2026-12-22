@@ -16,9 +16,6 @@
 #if defined(Q4G_I8_XXS_ALLM) && !defined(G4R_I8_XXS_ALLM)
 #define G4R_I8_XXS_ALLM Q4G_I8_XXS_ALLM
 #endif
-#if defined(Q4G_W64_BENCH) && !defined(G4R_W64_BENCH)
-#define G4R_W64_BENCH Q4G_W64_BENCH
-#endif
 #if defined(Q4G_FMA) && !defined(G4R_FMA)
 #define G4R_FMA Q4G_FMA
 #endif

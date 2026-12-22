@@ -23,14 +23,15 @@ anything timed: a profiling level that isn't undone properly leaves the card at 
 
 | Run | Needs | Checks |
 |---|---|---|
-| `tests/run.sh GGUF`, `decoder_check.sh`, `host_check.sh`, `plan_check.sh`, `tokenizer_check.sh` | CPU, llama.cpp, Radiance | import, block decoders bit for bit against llama.cpp, int8 sums, the plan, the tokenizer |
+| `tests/run.sh GGUF` (`make_synthetic.py` or `subset_gguf.py` make a small one), `decoder_check.sh`, `host_check.sh`, `plan_check.sh`, `tokenizer_check.sh` | CPU, llama.cpp, Radiance | import, block decoders bit for bit against llama.cpp, int8 sums, the plan, the tokenizer |
 | `tests/chain_check.sh PLUGIN.so` | SDK image | each chained kernel empties the scalar cache before it reads; kernels that spill. A minute |
 | `tests/claims_check.sh PLUGIN.so` | SDK image | which operations the plugin takes from Radiance with no switch set, against `tests/claims.expected`. No checksum shows a change here. A change you meant: `--write`, with a served A/B |
-| `tests/so_tests.sh TEST ARGS` | card | `wmma_check`, `rows_check`, `moe_bench`, `gemv_bench` against a finished plugin |
-| `tests/rows_checks.sh OUT` | card | a token's result doesn't depend on how many tokens share the step, for every int8 expert type |
+| `tests/so_tests.sh TEST ARGS` | card | `wmma_check` against llama.cpp; `rows_check`, `moe_bench`, `gemv_bench`, `rerank_gpu_check`. All on a finished plugin: `SO=PLUGIN.so`. Run it alone first, to build them |
+| `tests/kbench_gpu.sh MODEL --op NAME` | card | an operation in Radiance's own bench against `plugins/g4r_ref`, a plain CPU version |
+| `SO=PLUGIN.so tests/rows_checks.sh OUT` | card | a token's result doesn't depend on how many tokens share the step, for every int8 expert type |
 | `tests/hc_bench.sh 2560 4 320 200` | card | the hyper-connection kernels against Radiance's, every byte and the time |
 | `tests/ple_conv_check.sh` | card | the f16 n-gram convolution against Radiance's bf16 one, byte for byte, and a double-precision sum |
-| `tests/rerank_ref_test.py`, with `--gpu tests/rerank_gpu_check.sh` | CPU, card | draft rescoring against a double-precision sum, then the card against the CPU |
+| `tests/rerank_ref_test.py`, with `--gpu tests/rerank_so_check.sh` | CPU, card | draft rescoring against a double-precision sum, then the card against the CPU |
 | `tools/pack_roundtrip.sh PACK MODELDIR` | SDK image | every tensor of the GGUF rebuilt from the pack, byte for byte ([PACK.md](PACK.md#the-round-trip)) |
 | `tests/manifest_test.sh`, `tests/pack_roundtrip_test.sh` | CPU; SDK image | those tools' own cases |
 
@@ -39,8 +40,8 @@ anything timed: a profiling level that isn't undone properly leaves the card at 
 | Run | Measures |
 |---|---|
 | `tests/kld_decode.py`, `tests/llama_score.cpp` | KL of what a build **writes**, scored by llama.cpp on the original GGUF. The only one that runs the decode kernels |
-| `tests/kld_run.sh`, `kld_refs.sh`, `kld.py` | KL between two builds |
-| `tests/quality.sh`, `gsm8k_raw.py` | GSM8K and IFEval (`LM_EVAL_DIR`, `NLTK_DATA`) |
+| `tests/kld_run.sh`, `kld.py` | KL between two builds |
+| `tests/quality.sh` | GSM8K and IFEval (`LM_EVAL_DIR`, `NLTK_DATA`) |
 
 ## Is it faster?
 
@@ -53,9 +54,8 @@ says where to look:
 | `SO=PLUGIN.so tests/so_tests.sh gemv_bench TYPE N K ROWS` | card | a dense or output-layer kernel. `BENCH_REF=1` adds the error, `BENCH_ROWS=1` each row alone |
 | `SO=PLUGIN.so tests/so_tests.sh moe_bench ...` | card | an expert kernel |
 | `tests/conc_bench.py ref OUT`, then `conc N OUT REF` | a server | N requests at once against each alone |
-| `tests/mtp_bench.py`, `tests/mtp_sweep.sh` | card | draft depth and acceptance |
 | `tests/wmma_peak.cpp` | card | the matrix cores' peak rate |
-| `tests/kernel_static.py`, `tools/profile/kernel_resources.sh` | SDK image | registers, waves and spills of every kernel |
+| `tools/profile/kernel_static.py`, `tools/profile/kernel_resources.sh` | SDK image | registers, waves and spills of every kernel |
 | `tools/profile/trace_excl.py`, `trace_steps.py`, `step_spread.py` | a kernel trace | each kernel's own time a step, and how steps differ |
 
 - **Never compare times from two builds.** A kernel whose code crosses a 64 KiB boundary runs 3-6 % slower, and where it lands changes from
@@ -79,7 +79,7 @@ release build.
 | `i8` | what is served |
 | `exact` | the pack and the correctness checks |
 | `i8next`, `i8alt` | a second and third copy of `i8`, to build while another is under test |
-| `i8m4`, `i8m16` | int8 experts for up to 4 or 16 token rows instead of 8 |
+| `i8m16` | int8 experts for up to 16 token rows instead of 8 |
 | `i8x` | KL tests: iq3_xxs int8 at every length |
 | `fma` | what exact rounding costs; other bits, not for serving |
 | `chaintrap` | a chained kernel suspected of hanging: it stops after 0.5 s instead. Not for serving |

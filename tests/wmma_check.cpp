@@ -2,7 +2,7 @@
  * llama.cpp's own dequantiser: random blocks, plain and expert-routed (stacked and by table), with
  * dropped slots and guard words past the output.
  *
- *   wmma_check libggml-base.so TYPE...          (tests/wmma_check.sh builds and runs it)
+ *   wmma_check libggml-base.so TYPE...          (tests/so_tests.sh builds and runs it)
  *
  * The weight values are exact, only the order of the f32 sum differs from a straight one, so an
  * output may be off by the output rounding plus a few f32 ulps of sum |x w|. */

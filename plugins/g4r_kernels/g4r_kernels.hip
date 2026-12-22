@@ -33,16 +33,7 @@ int          r4d_dispatch_cap = 0;
 int          r4d_dispatch_n   = 0;
 
 namespace {
-/* The ballot of a logical 32-lane wave. The wave64 bench build (tests/moe_bench_w64.sh, -mwavefrontsize64 -DG4R_W64_BENCH,
- * the whole file in wave64, 256 threads = 4 hardware waves of two logical waves, lane = tid & 31) takes its half's bits. */
-__device__ __forceinline__ uint32_t gg_ballot32(int tid, bool p) {
-#ifdef G4R_W64_BENCH
-    return (uint32_t)(__builtin_amdgcn_ballot_w64(p) >> (tid & 32));
-#else
-    (void)tid;
-    return (uint32_t)__builtin_amdgcn_ballot_w32(p);
-#endif
-}
+__device__ __forceinline__ uint32_t gg_ballot32(int, bool p) { return (uint32_t)__builtin_amdgcn_ballot_w32(p); }
 
 #include "g4r_dev.h"
 
@@ -1307,16 +1298,11 @@ static int g4r_env_hold() {
     return v;
 }
 int g4r_i8_hold = g4r_env_hold();
-/* G10: see kI8Uni. ON by default (pat, 2026-12-17: bit-identical text over 6 boots, ms/step 18.60 vs 18.70, never more
- * VGPRs); G4R_I8_UNI=0 turns it off. Off in a wave64 bench build (G4R_W64_BENCH): readfirstlane is per hardware wave. */
+/* See kI8Uni. On by default (the same text over 6 boots, 18.60 against 18.70 ms a step, never more VGPRs); G4R_I8_UNI=0 turns it off. */
 static int g4r_env_uni() {
-#ifdef G4R_W64_BENCH
-    return 0;
-#else
     const char* e = g4r_getenv("G4R_I8_UNI");
     if (e && std::atoi(e) == 0 && e[0] == '0') return 0;
     return 1;
-#endif
 }
 int g4r_i8_uni = g4r_env_uni();
 /* G4R_I8_LEAN=1: the int8 kernel with fewer waits before its weights and none on the token rows (g4r_i8_lean.inc), in place of
@@ -1588,9 +1574,7 @@ template <int TY, class CH = R4dUnchained, int OPT = 0>
 __global__ __launch_bounds__(kGgThreads) void gg_i8_kernel(GgGemvArgs A) {
 #include "g4r_i8_body.inc"
 }
-#ifndef G4R_W64_BENCH
 #include "g4r_i8_lean.inc"
-#endif
 #endif
 
 /* ================================================================== tiled (prefill) */
@@ -2276,7 +2260,6 @@ int gg_moe(const RadArgs* a, RadStream s, bool gemv) {
             const long long lds8 = A.x_off + 2 * K + 4 * (K / 32) * 4;
             const long long items8 = L * ipe;
             const dim3 g8((unsigned)(items8 < 256 ? items8 : 256));
-#ifndef G4R_W64_BENCH
             if (g4r_i8_lean && A.x_al && K <= ((ty == GG_Q2_0 && !g4r_i8_upq2) || ty == GG_IQ4_NL ? 1024 : 3072)) {
 #define GG_I8_LEAN(T) { if (chain) return R4D_EMIT(s, (gg_i8_lean_kernel<T, r4dchain>), g8, dim3(kGgThreads), (unsigned)lds8, A); \
                         return R4D_EMIT(s, (gg_i8_lean_kernel<T, R4dUnchained>), g8, dim3(kGgThreads), (unsigned)lds8, A); }
@@ -2292,7 +2275,6 @@ int gg_moe(const RadArgs* a, RadStream s, bool gemv) {
                 GG_I8_LEAN(GG_IQ4_NL)
 #undef GG_I8_LEAN
             }
-#endif
 #define GG_I8_EMIT_O(T, O) { if (chain) return gg_i8_emit<T, r4dchain, O>(s, g8, (unsigned)lds8, A); \
                                 return gg_i8_emit<T, R4dUnchained, O>(s, g8, (unsigned)lds8, A); }
             /* The gate_up types: hold 3 (192) and WIDE (4), each on its switch. */

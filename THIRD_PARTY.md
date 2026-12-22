@@ -116,7 +116,6 @@ against Radiance's plugin ABI and use its names, and the decoders follow llama.c
 | llama.cpp `libggml-base.so` | llama.cpp release builds, tested with b12738 | MIT | reference decoder for the checks; you supply it |
 | Qwen3.8-Flash-Next GSQ-RCO Coder GGUF | <https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF> | the card says **Apache-2.0**; its base model `Qwen/Qwen3.8-Flash-Next` is under the **Qwen Community License 1.0** | link only. The two do not obviously agree: read both cards before redistributing anything derived from the weights, including a converted `.rad` |
 | MTP draft head | `StillDeadcode/qwen3.8-next-flash-iqr-v4` (<https://huggingface.co/StillDeadcode/qwen3.8-next-flash-iqr-v4>) | **Qwen Community License 1.0** (`license: other`) | link only. Its condition on Model-as-a-Service / AI-work-assistant businesses applies to the head and to any `.rad` that contains it. A `.rad` converted from either model must not be published from here |
-| DFlash2 drafter (optional, measured only) | `nazeshinjite/Qwen3.8-Flash-Next-DFlash2-GGUF` (<https://huggingface.co/nazeshinjite/Qwen3.8-Flash-Next-DFlash2-GGUF>), a quantisation of `incoai/Qwen3.8-Flash-Next-DFlash2` | the card says **Apache-2.0** | link only; `tools/dflash_gguf.py` converts it locally |
 | `numpy` | PyPI | BSD-3-Clause | used by `tests/kld.py`; installed by you |
 
 ## Model files

@@ -18,11 +18,11 @@ What to tune again afterwards is in [OPTIMISING.md](OPTIMISING.md).
 1. **Read the interface changes.** In a Radiance clone:
    `git fetch --depth 1 origin tag OLD tag NEW`, then `git diff OLD NEW -- abi`. Look for changes to structs we fill in and to the
    operations above. Radiance checks our schemas against its own when it loads a plugin.
-2. **Check our copies:** `tools/upstream_diff.sh RADIANCE_CLONE NEW` (it reads `sources.toml`, the list of every copied file and its base). It takes seconds and lists, for each copied file, what upstream
+2. **Check our copies:** `python3 -I tools/manifest.py upstream RADIANCE_CLONE NEW` (it reads `sources.toml`, the list of every copied file and its base). It takes seconds and lists, for each copied file, what upstream
    changed since *the version we copied*. Those differ: some files are from 2.9.0 and some from 2.10.0.
    - `same` and 0 lines: nothing to do.
    - `same` with changes: take the new file.
-   - `edited` with changes: read the patch (`tools/upstream_diff.sh CLONE NEW FILE`) and port it by hand.
+   - `edited` with changes: read the patch (`python3 -I tools/manifest.py upstream CLONE NEW FILE`) and port it by hand.
    - `GONE or moved`: find where it went before going on.
 
    Sort each change into **fix**, **speed**, **new model** or **not ours**. Fixes first. `sources.toml` is written only by
@@ -50,7 +50,7 @@ What to tune again afterwards is in [OPTIMISING.md](OPTIMISING.md).
    copy the new version's `NOTICE` over `NOTICE.radiance`, and add the version to `NOTICE`. Then
    `tools/manifest.py check` lists every other file that still names the old version as something to run, and leaves records
    ("measured on 2.10.1") alone. The places it will find:
-   - Used by scripts: `sdk/Containerfile`, `tools/build.sh`, `tools/pack.sh`, `tools/convert.sh`, `tools/serve.sh`,
+   - Used by scripts: `sdk/Containerfile`, `tools/build.sh`, `tools/pack.sh`, `tools/serve.sh`,
      `Dockerfile.overlay`, and the tests' `radiance-sdk` tag.
    - Easily missed: `tools/package.sh` (version, commit **and** ABI number), and the `engine_version` notes in `tools/measure.sh` and
      `tools/bench_default.sh`.

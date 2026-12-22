@@ -65,4 +65,8 @@ The plugins work with one Radiance version only. [ABI-REBASE.md](ABI-REBASE.md) 
 | `benchmark/` | BetterBench results |
 | `docs/` | [the map of every page](README.md) |
 | `tools/ab/`, `tools/profile/`, `tools/card.sh` | served A/Bs; traces and registers; the queue for the graphics card |
-| `tools/archive/` | finished rounds' scripts, kept as records |
+| `checks.toml` | the checks a release must pass |
+| `sources.toml` | where each copied file comes from (`sources.schema.json` is its format) |
+| `rewrites.toml` | GGUF tensors allowed to be stored in another format: none |
+| `mined.toml` | outside projects read for ideas, and what each gave |
+| `exports.map` | the symbols a plugin shows to Radiance |

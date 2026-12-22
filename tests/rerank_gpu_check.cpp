@@ -3,7 +3,7 @@
  * one buffer that is both idx_in and idx, as the MTP block issues it; guard words after each output
  * row block must stay untouched.
  *
- *   rerank_gpu_check CASE.bin OUT.bin          (tests/rerank_gpu_check.sh builds and runs it) */
+ *   rerank_gpu_check CASE.bin OUT.bin          (tests/so_tests.sh builds and runs it) */
 #include <hip/hip_runtime.h>
 
 #include <cstdint>

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Static resources of every gfx1201 kernel in a plugin .so: registers, waves a SIMD they allow, static LDS, scratch, spills, and the
 instruction mix of its hottest loop (innermost, by instruction count). CPU only, in the SDK image:
-  podman run --rm --network none -v DIR:/w -v tests/kernel_static.py:/s.py:ro SDK python3 -I /s.py /w/K.so > /w/K.tsv
+  podman run --rm --network none -v DIR:/w -v tools/profile/kernel_static.py:/s.py:ro SDK python3 -I /s.py /w/K.so > /w/K.tsv
 VGPRs come in steps of 24 and a SIMD has 1,536, at most 16 waves (docs/NEW-KERNELS.md). LDS here is the static part: the launch adds more."""
 import re, subprocess, sys, tempfile, os, collections
 B = "/opt/rocm/llvm/bin/"

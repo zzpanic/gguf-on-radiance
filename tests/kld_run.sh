@@ -6,5 +6,6 @@ here=$(cd "$(dirname "$0")/.." && pwd)
 label=$1; home=$2; cfg=$3; shift 3; mkdir -p "$here/build/kld"
 export G4R_HOME=$home
 export G4R_ENV="-e RADIANCE_DUMP_BUF=logits -e RADIANCE_DUMP_BYTES=2000000 -e RADIANCE_DUMP_DIR=/cache/dump $*"
+sed "s/^  port: .*/&\n  log: trace/" "$cfg" > "$here/build/kld/$label.yaml"; cfg=$here/build/kld/$label.yaml   # the probe prints at trace level
 SERVE_LOG=$here/build/kld/$label.serve.log "$here/tests/start_server.sh" "$cfg" || exit 1
 python3 "$here/tests/kld.py" collect "$here/build/cache/dump" "$here/build/kld/$label.npy" "${RADIANCE_SRC:?set RADIANCE_SRC to a Radiance v2.9.0 checkout}"

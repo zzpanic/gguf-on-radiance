@@ -18,7 +18,7 @@
     __shared__ int s_nlive;
     constexpr bool kUni = (OPT & kI8Uni) != 0;
     const int tid = (int)threadIdx.x, lane = tid & 31;
-    /* G10: a wave32's tid >> 5 is the same in every lane; say so, and the row address stays scalar. */
+    /* A wave32's tid >> 5 is the same in every lane; say so, and the row address stays scalar. */
     const int wave = kUni ? __builtin_amdgcn_readfirstlane(tid >> 5) : tid >> 5;
     gg_load_table<TY>(gg_smem);
     const uint32_t* grid = (const uint32_t*)gg_smem;

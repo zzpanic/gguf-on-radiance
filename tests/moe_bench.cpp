@@ -2,7 +2,7 @@
  * outside the server: random weights of the real shapes, a fresh random routing a launch (experts drawn at
  * random from 256 so no cache flatters it), median and spread of batches of launches.
  *   moe_bench TYPE N K TOKENS EXPERTS_USED [table|stacked]     e.g. iq2_s 1280 2560 1 10 table
- * TYPE: iq2_s iq3_s q2_0 (the types this plugin serves for decode). Built by tests/moe_bench.sh.
+ * TYPE: iq2_s iq3_s q2_0 (the types this plugin serves for decode). Built by tests/so_tests.sh.
  * The last argument "i8" (int8 against exact) works only in a build of the kernels themselves. Against a finished plugin
  * (so_tests.sh) its switch is not reached and it prints 0.0000 %: run twice, with G4R_I8=0 and 1, instead. */
 #include <hip/hip_runtime.h>

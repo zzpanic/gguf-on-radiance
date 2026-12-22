@@ -221,18 +221,12 @@ A switch that isn't here was tried and taken out: `tools/attempts.py find NAME` 
 
 ## Other configs
 
-These are test configs from before the two-request default: one request at a time, a 4 GiB expert pool, a 1 GiB prefix
-cache, the vision tower in VRAM and no draft coupling. `tools/serve.sh MODEL.rad CONFIG.yaml` serves one with the exact
-build. `tools/serve.sh` passes no switches of its own: run it from the repository root with
-`G4R_HOME=build/release/radiance_home G4R_ENV="--env-file serve/coder-default.env"` to give a config the default's
-plugin build and switches, rescoring included.
+Each `serve/flash-next-*.yaml` is one Flash-Next pack; they differ only in the pack and the host pool. `serve/nemochonk-iq2_xs.yaml` is
+NemoChonk's, not measured yet.
 
-| file | use |
-|---|---|
-| `serve/coder-mtp.yaml` | MTP depth 1 with the vision tower in VRAM: the reference the sitting tools compare against |
-| `serve/coder.yaml`, `serve/coder-d0.yaml` | no speculation |
-| `serve/coder-kld.yaml` | no speculation, `log: trace`, for `tests/kld_run.sh` |
-| `serve/coder-dflash2-3.yaml`, `-7.yaml` | the DFlash2 drafter (dropped, see attempts) |
+`serve/coder.yaml` is the plainest one: one request, no drafts, no switches. `tools/serve.sh MODEL.rad` serves it with the exact build, and
+the correctness tests use it. To give a config the default's build and switches, run `tools/serve.sh` from the repository root with
+`G4R_HOME=build/release/radiance_home G4R_ENV="--env-file serve/coder-default.env"`.
 
 ## Limitations
 

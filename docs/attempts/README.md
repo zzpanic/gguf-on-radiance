@@ -6,6 +6,8 @@ Every speed idea that was tested, wins and losses alike, so nobody repeats one b
 tools/attempts.py find "prefetch"      # every line that mentions it, with its section and outcome
 ```
 
+Old sections name scripts that are gone from the tree, most from `tools/archive/`. Git still has them: `git show 61e8567:PATH`.
+
 Reopen a lost idea only for a new fact, and say which. Figures compare only within a section: the build, the Radiance version and
 the settings changed between rounds. **Bold** outcomes are in the product today.
 

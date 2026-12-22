@@ -8,7 +8,7 @@ description: Move the plugins to a new Radiance version or plugin ABI - compare 
 The steps, traps and current state are in `docs/ABI-REBASE.md`. Follow it; this is the outline.
 
 1. Read `git diff OLD NEW -- abi` in a Radiance clone.
-2. `tools/upstream_diff.sh CLONE NEW`. Sort each change: fix, speed, new model, not ours. **Port fixes first.** Its counts run from
+2. `python3 -I tools/manifest.py upstream CLONE NEW`. Sort each change: fix, speed, new model, not ours. **Port fixes first.** Its counts run from
    each copy's base; `git diff OLD NEW -- PATH` gives just this release's part. Port an edited copy by a three-way merge
    (`git merge-file OURS BASE THEIRS`, base = upstream at the copy's base), read every hunk, and check that the result differs
    from upstream's new file by exactly our own lines.

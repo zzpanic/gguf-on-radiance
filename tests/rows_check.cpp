@@ -7,7 +7,7 @@
  * Each line says: rows identical or how many differ, the experts the step touched, and the median time a launch.
  * With G4R_I8=1 the int8 kernels take steps of up to G4R_I8_ROWS rows (g4r_rows.h); a step past it takes the exact
  * kernels, whose bits differ from the int8 ones, so with G4R_I8_ROWS=2 the lines for M > 2 show the change that a
- * second request makes today. Built by tests/rows_check.sh. */
+ * second request makes today. Built by tests/so_tests.sh; tests/rows_checks.sh runs every type. */
 #include <hip/hip_runtime.h>
 #include <algorithm>
 #include <cstdint>

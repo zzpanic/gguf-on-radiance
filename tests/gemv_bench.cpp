@@ -9,7 +9,7 @@
  * with BENCH_REF=1 (every type but the iq2 and iq1 grids and iq3_xxs), the error of the first 64 weight rows against a double-precision sum on the CPU,
  * decoded by llama.cpp's formulas: rms and max of |y - ref| over the rms of ref (bf16 rounding alone is about 1e-3);
  * with BENCH_ROWS=1, how many outputs change when each token row is launched alone (should be 0);
- * then the median, min and max microseconds a launch and GB/s at the median. Built by tests/gemv_bench.sh. */
+ * then the median, min and max microseconds a launch and GB/s at the median. Built by tests/so_tests.sh. */
 #include <hip/hip_runtime.h>
 #include <algorithm>
 #include <cstdint>
