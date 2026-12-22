@@ -19,8 +19,9 @@ released; v0.1.4 is.
 
 1. Judge those results; run radisa on the new kernels. Branch `q2_0-ple-20261222` (every Flash-Next tensor in its published form) goes into the
    next long build; then all five packs are made again, since the ones on disk hold a few floats as bf16.
-2. Published benchmarks: the four Flash-Next packs, then the Coder (`tools/measure.sh`). Then RESULTS.md and the front page,
-   which still have v0.1.4's figures.
+2. Published benchmarks, one pack at a time: make it new on the SSD, test and measure it there, then copy it over the old one. The four Flash-Next
+   packs, then the Coder. Then RESULTS.md and the front page, which still have v0.1.4's figures. v0.1.4's plugins read `ple_conv` and
+   `ssm_conv1d` as bf16, so they likely refuse a new pack: a server on them moves to the new plugins first.
 3. The fixed cost of a launch: load the first weights before the chained wait; one launch for matrices with the same input.
 4. The n-gram wait, 1.6 ms a step: `io_uring` was not the cause.
 5. The expert profile on different text; experts at 128K; the draft head's experts at long context.
