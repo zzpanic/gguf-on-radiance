@@ -1,4 +1,4 @@
-// MODIFIED from Radiance 2.10.0 arch/qwen4exp_fp8/rad_block_mtp_hc.h (Apache-2.0, see LICENSE.radiance and NOTICE.radiance). Changes: see THIRD_PARTY.md.
+// MODIFIED from Radiance 2.12.0 arch/qwen4exp_fp8/rad_block_mtp_hc.h (Apache-2.0, see LICENSE.radiance and NOTICE.radiance). Changes: see THIRD_PARTY.md.
 /* rad_block_mtp_hc.h -- the multi-token-prediction head of a model whose residual stream is `hc`
  * times the model width.
  *
@@ -70,7 +70,6 @@
 #ifndef RAD_BLOCK_MTP_HC_H
 #define RAD_BLOCK_MTP_HC_H
 
-#include "../g4r_env.h"
 #include <arch/rad_block_attn_gated_q.h>
 #include <arch/rad_block_hc.h>
 #include <arch/rad_block_moe_q.h>
@@ -137,7 +136,7 @@ struct MtpHcBlock {
     int     layer  = 0;
     int64_t rows   = 0;
     int     depth  = 0;    /* rounds this deployment runs; decides whether the carry is needed */
-    int64_t ngroup = 0;    /* the pre-fc norm's groups: 1, one rsqrt over the whole wide row */
+    int64_t ngroup = 0;    /* the pre-fc norm's groups: hc, one rsqrt per sub-stream */
     bool    q2     = false;
     /* llama.cpp block types of the trunk's table and head (GGUF sources); null for bf16. Set
      * before declare. */
@@ -213,19 +212,11 @@ inline int MtpHcBlock::declare(RadBuilder* b, Names& nm, const Geom& geom, int l
                                const Wire& wire, const Src& src) {
     g = geom; w = wire; layer = l; w_tok = tok_embd; w_lm = lm_head;
     rows = g.max_tok; depth = draft_depth;
-    /* The pre-fc norm is flat over the whole [hc*n] wide row, one rsqrt, as Radiance 2.11.0 and the
-     * reference have it. Before 2.11.0 it was grouped, one rsqrt per sub-stream: both fit the same
-     * gain and pass per-op checks; only the acceptance rate tells them apart (docs/OPS.md's
-     * `mtp_enter` row). G4R_MTP_GROUPED_NORM=1 brings the grouped form back, to compare the two on
-     * one build. */
-    static const bool grouped_norm = [] {
-        const char* e = g4r_getenv("G4R_MTP_GROUPED_NORM");
-        const bool on = e && *e && std::strcmp(e, "0");
-        if (on) std::fprintf(stderr, "g4r: G4R_MTP_GROUPED_NORM=1: the draft head's pre-fc norm is grouped, "
-                                     "one rsqrt per sub-stream (as before Radiance 2.11.0)\n");
-        return on;
-    }();
-    ngroup = grouped_norm ? hc.hc : 1;
+    /* The pre-fc norm over the wide stream is grouped, one rsqrt per sub-stream, like every gated
+     * residual here. A flat norm (ngroup = 1) fits the same [hc*n] gain and passes per-op checks,
+     * but empirically degrades MTP acceptance across prompts (issue #1469: e.g. 63.6% -> 55.2%
+     * overall on qwen3.8-next-flash-iqr-v4, 61.1% -> 38.1% on JSON, -21..27% decode on 2.11.0). */
+    ngroup = hc.hc;
     if (rows <= 0 || !w_tok || !w_lm || hc.hc <= 1) return RAD_E_INVAL;
     if (!w.src || !w.hin || !w.hw || !w.e || !w.hout) return RAD_E_INVAL;
     const int64_t HN = hc.hc * g.n_embd;
