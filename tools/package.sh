@@ -23,6 +23,7 @@ name=gguf-on-radiance-$ver-radiance-$rad-linux-x86_64-gfx1201
 rm -rf dist; t=dist/$name; mkdir -p "$t/convert/build/cmake" "$t/serve"
 cp -r "$b/release/radiance_home" "$t/"
 cp -r "$b/cmake/radiance_home" "$t/convert/build/cmake/"
+find "$t" -name "nemochonk_gguf*" -delete          # unfinished and unsupported: built, not shipped
 cp -r "$b/stub_home" "$t/convert/build/"
 cp serve/coder-default.yaml serve/flash-next-iq3s.yaml serve/flash-next-q2_0.yaml serve/flash-next-iq2_xs.yaml serve/flash-next-iq3_xxs.yaml serve/coder-default.env "$t/serve/"
 cp -r LICENSES "$t/"

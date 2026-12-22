@@ -1,7 +1,7 @@
 # Code review for speed: Flash-Next Coder, 21 Dec 2026
 
 A read of the plugin source and this repository's own measurements, looking for what to try next on Flash-Next Coder
-(`serve/coder-default.yaml` and `.env`, one R9700). Done with the `tune-model` skill and [OPTIMISING.md](../OPTIMISING.md),
+(`serve/coder-default.yaml` and `.env`, one R9700). Done with the `tune-model` skill and [OPTIMISING.md](../../OPTIMISING.md),
 without the card: **nothing here was built, run or timed.** Base: branch `claude/project-thread-137db2` at `d5ceba9`.
 
 Candidates 2-5 and fixes C1, C3 and C4 are now commits behind switches or build variants, in the order to test them in
@@ -13,7 +13,7 @@ committed (they stay on the test host), so the per-kernel figures below are the 
 
 ## Where the Coder stands
 
-The skill says to start at the first unfinished pass ([OPTIMISING.md](../OPTIMISING.md), last table):
+The skill says to start at the first unfinished pass ([OPTIMISING.md](../../OPTIMISING.md), last table):
 
 - **Pass 0: KL is not measured.** Same-bits candidates below don't need it. Any candidate that changes bits (marked
   "changes bits") waits for a KL score of the current build first.

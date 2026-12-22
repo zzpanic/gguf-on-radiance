@@ -116,7 +116,7 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
   `git log --diff-filter=D --name-only -- docs/attempts/history`.
 
 Switches named here may be gone from the source: on 21 December the losing forms were taken out (`98fc050` is the last commit that
-has them). `build/...` paths and "shared folder" are on the author's machine and not published. "Patrick" is the maintainer.
+has them). `build/...` paths and "shared folder" are on the author's machine and not published.
 
 ## Adding an entry
 

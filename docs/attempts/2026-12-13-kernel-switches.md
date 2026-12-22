@@ -8,7 +8,7 @@ MTP depth 1 with forced chaining (`RADIANCE_AQL_HOST_CHAIN=1`) and `Q4G_I8=1`, u
 
 **Reference (H0, 13 Dec 2026):** `build/ab-i8` (b4fdbf7), code 89.9 / prose 81.1 / tool 87.3 / long 77.1 tok/s,
 **geomean 86.03**, about 20.2-21.4 ms a step, round spread 0.13 % (3 rounds resolve about 0.29 %). Every
-change has to match H0's depth-1 output byte for byte. The keep rule (Patrick, 13 Dec) has no minimum gain: a switch
+change has to match H0's depth-1 output byte for byte. The keep rule (the maintainer, 13 Dec) has no minimum gain: a switch
 is kept when its kernel bench is faster beyond that bench's own spread and ms a step is not slower than H0 beyond
 H0's spread. With no kernel bench, ms a step must drop beyond the spread.
 
@@ -28,7 +28,7 @@ and `g10-stack` branches, each behind a runtime switch that was off by default. 
 were taken out of the source (OPTIMISING.md rule 8), so they no longer compile; the commits named here still hold them,
 and so does `maintenance` at 98fc050, the last commit before they went. Code that was never merged is copied
 into `patches/` here; no other branch is needed. `build/...` paths and the write-ups in the "shared folder" are on the
-author's machines and not published. "Patrick" is the repository's owner, whose calls these were.
+author's machines and not published.
 
 ## The 13 Dec sitting (build 6d6a9b2, each switch served alone against H0)
 
@@ -48,10 +48,10 @@ bench numbers aren't recorded here, and both stay off in the release.
 | B6.early on q4_K, dense first loads issued together | `Q4G_GV_EARLY=1` | 85.78 (-0.3 %), 0.04-0.06 ms slower; q4_K 64 to 83 VGPRs | Slower; the iq4-only form lost too (second round, below) | `3443844` |
 | B6.next on q4_K, next weight group loaded before the current one decodes | `Q4G_GV_NEXT=1` | 83.17 (-3.3 %), about 0.6-0.7 ms slower; q4_K 64 to 83-99 VGPRs | Largest single loss: registers cut waves, and decode is already bandwidth-bound; the iq4-only form lost too (below) | `9b84f18` |
 | B7.ahead, n-gram rows fetched a step ahead | `Q4G_NGRAM=ahead` | 84.69 (-1.6 %), 0.29-0.34 ms slower on code, prose and tool, 0.05 ms on long | The look-ahead sits on the step's path | `6643587` |
-| B7.lock, n-gram table locked in page cache | `Q4G_NGRAM=lock` | 13 Dec: stopped with `mlock error: Cannot allocate memory` after 0.25 of 23.84 GiB. 14 Dec: +0.3 % | It pins about 24 GiB of host memory and needs a permanent memory-lock change on the host; dropped by Patrick on 14 Dec | `af1e12b` |
+| B7.lock, n-gram table locked in page cache | `Q4G_NGRAM=lock` | 13 Dec: stopped with `mlock error: Cannot allocate memory` after 0.25 of 23.84 GiB. 14 Dec: +0.3 % | It pins about 24 GiB of host memory and needs a permanent memory-lock change on the host; dropped by the maintainer on 14 Dec | `af1e12b` |
 | B8.moe, non-temporal expert weight reads | `Q4G_NT_MOE=1` | 85.66 (-0.4 %) | At depth 1 two token rows read the same weights; non-temporal reads throw that reuse out of L2 and the Infinity Cache | `0828531` |
 | B8.dense, non-temporal dense weight reads | `Q4G_NT_DENSE=1` | 85.75 (-0.3 %), 0.05-0.07 ms slower | As B8.moe | `0828531` |
-| B9, host pool and VRAM placement | serve options only (expert stats and profile, vision tower to RAM, smaller pool) | Not run then | Dropped untested by Patrick; the expert profile was run on 19 Dec (below) | shared folder `coder-builds/g5-placement/README.md` |
+| B9, host pool and VRAM placement | serve options only (expert stats and profile, vision tower to RAM, smaller pool) | Not run then | Dropped untested by the maintainer; the expert profile was run on 19 Dec (below) | shared folder `coder-builds/g5-placement/README.md` |
 | B10, iq2_s experts stored as two-block super-blocks at load | `Q4G_IQ2S_SB2=1` | 85.88 (-0.2 %), level; int8 kernel 96 to 105 VGPRs (16 to 12 waves a SIMD) | Occupancy cost larger than the layout gain; stays off | `16bedf9` |
 | B13.b4, shared gate and up in one launch, with B4 | `Q4G_FOLD_SHGU=1 Q4G_FOLD_SHACT=1` | 85.66 (-0.4 %) | Slower; B13 alone and B4 alone were optional and not run | `5e85b67` (+ `a1c4aba`) |
 
