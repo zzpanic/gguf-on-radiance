@@ -12,7 +12,7 @@ g4r_moe_tiled | moe_gemm_ggml | moe | 30 | M >= 1 N >= 1 K >= 256 K % 256 n_expe
 g4r_moe64_tiled | moe_gemm_ggml | moe | 30 | M >= 1 N >= 1 K >= 64 K % 64 n_expert >= 1 n_expert <= 1024 top_k >= 1 a_order in {token sorted} type in {q2_0} dtype in {bf16}
 g4r_gemm_nl_tiled | gemm_nt_ggml | gemm | 31 | M >= 1 N >= 1 K >= 32 K % 32 type in {iq4_nl} dtype in {bf16}
 g4r_moe_nl_tiled | moe_gemm_ggml | moe | 31 | M >= 1 N >= 1 K >= 32 K % 32 n_expert >= 1 n_expert <= 1024 top_k >= 1 a_order in {token sorted} type in {iq4_nl} dtype in {bf16}
-g4r_moe_xxs_gemv | moe_gemm_ggml | moe | 59 | M >= 1 M <= 4 N >= 1 K >= 256 K % 256 n_expert >= 1 n_expert <= 1024 top_k >= 1 a_order in {token sorted} type in {iq3_xxs iq2_xxs} dtype in {bf16}
+g4r_moe_xxs_gemv | moe_gemm_ggml | moe | 59 | M >= 1 M <= 8 N >= 1 K >= 256 K % 256 n_expert >= 1 n_expert <= 1024 top_k >= 1 a_order in {token sorted} type in {iq3_xxs iq2_xxs} dtype in {bf16}
 g4r_embed | embed_lookup_ggml | vocab | 30 | M >= 1 n_embd >= 256 n_embd % 256 type in {q4_K iq4_xs iq2_s iq3_s iq2_xs iq1_m q3_K} dtype in {bf16}
 g4r_embed_plain_q4_K | embed_lookup | vocab | 30 | M >= 1 n_embd >= 256 n_embd % 256 dtype in {bf16}
 g4r_embed_plain_iq4_xs | embed_lookup | vocab | 30 | M >= 1 n_embd >= 256 n_embd % 256 dtype in {bf16}

@@ -65,7 +65,7 @@ const RadConstraint cTiledNl[] = GEMM_C("iq4_nl", 32, );
 const RadConstraint cMoeTiledNl[] = MOE_C("iq4_nl", 32, );
 #ifdef G4R_I8
 /* iq3_xxs (experimental, G4R_I8) and iq2_xxs: stock types; this row takes only the expert steps the int8 kernel takes, up to
- * G4R_I8_ROWS token rows (g4r_rows.h; default 4: two requests at MTP depth 1), above stock's decode row (58).
+ * G4R_I8_ROWS token rows (g4r_rows.h; default 8: four requests at MTP depth 1), above stock's decode row (58).
  * Read at load, so with the variable unset the row is what it was. G4R_I8_XXS_ALLM lifts the token cap for the output
  * test only. */
 #ifdef G4R_I8_XXS_ALLM
