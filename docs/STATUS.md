@@ -2,8 +2,8 @@
 
 Updated 22 December 2026, evening. Rewritten as things change; the history is in [worklog/](worklog/).
 
-**Goal:** Flash-Next Coder as fast as possible on one R9700 with Radiance 2.12.0, then a first full set of benchmarks for all five
-packs, then a release.
+**Goal:** Flash-Next Coder as fast as possible on one R9700 with Radiance 2.12.0, then a release with two
+models remade and benchmarked: **the Coder and Flash-Next IQ3_XXS** (maintainer, 22 December). The other three follow later.
 
 **Now:** about 17.3 ms a step with one request at 1K (109 tok/s) and 23.3 at 128K (83 tok/s), against 19.0 and 25.8 this morning. No build from this branch is
 released; v0.1.4 is.
