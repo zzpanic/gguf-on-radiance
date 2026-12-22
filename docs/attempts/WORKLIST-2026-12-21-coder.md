@@ -57,10 +57,10 @@ quantiser treats a group with amax under 2^-121 as zeros).
 
 No commit. From the 1K depth-1 trace of `g8-vattn` on the test host:
 
-1. `tools/g9/trace_excl.py TRACE 60`: own time for every kernel.
-2. `tools/rows/prof/shapes.py`: grouped by kernel name and grid.
+1. `tools/profile/trace_excl.py TRACE 60`: own time for every kernel.
+2. `tools/archive/rows/prof/shapes.py`: grouped by kernel name and grid.
 3. Bytes a launch from the GGUF tensor list (`tools/gguflib.py`), and a floor at 90 % of 640 GB/s for each.
-4. The 13 Dec question (tools/g9/NEXT.md, part 4): which tensors make the 128 exact `iq2_s` `gg_gemv_kernel` calls a
+4. The 13 Dec question (tools/archive/g9/NEXT.md, part 4): which tensors make the 128 exact `iq2_s` `gg_gemv_kernel` calls a
    step. If they are dense rows, they are inside step 3's switch; if the Coder's dense types include any not in
    `gg_gv_pf_type()` (q4_K, iq4_xs, iq4_nl, iq2_s), add them there before step 3.
 
@@ -75,7 +75,7 @@ No commit; settings and traces only. The longest step, and the largest lever (7.
 1. **Before anything else:** the serve log of the default config must say `expert prefetch on`, and no run here may
    use `--deterministic`.
 2. **Trace, unchained:** one boot with `RADIANCE_AQL_HOST_CHAIN=0` at 246K (the frozen document of `g8-vattn`),
-   `tools/rows/prof/trace.sh`. Extend `docs/attempts/patches/trace-expert-tail.py` to time every queue's work, not
+   `tools/archive/rows/prof/trace.sh`. Extend `docs/attempts/patches/trace-expert-tail.py` to time every queue's work, not
    just queue 2, and list what overlaps each `gg_i8` launch over 120 µs (copies, prefetch, KV moves). Unchained, a
    launch's duration is its own: is the tail still there, and is it in the kernel or before it?
 3. **Counters:** at a `profile_standard` performance level (they read 0 at `manual`), the host-read and fetch
@@ -96,7 +96,7 @@ of the token rows. Dense rows of q4_K, iq4_xs, iq4_nl and iq2_s, bf16 outputs.
 1. **Compiler report** for the new kernels (`gg_gemv_kernel<..., 2>` and `<..., 3>`): VGPRs at or under 96 for 16
    waves a SIMD, no spills in the weight loop.
 2. **Bench, before and after on the step-0 build:** `SO=... tests/so_tests.sh gemv_bench TYPE N K M` (it passes every
-   `G4R_*` setting through; `tools/rows/bench/sob.sh` doesn't) for each of the four types at the Coder's N and K, 1, 2,
+   `G4R_*` setting through; `tools/archive/rows/bench/sob.sh` doesn't) for each of the four types at the Coder's N and K, 1, 2,
    3 and 4 token rows, with `G4R_GV_W16` unset and `=1`. Five rounds, alternating.
 3. **Served:** switch off against on, three interleaved boots each, 1K and 128K, one and two requests.
 
@@ -125,7 +125,7 @@ beyond the spread. **Record:** the round's section.
 
 **Commit:** `dc08c5a`. A `sched_barrier` in `gg_row` between a lane's weight loads and their decode.
 
-1. **First, without the card:** disassemble the served v0.1.4 `g4r_kernels.so` (`tools/rows/prof/gv_isa.py SO DIR`,
+1. **First, without the card:** disassemble the served v0.1.4 `g4r_kernels.so` (`tools/archive/rows/prof/gv_isa.py SO DIR`,
    or `llvm-objdump -d`) and count, in the weight loop of `gg_gemv_kernel` for q4_K, iq4_xs and iq4_nl, the global
    or buffer loads issued before the first `s_wait_loadcnt`. If all `UF x RPW` loads already come first (8 for the
    I-quants at one row a wave, 2 for q4_K), **stop here**: the fence can't help. Record "not needed" and take the

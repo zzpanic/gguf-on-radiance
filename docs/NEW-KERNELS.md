@@ -101,7 +101,7 @@ merging steps mostly lost, because each adds registers, and more registers mean 
 | K above 3,072 | needs the four-unit form (`kI8K4`, up to 4,096), built for `iq2_xxs`, `iq2_xs` and `iq3_xxs` only |
 | K not a multiple of the type's block (256, 64 or 32) | no kernel |
 | 1,024 experts a layer | no kernel |
-| Kernels that spill registers | slower with nothing in the log; `tools/concurrency/kernel_resources.sh` counts spills |
+| Kernels that spill registers | slower with nothing in the log; `tools/profile/kernel_resources.sh` counts spills |
 | A type added to a row misses one of its five registration surfaces: `kGgTypes` (`gg_type`'s table), `gg_tab_bytes`, the dispatch switches (`gg_launch_gemv`, `gg_launch_gemv_pf`, and `gg_launch_tiled` if the row uses it), the row's constraint in `g4r_plugin.cpp`, and the test's `block_scales.h` | `RAD_E_DTYPE` at runtime: `launch refused` in that type's `so_tests` gate; on a served model it is invisible, the engine falls back to its own kernel |
 
 ## 5. What to measure again for every model

@@ -61,7 +61,7 @@ scope = "build"
 needs = "the card, LLAMA_CPP_DIR"
 
 [checks.rows]
-command = "tools/concurrency/rows_checks.sh {out}"
+command = "tests/rows_checks.sh {out}"
 passed = "^rows checks: passed$"
 gate = "required"
 scope = "build"

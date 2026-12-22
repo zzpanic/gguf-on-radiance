@@ -136,7 +136,7 @@ differ from a cap-2 build's by the int8 error. That changes no kernel at decode.
 ## Registers, LDS and the card's caches (read from the 16 Dec builds)
 
 From the gfx1201 code objects of the build served then (`i8`, with a cap of 2) and the 16-row build (`i8m16`), read with
-`tools/concurrency/kernel_resources.sh` (metadata and disassembly; no GPU needed).
+`tools/profile/kernel_resources.sh` (metadata and disassembly; no GPU needed).
 
 **The card, as these figures use it.** 64 CUs, 640 GB/s of GDDR6 on a 256-bit bus, 64 MB Infinity Cache (AMD's
 R9700 page), 8 MB L2 (RDNA 4 deep dives). From the gfx1201 compiler's own occupancy report on test kernels: 1536

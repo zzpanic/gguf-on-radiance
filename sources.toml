@@ -87,4 +87,4 @@ build = "b12738"
 
 [check]
 # Files that may name other Radiance versions: records of what was measured then.
-historical = ["docs/attempts/", "docs/releases/", "CHANGELOG.md", "benchmark/", "docs/RESULTS.md", "docs/ABI-REBASE.md", "docs/NEW-KERNELS.md", "tools/g7/", "tools/g9/", "tools/drafter/", "tools/attn/", "tools/rows/", "tools/concurrency/", "sources.toml"]
+historical = ["docs/attempts/", "docs/releases/", "CHANGELOG.md", "benchmark/", "docs/RESULTS.md", "docs/ABI-REBASE.md", "docs/NEW-KERNELS.md", "tools/archive/", "sources.toml"]

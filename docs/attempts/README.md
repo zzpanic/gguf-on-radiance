@@ -62,7 +62,7 @@ registers lost.
 | B6 on the iq4 types only (iq4_xs, iq4_nl), early loads | `Q4G_GV_EARLY=1 Q4G_GV_TYPES=iq4_xs,iq4_nl` | Served 85.97, level with H0 | No gain | `g9-stack` |
 | B6 on the iq4 types only, next-group loads, and both together | `Q4G_GV_NEXT=1` (with or without `Q4G_GV_EARLY=1`), `Q4G_GV_TYPES=iq4_xs,iq4_nl` | Kernel bench slower; not served | Slower | `g9-stack` |
 | B14.r3, dense iq4_nl rows three a wave | `Q4G_GV_ROWS=3` | Kernel bench slower; not served | Slower (B14.r2, two a wave, gained nothing either: 14 Dec, below) | `g9-stack` |
-| B16, token rows quantised to int8 once a layer instead of once a launch | bench only (`Q4G_I8_SKIPQ` sized it) | 0.3 µs a step saved, inside the 0.6-1.9 µs run spread (`tools/g9/quant_cost.sh`) | Too small to measure, so no patch | `tools/g9/quant_cost.sh` |
+| B16, token rows quantised to int8 once a layer instead of once a launch | bench only (`Q4G_I8_SKIPQ` sized it) | 0.3 µs a step saved, inside the 0.6-1.9 µs run spread (`tools/archive/g9/quant_cost.sh`) | Too small to measure, so no patch | `tools/archive/g9/quant_cost.sh` |
 | B17, cheaper unpack instructions in the int8 kernels | not written | The trace showed the unpack isn't where the time goes | Nothing to gain | |
 
 ## The 14 Dec round (G11; built on g9-stack 3278047 and 6dd89f4)
@@ -88,9 +88,9 @@ kernel; a form that lost there was not served.
 ## The 14 Dec drafter round (on the release 37133fd; builds 6f32943 and earlier on the drafter branch)
 
 Served on the test host with the release default switches, MTP depth 1 unless the row says otherwise, measured with
-`tools/drafter/accept/accept_sweep.sh` against plain depth 1 (R) on the same build. Geomean of the code, prose,
+`tools/archive/drafter/accept/accept_sweep.sh` against plain depth 1 (R) on the same build. Geomean of the code, prose,
 tool-call and long prompts; text compared with R's, 18 outputs a config. The run sheet is
-`tools/drafter/RUNBOOK.md`, the plan behind it `tools/drafter/DRAFT-COST-PLAN.md`.
+`tools/archive/drafter/RUNBOOK.md`, the plan behind it `tools/archive/drafter/DRAFT-COST-PLAN.md`.
 
 | Idea | Switch (env) or setting | Result | Why dropped | Code |
 |---|---|---|---|---|
@@ -124,7 +124,7 @@ was a warm-up outlier). Gaps under 0.1 ms are inside the boot-to-boot spread. Re
 Served on the default Flash-Next Coder config of the day (MTP depth 1, int8 KV, two slots, `Q4G_HC=2`), greedy, three
 interleaved boots a form; text compared byte for byte on 10 requests (four short prompts twice, a long prompt twice)
 and on 7 prompts of 744 to 3,351 tokens. Control: 18.77 ms a step at depth 1 (median of 3 boots), 133.1 tok/s total
-with 2 requests. Scripts: `tools/attn/`.
+with 2 requests. Scripts: `tools/archive/attn/`.
 
 What the kernel trace measured (`rocprofv3 --kernel-trace`, depth 1, about 2 % tracing cost): 18.5 ms a step with
 about 1.0 ms idle between kernels, of which about 790 µs is 3.5 µs gaps beside Radiance's own unchained q6_K and q5_K
@@ -135,7 +135,7 @@ about 95 % and the dense rows at 51-64 %.
 | Idea | Switch (env) | Result | Why dropped | Code |
 |---|---|---|---|---|
 | Verify rows below the sparse-attention bound issued as one-row queries, so each row's sums depend only on its own position (meant to make depth 2 give depth 1's text) | `Q4G_ATTN_ROWS=1` | Depth 1: 18.79 ms a step, level; the 10 requests unchanged, but 3 of the 7 length prompts (744-1,799 tokens) changed. Depth 2 with it matched depth 1 on 5 of 10 and 1 of 7 | It does not make depth 2 match depth 1 (the text still differs below 1,024 tokens and past 2,051), and at depth 1 it changes short-context text | `patches/attn-rows-switch.patch` |
-| Radiance's own q6_K and q5_K dense decode rows chained | `RADIANCE_DS41_CHAIN=1` (a Radiance switch) | Text identical (10 of 10, 7 of 7); 18.50 against 18.52 ms a step, 2 requests 132.0 against 133.3 tok/s (medians of 3 boots). The trace showed the gaps gone, but the chained calls ran 6-9 % slower | No gain | settings only; `tools/attn/run6` |
+| Radiance's own q6_K and q5_K dense decode rows chained | `RADIANCE_DS41_CHAIN=1` (a Radiance switch) | Text identical (10 of 10, 7 of 7); 18.50 against 18.52 ms a step, 2 requests 132.0 against 133.3 tok/s (medians of 3 boots). The trace showed the gaps gone, but the chained calls ran 6-9 % slower | No gain | settings only; `tools/archive/attn/run6` |
 
 ## The 18 Dec round (row scaling and drafting; v0.1.1's build fd5831c)
 
@@ -144,7 +144,7 @@ the i8m4 build), the card to itself. Control: 18.38 ms a step greedy at depth 1 
 sampled requests (temperature 1.0, top_p 0.95, top_k 20, fixed seeds) 91.6 tok/s at one request and 123-127 tok/s
 total at two, 66 % of drafts accepted. Kernel benches with `tests/gemv_so_bench.cpp`, which times a built plugin's
 dense row (or Radiance's) without recompiling the kernels. Every same-bits form kept its checksums or text. Scripts:
-`tools/rows/`; results in `build/rows/run/` on the test host.
+`tools/archive/rows/`; results in `build/rows/run/` on the test host.
 
 What the round measured: the dense decode rows are compute-bound per token row, not bound by memory. Each extra token
 row adds about 12-16 µs on a 21 MB weight (the step from 2 to 3 rows about +25 %), because every weight value takes a
@@ -262,7 +262,7 @@ below run on the quiet card, the service started again after.
 | Idea | Switch / how | Result | Why kept / left open | Code |
 |---|---|---|---|---|
 | Step 0 build + correctness gates | `tests/build_variants.sh i8` on the branch; `chain_check`, `so_tests` bench checksums vs the saved release, each switch alone | **PASS.** Builds on 2.11.0 after `d1c0e66` (one-token scope fix, `qwen4exp_gguf`). `chain_check`: 210 chained of 541 kernels, 0 loads before flush / after acquire; scratch memory only in the 3 `gg_wm_kernel` forms (prefill WMMA), none in `gg_i8_kernel`. Checksums on the card, identical in all of: 4 dense gemv types (q4_K, iq4_xs, iq4_nl, iq2_s at 6144x2560, M=1); 5 expert types (iq2_s/iq3_s/iq3_xxs/q2_0 at 1280x2560, iq4_nl at 2560x640, 1 token, 10 experts) both exact (I8=0) and int8 (I8=1), v0.1.4 `.so` (`q4g-radiance-2.10.1-fd5831c`) vs the new build; and with `G4R_GV_W16`, `G4R_GV_FENCE`, `G4R_MOE_SPLIT` each set alone. Fix C1 moved nothing on bench data, as promised; side note: int8 experts beat exact at the bench medians (iq2_s 38 vs 56 us) | gates passed; the switch-off build serves exactly what v0.1.4 serves, so steps 1-7 ride it | ledgers `build/step0/`, `build/step0b/` (53 runs; card window: llama-swap stopped with `sudo systemctl stop llama-swap`, started again after; two test-tool fixes were needed: `tests/so_shim.cpp` row-name fallback for v0.1.4's old `q4g_*` registrations, `tests/so_tests.sh` passing `Q4G_*` through as well) |
-| Step 1: pass-1 ceiling table for the Coder (replaces the review's estimate table) | CPU only: `tools/g9/trace_excl.py` on the frozen 1K depth-1 trace (`build/attn/prof/run5/out-t1a`), `tools/rows/prof/shapes.py`, tensor map from `tools/gguflib.py` over both IQ1_M GGUF shards (download complete, 29.6+28.8 GB) | Done — the table below. Own time 17.39 ms a step over an 18.53 ms span (1048 launches a step, idle 1.0 ms). Largest gap: the exact `iq2_s` expert rows, 10× over their bytes floor | keeps the worklist order: step 4's launch-split evidence sits above step 3's dense gap | ledger `wt/build/` (g1-tensors.txt, iq2s-tensors.txt, iq2s-gemv-calls.txt) |
+| Step 1: pass-1 ceiling table for the Coder (replaces the review's estimate table) | CPU only: `tools/profile/trace_excl.py` on the frozen 1K depth-1 trace (`build/attn/prof/run5/out-t1a`), `tools/archive/rows/prof/shapes.py`, tensor map from `tools/gguflib.py` over both IQ1_M GGUF shards (download complete, 29.6+28.8 GB) | Done — the table below. Own time 17.39 ms a step over an 18.53 ms span (1048 launches a step, idle 1.0 ms). Largest gap: the exact `iq2_s` expert rows, 10× over their bytes floor | keeps the worklist order: step 4's launch-split evidence sits above step 3's dense gap | ledger `wt/build/` (g1-tensors.txt, iq2s-tensors.txt, iq2s-gemv-calls.txt) |
 | Step 2: the expert tail at long context (pass 2) | unchained traced boot + counters + settings A/B | **Trace, counters and A/B all done (21 Dec night).** See "Step 2's trace", "Step 2.3 counters" and "Step 2.4's A/B" below | The tail is not in the kernels; the A/B's `expert-profile` arm wins at every depth beyond the spread; no paged expert is read in place from host at any depth (the gauge is 0) | ledgers `wt/build/step2/` |
 
 ### Step 1's table
@@ -838,7 +838,7 @@ llama.cpp is not scored yet). Not covered: long context.
 
 | Test | Result | What it means | Where |
 |---|---|---|---|
-| Cache counters on the expert and dense benches (T2 of `tools/g9/CACHE.md`, 13 Dec) under `rocprofv3 --pmc` in `radiance-sdk:2.9.0` on gfx1201 | `FETCH_SIZE`, `GL2C_HIT`, `GL2C_MISS`, `GL2C_EA_WRREQ` and `GL2C_EA_WRREQ_64B` read zero on every dispatch; `WRITE_SIZE` isn't offered | These counters can't size cache traffic at level `manual`, which is why 13 Dec read zero. **21 Dec: cause settled and the step re-measured** ("Step 2.3 counters" above): `profile_standard` + each counter singly + the bench route, 40/40 runs — FETCH_SIZE = the full weight bytes per launch (M=2 ≈ M=1, second token row from cache), L2 misses ≈ the weight bytes and EA_RDREQ ≈ misses (the external/DRAM path, not host/PCIe), L2 hits exceed misses (in-launch re-reads, no fetched staging traffic), VALU-heavy instruction mix. Still unmeasured: write traffic (`WRITE_SIZE` not offered at any level) and the served kernels themselves (the served boot deadlocks under `--pmc`) | `tools/g9/CACHE.md` T2 |
+| Cache counters on the expert and dense benches (T2 of `tools/archive/g9/CACHE.md`, 13 Dec) under `rocprofv3 --pmc` in `radiance-sdk:2.9.0` on gfx1201 | `FETCH_SIZE`, `GL2C_HIT`, `GL2C_MISS`, `GL2C_EA_WRREQ` and `GL2C_EA_WRREQ_64B` read zero on every dispatch; `WRITE_SIZE` isn't offered | These counters can't size cache traffic at level `manual`, which is why 13 Dec read zero. **21 Dec: cause settled and the step re-measured** ("Step 2.3 counters" above): `profile_standard` + each counter singly + the bench route, 40/40 runs — FETCH_SIZE = the full weight bytes per launch (M=2 ≈ M=1, second token row from cache), L2 misses ≈ the weight bytes and EA_RDREQ ≈ misses (the external/DRAM path, not host/PCIe), L2 hits exceed misses (in-launch re-reads, no fetched staging traffic), VALU-heavy instruction mix. Still unmeasured: write traffic (`WRITE_SIZE` not offered at any level) and the served kernels themselves (the served boot deadlocks under `--pmc`) | `tools/archive/g9/CACHE.md` T2 |
 
 ## Earlier write-ups
 
@@ -971,7 +971,7 @@ One request at 1K, ms a step. "Alone": unchained durations. Floor: the bytes rea
 | Everything else | 1.9 | - | - | |
 | The card idle, chained | 1.9 | 0 | 1.9 | |
 
-The step is 18.0 ms chained; the parts add to 15.5 alone. Two things a median step hides (`tools/g9/step_spread.py`):
+The step is 18.0 ms chained; the parts add to 15.5 alone. Two things a median step hides (`tools/profile/step_spread.py`):
 
 - **1.6 ms of the idle is one wait,** in 209 of 249 steps: the first n-gram (`ple`) layer, about 77 kernels in, waits for the
   step's rows of the 26.8 GiB n-gram table, which the CPU reads from the pack's mapping. The same at 128K (1.4 ms).

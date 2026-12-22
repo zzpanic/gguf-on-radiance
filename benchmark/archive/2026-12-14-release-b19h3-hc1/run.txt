@@ -5,5 +5,5 @@ build commit: fb9269e
 config: serve/coder-default.yaml
 switches: Q4G_I8=1 RADIANCE_AQL_HOST_CHAIN=1 Q4G_I8_TRI=1 Q4G_I8_WIDE=1 Q4G_I8_HOLD=3 Q4G_HC=2
 betterbench: BetterBench 0.6.1
-options: --no-concurrency --quick --out /home/pat/source/gguf-on-radiance/benchmark/release/results.json
+options: --no-concurrency --quick --out ~/source/gguf-on-radiance/benchmark/release/results.json
 exit: 0

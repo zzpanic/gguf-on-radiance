@@ -115,7 +115,7 @@ weight in the loop; this keeps the loop as it is. B18 tried smaller blocks (4 wa
 (more registers). Larger blocks are not in the ledger. If this gains nothing, occupancy above 10 waves is not the
 lever, and the dense rows go to a thread trace (M3).
 
-**Measure.** `tools/rows/bench/sob.sh` on q4_K, iq4_xs and iq4_nl at the Coder's N and K, 1-4 token rows, checksums
+**Measure.** `tools/archive/rows/bench/sob.sh` on q4_K, iq4_xs and iq4_nl at the Coder's N and K, 1-4 token rows, checksums
 identical; compiler report for VGPRs (must stay at or under 96 for 16 waves). Serve only if the bench wins beyond
 its spread at 2 rows, then three interleaved boots each way from one build, 1K and 128K.
 
@@ -155,7 +155,7 @@ the step should be about 5 % (E); a larger jump is the tail. Then the switch on 
 `gg_row` issues `UF` units of loads in one `gg_for`, then decodes them in the next. Nothing stops the compiler from
 moving the loads down to their first use, which leaves fewer in flight. ktq measured 4-row decode 15 % slower
 without such a fence (NEW-KERNELS section 7). **First, without the card:** disassemble the saved v0.1.4 `.so`
-(`tools/rows/prof/gv_isa.py`) and count the `global_load` / `buffer_load` before the first `s_wait_loadcnt` in the
+(`tools/archive/rows/prof/gv_isa.py`) and count the `global_load` / `buffer_load` before the first `s_wait_loadcnt` in the
 weight loop of `gg_gemv_kernel` for q4_K, iq4_xs and iq4_nl. If all `UF x RPW` loads already come first, drop this.
 If not, add `__builtin_amdgcn_sched_barrier(0)` between the two `gg_for`s behind a switch (same bits), check VGPRs,
 and bench as in 2. It goes in the same build as 2 and 3.
@@ -192,12 +192,12 @@ every other expert layer already has): text gates and KL. Small gain; last.
 
 These rank the list above better than more reading can. None needs a build.
 
-- **M1, finish pass 1** (CPU only, from the 1K `g8-vattn` trace on the test host): `tools/g9/trace_excl.py` own time
-  for every kernel, grouped by name and grid (`tools/rows/prof/shapes.py`), beside each launch's bytes from the GGUF
+- **M1, finish pass 1** (CPU only, from the 1K `g8-vattn` trace on the test host): `tools/profile/trace_excl.py` own time
+  for every kernel, grouped by name and grid (`tools/archive/rows/prof/shapes.py`), beside each launch's bytes from the GGUF
   tensor list. That gives the table above with measured floors per kernel, and splits the dense rows into ours and
   Radiance's.
 - **M2, the open 13 Dec question:** which tensors make the 128 exact `iq2_s` `gg_gemv_kernel` calls a step in that
-  trace (tools/g9/NEXT.md, part 4). They are dense rows on the exact kernel, so they belong in candidate 2's bench.
+  trace (tools/archive/g9/NEXT.md, part 4). They are dense rows on the exact kernel, so they belong in candidate 2's bench.
 - **M3, one thread trace of a dense row** (`rocprofv3 --att`, iq4_xs N 10,240, 2 rows), only if 2 and 4 gain
   nothing: memory waits, LDS waits or dependent adds.
 

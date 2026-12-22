@@ -32,7 +32,7 @@ betterbench run --endpoint http://127.0.0.1:5810/v1 --model qwen3.8-flash-next-c
 
 and stops the server. A full run is 20 measured passes for each category (24 minutes for `release/`, with the concurrency sweep); `QUICK=1` takes
 BetterBench's 5-pass `--quick` instead. `KEEP=1` leaves the server running. `BETTERBENCH=PATH` if it isn't on
-`PATH`. It refuses to start while any container runs or a `tools/g9/g9_sitting.sh` run is going, and refuses
+`PATH`. It refuses to start while any container runs or a `tools/archive/g9/g9_sitting.sh` run is going, and refuses
 a folder that already holds results.
 
 The phases are BetterBench's single-stream decode (eight categories, weighted code 0.3, reasoning 0.2,
