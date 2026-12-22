@@ -39,11 +39,10 @@ In order of promise, after a pass through the sources in `mined.toml` (22 Decemb
 2. **MTP up to depth 3 while the head is sure:** `draft-depth: adaptive`, coupled, `draft-depth-max` 3, sweeping `draft-depth-stop` (0.5, 0.7, 0.85, 0.95),
    `-lag` (0, 1) and `-stat` on sampled requests, one and two at once. Radiance multiplies the chain's confidences; Strata tests each draft alone at 0.5,
    and that lost 4.5 % on one of its own cards. The rule may only read earlier drafts, never the one it admits, or sampling goes wrong. Then KL.
-3. **The n-gram wait, 1.6 ms a step.** What is known: a GGUF's table is read in place through the page cache, not by Radiance's direct reader, so
-   `io_uring` could not have helped; its rows are asked for together (`core/runtime/rowprefetch.h`); locking the whole table in RAM gained only 0.3 % (14
-   December), and asking a step ahead lost. So it is probably the hand-over between card and CPU, not the drive. Time the ids' arrival, the lookup and the
-   upload apart. **And measure text the server has never seen:** our tests repeat theirs, so its rows are in RAM already, while about half the rows of
-   new text are not. If that costs more, turn on the draft pass's hint, which our plugin leaves off for this table as if it were always in RAM.
+3. **The n-gram wait, 1.6 ms a step at the median, is mostly rows read from the drive** (from existing traces, 23 December): with the rows in RAM it was 0.06 ms,
+   and two servers writing the same text wait at the same steps. A row not in RAM costs two reads, its codes and its scales. Branch `rows-ngram-20261223` has a
+   switch that keeps the scales in RAM (3 GiB; 0.6-0.8 ms expected), one for wider dense launches from three token rows on, and the card runs that
+   decide both. Neither is built. First run: trace fresh text twice on today's build.
 4. **Kernel arguments in VRAM** (needs resizable BAR; the board's manual lists the BIOS option, the VM part is untried): hipfire measured 3.0-3.3 % on an
    R9700 at 512 to 32K of context. Without it, ask upstream to keep a replayed step's arguments in VRAM.
 5. **Prompts:** int8 matrix kernels reached 38-42 of about 55 TOPS on Strix Halo, held back by the scale step, not by memory (RadianceMemory). Work out
