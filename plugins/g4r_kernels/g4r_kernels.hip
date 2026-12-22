@@ -728,6 +728,10 @@ static int g4r_env1_note(const char* n, const char* what) {
     return v;
 }
 static const int g4r_gv_w16 = g4r_env1_note("G4R_GV_W16", "dense decode rows in 16-wave blocks at 2+ token rows");
+/* G4R_GV_WHOLE: dense decode rows stage a pass's token rows whole up to the 64 KiB a block may have, where gg_xbuf's
+ * 36 KiB would send K through in chunks, each restaged behind two barriers (K 6144 at two token rows: 54 KiB). A lane's
+ * units and their order are the same either way: the same bits. */
+static const int g4r_gv_whole = g4r_env1_note("G4R_GV_WHOLE", "dense decode rows stage wide K whole, up to 64 KiB of LDS");
 /* G4R_MOE_SPLIT: the expert decode grids (exact and int8) split rows so live experts x items never pass the grid's 256
  * blocks (gg_moe). The same bits. */
 static const int g4r_moe_split = g4r_env1_note("G4R_MOE_SPLIT", "expert decode grids split with no second round");
@@ -1517,7 +1521,11 @@ int gg_gemm(const RadArgs* a, RadStream s, const char* nN, const char* nK, bool 
         A.y = y->data; A.y_ld = y_ld;
         A.M = (int)M; A.N = (int)N; A.K = (int)K;
         A.XM = (int)(M < kGgXM ? M : kGgXM);
-        const long long xbuf = gg_xbuf(A.XM, K, &A.XLM, &A.XR, &A.KC);
+        long long xbuf = gg_xbuf(A.XM, K, &A.XLM, &A.XR, &A.KC);
+        if (g4r_gv_whole && !logits && A.XLM < A.XM && tb + (long long)A.XM * A.XR * 4 <= 65536) {
+            A.XLM = A.XM;
+            xbuf = (long long)A.XM * A.XR;
+        }
         /* Two weight rows a wave at 3 or more token rows on wide weights; one otherwise. Other rules were tried and
          * lost (docs/attempts, 18 Dec: RPW1, RPW_M2 / M3, B14, B18). */
         const int rpw = (M >= 3 && ty != GG_F32 && (N + 15) / 16 >= 128) ? 2 : 1;

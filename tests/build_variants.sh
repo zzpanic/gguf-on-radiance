@@ -3,6 +3,7 @@
 #   exact   build/cmake                 stock decode kernels only (the reference for KLD and the "exact" arm of the overnight pass)
 #   i8      build/cmake-i8, copied to build/serve-i8-5   -DG4R_I8: int8 expert decode, token cap 4 (G4R_I8_MAXM default). THE SERVED BUILD.
 #                                        Turn the kernels on at run time with G4R_I8=1 (tests/serve_i8_five.sh does).
+#   i8next  build/cmake-i8next          -DG4R_I8: i8's flags in its own directory, for a change under test beside a finished i8
 #   i8m4    build/cmake-i8m4            -DG4R_I8 -DG4R_I8_MAXM=4: int8 up to 4 token rows (the same cap as i8 now)
 #   i8m16   build/cmake-i8m16           -DG4R_I8 -DG4R_I8_MAXM=16 -DG4R_HC_MAXM=16: int8 experts and the plugin's hc rows on
 #                                        steps of up to 16 rows (eight requests at MTP depth 1). Run-time caps G4R_I8_ROWS
@@ -27,6 +28,7 @@ for v in ${*:-exact i8}; do
   case $v in
     exact) build cmake "" ;;
     i8)    build cmake-i8 "-DG4R_I8"; rm -rf build/serve-i8-5; mkdir -p build/serve-i8-5; cp -a build/cmake-i8/radiance_home build/serve-i8-5/ ;;
+    i8next) build cmake-i8next "-DG4R_I8" ;;   # the served flags in a second directory: a change under test, beside a finished i8
     i8m4)  build cmake-i8m4 "-DG4R_I8 -DG4R_I8_MAXM=4" ;;
     i8m16) build cmake-i8m16 "-DG4R_I8 -DG4R_I8_MAXM=16 -DG4R_HC_MAXM=16" ;;
     i8x)   build cmake-i8x "-DG4R_I8 -DG4R_I8_XXS_ALLM" ;;
