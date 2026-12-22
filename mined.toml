@@ -304,10 +304,10 @@ next    = "kernel tricks with measured gfx1201 timings; open pull requests #16, 
 [source."Strata"]
 url     = "https://github.com/Niko1221/Strata"
 kind    = "engine"
-read    = "498e834"
-date    = "2026-12-21"
+read    = "dcdffb0"
+date    = "2026-12-22"
 why     = "Strata engine (we evaluated Strata in Oct); R9700 bench reports"
-took    = "R9700 report on ISTA GSQ-RCO Qwen4 (needs IQ2_XXS/XS/S down); microkernel wins didn't pick configs"
+took    = "R9700 report on ISTA GSQ-RCO Qwen4 (needs IQ2_XXS/XS/S down); microkernel wins didn't pick configs; draft depth: --spec 4 --spec-min-p 0.5 (a further draft only while the head is at least 50 % sure)"
 next    = "docs/bench-results/ R9700 and 9070 entries; moe_fused_iq.cu comments"
 
 [source."strata-engine/Hy4-Flash-Strata"]
