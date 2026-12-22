@@ -1319,6 +1319,9 @@ static int g4r_env_uni() {
 #endif
 }
 int g4r_i8_uni = g4r_env_uni();
+/* G4R_I8_LEAN=1: the int8 kernel with fewer waits before its weights and none on the token rows (g4r_i8_lean.inc), in place of
+ * whichever form WIDE, TRI, HOLD and UNI ask for. The same bits. Not static, so a test can set it. */
+int g4r_i8_lean = g4r_env1("G4R_I8_LEAN");
 namespace {
 __device__ __forceinline__ int gg_sd4(uint32_t a, uint32_t b, int c) {
     return __builtin_amdgcn_sudot4(true, (int)a, true, (int)b, c, false);
@@ -1585,6 +1588,9 @@ template <int TY, class CH = R4dUnchained, int OPT = 0>
 __global__ __launch_bounds__(kGgThreads) void gg_i8_kernel(GgGemvArgs A) {
 #include "g4r_i8_body.inc"
 }
+#ifndef G4R_W64_BENCH
+#include "g4r_i8_lean.inc"
+#endif
 #endif
 
 /* ================================================================== tiled (prefill) */
@@ -2270,6 +2276,23 @@ int gg_moe(const RadArgs* a, RadStream s, bool gemv) {
             const long long lds8 = A.x_off + 2 * K + 4 * (K / 32) * 4;
             const long long items8 = L * ipe;
             const dim3 g8((unsigned)(items8 < 256 ? items8 : 256));
+#ifndef G4R_W64_BENCH
+            if (g4r_i8_lean && A.x_al && K <= ((ty == GG_Q2_0 && !g4r_i8_upq2) || ty == GG_IQ4_NL ? 1024 : 3072)) {
+#define GG_I8_LEAN(T) { if (chain) return R4D_EMIT(s, (gg_i8_lean_kernel<T, r4dchain>), g8, dim3(kGgThreads), (unsigned)lds8, A); \
+                        return R4D_EMIT(s, (gg_i8_lean_kernel<T, R4dUnchained>), g8, dim3(kGgThreads), (unsigned)lds8, A); }
+                if (ty == GG_IQ2_S) GG_I8_LEAN(GG_IQ2_S)
+                if (ty == GG_IQ3_XXS) GG_I8_LEAN(GG_IQ3_XXS)
+                if (ty == GG_IQ3_S) GG_I8_LEAN(GG_IQ3_S)
+                if (ty == GG_IQ2_XXS) GG_I8_LEAN(GG_IQ2_XXS)
+                if (ty == GG_IQ2_XS) GG_I8_LEAN(GG_IQ2_XS)
+                if (ty == GG_IQ1_M) GG_I8_LEAN(GG_IQ1_M)
+                if (ty == GG_IQ4_XS) GG_I8_LEAN(GG_IQ4_XS)
+                if (ty == GG_Q2_0 && K > 1024) GG_I8_LEAN(GG_Q2_0U)
+                if (ty == GG_Q2_0) GG_I8_LEAN(GG_Q2_0)
+                GG_I8_LEAN(GG_IQ4_NL)
+#undef GG_I8_LEAN
+            }
+#endif
 #define GG_I8_EMIT_O(T, O) { if (chain) return gg_i8_emit<T, r4dchain, O>(s, g8, (unsigned)lds8, A); \
                                 return gg_i8_emit<T, R4dUnchained, O>(s, g8, (unsigned)lds8, A); }
             /* The gate_up types: hold 3 (192) and WIDE (4), each on its switch. */
