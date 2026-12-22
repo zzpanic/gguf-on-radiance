@@ -9,13 +9,27 @@ The rules and the order of work:
 
 @docs/OPTIMISING.md
 
-While the move to Radiance 2.12.0 is open (it carries the 2.11.0 move's open items, branch `nemochonk`), its steps and what is left. Remove this import when the move is done:
+Where the work stands: what runs, what is next, what waits for the maintainer.
 
-@docs/ABI-REBASE.md
+@docs/STATUS.md
 
 The standing lessons from the work, one line each, and where the full record is:
 
 @docs/LESSONS.md
+
+## How a session runs
+
+1. **Start:** read `docs/STATUS.md` (above) and the newest file in `docs/worklog/`. Run `tools/card.sh status`: a job may still be running.
+2. **Pick** the top of "Next" unless the maintainer asks for something else, and load its skill (below).
+3. **Search before trying:** `tools/attempts.py find WORDS`. It may have lost already.
+4. **Work in a worktree** (`git worktree add`) when a build or a test is reading the main one: an edit during a build isn't in the
+   result, and nothing warns.
+5. **Use the card through `tools/card.sh COMMAND`,** which waits its turn. Never wait for another script by its name.
+6. **Commit small,** one subject each. `tools/check.sh` runs at each commit after `tools/check.sh --install`; otherwise run it first.
+7. **Finish:** add the day's steps to `docs/worklog/YYYYMMDD-worklog.md`, bring `docs/STATUS.md` up to date, and write a result into
+   its home (`docs/OPTIMISING.md`, Where a measurement goes). What stays only in the conversation is lost.
+
+Plain words in what people read: the maintainer isn't a programmer. Say what a change does for speed, memory or quality before how.
 
 ## Skills
 
@@ -43,7 +57,8 @@ Not imported, because they are long:
 | Before you | Read |
 |---|---|
 | write, change or tune a kernel, or add a block type, shape or model | `docs/NEW-KERNELS.md` |
-| try an idea | `docs/attempts/README.md`: it may have lost already, and why |
+| try an idea | `tools/attempts.py find WORDS`, then the section it names in `docs/attempts/` |
+| move to a new Radiance | `docs/ABI-REBASE.md` |
 | run or add a check or benchmark | `docs/TESTS.md` |
 | build | `docs/BUILD.md` |
 | make or change a pack | `docs/PACK.md` |

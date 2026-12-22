@@ -7,6 +7,9 @@ import os
 import subprocess
 import sys
 import tempfile
+import tomllib
+# from sources.toml: a version written here broke these cases at every Radiance move
+V = tomllib.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "sources.toml"), "rb"))["radiance"]["version"].lstrip("v")
 
 TOOL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools", "checks.py")
 TOML = """[release]
@@ -60,8 +63,8 @@ def main():
         log = os.path.join(d, "log")
         notes = os.path.join(d, "notes.md")
         with open(notes, "w") as f:
-            f.write("Needs Radiance 2.12.0. No KL score for pack-b.\n")
-        bi = ["buildinfo", b, "--sources", "s1", "--commit", "c1", "--radiance", "2.11.0 127f164 52", "--sdk-image", "sha256:x",
+            f.write(f"Needs Radiance {V}. No KL score for pack-b.\n")
+        bi = ["buildinfo", b, "--sources", "s1", "--commit", "c1", "--radiance", f"{V} 45bdf76 52", "--sdk-image", "sha256:x",
               "--flags", "release=-DG4R_I8", "cmake="]
 
         def case(name, code, want, args):
@@ -92,12 +95,12 @@ def main():
         sh(["run", "unit", b], env)
         with open(notes, "w") as f:
             f.write("Needs Radiance v2.10.1.\n")
-        case("notes name another Radiance", 1, "doesn't name Radiance 2.12.0", ["gate", b, "--notes", notes])
+        case("notes name another Radiance", 1, f"doesn't name Radiance {V}", ["gate", b, "--notes", notes])
         with open(notes, "w") as f:
-            f.write("Needs Radiance 2.12.0.\n")
+            f.write(f"Needs Radiance {V}.\n")
         case("notes silent on missing KL: warns", 0, "doesn't say that 2 pack(s) have no KL score", ["gate", b, "--notes", notes])
         with open(notes, "w") as f:
-            f.write("Needs Radiance 2.11.0. KL not measured.\n")
+            f.write(f"Needs Radiance {V}. KL not measured.\n")
         case("ready to package", 0, "every required check passed", ["gate", b, "--notes", notes])
         with open(os.path.join(b, "stub_home/libstub.so"), "ab") as f:
             f.write(b"!")

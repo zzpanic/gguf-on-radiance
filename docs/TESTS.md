@@ -5,6 +5,18 @@ kernels; [NEW-KERNELS.md](NEW-KERNELS.md) is the checklist for a new type, shape
 <https://codeberg.org/StillDeadcode/radiance>, tag `v2.9.0`) and a llama.cpp release directory with
 `libggml-base.so` (`LLAMA_CPP_DIR`, tested with build b12738).
 
+
+## Every commit
+
+`tools/check.sh`: about ten seconds, no card. It parses every script, checks the links between pages, looks for private paths and addresses
+(`tools/doc_check.py`), and runs the manifest check, the release gate's own cases and the A/B tools' (`tests/ab_test.py`, against a made-up
+server). `tools/check.sh --install` runs it at each commit. GitHub runs the same on a push.
+
+## The card's queue
+
+`tools/card.sh COMMAND` runs a command when it is its turn on the card, first come first served over all worktrees, and waits while
+something else holds the card. `tools/card.sh status` shows what runs, what waits and how the last jobs ended.
+
 ## Builds
 
 `tests/build_variants.sh [VARIANT...]`, in the SDK image:
@@ -56,6 +68,10 @@ check is missing, failed or stale; a missing KL score is a warning, and so are n
 A new check starts as `warn` and moves to `required` once it has passed on a release build.
 
 ## Speed
+
+**A served A/B** is what accepts a speed change: `tools/ab/ab.sh STEP ARMSFILE`. It boots each arm in turn, three times over after a warm-up,
+and prints medians, spreads and whether the text changed. It needs `MODEL` and `G4R_CORPUS`, a folder of text files that stays as it
+is, since the prompts are cut from it. The file's header has the format of an arms file and the other settings.
 
 | script | needs | measures |
 |---|---|---|

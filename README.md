@@ -156,7 +156,9 @@ tools/bench_default.sh my-run          # optional: BetterBench, no concurrency p
 | scoring a pack's KL yourself | [docs/KL.md](docs/KL.md) |
 | every release, one entry each | [CHANGELOG.md](CHANGELOG.md) |
 | this release: what is new, what was checked, the known limits | [docs/releases/v0.1.4.md](docs/releases/v0.1.4.md) |
-| everything tried and dropped, with the numbers, and the earlier write-ups | [docs/attempts/README.md](docs/attempts/README.md) |
+| everything tried, with the numbers | [docs/attempts/README.md](docs/attempts/README.md) |
+| where the work stands, and a map of every page | [docs/STATUS.md](docs/STATUS.md), [docs/README.md](docs/README.md) |
+| how to contribute | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
 ## Licences
 

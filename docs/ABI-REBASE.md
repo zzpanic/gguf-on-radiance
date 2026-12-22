@@ -91,7 +91,7 @@ byte-identical to the v2.12.0 source (`45bdf76`, all 34 `abi/` files). Copies wh
 - [x] Build (`tests/build_variants.sh i8`), `chain_check`, `claims_check`, `so_tests` checksums against v0.1.4 and the 2.11.0 build
 - [x] The Coder served on 2.12.0 against v0.1.4 on 2.10.1 (and the 2.11.0 build): text, draft acceptance, speed, one full-length prompt. Same text and speed as v0.1.4 (attempts README, "Step 0 on 2.12.0")
 - [ ] Port the NemoChonk copies (row above)
-- [ ] Carried from 2.11.0: `g4r_kernels.hip`'s and `g4r_hc.hip`'s upstream changes since 2.9.0 (read for fixes); Flash-Next served; rename to `g4r`; remove this page's import from `AGENTS.md`
+- [ ] Carried from 2.11.0: `g4r_kernels.hip`'s and `g4r_hc.hip`'s upstream changes since 2.9.0 (read for fixes); Flash-Next served; rename to `g4r`
 
 ## State of the 2.11.0 move (21 December 2026; carried into the 2.12.0 move above)
 
@@ -119,4 +119,3 @@ Compared with 2.11.0, all but seven of the files we copied before it have no ups
 - [x] Every config in `serve/` passes 2.11.0's `radiance --config FILE --check`
 - [x] Take out the switched-off experiments, as its own commit
 - [ ] Rename to `g4r`, as its own commit
-- [ ] Remove this page's import from `AGENTS.md`

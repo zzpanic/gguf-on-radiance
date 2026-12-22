@@ -72,4 +72,7 @@ The plugins work with one Radiance version only. [ABI-REBASE.md](ABI-REBASE.md) 
 | `tests/` | the checks and benches ([docs/TESTS.md](TESTS.md)) |
 | `benchmark/` | BetterBench results |
 | `AGENTS.md`, [OPTIMISING.md](OPTIMISING.md), `.claude/skills/` | for working on this repository, by hand or with a coding agent: the rules, the order speed work is done in, and step lists for the common jobs |
-| `docs/attempts/` | everything tried and dropped, with the numbers, and the earlier write-ups |
+| `docs/attempts/` | everything tried, with the numbers, a file a round; `tools/attempts.py find WORDS` searches it |
+| `docs/STATUS.md`, `docs/worklog/` | where the work stands now; what was done each day |
+| `tools/ab/`, `tools/profile/`, `tools/card.sh` | served A/Bs; traces and registers; the queue for the graphics card |
+| `tools/archive/` | finished rounds' scripts, kept as records |

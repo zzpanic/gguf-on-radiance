@@ -2,12 +2,12 @@
 # The expert row check on the card, outside the server (tools/archive/concurrency/RUNBOOK.md step 3).
 # Nothing else may be using the card. Writes OUT/rows-check.txt; exit 1 on any difference.
 #   tests/rows_checks.sh OUT [MAXM]
-# rows_check, built at -DG4R_I8_MAXM=MAXM (default 4, the two-slot build): every int8 expert type with the release
+# rows_check, built at -DG4R_I8_MAXM=MAXM (default 8, the served build): every int8 expert type with the release
 # forms (gate_up HOLD=3 + WIDE, down TRI), steps of 1 to MAXM token rows (and 8, 12, 16 when MAXM is 16) against each
 # token alone, with G4R_I8_ROWS=MAXM and then 2; the lines past 2 rows at 2 show today's change. At MAXM 16 it also
 # runs hc_bench, the plugin's hc rows at 1-16 rows, each row against itself alone.
 set -eu
-here=$(cd "$(dirname "$0")/.." && pwd); O=$1; M=${2:-4}; mkdir -p "$O"
+here=$(cd "$(dirname "$0")/.." && pwd); O=$1; M=${2:-8}; mkdir -p "$O"
 D="-DG4R_I8 -DG4R_I8_MAXM=$M"; [ "$M" -gt 8 ] && D="$D -DG4R_HC_MAXM=16"
 case $M in 16) MS="1 2 4 8 12 16" ;; *) MS=$(seq -s ' ' 1 "$M") ;; esac
 "$here/tests/rows_check.sh" $D --                 # build once
