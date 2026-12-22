@@ -267,6 +267,8 @@ below run on the quiet card, the service started again after.
 
 ### Step 1's table
 
+**Superseded, 22 Dec: rows 1 and 5 below are wrong. Use "Step 1's table, corrected" after the review of the 2.11.0 run.**
+
 Bytes are the served pack's (`rad-info -v` on `qwen3.8-flash-next-coder-iq1_m.rad`, 57.23 GiB): the pack keeps GGUF-native
 quants everywhere — experts as separate per-expert tensors with int8 activations (`gg_i8`), dense rows at their GGUF
 sizes (`i6*i8` for q6_K), `hc` as bf16 — and the GGUF's merged per-layer expert tensors split to one tensor per expert.
@@ -631,6 +633,42 @@ Read against the ledgers, not the session notes. What holds, what doesn't, and w
 
 The 2.12.0 redo (below) starts again at step 0, with the gates made stricter: claims, M=2 cases, 2-token expert
 cases, and the served comparison against v0.1.4 that the 2.11.0 move never ran.
+
+### Step 1's table, corrected (22 Dec)
+
+The first table read stock's kernel names with our type numbers. `libr4d` and this plugin both have a
+`gg_gemv_kernel<T, ...>`; in stock's enum (`libr4d/r4d_ds41_ggml.hip`) 1 is q5_K and 2 is q6_K, in ours 1 is iq4_xs and
+2 is iq2_s. Ours carry a sixth template argument (`..., 0>`), stock's five. The trace's 128 `gg_gemv_kernel<2,...>` calls
+a step match the pack's 128 dense q6_K tensors at every row count (40 of 2560, 26 of 640, 22 of 10240, 21 of 512, 14 of
+6144, 5 of 12288), and the one `float` call is the 248,320-row output layer. So there is no 10x gap on `iq2_s`, there are
+no "88 follow-up rounds", and the q6_K/q5_K contradiction (row 5) is gone.
+
+Same frozen trace (`out-t1a`, depth 1, 1K), bytes from the pack's own inventory, floors at the 639 GB/s measured by
+`tests/vram_bw.sh`:
+
+| Part | Whose kernel | Own ms | GB | Floor ms | GB/s reached | Gap ms |
+|---|---|---|---|---|---|---|
+| Dense q6_K (128) and q5_K (35), unchained | **stock** | 4.70 | 1.70 | 2.67 | 362 | **2.0** |
+| Experts, int8 (95) and one exact | ours | 3.97 | 1.00 to 1.96 | 1.57 to 3.07 | 252 to 494 | 0.9 to 2.4 |
+| `hc` | ours | 3.03 | 1.28 | 2.01 | 423 | 1.0 |
+| Dense q4_K, iq4_xs, iq4_nl (136) | ours | 1.93 | 0.41 | 0.64 | 213 | 1.3 |
+| Output layer, q6_K | **stock** | 1.05 | 0.52 | 0.82 | 496 | 0.2 |
+| Draft output head, 2-bit | **stock** | 0.29 | 0.17 | 0.27 | 606 | 0.0 |
+| GDN, router, attention, gather, activations | both | 2.4 | small | - | - | not bandwidth |
+| Idle between kernels | - | 1.00 | - | - | - | 1.0, about 0.79 of it beside stock's unchained rows |
+
+The expert range is the overlap between the two token rows' experts, which nothing has counted: 10 distinct a layer if
+they agree, 19.6 if routing were random. A step's floor is therefore 8.4 to 9.9 ms against an 18.5 ms span, 45 to 54 %.
+
+What it changes in the worklist:
+
+- **The largest gap is stock's q6_K/q5_K dense rows,** 2.0 ms plus most of the idle. No step aimed at them: step 3
+  added them late, and its served test ran on the capped card. `G4R_GV_K56=1` with `G4R_GV_W16=1` serves them with our
+  chained kernels. K56 alone lost on 18 Dec, before W16 existed; the pair is unmeasured on a healthy card. It goes first.
+- **Step 4 (`G4R_MOE_SPLIT`) lost its main evidence,** the follow-up rounds. It may still help the int8 expert grids.
+- **Step 3 for q4_K, iq4_xs and iq4_nl stands** (1.3 ms, the lowest rate in the table).
+- **Steps 6 and 7 (chain polling) can reach only about 0.2 ms** of the idle; chaining the q6_K/q5_K rows addresses the rest.
+- **Long context (step 2) is a separate gap** and isn't in this 1K table.
 
 ## Earlier write-offs
 
