@@ -12,6 +12,7 @@
 #include "g4r_schema.h"
 #include "g4r_shapes.h"
 #include "g4r_rows.h"
+#include "g4r_ngram.h"
 
 extern "C" {
 int g4r_gemm_nt_ggml(const RadArgs*, RadStream);
@@ -251,7 +252,9 @@ extern "C" const RadPluginInfo* rad_plugin_info(void) { return &kInfo; }
  * others ignore the parameter and launch plain. 2: each chained form's wait empties the scalar data cache before it reads
  * its record and again behind the acquire (r4d_chain.h), so its reads, scalar loads included, see what the launches in
  * front wrote. G4R_NO_CHAIN=1 answers 0 for everything (A/B runs); the answer is read once at load. */
-extern "C" int rad_kernel_chain(int) {
+static int ngram_at();
+extern "C" int rad_kernel_chain(int i) {
+    if (i == ngram_at()) return 0;                                  /* on the host: nothing to chain */
     static const int v = [] { const char* e = g4r_getenv("G4R_NO_CHAIN"); return (e && *e && std::strcmp(e, "0")) ? 0 : 2; }();
     return v;
 }
@@ -279,13 +282,22 @@ static int nl() {
     }();
     return v;
 }
-extern "C" int rad_kernel_count(void) { return kN + kNO + nh() + nk() + nl(); }
+/* The n-gram gather (g4r_ngram.h), a host row: only when one of its two switches asks for it. */
+static int nn() {
+    static const int v = g4r_ngram::row_on() ? 1 : 0;
+    return v;
+}
+static int ngram_at() { return nn() ? kN + kNO + nh() + nk() + nl() : -1; }
+extern "C" int rad_kernel_count(void) { return kN + kNO + nh() + nk() + nl() + nn(); }
 extern "C" const RadKernelInfo* rad_kernel_at(int i) {
-    if (i < 0 || i >= kN + kNO + nh() + nk() + nl()) return nullptr;
+    if (i < 0 || i >= rad_kernel_count()) return nullptr;
+    if (i == ngram_at()) return &g4r_ngram::kRow;
     if (i >= kN + kNO + nh() + nk()) return &kL56[i - kN - kNO - nh() - nk()];
     if (i >= kN + kNO + nh()) return &kK56[i - kN - kNO - nh()];
     return i < kN ? &kStandard[i] : i < kN + kNO ? &kOwn[i - kN] : &kHc[i - kN - kNO];
 }
+/* The gather asks for its own pages (RadKernelFetchesRowsFn), so the engine leaves them alone. */
+extern "C" int rad_kernel_fetches_rows(int i) { return i >= 0 && i == ngram_at(); }
 /* G4R_OVERLAP=1: the GEMM, expert and regroup rows promise that a launch touches nothing but its operands (RadKernelConcurrentFn).
  * It holds: they are asked for no scratch and keep no state between launches. Without the promise a recorded pass orders each of
  * our launches behind everything before it, and the next one behind it, though stock makes it for its own rows of these ops. With
@@ -312,10 +324,11 @@ static const RadKernelSchemaSubset& hc_subset() {
     return s;
 }
 static int nhs() { return nh() ? hc_subset().count : 0; }
-extern "C" int rad_kernel_schema_count(void) { return subset().count + kNO + nhs(); }
+extern "C" int rad_kernel_schema_count(void) { return subset().count + kNO + nhs() + nn(); }
 extern "C" const RadOpSchema* rad_kernel_schema_at(int i) {
     const int n = subset().count;
-    if (i < 0 || i >= n + kNO + nhs()) return nullptr;
+    if (i < 0 || i >= n + kNO + nhs() + nn()) return nullptr;
+    if (i == n + kNO + nhs()) return rad_op_schema_find("embed_lookup_planes");
     return i < n ? subset().items[i] : i == n ? &kG4rRegroupSchema : i == n + 1 ? &kG4rPleConvSchema
                  : hc_subset().items[i - n - kNO];
 }
