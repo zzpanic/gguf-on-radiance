@@ -70,7 +70,9 @@ const RadConstraint cMoeTiledNl[] = MOE_C("iq4_nl", 32, );
 #ifdef G4R_I8_XXS_ALLM
 const RadConstraint cMoeXxs[] = MOE_C("iq3_xxs iq2_xxs", 256, );
 #else
-const RadConstraint cMoeXxs[] = MOE_C("iq3_xxs iq2_xxs", 256, RAD_CLE("M", g4r_i8_rows_cap()),);
+/* G4R_I8_XXS=0 hands both types back to stock's decode row (58), to time its kernel against ours: no step has M <= 0. */
+static const int g4r_xxs_rows = [] { const char* e = g4r_getenv("G4R_I8_XXS"); return e && !std::strcmp(e, "0") ? 0 : (int)g4r_i8_rows_cap(); }();
+const RadConstraint cMoeXxs[] = MOE_C("iq3_xxs iq2_xxs", 256, RAD_CLE("M", g4r_xxs_rows),);
 #endif
 #endif
 const RadConstraint cEmbed[] = { RAD_CGE("M", 1), RAD_CGE("n_embd", 256), RAD_CDIV("n_embd", 256),

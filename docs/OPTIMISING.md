@@ -55,7 +55,7 @@ Maintenance is a short run of the same passes, after the steps in [ABI-REBASE.md
   stock kernel. Radiance's pull requests say what changed; many are "closed" because they were merged by hand. Missed for `hc` at
   2.10-2.12: stock gained matrix-core forms for the Coder's shape while our 2.9.0 copy kept serving. The overlaps at 2.12.0:
   `hc_read` / `hc_write_read` (being timed), `q5_K` and `q6_K` dense rows (`G4R_GV_K56`; timed on 2.12.0, ours wins), `iq3_xxs` and
-  `iq2_xxs` experts at 1-4 rows (`g4r_moe_xxs_gemv`; stock's changed, **not re-timed**; not in the Coder), `iq4_nl` prompt rows
+  `iq2_xxs` experts at 1-4 rows (`g4r_moe_xxs_gemv`; stock's changed, **not re-timed**; `iq3_xxs` is 17 of the Coder's 48 layers), `iq4_nl` prompt rows
   (stock's matrix-core kernel still leaves that type out).
 
 ## Where each model is (21 December 2026)
@@ -73,3 +73,27 @@ Maintenance is a short run of the same passes, after the steps in [ABI-REBASE.md
 **Next, after the Coder's pass (22 Dec):** tune the four unpruned Flash-Next packs (IQ3_S, IQ3_XXS, IQ2_XS, Q2_0), each from Pass 1.
 The Coder's switches are a first guess there (rule 7), and these packs keep more experts in host memory. Start with the `iq3_xxs` /
 `iq2_xxs` expert kernels against stock 2.12.0's.
+
+### What each Flash-Next pack asks of the kernels (22 Dec, from the packs' own tables)
+
+MiB read a step. Dense and `hc` rows are read once whatever the token rows; experts are for one token row (top 10 of each layer), and
+a second row adds between none and all of that again. Floors at the measured 639 GB/s.
+
+| | Coder | IQ3_S | IQ3_XXS | IQ2_XS | Q2_0 |
+|---|---|---|---|---|---|
+| Experts, one row | 979 | 979 | 846 | 725 | 657 |
+| gate and up, layers | iq2_s 20, iq3_xxs 17, iq3_s 10, iq4_xs 1 | same | iq3_s 13, iq2_s 10, iq2_xs 10, iq2_xxs 9, iq3_xxs 6 | iq2_s 34, iq2_xxs 11, iq1_m 3 | q2_0 48 |
+| down, layers | iq4_nl 39, q2_0 9 | same | q2_0 30, iq4_nl 18 | q2_0 48 | q2_0 48 |
+| Dense q4_K, q5_K, q6_K (`FACT`) | 1814 | 1814 | 1244 | 90 | 382 |
+| Dense iq4_xs, iq4_nl (`IQ4DOT`) | 203 | 203 | 409 | 1216 | 424 |
+| Dense with no pair form | 2 | 2 | iq3_s 125 | iq3_s 157 | **q3_K 476**, q2_0 63 |
+| Output layer | q6_K 497 | q6_K 497 | q5_K 417 | iq4_xs 322 | q5_K 417 |
+| `hc` (bf16) and draft head | 1390 | 1390 | 1390 | 1390 | 1390 |
+| Floor, ms a step at 1 to 2 rows of experts | 8.2-9.8 | 8.3-9.9 | 7.5-8.9 | 6.7-7.9 | 6.6-7.6 |
+
+- **Every type has a kernel, and every main expert type an int8 one,** except the single `iq4_xs` gate and up layer (exact kernel).
+- IQ3_S has the Coder's types layer for layer; only its expert count differs (512 against 256).
+- `hc` and the draft head are the same in all five, so stock's `hc` kernels should help all of them.
+- **Missing:** a pair form for dense `q3_K` (Q2_0 pack) and `iq3_s` (IQ3_XXS, IQ2_XS), and for the output layer in any type.
+- `IQ4DOT` matters most on IQ2_XS, where iq4_xs is two thirds of the dense bytes. The int8 expert kernels for
+  `iq2_xs`, `iq2_xxs` and `iq1_m` are right (packs served with their needle test on 21 Dec), but nobody has tuned their speed.
