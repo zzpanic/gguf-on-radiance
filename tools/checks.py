@@ -15,7 +15,7 @@ BUILD is a build directory (build/, or a saved one: BUILD/release, BUILD/cmake, 
 BUILD/checks/NAME.json (NAME@PACK for a pack check) with its log, and a line in BUILD/checks/history.jsonl, so a failure stays on
 record until the check passes. A result counts only for the fingerprint it was recorded with: rebuild, and every check is due again.
 
-The shape follows radiance-ktq's tools/check_release_ready.py (Apache-2.0, keptn42; read at 3470b1c, docs/KTQ-STUDY.md): a named
+The shape follows radiance-ktq's tools/check_release_ready.py (Apache-2.0, keptn42; read at 3470b1c; mined.toml): a named
 list of checks, each with a verdict and a reason, tied to a hash. No code is copied from it. Unlike its release gate, a failed
 result is saved too, so packaging can say which check failed."""
 import argparse

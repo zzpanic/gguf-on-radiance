@@ -1,4 +1,4 @@
-/* nemochonk_gguf -- Radiance 2.11.0's arch/mistrallarge5 (Apache 2.0, LICENSE.radiance), serving the trunk's routed experts as a
+/* nemochonk_gguf -- Radiance 2.11.0's arch/mistrallarge5 (Apache 2.0, LICENSES/Apache-2.0.txt), serving the trunk's routed experts as a
  * GGUF's own blocks. Changed here: rad_block_latent_moe.h (the expert formats; after Tanguille's patch of 18 Dec 2026, Apache 2.0,
  * huggingface.co/Tangenius/NemoChonk-Nano-95B-A7B-Preview-IQ3_XXS-Radiance), Config::gguf below, and the claims at the end. */
 /* mistrallarge5 -- Mistral Large 5: NemoChonk-Nano-95B-A7B-Preview (Mistral consolidated release:

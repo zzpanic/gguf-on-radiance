@@ -1,4 +1,4 @@
-// MODIFIED from Radiance 2.10.0 arch/common/rad_block_gdn_q.h (Apache-2.0, see LICENSE.radiance and NOTICE.radiance). Changes: see THIRD_PARTY.md.
+// MODIFIED from Radiance 2.10.0 arch/common/rad_block_gdn_q.h (Apache-2.0, see LICENSES/Apache-2.0.txt and NOTICE.radiance). Changes: see THIRD_PARTY.md.
 /* rad_block_gdn_q.h -- the gated-delta-net block over LinearQ projections.
  *
  * The architecture (A_log convention, in-kernel L2 norm of q and k, the two declared paths,

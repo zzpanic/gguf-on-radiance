@@ -2,7 +2,7 @@
  * Radiance (2.9.0 to 2.11.0) has no kernel for: q4_K, iq4_xs, iq2_s, iq3_s, iq2_xs, iq1_m, q3_K, q4_0, q5_0 and Q2_0;
  * and logits_gemm_ggml over them.
  *
- * A cut-down copy of Radiance 2.9.0's libr4d/r4d_ds41_ggml.hip (Apache-2.0, LICENSE.radiance). Kept:
+ * A cut-down copy of Radiance 2.9.0's libr4d/r4d_ds41_ggml.hip (Apache-2.0, LICENSES/Apache-2.0.txt). Kept:
  * its weight-streaming (gemv) and tiled kernels, embedding gather and launch code. Changed: the
  * block types and their decoders. Left out: the grouped decode kernel, the WMMA and multi-row forms.
  * New in this project, not from Radiance: the int8 expert decode kernels (gg_i8_kernel, with g4r_i8_body.inc),
@@ -309,7 +309,7 @@ template <> struct Gg<GG_IQ3_XXS> {
 };
 #endif
 
-/* q5_K and q6_K exactly as libr4d/r4d_ds41_ggml.hip decodes them (Radiance 2.10.1, Apache-2.0, LICENSE.radiance): the
+/* q5_K and q6_K exactly as libr4d/r4d_ds41_ggml.hip decodes them (Radiance 2.10.1, Apache-2.0, LICENSES/Apache-2.0.txt): the
  * same loads into the same raw dwords and the same per-value formula. The plugin's own q5_K and q6_K decode rows (K56)
  * lost on 18 Dec (docs/attempts) and are served only with G4R_GV_K56=1 (21 Dec step 3, for G4R_GV_W16's forms); they
  * are also the reference the rescoring rows' host check (tests/host_check.py) compares g4r_rerank.h's reads with.
@@ -961,7 +961,7 @@ __device__ __forceinline__ void gg_row(const GgGemvArgs& A, const uint8_t* wb, c
 
 /* CH `r4dchain`: the chained form (r4d_chain.h); no block returns before its add.
  * PF named B6's load placements (docs/attempts, dropped); 0 is the served kernel, and keeps its name. Its bits now name
- * the review's dense-row forms (docs/attempts/REVIEW-2026-12-21-coder.md), dense rows only, each on its own switch:
+ * the review's dense-row forms (docs/attempts/history/REVIEW-2026-12-21-coder.md), dense rows only, each on its own switch:
  *   kGvW16 (2)  G4R_GV_W16: 16 waves a block, so one staged copy of the token rows serves 16 weight rows. At two or more
  *               token rows the staged rows cap an 8-wave block at 10 waves a SIMD (23 KB at K 2560); 16-wave blocks
  *               reach 16. Each wave computes its rows exactly as before: the same bits.
@@ -980,7 +980,7 @@ __global__ __launch_bounds__((PF & kGvW16) ? 2 * kGgThreads : kGgThreads) void g
 #include "g4r_gemv_body.inc"
 }
 
-/* The review's dense-row forms (docs/attempts/REVIEW-2026-12-21-coder.md, docs/attempts/WORKLIST-2026-12-21-coder.md),
+/* The review's dense-row forms (docs/attempts/history/REVIEW-2026-12-21-coder.md, docs/attempts/history/WORKLIST-2026-12-21-coder.md),
  * each off unless its variable is 1, read at load. Dense rows of q4_K, iq4_xs, iq4_nl, iq2_s, q5_K and q6_K
  * (the last two only with G4R_GV_K56=1, docs/attempts, 21 Dec step 3), bf16 outputs.
  * G4R_GV_W16: 16-wave blocks at two or more token rows (kGvW16); the same bits as the served kernel. */

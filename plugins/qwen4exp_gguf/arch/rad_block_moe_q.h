@@ -1,4 +1,4 @@
-// MODIFIED from Radiance 2.12.0 arch/common/rad_block_moe_q.h (Apache-2.0, see LICENSE.radiance and NOTICE.radiance). Changes: see THIRD_PARTY.md.
+// MODIFIED from Radiance 2.12.0 arch/common/rad_block_moe_q.h (Apache-2.0, see LICENSES/Apache-2.0.txt and NOTICE.radiance). Changes: see THIRD_PARTY.md.
 /* rad_block_moe_q.h -- the routed feed-forward block over quantised experts.
  *
  *   rmsnorm -> quant_act_fp8 -> router gemm -> router_topk -> moe_scatter

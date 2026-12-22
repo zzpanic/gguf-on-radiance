@@ -132,6 +132,6 @@ tools/bench_default.sh my-run          # optional: BetterBench, no concurrency p
 
 ## Licences
 
-Apache-2.0 (`LICENSE`). Third-party code (Radiance, llama.cpp, a part ported from
+Apache-2.0 (`LICENSE`). The licence texts of copied code are in `LICENSES/`. Third-party code (Radiance, llama.cpp, a part ported from
 `mikoskinen/r9700-exact-serving`) and the model licences are in `THIRD_PARTY.md`. You download the model
 files and convert them yourself; a pack that holds the weights must not be published from here.

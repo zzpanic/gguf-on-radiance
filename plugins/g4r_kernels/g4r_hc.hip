@@ -3,7 +3,7 @@
  * declared and Radiance serves these ops as before.
  *
  * MODIFIED from Radiance 2.9.0's libr4d/r4d_hc_bf16.hip (tag v2.9.0, commit acd90986; rotated-only outputs as in v2.10.0, 666dc202, Apache-2.0,
- * LICENSE.radiance): only the bf16 per-row decode path is kept (the E4M3, tiled, prefill and G/S
+ * LICENSES/Apache-2.0.txt): only the bf16 per-row decode path is kept (the E4M3, tiled, prefill and G/S
  * forms are left out), the kernels carry a g4r_ prefix, and the forms below are added. The kept
  * bodies are Radiance's text with the E4M3 branches removed; their comments are Radiance's.
  *

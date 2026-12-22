@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""tools/doc_check.py links | private | pages: checks on the tracked files, for tools/check.sh.
+"""tools/doc_check.py links | private | pages | switches: checks on the tracked files, for tools/check.sh.
   links    every relative link in a page points at a file that exists, and its #anchor at a heading there
   private  no home folder, private address, e-mail address, session link or machine name in a benchmark run (AGENTS.md, Releasing)
-  pages    the pages in docs/ are all on the map and say what is true now: no dated headings, STATUS.md on one screen"""
+  pages    the pages in docs/ are all on the map and say what is true now: no dated headings, STATUS.md on one screen
+  switches the overlay image sets the switches of the served config"""
 import os, re, subprocess, sys
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FILES = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], capture_output=True, text=True).stdout.split("\0")[:-1]
@@ -51,5 +52,10 @@ def pages():
             if re.match(r"#+ .*\b\d{1,2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)", line): bad.append(f"{f}:{n}: a dated heading: history goes to docs/worklog or docs/attempts")
         if f == "docs/STATUS.md" and len(text) > 60: bad.append(f"{f}: {len(text)} lines; keep it to 60")
 
-{"links": links, "private": private, "pages": pages}[sys.argv[1]]()
+def switches():
+    env = {l.strip() for l in open("serve/coder-default.env") if "=" in l and l[0] != "#"}
+    image = set(re.findall(r"\b((?!RADIANCE_HOME)[A-Z][A-Z0-9_]*=\S+)", open("Dockerfile.overlay").read().split("\nENV ", 1)[1]))
+    bad.extend(f"Dockerfile.overlay and serve/coder-default.env differ: {x}" for x in sorted(env ^ image))
+
+{"links": links, "switches": switches, "private": private, "pages": pages}[sys.argv[1]]()
 print("\n".join(bad)); sys.exit(bool(bad))

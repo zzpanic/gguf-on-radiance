@@ -284,7 +284,7 @@ def check(clones):
     if span is None: bad.append("THIRD_PARTY.md: no generated block (tools/manifest.py render, after adding its markers)")
     elif t[span[0]:span[1]] != rendered(m): bad.append("THIRD_PARTY.md: its tables don't match sources.toml (tools/manifest.py render)")
     for f in files:
-        if f in listed or not f.startswith(("plugins/", "vendor/")) or f.endswith(("LICENSE.radiance", ".md")): continue
+        if f in listed or not f.startswith(("plugins/", "vendor/")) or f.endswith(".md"): continue
         if re.search(r"MODIFIED from |copy of Radiance|Radiance [0-9.]+'s (libr4d|arch|libquant)", open(os.path.join(HERE, f), errors="replace").read(600)):
             bad.append(f"{f}: says it came from another project, but isn't in sources.toml (tools/manifest.py import or modified)")
     v, abi, hist = m["radiance"]["version"], m["radiance"]["abi"], tuple(m["check"]["historical"])
