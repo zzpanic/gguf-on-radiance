@@ -786,7 +786,11 @@ Median ms a step (min-max):
 | K56 + `FACT=2` + W16 | 18.03 (18.02-18.07) | 105.4 | **25.27** (25.02-25.29) | 149.3 |
 
 About 1 ms a step (5 %). The text differs from the served form's, as it must; acceptance is the same (236 of 263 against
-235 of 264). Not done yet: 128K, the needle, KL.
+235 of 264).
+
+128K context, one request, same method: off 25.79 (25.78-25.83), `FACT=2` **25.04** (24.98-25.04), with W16 25.09
+(25.07-25.11): 0.75 ms, 3 %. Prefill 42.2, 42.4 and 42.6 s. The 246K needle is exact in both forms, with the served
+form's message hash. Not done yet: KL.
 
 ## Earlier write-offs
 
