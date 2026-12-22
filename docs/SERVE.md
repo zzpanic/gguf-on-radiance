@@ -111,11 +111,11 @@ throughout):
 | Flash-Next | Q2_0 | `i6r` | - | 1 x 256K | 2 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
 | Flash-Next | Q2_0 | `i4r` | - | 1 x 256K | 3 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
 | Flash-Next | IQ2_XS | `i8` (default) | - | - | 2 x 256K | 3 x 256K | 4 x 256K | 4 x 256K |
-| Flash-Next | IQ2_XS | `i6r` | - | 1 x 256K | 2 x 256K | 3 x 256K | 4 x 256K | 4 x 256K |
-| Flash-Next | IQ2_XS | `i4r` | - | 1 x 256K | 2 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
+| Flash-Next | IQ2_XS | `i6r` | - | - | 2 x 256K | 3 x 256K | 4 x 256K | 4 x 256K |
+| Flash-Next | IQ2_XS | `i4r` | - | - | 2 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
 | Flash-Next | IQ3_XXS | `i8` (default) | - | - | - | 2 x 256K | 3 x 256K | 4 x 256K |
-| Flash-Next | IQ3_XXS | `i6r` | - | - | 1 x 256K | 2 x 256K | 4 x 256K | 4 x 256K |
-| Flash-Next | IQ3_XXS | `i4r` | - | - | 1 x 256K | 3 x 256K | 4 x 256K | 4 x 256K |
+| Flash-Next | IQ3_XXS | `i6r` | - | - | 1 x 256K | 2 x 256K | 3 x 256K | 4 x 256K |
+| Flash-Next | IQ3_XXS | `i4r` | - | - | 1 x 256K | 2 x 256K | 4 x 256K | 4 x 256K |
 | Flash-Next | IQ3_S | `i8` (default) | - | - | - | 1 x 256K | 2 x 256K | 4 x 256K |
 | Flash-Next | IQ3_S | `i6r` | - | - | - | 1 x 256K | 2 x 256K | 4 x 256K |
 | Flash-Next | IQ3_S | `i4r` | - | - | - | 1 x 256K | 3 x 256K | 4 x 256K |
@@ -135,8 +135,8 @@ System RAM for **one request with a 128K context**, by KV cache, with its 20 sna
 |---|---|---|---|---|
 | Flash-Next Coder | IQ1_M | 14.1 GiB | 13.6 GiB | 13.2 GiB |
 | Flash-Next | Q2_0 | 21.5 GiB | 21.1 GiB | 20.7 GiB |
-| Flash-Next | IQ2_XS | 23.0 GiB | 22.6 GiB | 22.2 GiB |
-| Flash-Next | IQ3_XXS | 30.3 GiB | 29.9 GiB | 29.5 GiB |
+| Flash-Next | IQ2_XS | 24.0 GiB | 23.6 GiB | 23.1 GiB |
+| Flash-Next | IQ3_XXS | 30.9 GiB | 30.5 GiB | 30.1 GiB |
 | Flash-Next | IQ3_S | 37.5 GiB | 37.1 GiB | 36.7 GiB |
 <!-- end ram-base -->
 
@@ -154,6 +154,18 @@ of experts out to system RAM:
 Each further request adds 2.8 GiB for its state and snapshots, and then its tokens. For example, Flash-Next Q2_0 (`i8`) with
 two requests of 128K: 21.5 + 2.8 + 1.31 x 1.33 = 26 GiB.
 The formats' effect on quality hasn't been measured.
+
+### What the shipped configs take
+
+Measured on Radiance 2.12.0. The tables above allow for it:
+
+<!-- ram-took: tools/results.py ram -->
+| model | GGUF quant | shipped config | server at its peak |
+|---|---|---|---|
+| Flash-Next | IQ2_XS | 1 x 256K, 20 snapshots | 20.1 GiB |
+| Flash-Next | IQ3_XXS | 1 x 256K, 20 snapshots | 26.8 GiB |
+| Flash-Next | IQ3_S | 1 x 256K, 20 snapshots | 33.5 GiB |
+<!-- end ram-took -->
 
 ### What it counts
 

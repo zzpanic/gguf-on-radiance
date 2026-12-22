@@ -36,8 +36,8 @@ System RAM the machine needs in all, by requests at once x context of each:
 |---|---|---|---|---|
 | Flash-Next Coder | IQ1_M | 14.1 GiB | 15.8 GiB | 22.1 GiB |
 | Flash-Next | Q2_0 | 21.5 GiB | 23.2 GiB | 29.5 GiB |
-| Flash-Next | IQ2_XS | 23.0 GiB | 24.7 GiB | 31.0 GiB |
-| Flash-Next | IQ3_XXS | 30.3 GiB | 32.0 GiB | 38.3 GiB |
+| Flash-Next | IQ2_XS | 24.0 GiB | 25.7 GiB | 32.0 GiB |
+| Flash-Next | IQ3_XXS | 30.9 GiB | 32.7 GiB | 38.9 GiB |
 | Flash-Next | IQ3_S | 37.5 GiB | 39.3 GiB | 45.5 GiB |
 <!-- end ram-top -->
 
