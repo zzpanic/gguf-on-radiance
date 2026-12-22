@@ -31,22 +31,26 @@ Decided on 22 December: `G4R_I8_LEAN`, `G4R_OVERLAP`, `G4R_GV_TIGHT`, `G4R_GV_LO
 
 ## Later
 
-- **First after the release: does radiance-ktq's 2048-wave cliff hit our dense kernels?** It found launches of (2048k - 32, 2048k] waves up to 5.3
-  times slower and pads past them. Our 10240x2560 dense launch is exactly 5 x 2048. Bench: one block more, nothing else changed.
-- **Expert placement for the packs that don't fit the card** (Q2_0, IQ2_XS, IQ3_XXS, IQ3_S): count expert misses a step first. The DeepSeek fork's
-  slot counts gained 1.1 % there, but they are constants in Radiance 2.12.0's own source, so trying them means asking upstream, not a setting here.
-- **MTP up to depth 3, only where the draft head is sure:** `draft-depth: adaptive` with `draft-coupling: on`, sweeping `draft-depth-stop` (0.5, 0.7,
-  0.85, 0.95) on sampled requests, one and two at once. Strata ships this with a stop of 0.5. On 18 December depth 3 tied depth 1 here at the
-  default stop, which was never swept; two more token rows cost 10.1 ms then and 8.0 now. Settings only; then KL.
-- **Prompts:** work out the compute ceiling, then trace one on Q2_0, which copies more experts. Bigger chunks (`max-num-batched-tokens` 4096) only on the
-  packs larger than the card: 3072 was slower on the Coder (19 December). **Images:** time one, small and full size, before deciding anything.
-- **The n-gram wait (1.6 ms a step):** `io_uring` changed nothing, so perhaps it isn't the read but the round trip: the CPU can't look a row up until the
-  card has given it the token. Test: time the token's arrival, the read and the upload apart. If so, fetch the rows of the draft's likeliest tokens early.
-- **Kernel arguments cross the PCIe link at every launch,** because the card's window is 256 MB (no resizable BAR). A refetch cost 0.85 us in a bench,
-  so at most about 0.9 ms a step over 1,100 launches. Routes: resizable BAR on the host (the board's
-  manual lists the BIOS option it needs; the VM part is untried), or asking upstream to keep a replayed step's arguments in VRAM.
-- One launch over two small matrices with the same input and type (the shared expert's gate and up), the kernel otherwise unchanged. Trace first:
-  `G4R_OVERLAP` may already hide the cost.
+In order of promise, after a pass through the sources in `mined.toml` (22 December). Look in `attempts/` first: half of an idea has often been tried.
+
+1. **Make the second and later token rows cheaper; then draft deeper.** A row costs us about 4.0 ms (8.0 for two more, 15.6 for the step), against 1.16 in
+   RadianceDARTree's notes for Flash-Next on two cards. At 639 GB/s its extra experts need at most 1.6. Trace steps of 2 and 4 rows side by side: where
+   do the other 2.4 go? Other engines run this model best at depth 3 (39, 44.5, 49.8, 48.4 tok/s at 1-4 on Strix Halo), where the step itself is slower.
+2. **MTP up to depth 3 while the head is sure:** `draft-depth: adaptive`, coupled, `draft-depth-max` 3, sweeping `draft-depth-stop` (0.5, 0.7, 0.85, 0.95),
+   `-lag` (0, 1) and `-stat` on sampled requests, one and two at once. Radiance multiplies the chain's confidences; Strata tests each draft alone at 0.5,
+   and that lost 4.5 % on one of its own cards. The rule may only read earlier drafts, never the one it admits, or sampling goes wrong. Then KL.
+3. **The n-gram wait, 1.6 ms a step.** What is known: a GGUF's table is read in place through the page cache, not by Radiance's direct reader, so
+   `io_uring` could not have helped; its rows are asked for together (`core/runtime/rowprefetch.h`); locking the whole table in RAM gained only 0.3 % (14
+   December), and asking a step ahead lost. So it is probably the hand-over between card and CPU, not the drive. Time the ids' arrival, the lookup and the
+   upload apart. **And measure text the server has never seen:** our tests repeat theirs, so its rows are in RAM already, while about half the rows of
+   new text are not. If that costs more, turn on the draft pass's hint, which our plugin leaves off for this table as if it were always in RAM.
+4. **Kernel arguments in VRAM** (needs resizable BAR; the board's manual lists the BIOS option, the VM part is untried): hipfire measured 3.0-3.3 % on an
+   R9700 at 512 to 32K of context. Without it, ask upstream to keep a replayed step's arguments in VRAM.
+5. **Prompts:** int8 matrix kernels reached 38-42 of about 55 TOPS on Strix Halo, held back by the scale step, not by memory (RadianceMemory). Work out
+   the same two figures for ours. Bigger chunks only on the packs larger than the card: 3072 was slower on the Coder.
+6. **Images:** nothing useful in the sources. Time one, small and full size, before deciding anything.
+
+What the sources rule out is in [today's log](worklog/20261222-worklog.md).
 
 - After the release: take out our hyper-connection rows and `G4R_MOE_SPLIT`; the DFlash2 code in `qwen4exp_gguf`; the expert profile on other text; the other three Flash-Next packs, tuned one at a time ([OPTIMISING.md](OPTIMISING.md)).
 

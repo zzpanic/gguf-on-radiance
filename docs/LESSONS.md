@@ -29,6 +29,7 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
 ## Working
 
 - **Find the cause before the fix,** and leave a guard.
+- **Before an idea goes on the list, look for it in our own records** (`tools/attempts.py find WORDS`), then in the sources.
 - Finish every edit before a build starts, and never edit a script while it runs. Neither gives a warning.
 - Try a new script without the card before it takes a turn on it.
 - A test that makes its own git repository must drop the `GIT_*` variables: in a commit hook they name the real one.

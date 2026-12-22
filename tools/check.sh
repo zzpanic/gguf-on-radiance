@@ -21,6 +21,7 @@ t "one current page a subject"         python3 -I tools/doc_check.py pages
 t "the overlay image has the served switches" python3 -I tools/doc_check.py switches
 t "attempts index is current"          python3 tools/attempts.py index --check
 t "sources.toml matches the files"     python3 -I tools/manifest.py check
+t "the list of sources parses"         python3 -I -c 'import tomllib; tomllib.load(open("mined.toml", "rb"))'
 t "release gate (its own cases)"       python3 tests/checks_test.py
 t "A/B tools and card queue"           python3 tests/ab_test.py
 wait; for i in $(seq $k); do cat "$T/$i.out"; done

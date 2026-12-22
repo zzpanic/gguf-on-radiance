@@ -193,7 +193,7 @@ read    = "64d264c"
 date    = "2026-12-22"
 why     = "KTQ quants as Radiance plugins"
 took    = "chain rule 2 (now in chain_check.py); release gate shape (0 spill/scratch/waterfall, ISA audit); host seqlock; non-temporal >24 MiB; flat draft-head norm is an accuracy fix"
-next    = "read to 64d264c by changelog and the ktqi commits only. TEST FIRST: the 2048-wave cliff (plugins/ktqi/ktqr4d_common.hip.h, ktqi_cliff_rows): a grid of (2048k-32, 2048k] waves ran 5.3x slower (27.6 against 5.2 us); our dense 10240x2560 launch is 1,280 blocks of 8 = 10,240 waves = 5 x 2048. Also: cold-cache timing of split sizes (0b5e6b9); fused router (2ef3c7d). FUTURE TASK: study tools/ (bump_radiance_version, upstream_watch, check_release_ready, auto_release_gate, audits) before our release gate"
+next    = "read to 64d264c by changelog and the ktqi commits only. The 2048-wave cliff (tested here 19 Dec: real in a bench, nothing served) (plugins/ktqi/ktqr4d_common.hip.h, ktqi_cliff_rows): a grid of (2048k-32, 2048k] waves ran 5.3x slower (27.6 against 5.2 us); our dense 10240x2560 launch is 1,280 blocks of 8 = 10,240 waves = 5 x 2048. Also: cold-cache timing of split sizes (0b5e6b9); fused router (2ef3c7d). FUTURE TASK: study tools/ (bump_radiance_version, upstream_watch, check_release_ready, auto_release_gate, audits) before our release gate"
 
 [source."radiance-rdna4-isa-suite"]
 url     = "https://github.com/Code000-211/radiance-rdna4-isa-suite"
@@ -276,11 +276,6 @@ date    = "2026-12-21"
 why     = "Code000: multi-model serving branch of Radiance"
 took    = "VRAM remap aliasing; zero-copy GEMV 21.9-28.4 GB/s; residency 99.5 to 95.4 % cost 9 %; pinned pools push the page cache; chain wait backs off"
 next    = "KERNELS.md about line 2842: launch floor and read-size curve on an R9700, to compare with our 5-6 us a launch"
-
-[source."RadianceTP4-Lab"]
-url     = "https://github.com/Pearcenator/RadianceTP4-Lab"
-kind    = "engine"
-why     = "Radiance 2.12.0 fork, the successor of RadianceDeepSeek41"
 
 [source."redgum-inference"]
 url     = "https://github.com/posidon16/redgum-inference"
