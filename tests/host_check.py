@@ -240,24 +240,23 @@ template <int T, int MR, bool PERM> static void exact1(int K, int KC, long& cnt,
             for (threadIdx.x = 0; threadIdx.x < 256; ++threadIdx.x) gg_stage16<256>(A, (float*)xs.data(), 0, MR, k0, k1, xr);
             gg_row<T, 1, kGvFact | kGvDot>(A, b.data(), (const float*)xs.data(), xr, k0, U0, U1, 0, MR, lane, tb, p);
             uint32_t raw[kGvExactUF][1][Q::NR];
-            gg_row_exact<T, 1, MR, PERM>(wr, (const float*)xs.data(), xr, k0, U0, U1, lane, tb, raw, false, q);
+            gg_row_exact<T, 1, MR>(wr, (const float*)xs.data(), xr, k0, U0, U1, lane, tb, raw, false, q);
         }
         for (int m = 0; m < MR; ++m) { ++cnt; wrong += std::memcmp(&p[0][m], &q[0][m], 4) != 0; }
     }
 }
-template <int T, bool PERM = false> static void exact(const char* ty) {
+template <int T> static void exact(const char* ty) {
     long cnt = 0, wrong = 0;
     for (int i = 0; i < 12; ++i)
         for (int K : { 256, 512, 768, 2560, 6144, 10240 }) {
-            exact1<T, 1, PERM>(K, K, cnt, wrong); exact1<T, 2, PERM>(K, K, cnt, wrong);
-            if (K > 4096) exact1<T, 2, PERM>(K, 4096, cnt, wrong);
+            exact1<T, 1>(K, K, cnt, wrong); exact1<T, 2>(K, K, cnt, wrong);
+            if (K > 4096) exact1<T, 2>(K, 4096, cnt, wrong);
         }
     say(PERM ? "exact2" : "exact", ty, cnt, wrong);
 }
 int main() {
     exact<GG_Q4_K>("q4_K"); exact<GG_Q5_K>("q5_K"); exact<GG_Q6_K>("q6_K"); exact<GG_Q3_K>("q3_K"); exact<GG_IQ3_S>("iq3_s");
     exact<GG_Q2_0>("q2_0"); exact<GG_Q4_0>("q4_0"); exact<GG_Q5_0>("q5_0"); exact<GG_IQ4_XS>("iq4_xs"); exact<GG_IQ4_NL>("iq4_nl");
-    exact<GG_IQ4_XS, true>("iq4_xs"); exact<GG_IQ4_NL, true>("iq4_nl");
     i8<GG_IQ2_S>("iq2_s"); i8<GG_IQ3_S>("iq3_s"); i8<GG_IQ3_XXS>("iq3_xxs"); i8<GG_IQ4_NL>("iq4_nl"); i8<GG_Q2_0>("q2_0");
     i8<GG_Q2_0U>("q2_0 up"); i8<GG_IQ2_XXS>("iq2_xxs"); i8<GG_IQ2_XS>("iq2_xs"); i8<GG_IQ1_M>("iq1_m");
     wmq<GG_IQ2_S>("iq2_s"); wmq<GG_IQ3_S>("iq3_s"); wmq<GG_IQ4_NL>("iq4_nl"); wmq<GG_IQ4_XS>("iq4_xs"); wmq<GG_Q2_0>("q2_0");

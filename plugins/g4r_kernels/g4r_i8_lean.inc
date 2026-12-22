@@ -16,7 +16,7 @@ constexpr bool gg_i8_lean_type(int ty) { return gg_i8_up(ty) || ty == GG_Q2_0 ||
 template <int T>
 __device__ __forceinline__ void gg_load_table_once(uint8_t* lds) {
     constexpr int TB = Gg<T>::TB, NR = (TB + 4095) / 4096;           /* rounds of 256 threads x 16 bytes */
-    if constexpr (I8U<T>::PERM || T == GG_IQ4_NL || T == GG_IQ4_XS) {}   /* no table in these dots */
+    if constexpr (I8U<T>::PERM || T == GG_IQ4_NL) {}   /* no table in these dots */
     else if constexpr (NR <= 1) gg_load_table<T>(lds);
     else {
         static_assert(TB % 4096 == 0, "whole rounds");

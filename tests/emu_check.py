@@ -2,7 +2,7 @@
 """Whole decode kernels run on the CPU, one fibre a thread, from the kernel source: a new form against the one it stands in for,
 output bit for bit. No GPU, no timing. `tests/emu_check.py` writes build/dec/emu.cpp; tests/emu_check.sh compiles and runs it.
 
-  dense   gg_gemv_exact_kernel (G4R_GV_TIGHT, both codebook forms, 8 and 16 waves, and G4R_GV_PRE) against gg_gemv_kernel's pair form
+  dense   gg_gemv_exact_kernel (G4R_GV_TIGHT, 8 and 16 waves) against gg_gemv_kernel's pair form
   expert  gg_i8_lean_kernel (G4R_I8_LEAN) against gg_i8_kernel: shared and split experts, dropped slots, short last blocks
 
 LDS starts each block as noise, and outputs start as a mark, so a value read before it is written or a row never stored shows.
@@ -173,7 +173,7 @@ static void say(const char* what, const char* ty, long n, long wrong, long unset
     std::fflush(stdout);
     bad += wrong || unset || !n;
 }
-template <int T, int M, int PM, int GW> static void dense1(int N, int K, long& n, long& wrong, long& unset) {
+template <int T, int M, int GW> static void dense1(int N, int K, long& n, long& wrong, long& unset) {
     using Q = Gg<T>;
     std::vector<uint8_t> w((size_t)N * (K / Q::QK) * Q::BB);
     fill<T>(w);
@@ -191,18 +191,18 @@ template <int T, int M, int PM, int GW> static void dense1(int N, int K, long& n
         const int gw = f ? GW : 8, nrg = (N + gw - 1) / gw, tb = gg_iq4_type<T>() ? kGgIq4PairBytes : Q::TB;
         A.rgpi = 1; A.ipe = nrg; A.live_off = tb; A.x_off = tb;
         if (f == 0) emu_launch(nrg, 256, tb + 4 * xbuf, [=] { gg_gemv_kernel<T, 1, false, uint16_t, R4dUnchained, kGvFact | kGvDot>(A); });
-        else emu_launch(nrg, 32 * GW, tb + 4 * xbuf, [=] { gg_gemv_exact_kernel<T, 1, M, uint16_t, r4dchain, PM | (GW == 16 ? kGvW16 : 0)>(A); });
+        else emu_launch(nrg, 32 * GW, tb + 4 * xbuf, [=] { gg_gemv_exact_kernel<T, 1, M, uint16_t, r4dchain, GW == 16 ? kGvW16 : 0>(A); });
     }
     for (size_t i = 0; i < y[0].size(); ++i) { ++n; wrong += y[0][i] != y[1][i]; unset += y[1][i] == 0x7fc1; }
 }
-template <int T, int PM = 0> static void dense(const char* ty) {
+template <int T> static void dense(const char* ty) {
     long n = 0, wrong = 0, unset = 0;
     for (int K : { 256, 768, 2560, 10240 }) {
-        dense1<T, 1, PM, 8>(21, K, n, wrong, unset);
-        dense1<T, 2, PM, 8>(21, K, n, wrong, unset);
-        dense1<T, 2, PM, 16>(37, K, n, wrong, unset);
+        dense1<T, 1, 8>(21, K, n, wrong, unset);
+        dense1<T, 2, 8>(21, K, n, wrong, unset);
+        dense1<T, 2, 16>(37, K, n, wrong, unset);
     }
-    say(PM == kGvPerm ? "dense perm" : PM ? "dense pre" : "dense", ty, n, wrong, unset);
+    say("dense", ty, n, wrong, unset);
 }
 /* E experts, tok token rows with top_k slots each; `share`: how likely a slot takes an expert the row before took. */
 template <int TY, int OLD> static void expert1(int N, int K, int E, int tok, int top_k, int share, bool table, long& n, long& wrong, long& unset) {
@@ -256,12 +256,10 @@ template <int TY, int OLD> static void expert(const char* ty, std::initializer_l
 int main() {
     dense<GG_Q4_K>("q4_K"); dense<GG_Q5_K>("q5_K"); dense<GG_Q6_K>("q6_K"); dense<GG_Q3_K>("q3_K"); dense<GG_IQ3_S>("iq3_s");
     dense<GG_Q2_0>("q2_0"); dense<GG_Q4_0>("q4_0"); dense<GG_Q5_0>("q5_0"); dense<GG_IQ4_XS>("iq4_xs"); dense<GG_IQ4_NL>("iq4_nl");
-    dense<GG_IQ4_XS, kGvPerm>("iq4_xs"); dense<GG_IQ4_NL, kGvPerm>("iq4_nl");
-    dense<GG_Q4_K, kGvPre>("q4_K"); dense<GG_Q6_K, kGvPre>("q6_K"); dense<GG_IQ4_XS, kGvPre>("iq4_xs"); dense<GG_IQ3_S, kGvPre>("iq3_s");
     constexpr int UP = 196 | kI8Uni, DN = kI8Tri | kI8Uni;
     expert<GG_IQ2_S, UP>("iq2_s", { 256, 2560, 3072 }); expert<GG_IQ3_S, UP>("iq3_s", { 256, 2560 }); expert<GG_IQ3_XXS, UP>("iq3_xxs", { 256, 2560 });
     expert<GG_IQ2_XXS, UP>("iq2_xxs", { 2560 }); expert<GG_IQ2_XS, UP>("iq2_xs", { 2560 }); expert<GG_IQ1_M, UP>("iq1_m", { 2560 });
-    expert<GG_IQ4_XS, UP>("iq4_xs", { 2560 }); expert<GG_Q2_0U, UP>("q2_0 up", { 1280, 2560 });
+    expert<GG_Q2_0U, UP>("q2_0 up", { 1280, 2560 });
     expert<GG_Q2_0, DN>("q2_0", { 640, 1024 }); expert<GG_IQ4_NL, DN>("iq4_nl", { 96, 640, 1024 });
     std::puts(bad ? "FAILED" : "all passed");
     return bad != 0;
