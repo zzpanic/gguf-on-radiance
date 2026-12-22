@@ -810,6 +810,17 @@ struct MoeQ {
               const Beside* beside = nullptr, bool ext_scatter = false) const;
     /* The heat engine's handoff, after a step's last pass (step() says what it reports). */
     void route_report(RadCtx* c) const;
+    /* gguf-on-radiance, G4R_HEAT_DECODE=1: a pure prompt step reports no expert counts, so it neither credits nor decays the
+     * engine's heat, and a long prompt doesn't move the reply's experts out of VRAM. Radiance 2.11.0 did this for every model
+     * (its #1349); 2.12.0 only where experts sit on the disk tier (#1491), which must see the counts: leave it off there. The
+     * routing and the output are the same either way. */
+    static inline const bool heat_decode_only = [] {        /* read at load */
+        const char* e = std::getenv("G4R_HEAT_DECODE");
+        const bool v = e && std::atoi(e) == 1;
+        if (v) std::fprintf(stderr, "g4r: G4R_HEAT_DECODE=1: prompt steps don't count toward expert placement\n");
+        return v;
+    }();
+    mutable bool prompt_step_ = false;       /* set by step() */
     bool issues_ar(int64_t T, int64_t /*rows*/) const {
         if (ar_out && ar_out_rows > 0) return op_ar && T > ar_out_rows;
         return op_ar && !ar_taken(g, T, ar_out, ar_out_take);
@@ -3342,6 +3353,7 @@ inline bool MoeQ::calib_rows_write(const char* dir, int rank) const {
 
 inline void MoeQ::step(RadCtx* c_, const RadBatch* batch, bool ext_scatter) const {
     vl_mask_ = batch->vl_mask;
+    prompt_step_ = batch->phase == RAD_PHASE_PREFILL;
     const int64_t T = batch->n_tok, ck = batch->ckpt_cut;
     const bool cut = ck > 0 && ck < T && batch->ckpt_cu;
     if (cut && T > c.rows) {
@@ -3365,6 +3377,7 @@ inline void MoeQ::step(RadCtx* c_, const RadBatch* batch, bool ext_scatter) cons
 
 inline void MoeQ::step(RadCtx* c_, const RadBatch* batch, const Beside& beside) const {
     vl_mask_ = batch->vl_mask;
+    prompt_step_ = batch->phase == RAD_PHASE_PREFILL;
     step_rows(c_, batch->n_tok, &beside);
 }
 
@@ -3401,6 +3414,7 @@ inline void MoeQ::route_report(RadCtx* c_) const {
     r.expert_ids    = (const int32_t*)rad_buf_ptr(c_, w.ids);
     r.expert_w      = nullptr;
     r.expert_count  = (const int32_t*)rad_buf_ptr(c_, w.ecnt) + (int64_t)layer * w.ecnt_pitch;
+    if (heat_decode_only && prompt_step_) r.expert_count = nullptr;
     r.sorted_tok    = (const int32_t*)rad_buf_ptr(c_, w.sorted);
     r.expert_offset = (const int32_t*)rad_buf_ptr(c_, w.eoff);
     r.top_k         = c.top_k;
