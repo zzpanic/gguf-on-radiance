@@ -5,32 +5,26 @@ Updated 22 December 2026, evening. Rewritten as things change; the history is in
 **Goal:** Flash-Next Coder as fast as possible on one R9700 with Radiance 2.12.0, then a release, v0.1.5, with all
 five models remade, checked and benchmarked: the Coder and Flash-Next Q2_0, IQ2_XS, IQ3_XXS and IQ3_S (maintainer, 22 December).
 
-**Now:** about 17.3 ms a step with one request at 1K (109 tok/s) and 23.3 at 128K (83 tok/s), against 19.0 and 25.8 this morning. No build from
-this branch is released; v0.1.4 is. The plugin sources are frozen for v0.1.5: a change to them means a new build and every check again.
+**Now:** 15.6 ms a step with one request at 1K (121 tok/s), 18.4 at 128K (104), 23.7 with two requests (160 in total); v0.1.4 took 19.0, 25.3 and
+29.2. Q2_0: 17.1 at 1K (112) and 15.8 at 128K (124). The settings and plugin sources are final for v0.1.5: a change means a new build, every
+check and every benchmark again.
 
-## On the card, in order
+## Running
 
-`tools/card.sh status` shows what is running.
-
-1. The Coder with `G4R_I8_LEAN`, `G4R_OVERLAP`, and all the winners together, with and without `G4R_GV_W16`
-2. An IQ3_S pack made with an earlier release, on the new plugins
-3. The release build's checks (`checks.toml`)
-4. The new Q2_0 pack: the same switches and `G4R_GV_DOTX`, speed and KL
+One pack at a time, from one commit: make it on the SSD, compare it with the GGUF, score it, serve it as shipped, benchmark it, copy it over the old one.
+Q2_0, IQ2_XS, IQ3_XXS, IQ3_S, then the Coder. `tools/card.sh status` shows what the card is doing.
 
 ## Next
 
-1. IQ2_XS, IQ3_XXS and IQ3_S started once each from the hard disk with the shipped configs, and the system RAM table checked against them.
-2. One commit with the final settings; from it, one pack at a time: make it on the SSD, compare it with the GGUF, score it, benchmark it, copy it
-   over the old one. Q2_0, IQ2_XS, IQ3_XXS, IQ3_S, then the Coder. Then RESULTS.md, the front page and the `@@` marks in
-   [the release notes](releases/v0.1.5.md).
-3. Copy the new packs over the old ones on the main drive; the Coder's only with the maintainer's word, together with the live plugins.
-4. Package, unpack somewhere new, start a server from it. Publishing is the maintainer's decision.
+1. The figures into RESULTS.md, the front page, the system RAM table and the release notes: every `@@` mark.
+2. Package, unpack somewhere new, start a server from it.
 
 ## Waiting for the maintainer
 
 The Coder's new pack on the main drive with the live plugins, and publishing: each when the runs are done.
 
-Decided on 22 December: `G4R_I8_LEAN`, `G4R_OVERLAP`, `G4R_GV_TIGHT`, `G4R_GV_LOGITS`, `G4R_GV_DOTX` and `G4R_HEAT_DECODE=2` are on by default, `G4R_GV_W16` off.
+Decided on 22 December: `G4R_I8_LEAN`, `G4R_OVERLAP`, `G4R_GV_TIGHT`, `G4R_GV_LOGITS`, `G4R_GV_DOTX` and `G4R_HEAT_DECODE=2` are on by default,
+`G4R_GV_W16` off.
 
 ## Later
 

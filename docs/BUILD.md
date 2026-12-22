@@ -70,3 +70,14 @@ The plugins work with one Radiance version only. [ABI-REBASE.md](ABI-REBASE.md) 
 | `rewrites.toml` | GGUF tensors allowed to be stored in another format: none |
 | `mined.toml` | outside projects read for ideas, and what each gave |
 | `exports.map` | the symbols a plugin shows to Radiance |
+
+## An image with the plugins in it
+
+From a clone, pointing at an unpacked release:
+
+```
+podman build -f Dockerfile.overlay -t gguf-on-radiance:2.12.0 path/to/gguf-on-radiance-*-gfx1201/
+```
+
+Run that image with the front page's command, without `--env-file`, `-e RADIANCE_HOME` and the `/plugins` mount. The config, the model and the cache
+still need mounting.
