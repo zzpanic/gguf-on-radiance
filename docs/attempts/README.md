@@ -916,3 +916,8 @@ One of stock's six 1K boots read 18.29; the other five 17.50-17.53. Needle exact
 speed, so it stays at Radiance's default. Default changed on the maintainer's word; KL against llama.cpp is running. The pair and
 one-launch forms written the same day (`G4R_HC_UP2`, `_DN2`, `_ONE`) tie with stock at 2 rows and lose from 4, except one launch at
 1 row (16.5 against 19.3 us, no drafting).
+
+The bench's row check never ran before today (its one-row launches had no scratch, so it reported `rc`) and its new f64 columns were
+read after that check had overwritten the outputs; both repaired. Then every form passes at 1, 2, 4, 7 and 8 rows: a row's bytes
+don't depend on the others, the one-launch form gives the two launches' bytes, and all, stock included, have the same error against
+f64 to four digits (x 2.9e-3, bf16's own rounding).
