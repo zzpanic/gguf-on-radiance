@@ -10,11 +10,10 @@ released; v0.1.4 is.
 
 ## On the card, in order
 
-These three were started by scripts older than `tools/card.sh`, so its `status` doesn't list them.
+The first was started by a script older than `tools/card.sh`, so its `status` doesn't list it.
 
-1. The two waits: n-gram rows read in parallel (`io_uring`), and prompts left out of expert placement (`G4R_HEAT_DECODE=1`)
-2. Registers: `G4R_I8_WIDE` off and on for three expert types
-3. The new kernels: accuracy, then speed (`G4R_GV_DOTX`, `G4R_GV_LOGITS`, `G4R_I8_XS`)
+1. The new kernels: accuracy, then speed (`G4R_GV_DOTX`, `G4R_GV_LOGITS`, `G4R_I8_XS`)
+2. `G4R_HEAT_DECODE=2` against 1 and off, at 1K, 8K and 128K
 
 ## Next
 
@@ -22,17 +21,17 @@ These three were started by scripts older than `tools/card.sh`, so its `status` 
 2. Published benchmarks: the four Flash-Next packs, then the Coder (`tools/measure.sh`). Then RESULTS.md, UNPRUNED.md and the front page,
    which still have v0.1.4's figures.
 3. The fixed cost of a launch: load the first weights before the chained wait; one launch for matrices with the same input.
-4. The expert profile on different text; experts at 128K; the draft head's experts at long context.
-5. Take out our hyper-connection rows, now that Radiance's are the default.
-6. Tune the four Flash-Next packs, one at a time, from pass 1 of [OPTIMISING.md](OPTIMISING.md). None has been served on 2.12.0 yet.
+4. The n-gram wait, 1.6 ms a step: `io_uring` was not the cause.
+5. The expert profile on different text; experts at 128K; the draft head's experts at long context.
+6. Take out our hyper-connection rows, now that Radiance's are the default.
+7. Tune the four Flash-Next packs, one at a time, from pass 1 of [OPTIMISING.md](OPTIMISING.md). None has been served on 2.12.0 yet.
 
 ## Waiting for the maintainer
 
 | Decision | Waits for |
 |---|---|
-| Which new kernels go in the first published set | item 3 on the card |
-| Allow `io_uring` in the default container (faster, a little less isolated) | item 1 on the card |
-| `G4R_HEAT_DECODE=1` by default | item 1 on the card |
+| Which new kernels go in the first published set | item 1 on the card |
+| `G4R_HEAT_DECODE` by default: +18 % tok/s at 128K, but `=1` costs 2 % at 1K | item 2 on the card: whether `=2` avoids the cost |
 | `G4R_GV_W16=1` by default: helps two requests most | nothing: figures in [attempts](attempts/2026-12-22-radiance-2.12.md) |
 
 ## Later

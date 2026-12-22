@@ -78,7 +78,7 @@ The serve log names each plugin switch that is on.
 | `G4R_GV_LOGITS=1` | the same for the output layer; needs the switches of its type above |
 | `G4R_I8_XS=1` | iq4_xs experts in the int8 kernel (one layer of the Coder and of IQ3_S) |
 | `G4R_MOE_SPLIT=1` | each expert gets an equal share of a 256-block grid, so no block waits for a second round. Same output |
-| `G4R_HEAT_DECODE=1` | a prompt doesn't count toward which experts stay on the card. Leave it off if experts are on the disk tier. Same output |
+| `G4R_HEAT_DECODE=1`, `=2` | a prompt (2: only its full chunks) doesn't count toward which experts stay on the card. Leave it off if experts are on the disk tier. Same output |
 
 ### Memory
 
