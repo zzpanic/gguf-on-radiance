@@ -56,7 +56,7 @@ int main(int argc, char** argv) {
                            { { 2048 }, false, true } };
     for (const Case& c : cases) for (int bits : { 7, 10 }) {
         const int S = (int)c.len.size(); int T = 0; std::vector<int32_t> cu{ 0 }, slot, init, acc;
-        for (int s = 0; s < S; ++s) { T += c.len[s]; cu.push_back(T); slot.push_back((s * 2 + 1) % SLOTS); init.push_back(c.warm ? 512 : 0); acc.push_back(1 + (int)(rng() % 3)); }
+        for (int s = 0; s < S; ++s) { T += c.len[s]; cu.push_back(T); slot.push_back((s * 3 + 1) % SLOTS); /* distinct: 1, 0, 3 */ init.push_back(c.warm ? 512 : 0); acc.push_back(1 + (int)(rng() % 3)); }
         std::normal_distribution<float> nd(0.f, 2.f);
         std::vector<uint16_t> x((size_t)T * N), r(x.size()), cs((size_t)SLOTS * N * DEPTH), wh((size_t)N * W), wb(wh.size()), y0(x.size(), 0x5a5a);
         std::vector<float> wf(wh.size());
@@ -87,7 +87,7 @@ int main(int argc, char** argv) {
             HIP(hipDeviceSynchronize()); v.push_back(std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count() / 200); }
             std::sort(v.begin(), v.end()); us[k] = v[3]; }
         const bool bad = far || ds || (bits == 7 && dy); fails += bad;
-        std::printf("%-7s %d seq %5d tok %s  %s: %zu output and %zu window bytes-pairs differ from stock, %zu far from f64  ours %.1f us, stock %.1f  %s\n", c.decode ? "decode" : "prompt", S, T,
+        std::printf("%-7s %d seq %5d tok %s  %s: %zu output and %zu window values differ from stock, %zu far from f64  ours %.1f us, stock %.1f  %s\n", c.decode ? "decode" : "prompt", S, T,
                     c.warm ? "warm" : "cold", bits == 7 ? "shared weights" : "full f16      ", dy, ds, far, us[0], us[1], bad ? "FAILED" : "ok");
         for (void* p : { (void*)dx, (void*)dr, (void*)dh, (void*)db, (void*)cs1, (void*)cs2, (void*)y1, (void*)y2, (void*)dcu, (void*)dsl, (void*)din, (void*)dac }) HIP(hipFree(p));
     }
