@@ -40,4 +40,8 @@ These three were started by scripts older than `tools/card.sh`, so its `status` 
 - NemoChonk-Nano: paused. Its plugin's files aren't ported to 2.12.0, and two of its tensors need a kernel
   ([record](attempts/2026-12-21-nemochonk-nano.md)).
 - Read what Radiance changed since 2.9.0 in the kernel files ours came from (`g4r_kernels.hip`, `g4r_hc.hip`): fixes first.
-- With the next plugin edit: the importer's "no kernel" message and two comments name pages that have moved.
+- With the next plugin edit, since each of these means a kernel rebuild:
+  - the importer's "no kernel" message and two comments name pages that have moved;
+  - licence texts into one `LICENSES/` folder, a file a licence (`Apache-2.0.txt`, `MIT.txt`), in place of the copies in the plugin and
+    vendor folders. `LICENSE`, `NOTICE` and `THIRD_PARTY.md` stay at the top. Check that `tools/package.sh` still ships them;
+  - `NOTICE` lists Radiance only up to 2.11.0: add 2.12.0.
