@@ -33,6 +33,7 @@ kernels; [NEW-KERNELS.md](NEW-KERNELS.md) is the checklist for a new type, shape
 | `tests/build_variants.sh chaintrap` | the SDK image | a debug build (`-DG4R_CHAIN_TRAP_MS=500`) whose chained waits trap after 0.5 s instead of hanging the queue: for the 20-minute decode run with `RADIANCE_AQL_CHAIN_FENCE=1` against the default (NEW-KERNELS section 7), and whenever a chained kernel is suspected of losing a block. Never served |
 | `tests/wmma_check.sh TYPE...` | the card, `LLAMA_CPP_DIR` | the matrix-core kernels against llama.cpp's dequantiser, plain and expert-routed |
 | `tests/kld_run.sh`, `tests/kld_refs.sh`, `tests/kld.py` | a running server, numpy, `RADIANCE_SRC` | full next-token distributions from a build, and the KL divergence between builds |
+| `tests/kld_decode.py`, `tests/llama_score.cpp` | a running server; then the original GGUF, a prebuilt llama.cpp with headers of its version, and a free card | KL of what a build **generates** against llama.cpp reading the same tokens: the only KL here that runs the decode kernels |
 | `tests/quality.sh`, `tests/gsm8k_raw.py` | `LM_EVAL_DIR`, `NLTK_DATA` | GSM8K 5-shot and IFEval through lm-eval; GSM8K one question at a time with every reply kept |
 | `tests/overnight.sh` | all of the above | KLD, speed and GSM8K in one unattended pass |
 
