@@ -718,6 +718,22 @@ each chunk of K when they don't fit in LDS whole (`KC`, `libr4d/r4d_ds41_ggml.hi
 Ruled out: the gfx1201 stall on workgroup counts that are multiples of 256 (rdna-boosts INVARIANTS r413; tried on our
 kernels 19 Dec, no served gain). The shapes that hit it, 768, 1280 and 1536 groups, are the faster ones.
 
+### Step 3 on 2.12.0: the dense rows' switches (22 Dec)
+
+One build (`e49d837`), switches only, 3 interleaved boots an arm after a discarded one, 1K context, VRAM 639.1 GB/s before
+and after. Median ms a step (min-max):
+
+| Arm | One request | Against off | Two requests | Against off |
+|---|---|---|---|---|
+| off | 19.06 (19.04-19.07) | | 27.12 (26.93-27.22) | |
+| `G4R_GV_W16=1` | 19.14 (19.13-19.14) | +0.08 | 26.85 (26.82-27.51) | -0.27, inside the spread |
+| `G4R_GV_K56=1` | 19.17 (19.16-19.20) | +0.11 | 27.53 (27.45-27.64) | +0.41 |
+| both | **18.80** (18.75-18.81) | **-0.26** | **26.80** (26.80-26.82) | **-0.32** |
+
+**The pair wins, 1.4 % a step; neither does alone.** The switches interact: W16 reaches the q6_K and q5_K rows only when K56
+gives them to us. One-request text is identical in every boot. Not checked: long context, the 246K needle, a long run.
+Both stay off by default until those are done.
+
 ## Earlier write-offs
 
 | Idea | Result | Why dropped | Code |
