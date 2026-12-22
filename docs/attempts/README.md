@@ -921,3 +921,25 @@ The bench's row check never ran before today (its one-row launches had no scratc
 read after that check had overwritten the outputs; both repaired. Then every form passes at 1, 2, 4, 7 and 8 rows: a row's bytes
 don't depend on the others, the one-launch form gives the two launches' bytes, and all, stock included, have the same error against
 f64 to four digits (x 2.9e-3, bf16's own rounding).
+
+### Registers and waves across every kernel (22 Dec, static)
+
+`tests/kernel_static.py` reads the built .so (599 kernels, CPU only, about a minute): registers, waves a SIMD they allow (steps of 24
+registers, 1,536 a SIMD, at most 16), spills, and the instruction mix of the hottest loop. It says where to look, not what is slow:
+LDS and memory also limit waves, and the pinned-wave tries (G10) gained nothing. Chained, two token rows:
+
+| Kernel | Registers | Waves | Lead |
+|---|---|---|---|
+| Dense q6_K, `FACT=2` | 104 | 12 | 8 registers from 16 waves; the largest dense type in the Coder and IQ3_S |
+| Dense q5_K, `FACT=2` | 105 | 12 | 9 from 16 waves |
+| Dense q4_K, iq4_nl, iq4_xs in the pair form | 93, 80, 90 | 16 | none (iq4_xs was 160 registers, 9 waves) |
+| Dense iq3_s | 215 | 7 | no pair form; 125-157 MiB a step in IQ3_XXS and IQ2_XS |
+| Dense q3_K | 153 | 9 | no pair form, 1,868-instruction loop; 476 MiB a step in Q2_0 |
+| Output layer q5_K, iq4_xs | 143, 160 | 10, 9 | pair forms exist for dense rows of both types but aren't wired to the output layer |
+| Expert gate and up iq3_s, int8, served form | 135 | 10 | 110 (12 waves) with `G4R_I8_WIDE=0`; to bench |
+| Expert gate and up iq2_s, iq3_xxs, iq2_xs, iq2_xxs, iq1_m, q2_0 | 119, 114, 120, 109, 112, 104 | 12 | iq2_xs is on the edge; q2_0 is 8 from 16 waves |
+| Expert down iq4_nl, q2_0 | 82, 84 | 16 | none |
+| Expert gate and up iq4_xs, exact | 165 | 9 | one layer in the Coder and IQ3_S; no int8 form |
+
+Vector spills: three forms of the iq3_s prompt kernel (`gg_wm_kernel`, 256 registers, 8-16 bytes of scratch), in no decode kernel.
+Dual-issue instructions: none in any hot loop; a post-link patcher for that was tried and lost (above).
