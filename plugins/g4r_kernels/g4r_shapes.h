@@ -87,6 +87,16 @@ inline int shape_regroup(const RadParam* p, int n_p, int operand, RadOpdDesc* ou
     const RadOpdDesc l[] = { opd(RAD_BF16, M, K), opd(RAD_BF16, M, K) };
     return pick(out, operand, l);
 }
+/* g4r_ple_conv: one sequence, a decode step, as libref draws ple_conv. */
+inline int shape_ple_conv(const RadParam* p, int n_p, int operand, RadOpdDesc* out) {
+    const int64_t M = pint(p, n_p, "M"), n = pint(p, n_p, "n"), wid = pint(p, n_p, "width"), dil = pint(p, n_p, "dilation");
+    if (M <= 0 || n <= 0 || wid <= 1 || dil <= 0) return RAD_E_UNSUPPORTED;
+    auto fixed = [](int64_t v) { RadOpdDesc d = idx(1, v + 1); d.idx_const = v; return d; };
+    const RadOpdDesc l[] = { opd(RAD_BF16, M, n), opd(RAD_F16, n, wid), opd(RAD_BF16, 1, n, (wid - 1) * dil - 1 + M),
+                             idx(2, M + 1, (uint32_t)RAD_OPD_F_IDX_PREFIX), opd(RAD_BF16, M, n), fixed(0), fixed(1), fixed(M),
+                             opd(RAD_BF16, M, n) };
+    return pick(out, operand, l);
+}
 inline int shape_logits(const RadParam* p, int n_p, int operand, RadOpdDesc* out) {
     const int64_t blk = block_of(pstr(p, n_p, "type"));
     const int64_t M = pint(p, n_p, "M"), V = pint(p, n_p, "n_vocab"), E = pint(p, n_p, "n_embd");

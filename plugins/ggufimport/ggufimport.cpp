@@ -173,7 +173,7 @@ int make_plan(const Source& s, const RadParam* o, int n_o, const RadQuantWeight*
     if (ti->block == 1) return RAD_E_UNSUPPORTED;
     if (!lq::ggml::plane_kind(p->type)) {
         std::fprintf(stderr, "ggufimport: '%s' is GGUF type %s, and there is no plane layout or kernel for it here yet: "
-                             "use stock Radiance's where it has one, or write one (docs/NEXT-BUILD.md). It is not "
+                             "use stock Radiance's where it has one, or write one (docs/NEW-KERNELS.md). It is not "
                              "converted to another type\n", w->name, ti->name);
         return RAD_E_INVAL;
     }

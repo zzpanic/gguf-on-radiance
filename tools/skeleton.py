@@ -209,20 +209,8 @@ def float_summary(g, kinds):
     return out
 
 
-def refuse_quantised_ple_key(g):
-    """The model plugin reads the n-gram key projection as a float weight. The Q2_0 build's GGUF holds it block-quantised,
-    and no kernel reads that yet: stop and say so, rather than put another file's bf16 tensor in its place (weights are
-    served as published). The pack can hold the GGUF's blocks; what is missing is a kernel (docs/NEW-KERNELS.md)."""
-    for n, t in g.tensors.items():
-        if n.endswith(".ple_key.weight") and t.type not in gguflib.FLOAT_TYPES:
-            kind = gguflib.TYPES.get(t.type, (f"type {t.type}",))[0]
-            raise SystemExit(f"skeleton: '{n}' is GGUF type {kind}, and no kernel reads a {kind} ple_key yet: use stock "
-                             f"Radiance's if it has one, or write one (docs/NEW-KERNELS.md). It is not replaced by a bf16 "
-                             "one from another file")
-
-
-def tensors_from(g, stub="I8", plain=None, conv=None):
-    """Yields (name, dtype, shape, nbytes, data or None for a stub). plain: {name: bf16 bytes} to store in place of blocks.
+def tensors_from(g, stub="I8", conv=None):
+    """Yields (name, dtype, shape, nbytes, data or None for a stub).
     conv: {name: rewrites.toml entry}, float tensors converted as the maintainer permitted, every value checked."""
     conv = conv or {}
     a = "qwen4exp"
@@ -236,9 +224,6 @@ def tensors_from(g, stub="I8", plain=None, conv=None):
     for name, t in g.tensors.items():
         if t.type not in gguflib.TYPES:
             raise ValueError(f"{name}: GGUF type {t.type} is not handled")
-        if plain and name in plain:
-            yield name, "BF16", t.shape, len(plain[name]), plain[name]
-            continue
         if t.type not in gguflib.FLOAT_TYPES:
             yield name, stub, t.shape, t.count * {"I8": 1, "BF16": 2}[stub], None
             continue
@@ -335,8 +320,6 @@ def main():
         ap.error("--mtp-as-is needs --mtp-list and --mtp-donor")
 
     g = gguflib.GGUF(args.gguf)
-    refuse_quantised_ple_key(g)
-    plain = None
     os.makedirs(args.out, exist_ok=True)
     if os.listdir(args.out):
         sys.exit(f"{args.out} is not empty")
@@ -357,7 +340,7 @@ def main():
         if args.mtp_list:
             cfg.update(drafter.config(args.mtp_list))
         json.dump(cfg, f, indent=1)
-    parts = tensors_from(g, args.stub_dtype, plain, conv)
+    parts = tensors_from(g, args.stub_dtype, conv)
     if mm:
         parts = itertools.chain(parts, vision.tensors(mm))
         vision.write(mm, args.out)
@@ -372,7 +355,10 @@ def main():
     with open(os.path.join(args.out, "recipe.txt"), "w") as f:
         if args.mtp_list:
             f.writelines(line + "\n" for line in drafter.recipe(args.mtp_list))
-        for pattern in ENGINE_PATTERNS:
+        # Q2_0 is the one build whose n-gram key projection is in blocks; the others hold it as a float.
+        ple = ("*ple_key*",) if any(n.endswith(".ple_key.weight") and t.type not in gguflib.FLOAT_TYPES
+                                    for n, t in g.tensors.items()) else ()
+        for pattern in ENGINE_PATTERNS + ple:
             globs = [pattern]
             if args.mtp_list and pattern.startswith("*") and "embd" not in pattern \
                     and "ngram" not in pattern:

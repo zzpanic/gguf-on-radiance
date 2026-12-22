@@ -58,9 +58,9 @@ inline int load_float_types(const RadModelMeta* meta, int64_t layers) {
     return RAD_OK;
 }
 
-/* The GGUF type of the float tensor behind engine weight NAME, or `dflt` where it isn't one. Two engine names read GGUF
- * tensors of another name: ssm_ab (ssm_alpha and ssm_beta, which must agree) and the one-row ffn_gate_shexp
- * (ffn_gate_inp_shexp). */
+/* The GGUF type of the float tensor behind engine weight NAME, or `dflt` where it isn't one. Three engine names read GGUF
+ * tensors of another name: ssm_ab (ssm_alpha and ssm_beta, which must agree), the one-row ffn_gate_shexp
+ * (ffn_gate_inp_shexp) and ple_conv (ple_conv1d). */
 inline uint32_t float_type(const char* name, uint32_t dflt) {
     const FloatTypes& t = float_types();
     if (t.leaf.empty()) return dflt;
@@ -85,6 +85,8 @@ inline uint32_t float_type(const char* name, uint32_t dflt) {
         dt = a;
     } else if (leaf == "ffn_gate_shexp.weight") {
         dt = find("ffn_gate_inp_shexp.weight");
+    } else if (leaf == "ple_conv.weight") {
+        dt = find("ple_conv1d.weight");
     } else {
         dt = find(leaf);
     }

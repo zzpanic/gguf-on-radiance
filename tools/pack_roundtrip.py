@@ -26,8 +26,7 @@ What counts:
   and -0 equal, no NaN or infinity), a lossy one must keep every finite value finite. Each passes as CONVERTED, by name.
 - Not from the GGUF, each listed by name and checked: the MTP head (its quantised weights byte for byte against the donor's
   planes, its plain weights against the skeleton) and what the skeleton derives (ssm_a_log, the PLE tables: recomputed).
-  Without the donor or the skeleton they can't be checked, and fail. A GGUF tensor the pack takes from another file instead
-  (the Q2_0 build's ple_key, docs/PACK.md) fails too.
+  Without the donor or the skeleton they can't be checked, and fail.
 - A pack weight that fits none of these, or a source tensor no weight holds, fails."""
 import argparse
 import json
@@ -365,17 +364,11 @@ def plan(a):
                 continue
             if all(r in g.tensors for r in reads):
                 ts = [g.tensors[r] for r in reads]
-                replaced = len(ts) == 1 and ts[0].type not in GGUF_FLOAT and reads[0].endswith(".ple_key.weight")
                 for r in reads:
-                    cover("gguf", r, "replaced by the bf16 ple_key from the IQ2_XS GGUF (docs/PACK.md)" if replaced else "values",
-                          name)
+                    cover("gguf", r, "values", name)
                 if any(t.type not in GGUF_FLOAT for t in ts):
-                    if replaced:
-                        done(name, "gguf", f"is {gguf_type(ts[0])} in the GGUF and {enc} in the pack, taken from another file "
-                                           "(ple_key-bf16.bin): not the GGUF's tensor; a kernel for the GGUF's own is still to come")
-                    else:
-                        done(name, "gguf", f"is {gguf_type(ts[0])} in the GGUF and {enc} in the pack: a type conversion, so the "
-                                           "pack doesn't hold it as published")
+                    done(name, "gguf", f"is {gguf_type(ts[0])} in the GGUF and {enc} in the pack: a type conversion, so the "
+                                       "pack doesn't hold it as published")
                     continue
                 if got is None and (len(ts) > 1 or layout_rows(g, reads[0], ts[0])):
                     done(name, "gguf", f"{size} bytes, too large to compare in memory, and joined or regrouped")

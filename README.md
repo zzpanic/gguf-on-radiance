@@ -8,7 +8,7 @@ Currently supported models, ISTA-DASLab's **Qwen3.8-Flash-Next GSQ-RCO** GGUFs:
 | name here | model | GGUF quants |
 |---|---|---|
 | **Flash-Next Coder** | [Qwen3.8-Flash-Next GSQ-RCO Coder](https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF) (256 experts a layer) | IQ1_M |
-| **Flash-Next** | [Qwen3.8-Flash-Next GSQ-RCO](https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF) (unpruned, 512 experts a layer) | Q2_0 (v0.1.4 only for now), IQ2_XS, IQ3_XXS, IQ3_S |
+| **Flash-Next** | [Qwen3.8-Flash-Next GSQ-RCO](https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF) (unpruned, 512 experts a layer) | Q2_0, IQ2_XS, IQ3_XXS, IQ3_S |
 
 ## What fits in your system RAM
 

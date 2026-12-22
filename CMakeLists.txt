@@ -61,7 +61,7 @@ rad_add_plugin(g4r_kernels kernels
   SOURCES plugins/g4r_kernels/g4r_plugin.cpp plugins/g4r_kernels/g4r_layout.cpp
           ${G4R_LIBQUANT}/lq_ggml_planes.cpp ${G4R_LIBQUANT}/lq_ggml_tables.cpp
   HIP_SOURCES plugins/g4r_kernels/g4r_kernels.hip plugins/g4r_kernels/g4r_wmma.hip
-              plugins/g4r_kernels/g4r_hc.hip
+              plugins/g4r_kernels/g4r_hc.hip plugins/g4r_kernels/g4r_ple_conv.hip
   INCLUDES ${G4R_LIBQUANT} ${CMAKE_CURRENT_SOURCE_DIR}/plugins/g4r_kernels
   GPU_TARGETS gfx1201)
 # -DG4R_FMA in the flags builds the kernels with fused multiply-add (-ffp-contract=fast) to size what

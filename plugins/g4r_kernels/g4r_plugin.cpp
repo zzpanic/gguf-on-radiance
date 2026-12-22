@@ -18,6 +18,7 @@ int g4r_gemm_nt_ggml(const RadArgs*, RadStream);
 int g4r_moe_gemm_ggml(const RadArgs*, RadStream);
 int g4r_embed_lookup_ggml(const RadArgs*, RadStream);
 int g4r_ssm_regroup(const RadArgs*, RadStream);
+int g4r_ple_conv(const RadArgs*, RadStream);
 int g4r_logit_rerank_ggml(const RadArgs*, RadStream);
 int g4r_ggml_layout(const RadParam*, int, int, const RadEncoding*, const int*, const RadTensor*, int,
                     RadLayout*);
@@ -191,12 +192,20 @@ const RadKernelInfo kStandard[] = {
     RERANK_ROW(q5k, "g4r_logit_rerank_q5_K", cRerank256), RERANK_ROW(iq4xs, "g4r_logit_rerank_iq4_xs", cRerank256),
 };
 constexpr int kN = N_OF(kStandard);
-const RadKernelInfo kRegroup = {
-    .name = "g4r_ssm_regroup", .op = "g4r_ssm_regroup", .family = "gdn",
+const RadConstraint cPleConv[] = { RAD_CIN("dtype", "bf16"), RAD_CGE("width", 2), RAD_CLE("width", 5), RAD_CGE("dilation", 1),
+                                   RAD_CLE("dilation", 4) };
+/* The ops of our own (g4r_schema.h). */
+const RadKernelInfo kOwn[] = {
+  { .name = "g4r_ssm_regroup", .op = "g4r_ssm_regroup", .family = "gdn",
     .computes = "regroups the delta net's output heads", .shape = "any", .dtypes = "bf16",
     .domain = RAD_DOMAIN_DEVICE, .priority = 30, .constraints = cRegroup, .n_constraints = 2,
-    .launch = g4r_ssm_regroup, .opd_shape = g4r::shape_regroup,
+    .launch = g4r_ssm_regroup, .opd_shape = g4r::shape_regroup },
+  { .name = "g4r_ple_conv", .op = "g4r_ple_conv", .family = "norm",
+    .computes = "Radiance's ple_conv with an f16 weight", .shape = "width 2..5, dilation 1..4", .dtypes = "bf16, weight f16",
+    .domain = RAD_DOMAIN_DEVICE, .priority = 30, .constraints = cPleConv, .n_constraints = N_OF(cPleConv),
+    .launch = g4r_ple_conv, .opd_shape = g4r::shape_ple_conv },
 };
+constexpr int kNO = N_OF(kOwn);
 /* hc_read / hc_write_read at decode (G4R_HC=1 or 2, g4r_hc.hip): stock's bf16 constraints, the
  * decode band only (M <= G4R_HC_ROWS, default 8, read at load; stock's rows serve the rest, and switch to their
  * tiled forms at 9). Off (no rows) unless G4R_HC is set. */
@@ -270,12 +279,12 @@ static int nl() {
     }();
     return v;
 }
-extern "C" int rad_kernel_count(void) { return kN + 1 + nh() + nk() + nl(); }
+extern "C" int rad_kernel_count(void) { return kN + kNO + nh() + nk() + nl(); }
 extern "C" const RadKernelInfo* rad_kernel_at(int i) {
-    if (i < 0 || i >= kN + 1 + nh() + nk() + nl()) return nullptr;
-    if (i >= kN + 1 + nh() + nk()) return &kL56[i - kN - 1 - nh() - nk()];
-    if (i >= kN + 1 + nh()) return &kK56[i - kN - 1 - nh()];
-    return i < kN ? &kStandard[i] : i == kN ? &kRegroup : &kHc[i - kN - 1];
+    if (i < 0 || i >= kN + kNO + nh() + nk() + nl()) return nullptr;
+    if (i >= kN + kNO + nh() + nk()) return &kL56[i - kN - kNO - nh() - nk()];
+    if (i >= kN + kNO + nh()) return &kK56[i - kN - kNO - nh()];
+    return i < kN ? &kStandard[i] : i < kN + kNO ? &kOwn[i - kN] : &kHc[i - kN - kNO];
 }
 static const RadKernelSchemaSubset& subset() {
     static const RadKernelSchemaSubset s = rad_build_kernel_schema_subset(kStandard, kN);
@@ -286,9 +295,10 @@ static const RadKernelSchemaSubset& hc_subset() {
     return s;
 }
 static int nhs() { return nh() ? hc_subset().count : 0; }
-extern "C" int rad_kernel_schema_count(void) { return subset().count + 1 + nhs(); }
+extern "C" int rad_kernel_schema_count(void) { return subset().count + kNO + nhs(); }
 extern "C" const RadOpSchema* rad_kernel_schema_at(int i) {
     const int n = subset().count;
-    if (i < 0 || i >= n + 1 + nhs()) return nullptr;
-    return i < n ? subset().items[i] : i == n ? &kG4rRegroupSchema : hc_subset().items[i - n - 1];
+    if (i < 0 || i >= n + kNO + nhs()) return nullptr;
+    return i < n ? subset().items[i] : i == n ? &kG4rRegroupSchema : i == n + 1 ? &kG4rPleConvSchema
+                 : hc_subset().items[i - n - kNO];
 }

@@ -286,6 +286,9 @@ int main(int argc, char** argv) {
                                Case{ 17, 1280, 2560, 0, 1, false, false, 3 }, Case{ 100, 1280, 2560, 0, 1, false, false, 3 },
                                Case{ 1, 1280, 2560, 0, 1, false, true, 4 }, Case{ 40, 1280, 2560, 0, 1, false, true, 4 } })
             fails += run(*t, dq, c, false);
+        /* Flash-Next Q2_0's n-gram key projection (ple_key), the widest dense tensor of the type. */
+        if (!std::strcmp(t->name, "q2_0"))
+            for (int m : { 1, 2, 8, 16, 17, 200 }) fails += run(*t, dq, { m, 10240, 2560, 0, 1, false, false, 3 }, false);
     }
     std::printf("%s\n", fails ? "FAILED" : "all passed");
     return fails ? 1 : 0;

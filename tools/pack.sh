@@ -14,8 +14,6 @@
 # keeps it from taking anything else), its plain bf16 weights are copied into the skeleton (norm gains +1,
 # tools/drafter.py; a pack of ours already stores them so, and they are then copied as they are).
 # --no-mtp packs without the head; the default config (MTP depth 1) then can't draft.
-# Q2_0 stops at the skeleton: its GGUF holds the n-gram key projection as q2_0, no kernel reads that yet, and the pack
-# doesn't take another file's bf16 one in its place (tools/skeleton.py, docs/PACK.md, docs/NEW-KERNELS.md).
 # OUT.rad defaults to build/model/qwen3.8-flash-next-coder-iq1_m.rad or qwen3.8-flash-next-BUILD.rad (iq3_s, iq3_xxs,
 # iq2_xs, q2_0), the paths the serve scripts read.
 #

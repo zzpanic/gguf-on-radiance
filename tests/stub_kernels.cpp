@@ -6,6 +6,7 @@
 #include "rad_abi.h"
 #include "rad_abi_layout.h"
 #include "rad_op_schemas.h"
+#include "../plugins/g4r_kernels/g4r_schema.h"
 
 #include <cstring>
 
@@ -35,31 +36,24 @@ const RadKernelInfo kStandard[] = {
     STUB("stub_logits_gemm_ggml", "logits_gemm_ggml", kLogits, 1),
 };
 constexpr int kNS = (int)(sizeof kStandard / sizeof kStandard[0]);
-const RadKernelInfo kRegroup = STUB("stub_g4r_ssm_regroup", "g4r_ssm_regroup", nullptr, 0);
+/* The ops of our own (g4r_schema.h). */
+const RadKernelInfo kOwn[] = { STUB("stub_g4r_ssm_regroup", "g4r_ssm_regroup", nullptr, 0),
+                               STUB("stub_g4r_ple_conv", "g4r_ple_conv", nullptr, 0) };
+const RadOpSchema* const kOwnS[] = { &kG4rRegroupSchema, &kG4rPleConvSchema };
+constexpr int kNO = 2;
 
-/* The one op core's vocabulary does not have. */
-const RadParamSpec kRegroupP[] = {
-    { "M", RAD_P_INT, RAD_REQUIRED, 0 },       { "head_v", RAD_P_INT, RAD_REQUIRED, 0 },
-    { "n_head_v", RAD_P_INT, RAD_REQUIRED, 0 }, { "n_group", RAD_P_INT, RAD_REQUIRED, 0 },
-    { "dtype", RAD_P_STR, RAD_REQUIRED, 0 },
-};
-const RadOperandSpec kRegroupO[] = { { "x", RAD_OPD_IN, 0 }, { "y", RAD_OPD_OUT, 0 } };
-const RadOpSchema kRegroupS = {
-    "g4r_ssm_regroup", kRegroupP, 5, kRegroupO, 2,
-    "y[M, n_head_v * head_v]: head p = r * n_group + k takes x's head k * (n_head_v / n_group) + r",
-};
 const RadPluginInfo kInfo = { RAD_PLUGIN_KERNEL, "g4r_stub", "0", "test-only stub rows", "host" };
 }  // namespace
 
 extern "C" uint32_t rad_plugin_abi_version(void) { return RAD_ABI_VERSION; }
 RAD_PLUGIN_ABI_LAYOUT_EXPORT
 extern "C" const RadPluginInfo* rad_plugin_info(void) { return &kInfo; }
-extern "C" int rad_kernel_count(void) { return kNS + 1; }
+extern "C" int rad_kernel_count(void) { return kNS + kNO; }
 extern "C" const RadKernelInfo* rad_kernel_at(int i) {
-    return i < 0 || i > kNS ? nullptr : i < kNS ? &kStandard[i] : &kRegroup;
+    return i < 0 || i >= kNS + kNO ? nullptr : i < kNS ? &kStandard[i] : &kOwn[i - kNS];
 }
-extern "C" int rad_kernel_schema_count(void) { return kNS + 1; }
+extern "C" int rad_kernel_schema_count(void) { return kNS + kNO; }
 extern "C" const RadOpSchema* rad_kernel_schema_at(int i) {
     static const RadKernelSchemaSubset sub = rad_build_kernel_schema_subset(kStandard, kNS);
-    return i < 0 || i > kNS ? nullptr : i < kNS ? sub.items[i] : &kRegroupS;
+    return i < 0 || i >= kNS + kNO ? nullptr : i < kNS ? sub.items[i] : kOwnS[i - kNS];
 }

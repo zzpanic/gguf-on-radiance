@@ -504,7 +504,9 @@ inline int PleLayer::declare(RadBuilder* b, Names& nm, const Geom& geom, const C
                     RAD_WEIGHTS(w_nk, w_nq, w_nc)),
                 {b_k, w.h, b_v}, {b_gv, b_gvn});
 
-    op_conv = rw(b, RAD_OP(b, "ple_conv",
+    /* Radiance's kernel reads a bf16 weight; the GGUFs hold it in f16, which our own op reads (g4r_ple_conv.hip). */
+    const bool conv_f16 = g4r::float_type(nm.f("blk.%d.ple_conv.weight", layer), RAD_BF16) == RAD_F16;
+    op_conv = rw(b, RAD_OP(b, conv_f16 ? "g4r_ple_conv" : "ple_conv",
                     RAD_PARAMS(RAD_RANGE("M", 1, g.max_tok), RAD_INT("n", HN),
                                RAD_INT("width", c.conv_width), RAD_INT("dilation", c.dilation),
                                RAD_STR("dtype", g.dtype)),

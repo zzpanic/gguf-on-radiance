@@ -41,9 +41,6 @@ mv MODELDIR/IQ3_S/*.gguf MODELDIR/
 
 For another build, put its name (`IQ3_XXS`, `IQ2_XS`, `Q2_0`) in place of `IQ3_S`.
 
-**Q2_0 can't be packed at the moment.** One of its tensors (`ple_key`, 1 of 1,223) is stored in a form no kernel reads yet, and
-`tools/pack.sh` stops there rather than swap it for another file's ([NEW-KERNELS.md](NEW-KERNELS.md), Kernels still missing). v0.1.4 did swap it.
-
 Every tensor keeps the type the GGUF gives it. Where no kernel reads a type, Radiance refuses the pack and names the tensor.
 
 The n-gram shard (28.8 GB) and the mmproj are the same files in both repositories and for every build.

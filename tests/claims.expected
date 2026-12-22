@@ -24,4 +24,5 @@ g4r_logit_rerank_q8_0 | logit_rerank | vocab | 30 | M >= 1 R >= 1 R <= 32 n_embd
 g4r_logit_rerank_q5_K | logit_rerank | vocab | 30 | M >= 1 R >= 1 R <= 32 n_embd >= 256 n_embd % 256 dtype in {bf16}
 g4r_logit_rerank_iq4_xs | logit_rerank | vocab | 30 | M >= 1 R >= 1 R <= 32 n_embd >= 256 n_embd % 256 dtype in {bf16}
 g4r_ssm_regroup | g4r_ssm_regroup | gdn | 30 | M >= 1 dtype in {bf16}
-rows 26
+g4r_ple_conv | g4r_ple_conv | norm | 30 | dtype in {bf16} width >= 2 width <= 5 dilation >= 1 dilation <= 4
+rows 27
