@@ -51,7 +51,6 @@ Byte for byte the source's file at that version; `tools/manifest.py check --clon
 | `plugins/nemochonk_gguf/rad_block_sdsa.h` | Radiance | `arch/mistrallarge5/rad_block_sdsa.h` | `v2.11.0` (`127f164`) | Apache-2.0 |  |
 | `plugins/nemochonk_gguf/rad_block_vision.h` | Radiance | `arch/mistrallarge5/rad_block_vision.h` | `v2.11.0` (`127f164`) | Apache-2.0 |  |
 | `plugins/nemochonk_gguf/rad_block_wide_resid.h` | Radiance | `arch/mistrallarge5/rad_block_wide_resid.h` | `v2.11.0` (`127f164`) | Apache-2.0 |  |
-| `plugins/qwen4exp_gguf/rad_qsa.h` | Radiance | `arch/qwen4exp_fp8/rad_qsa.h` | `v2.10.0` (`666dc202`) | Apache-2.0 |  |
 | `vendor/libquant/lq_ggml_planes.h` | Radiance | `libquant/lq_ggml_planes.h` | `v2.10.0` (`666dc202`) | Apache-2.0 AND MIT | includes work from llama.cpp / ggml (MIT) |
 | `vendor/libquant/lq_ggml_port.h` | Radiance | `libquant/lq_ggml_port.h` | `v2.10.0` (`666dc202`) | MIT | includes work from llama.cpp / ggml (MIT) |
 | `vendor/libquant/lq_ggml_tables.cpp` | Radiance | `libquant/lq_ggml_tables.cpp` | `v2.10.0` (`666dc202`) | MIT | includes work from llama.cpp / ggml (MIT) |
@@ -80,6 +79,7 @@ Each carries a MODIFIED line at its top, or says in its first lines where it cam
 | `plugins/qwen4exp_gguf/arch/rad_block_moe_q.h` | Radiance | `arch/common/rad_block_moe_q.h` | `v2.11.0` (`127f164`) | Apache-2.0 | split shared-expert gate / up; `report_experts` |
 | `plugins/qwen4exp_gguf/rad_block_mtp_hc.h` | Radiance | `arch/qwen4exp_fp8/rad_block_mtp_hc.h` | `v2.10.0` (`666dc202`) | Apache-2.0 | GGUF block types for the draft head's table and head; over a GGUF head, the draft candidates are rescored only when the plugin asks (`rerank_ggml`, `G4R_DRAFT_RERANK`); `G4R_MTP_GROUPED_NORM` brings back the draft head's grouped pre-fc norm |
 | `plugins/qwen4exp_gguf/rad_block_ple.h` | Radiance | `arch/qwen4exp_fp8/rad_block_ple.h` | `v2.10.0` (`666dc202`) | Apache-2.0 | `--ngram-table` tables in llama.cpp block types read as affine planes |
+| `plugins/qwen4exp_gguf/rad_qsa.h` | Radiance | `arch/qwen4exp_fp8/rad_qsa.h` | `v2.10.0` (`666dc202`) | Apache-2.0 | the q/k norms declared through `decl_wf`, so they keep their GGUF float type (5e0d843) |
 | `vendor/libquant/lq_ggml_planes.cpp` | Radiance | `libquant/lq_ggml_planes.cpp` | `v2.9.0` (`acd90986`) | Apache-2.0 AND MIT | pack functions for q4_K, iq4_xs, iq2_s and iq3_s, and the whole of Q2_0 (about 120 lines); includes work from llama.cpp / ggml (MIT) |
 
 ## Pieces split out of a changed copy
