@@ -975,6 +975,9 @@ The step is 18.0 ms chained; the parts add to 15.5 alone. Two things a median st
 
 - **1.6 ms of the idle is one wait,** in 209 of 249 steps: the first n-gram (`ple`) layer, about 77 kernels in, waits for the
   step's rows of the 26.8 GiB n-gram table, which the CPU reads from the pack's mapping. The same at 128K (1.4 ms).
+  Likely cause, read from the code and under test: podman's default seccomp profile refuses `io_uring` (the serve log: "io_uring
+  refused"), so Radiance 2.12.0 reads each row it hasn't cached with its own direct `pread`, one after another. Direct reads skip
+  the page cache, so a table locked there wouldn't help (B7.lock's +0.3 %, on 2.9.0). Radiance's docs/DOCKER.md asks for a profile that allows it.
 - **After a 128K prompt the first steps are slow.** 54, 58, 55, 52, 48, 72 ms, then falling to about 19 over some 150 steps:
   median 20.6, mean 22.9 (24.6 over the whole reply). The int8 experts take the difference: 15.2 ms in the slowest 60 steps,
   4.8 in the fastest. They read experts from host RAM over the link until the engine has moved the reply's experts into VRAM.
