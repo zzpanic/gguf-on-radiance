@@ -577,6 +577,54 @@ Ledger `build/step3/tr/` (`ctx-s3{w,o1,o2,o3,n1,n2,n3}.txt`, `ctx2-s3*.txt`, `se
 **Promotion:** the switch's default stays off; the W16 served win (above all the two-request leg) is the
 maintainer's call to promote.
 
+### Review of the 2.11.0 run, steps 0-5 (22 Dec), before the move to 2.12.0
+
+Read against the ledgers, not the session notes. What holds, what doesn't, and what the 2.12.0 redo changes.
+
+- **Steps 3 and 4's served A/Bs ran on a build that served a third slower than the step-0 build, switches off.**
+  Step 3 (`7fb8a6d`) put q5_K and q6_K into `cGemv256`, the default gemv row, at stock's priority 58. Every kernel
+  checksum held, but with every switch off the plugin claimed stock's q5_K/q6_K dense decode rows (the serve log's
+  kernel selection: `g4r_kernels 932, libr4d 1664` against the step-0 build's `769, 1827`). On identical config,
+  env, text (`cc7652a8c9`) and step counts, step 2.4's control decoded at 21.37 ms a step at 1K (85.6 tok/s) and
+  step 3's off arm at 58.62 (31.3 tok/s); prefill at 128K 42.5 s against 78.2 s. The build flags are the same
+  (`-DG4R_I8`), and `7fb8a6d` is the only plugin-source commit between the two builds. So step 3's
+  (−0.08/−0.60 ms) and step 4's (−0.27 ms) served deltas describe that build, not the served config; neither is
+  a served result. Fix: `3e00246` (the two types in their own row behind `G4R_GV_K56=1`, as v0.1.4's
+  `Q4G_GV_K56`). Guard: `tests/claims_check.sh` (`e49d837`), the default claims against a committed list; on
+  the step-3 build it fails on exactly that line. Why it wasn't seen: step 0's gates are kernel checksums, which
+  can't see a claim, and no served comparison against the build before ran.
+- **Step 3's one-request pass was inside the noise anyway:** −0.08 ms at 1K is under rule 10's 0.1 ms, whatever
+  its spread. The record's "pass met" for that leg doesn't hold. The two-request leg (−0.60) was beyond it, on
+  the slow build.
+- **Step 3's build hash is not the served binary's.** The record gives `30cf5f76…` (24,565,568 B); the
+  `g4r_kernels.so` in `cmake-i8-s3` that the bench (00:40) and the A/B (01:30) loaded is `862402fc…`
+  (24,565,728 B), relinked at 23:49 (`cmake-i8-s3c.log`) after the hash was taken.
+- **Step 4's two-request text flip was not the split.** Boot `s4n2` (split on) returned other text on both
+  requests (`c6fed1ba35`/`0517a4872b`); the notes put it down to the split's summation order. But all 13 bench
+  cases give the same checksum off and on (M 1, 2 and 4), so the split computes the same bits for a given batch.
+  `s4n2` also took 262 decode steps against 267-268 in every other boot, and the off arm itself moved between
+  267 and 268 steps with the same text: `ctx_decode2x2.py` starts both requests on two threads at once, so which
+  steps they share varies boot to boot. The likelier cause is the batch alignment, not proven. Either way, a
+  two-request leg's text hash is only a gate if the arrival is fixed; the one-request legs carry the text gate.
+- **Step 4's bench is internally sound and externally unexplained.** The null first run (every case flat) was
+  `tests/moe_bench.sh`'s hand-kept `-e` list, which lacked `G4R_MOE_SPLIT`; fixed for good in `7fe8776` (every
+  `G4R_*`/`Q4G_*`/`EXPERT_*` through an env file). The corrected run's off/on pairs are valid against each other,
+  but its absolute times are about twice step 0's for the same kernel and checksum (iq4_nl 2560x640, 1 token,
+  10 experts, int8: 50.3 us there, 22.5 us in step 0b): a different binary (`moe_bench.sh` compiles the kernels
+  into the bench; `so_tests.sh` loads the built `.so`) and `G4R_I8_TRI/WIDE/HOLD` set. Not resolved; the redo
+  runs both harnesses on one case.
+- **Step 0's W16 gate tested nothing:** `G4R_GV_W16` engages only at two or more token rows, and every dense case
+  ran at M=1. Step 3's bench (M 1-4, checksums identical) covers it later. The ledgers hold 65 runs (45 in
+  `step0/`, 20 in `step0b/`), not 53. The first pass's expert mismatches against v0.1.4 were the int8 setting
+  (v0.1.4 reads only `Q4G_*`); step 0b, with it set per side, matches at both settings.
+- **Step 5 holds:** the disassembly settles it ("not needed"); the switch is out (`1391f2b`).
+- **Step 2 holds** (its A/B ran on the step-0 build: `prof` wins at every depth on 2.11.0).
+- **Not the round's, found on the way:** `rad_qsa.h` was changed by `5e0d843` and still marked `same`
+  (`manifest.py check --radiance` catches it; fixed in its own commit).
+
+The 2.12.0 redo (below) starts again at step 0, with the gates made stricter: claims, M=2 cases, 2-token expert
+cases, and the served comparison against v0.1.4 that the 2.11.0 move never ran.
+
 ## Earlier write-offs
 
 | Idea | Result | Why dropped | Code |
