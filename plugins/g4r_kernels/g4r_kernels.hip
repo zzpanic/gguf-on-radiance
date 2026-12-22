@@ -2,7 +2,7 @@
  * Radiance (2.9.0 to 2.11.0) has no kernel for: q4_K, iq4_xs, iq2_s, iq3_s, iq2_xs, iq1_m, q3_K, q4_0, q5_0 and Q2_0;
  * and logits_gemm_ggml over them.
  *
- * A cut-down copy of Radiance 2.9.0's libr4d/r4d_ds41_ggml.hip (Apache-2.0, LICENSE.radiance). Kept:
+ * A cut-down copy of Radiance 2.9.0's libr4d/r4d_ds41_ggml.hip (Apache-2.0, LICENSES/Apache-2.0.txt). Kept:
  * its weight-streaming (gemv) and tiled kernels, embedding gather and launch code. Changed: the
  * block types and their decoders. Left out: the grouped decode kernel, the WMMA and multi-row forms.
  * New in this project, not from Radiance: the int8 expert decode kernels (gg_i8_kernel, with g4r_i8_body.inc),
@@ -309,7 +309,7 @@ template <> struct Gg<GG_IQ3_XXS> {
 };
 #endif
 
-/* q5_K and q6_K exactly as libr4d/r4d_ds41_ggml.hip decodes them (Radiance 2.10.1, Apache-2.0, LICENSE.radiance): the
+/* q5_K and q6_K exactly as libr4d/r4d_ds41_ggml.hip decodes them (Radiance 2.10.1, Apache-2.0, LICENSES/Apache-2.0.txt): the
  * same loads into the same raw dwords and the same per-value formula. The plugin's own q5_K and q6_K decode rows (K56)
  * lost on 18 Dec (docs/attempts) and are served only with G4R_GV_K56=1 (21 Dec step 3, for G4R_GV_W16's forms); they
  * are also the reference the rescoring rows' host check (tests/host_check.py) compares g4r_rerank.h's reads with.

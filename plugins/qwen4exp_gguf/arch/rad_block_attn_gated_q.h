@@ -1,4 +1,4 @@
-// MODIFIED from Radiance 2.12.0 arch/common/rad_block_attn_gated_q.h (Apache-2.0, see LICENSE.radiance and NOTICE.radiance). Changes: see THIRD_PARTY.md.
+// MODIFIED from Radiance 2.12.0 arch/common/rad_block_attn_gated_q.h (Apache-2.0, see LICENSES/Apache-2.0.txt and NOTICE.radiance). Changes: see THIRD_PARTY.md.
 /* rad_block_attn_gated_q.h -- gated GQA attention over LinearQ projections.
  *
  * The architecture (interleaved q|gate projection, partial M-RoPE, separate k and v, sigmoid

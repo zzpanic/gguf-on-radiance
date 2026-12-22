@@ -1,6 +1,6 @@
 /* g4r_layout.cpp -- the weight layout of the block types this plugin serves: a GGUF import's affine
  * planes joined back into llama.cpp's blocks at load. Adapted from Radiance 2.9.0's
- * libr4d/r4d_ds41_ggml_layout.cpp (Apache-2.0, LICENSE.radiance). Changes: the includes, the
+ * libr4d/r4d_ds41_ggml_layout.cpp (Apache-2.0, LICENSES/Apache-2.0.txt). Changes: the includes, the
  * g4r_ names, the type list, and no dequantiser is required (nothing here dequantises). */
 #include "rad_abi.h"
 #include "rad_plugin.h"

@@ -67,6 +67,7 @@ The plugins work with one Radiance version only. [ABI-REBASE.md](ABI-REBASE.md) 
 | `plugins/` | the four plugins |
 | `vendor/libquant/` | block-plane code adapted from Radiance |
 | `sdk/Containerfile` | the build image |
+| `LICENSES/` | the licence texts of copied code, one file a licence ([THIRD_PARTY.md](../THIRD_PARTY.md)) |
 | `serve/` | serve configs; `coder-default.yaml` and `coder-default.env` are the default, `flash-next-iq3s.yaml` Flash-Next's |
 | `tools/` | build, pack, serve and bench scripts, and the conversion helpers |
 | `tests/` | the checks and benches ([docs/TESTS.md](TESTS.md)) |

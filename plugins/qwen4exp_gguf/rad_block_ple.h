@@ -1,4 +1,4 @@
-// MODIFIED from Radiance 2.10.0 arch/qwen4exp_fp8/rad_block_ple.h (Apache-2.0, see LICENSE.radiance and NOTICE.radiance). Changes: see THIRD_PARTY.md.
+// MODIFIED from Radiance 2.10.0 arch/qwen4exp_fp8/rad_block_ple.h (Apache-2.0, see LICENSES/Apache-2.0.txt and NOTICE.radiance). Changes: see THIRD_PARTY.md.
 /* rad_block_ple.h -- Qwen4-Exp's Per-Layer Embedding, declared and issued.
  *
  * ============================== WHAT IT IS ==============================

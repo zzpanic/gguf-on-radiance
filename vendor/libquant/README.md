@@ -1,5 +1,5 @@
 Copies of `libquant/lq_ggml_{planes.h,planes.cpp,port.h,tables.cpp}` from Radiance v2.9.0
-(acd90986, https://codeberg.org/StillDeadcode/radiance). `LICENSE.radiance` is that repository's
+(acd90986, https://codeberg.org/StillDeadcode/radiance). `LICENSES/Apache-2.0.txt` is that repository's
 licence; `lq_ggml_port.h` and `lq_ggml_tables.cpp` also carry the ggml authors' MIT notice.
 The SDK does not install them, so plugins that need llama.cpp's block planes compile them in.
 

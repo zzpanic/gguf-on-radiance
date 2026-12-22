@@ -115,7 +115,7 @@ speed pass or a new kernel, run `tools/mined.py check` and read what moved since
   **Only `tools/manifest.py` writes it** (`source`, `import`, `update`, `modified`, `rebased`, `set-radiance`; run it with no arguments
   for the list), against `sources.schema.json`, and it rewrites `THIRD_PARTY.md`'s tables from it each time.
 - **Open-source code from any project may be used, as long as it is cited:** a `[sources.NAME]` entry (`tools/manifest.py source`) with its
-  licence, copyright and its notice texts kept here (a project's whole NOTICE file when it has one), then `import`, then `modified` with
+  licence, copyright and its notice texts kept here (the licence in `LICENSES/`, a project's whole NOTICE file when it has one), then `import`, then `modified` with
   what changed. A copied file keeps its MODIFIED line; `tools/manifest.py check --radiance CLONE` (and `--clone NAME=CLONE` for other
   sources) must pass before a commit that touches any of them.
 - **A new switch** gets a default, a line in the docs, and a served test. If it loses, record it in `docs/attempts/` and take it out.

@@ -1,4 +1,4 @@
-// MODIFIED from Radiance 2.11.0 arch/mistrallarge5/rad_block_latent_moe.h (Apache-2.0, see LICENSE.radiance). Changes: see THIRD_PARTY.md.
+// MODIFIED from Radiance 2.11.0 arch/mistrallarge5/rad_block_latent_moe.h (Apache-2.0, see LICENSES/Apache-2.0.txt). Changes: see THIRD_PARTY.md.
 /* rad_block_latent_moe.h -- NemoChonk-Nano's feed-forward sublayers: the latent shortcut MoE (`E`)
  * and the dense clamped-relu^2 FFN (`-`). The arch plugin (mistrallarge5.cpp) owns the wide residual
  * around them: it writes the two normed inputs and consumes the update(s).

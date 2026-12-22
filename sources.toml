@@ -47,7 +47,6 @@ copies = [
   { file = "vendor/libquant/lq_ggml_planes.h",                                        path = "libquant/lq_ggml_planes.h",                    base = "v2.10.0", state = "same",     licence = "Apache-2.0 AND MIT",                                                 credits = ["llama.cpp"] },
   { file = "vendor/libquant/lq_ggml_port.h",                                          path = "libquant/lq_ggml_port.h",                      base = "v2.10.0", state = "same",     licence = "MIT",                                                                credits = ["llama.cpp"] },
   { file = "vendor/libquant/lq_ggml_tables.cpp",                                      path = "libquant/lq_ggml_tables.cpp",                  base = "v2.10.0", state = "same",     licence = "MIT",                                                                credits = ["llama.cpp"] },
-  { file = "vendor/nemochonk/LICENSE",                                                path = "LICENSE",                                      base = "v2.11.0", state = "same",     licence = "Apache-2.0",                                                                                            note = "the Apache-2.0 text, as Radiance ships it" },
   { file = "vendor/nemochonk/mistrallarge5.jinja",                                    path = "deploy/chat-templates/mistrallarge5.jinja",    base = "v2.11.0", state = "same",     licence = "Apache-2.0" },
   { file = "vendor/nemochonk/nemochonk-nano-iq8r-head.recipe",                        path = "data/recipes/nemochonk-nano-iq8r-head.recipe", base = "v2.11.0", state = "same",     licence = "Apache-2.0" },
   { file = "vendor/nemochonk/tekken_to_hf.py",                                        path = "tools/tekken_to_hf.py",                        base = "v2.11.0", state = "same",     licence = "Apache-2.0" },
@@ -58,7 +57,7 @@ name      = "Radiance"
 url       = "https://codeberg.org/StillDeadcode/radiance"
 licence   = "Apache-2.0"
 copyright = "Copyright 2026 Deadcode and the Radiance contributors"
-notice    = ["NOTICE.radiance", "plugins/g4r_kernels/LICENSE.radiance", "plugins/qwen4exp_gguf/LICENSE.radiance", "plugins/nemochonk_gguf/LICENSE.radiance", "vendor/libquant/LICENSE.radiance"]
+notice    = ["NOTICE.radiance", "LICENSES/Apache-2.0.txt"]
 versions  = { "v2.9.0" = "acd90986", "v2.10.0" = "666dc202", "v2.11.0" = "127f164", "v2.12.0" = "45bdf76" }
 
 [sources."llama.cpp"]
@@ -66,13 +65,13 @@ name      = "llama.cpp / ggml"
 url       = "https://github.com/ggml-org/llama.cpp"
 licence   = "MIT"
 copyright = "Copyright (c) 2023-2026 The ggml authors"
-notice    = ["LICENSE.llama-cpp"]
+notice    = ["LICENSES/MIT.txt"]
 
 [sources.r9700-exact-serving]
 name      = "mikoskinen/r9700-exact-serving"
 licence   = "Apache-2.0"
 copyright = "Copyright 2026 Mikael Koskinen"
-notice    = ["NOTICE.radiance"]
+notice    = ["NOTICE.radiance", "LICENSES/Apache-2.0.txt"]
 
 [radiance]
 version = "2.12.0"

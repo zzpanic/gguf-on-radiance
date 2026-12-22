@@ -1,7 +1,7 @@
 /* g4r_wmma.hip -- the large-M (prefill) rows of g4r_kernels on v_wmma_f32_16x16x16_bf16.
  *
  * The kernel and its comment below are Radiance 2.9.0's libr4d/r4d_ds41_ggml.hip (Apache-2.0,
- * LICENSE.radiance), unchanged but for an odd slab count; the per-type decoders are ours. */
+ * LICENSES/Apache-2.0.txt), unchanged but for an odd slab count; the per-type decoders are ours. */
 #include "../g4r_env.h"
 #include "r4d.h"
 #include "r4d_args.h"
