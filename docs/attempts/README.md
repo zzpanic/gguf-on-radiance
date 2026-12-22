@@ -886,3 +886,17 @@ Reading only: nothing below is built or timed. The gap is about 1.0 ms a step (3
   kernels and take priority over them. To test before writing more: `G4R_HC=0`, and with `RADIANCE_HC_WRITE_READ=0` (#1344 measured
   5 % for that on an R9700 with Qwen4-35B on 2.10; #1362 has since changed it). Forms G and B3 give other last bits, so KL applies.
   **The lesson:** when moving to a new Radiance, re-time every kernel we override against the new stock one.
+
+### iq4 dot rows, expert profile, and both with 16 waves, served (22 Dec)
+
+2.12.0, `G4R_GV_K56=1 G4R_GV_FACT=2` in every arm, three interleaved boots, ms a step (tok/s):
+
+| Added | 1K | 128K | Two requests (after the 128K one) |
+|---|---|---|---|
+| nothing | 17.99 (105.7) | 24.50 (78.8) | 27.67 (136.4) |
+| `expert-profile` | 17.82 (106.7) | 24.05 (80.3) | 27.47 (137.4), within noise |
+| `G4R_GV_IQ4DOT=1` | 17.75 (106.3) | 24.15 (79.3) | 27.28 (138.3) |
+| both and `G4R_GV_W16=1` | 17.79 (106.1) | 23.80 (80.5) | 26.69 (141.4) |
+
+The profile changes no text with one request. `IQ4DOT` does, and has no KL yet; bench: 25-28 % faster on the 10240 x 2560 rows, 5-11 %
+on the others. The profile was recorded on this same kind of document, so it may flatter itself. Needle exact at 250K with all on.
