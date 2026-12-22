@@ -10,10 +10,10 @@ released; v0.1.4 is.
 
 ## On the card, in order
 
-The first was started by a script older than `tools/card.sh`, so its `status` doesn't list it.
+`tools/card.sh status` shows what is running.
 
-1. The new kernels: accuracy, then speed (`G4R_GV_DOTX`, `G4R_GV_LOGITS`, `G4R_I8_XS`)
-2. `G4R_HEAT_DECODE=2` against 1 and off, at 1K, 8K and 128K
+1. `G4R_HEAT_DECODE=2` against 1 and off, at 1K, 8K and 128K
+2. The Coder with the new output layer and `iq4_xs` expert kernels, and with `G4R_GV_W16=1`: speed, then KL
 
 ## Next
 
@@ -30,9 +30,9 @@ The first was started by a script older than `tools/card.sh`, so its `status` do
 
 | Decision | Waits for |
 |---|---|
-| Which new kernels go in the first published set | item 1 on the card |
-| `G4R_HEAT_DECODE` by default: +18 % tok/s at 128K, but `=1` costs 2 % at 1K | item 2 on the card: whether `=2` avoids the cost |
-| `G4R_GV_W16=1` by default: helps two requests most | nothing: figures in [attempts](attempts/2026-12-22-radiance-2.12.md) |
+| Which new kernels go in the first published set | item 2 on the card; all are faster in the bench |
+| `G4R_HEAT_DECODE` by default: +18 % tok/s at 128K, but `=1` costs 2 % at 1K | item 1 on the card: whether `=2` avoids the cost |
+| `G4R_GV_W16=1` by default: helps two requests most, and the new kernels need it on wide matrices | item 2 on the card |
 
 ## Later
 
