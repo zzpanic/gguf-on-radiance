@@ -32,6 +32,8 @@ Decided on 22 December: `G4R_I8_LEAN`, `G4R_OVERLAP`, `G4R_GV_TIGHT`, `G4R_GV_LO
   times slower and pads past them. Our 10240x2560 dense launch is exactly 5 x 2048. Bench: one block more, nothing else changed.
 - **Expert placement for the packs that don't fit the card** (Q2_0, IQ2_XS, IQ3_XXS, IQ3_S): count expert misses a step first. The DeepSeek fork's
   slot counts gained 1.1 % there, but they are constants in Radiance 2.12.0's own source, so trying them means asking upstream, not a setting here.
+- **MTP depth 3 again,** coupled, fixed and adaptive, on sampled requests: it tied depth 1 on 18 December, when two more token rows cost 10.1 ms; they
+  cost 8.0 now, 4 rows have a kernel of their own (`G4R_GV_TIGHT`), and two requests at depth 3 (8 rows) stay in the int8 kernels. Settings only.
 - One launch over two small matrices with the same input and type (the shared expert's gate and up), the kernel otherwise unchanged. Trace first:
   `G4R_OVERLAP` may already hide the cost.
 
