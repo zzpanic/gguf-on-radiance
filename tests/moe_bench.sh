@@ -2,16 +2,17 @@
 # Time the expert decode kernel on the card, outside the server. Nothing else may be using the card.
 #   tests/moe_bench.sh [-DG4R_ABL=n] -- ARGS of moe_bench ... ; with no ARGS: build only
 #   tests/moe_bench.sh iq2_s 1280 2560 1 10 table
-#   G4R_I8, G4R_I8_HOLD, G4R_I8_TRI and G4R_I8_WIDE are passed through too.
+#   Every G4R_*, Q4G_* and EXPERT_* variable is passed through (an env file, as so_tests.sh does). 21 Dec step 4: a
+#   hand-kept list of -e flags left out G4R_MOE_SPLIT, so the bench's "on" arm ran with the switch off and all 13
+#   cases came out flat; a whole-prefix pass-through has no list to fall behind.
 #   Without G4R_I8=1 an int8 build still times libr4d's exact expert kernels, not the int8 ones.
 set -eu
 . "$(dirname "$0")/../tools/g4r_env.sh"     # old Q4G_* settings still count
 here=$(cd "$(dirname "$0")/.." && pwd)
 defs=""; while [ $# -gt 0 ] && [ "${1#-D}" != "$1" ]; do defs="$defs $1"; shift; done
 mkdir -p "$here/build"
-exec podman run --rm --network none --name g4r-moebench --memory 8g \
-  ${EXPERT_FIXED:+-e EXPERT_FIXED=$EXPERT_FIXED} ${EXPERT_DECOY_MB:+-e EXPERT_DECOY_MB=$EXPERT_DECOY_MB} \
-  ${G4R_I8:+-e G4R_I8=$G4R_I8} ${G4R_I8_HOLD:+-e G4R_I8_HOLD=$G4R_I8_HOLD} ${G4R_I8_TRI:+-e G4R_I8_TRI=$G4R_I8_TRI} ${G4R_I8_WIDE:+-e G4R_I8_WIDE=$G4R_I8_WIDE} \
+env | grep -E '^(G4R_|Q4G_|EXPERT_)' > "$here/build/moe_bench.env" || true   # one job on the card at a time: one file
+exec podman run --rm --network none --name g4r-moebench --memory 8g --env-file "$here/build/moe_bench.env" \
   --device /dev/kfd --device /dev/dri --group-add keep-groups --ulimit memlock=-1:-1 --ipc=host \
   -v "$here:/p" localhost/radiance-sdk:2.11.0 sh -ec '
     k=/p/plugins/g4r_kernels; b=/p/build/moe_bench'"${defs:+_$(echo $defs | tr -dc 'A-Za-z0-9=')}"'
