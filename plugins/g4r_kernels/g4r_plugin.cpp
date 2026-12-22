@@ -38,9 +38,6 @@ namespace {
 #define T64  "q2_0"
 /* The plain rows' 256-value types. */
 #define T256P T256 " iq2_xs iq1_m q3_K"
-/* The dense decode rows' types: T256P plus the q5_K and q6_K rows K56 served in v0.1.4 (docs/attempts,
- * 18 Dec and 21 Dec step 3). Decode rows only: the tiled and logits rows keep T256P. */
-#define T256Q T256P " q5_K q6_K"
 #define T32  "q4_0 q5_0"
 #define GEMM_C(types, blk, ...)                                                            \
     { RAD_CGE("M", 1), __VA_ARGS__ RAD_CGE("N", 1), RAD_CGE("K", blk), RAD_CDIV("K", blk), \
@@ -51,7 +48,7 @@ namespace {
       RAD_CIN("a_order", "token sorted"), RAD_CIN("type", types), RAD_CIN("dtype", "bf16") }
 #define BAND RAD_CLE("M", 16),
 
-const RadConstraint cGemv256[] = GEMM_C(T256Q, 256, BAND);
+const RadConstraint cGemv256[] = GEMM_C(T256P, 256, BAND);
 const RadConstraint cGemv64[] = GEMM_C(T64, 64, BAND);
 const RadConstraint cTiled256[] = GEMM_C(T256P, 256, );
 const RadConstraint cGemv32[] = GEMM_C(T32, 32, BAND);
@@ -215,6 +212,16 @@ const RadKernelInfo kHc[] = {
     HC_ROW("g4r_hc_write_read", "hc_write_read", g4r_hc_write_read),
 };
 constexpr int kNH = N_OF(kHc);
+/* K56 (G4R_GV_K56=1; off by default, read once at load): stock's q5_K and q6_K dense decode rows
+ * (gemm_nt_ggml_qk256_gemv, priority 58) taken here at the same band, M 1..16, one priority above, as v0.1.4's
+ * Q4G_GV_K56 row did. With it unset the plugin claims no q5_K or q6_K row, and serves what v0.1.4 serves by default:
+ * 21 Dec step 3 put the two types in cGemv256 itself, which claimed them with every switch off and took the served
+ * Coder from 85.6 to 31.3 tok/s (docs/attempts, the 21 Dec review round). G4R_GV_W16's q5_K and q6_K forms need it. */
+const RadConstraint cGemvK56[] = GEMM_C("q5_K q6_K", 256, BAND);
+const RadKernelInfo kK56[] = {
+    ROW("g4r_gemm_k56_gemv", "gemm_nt_ggml", "gemm", 59, cGemvK56, g4r_gemm_nt_ggml, g4r::shape_gemm),
+};
+constexpr int kNK = N_OF(kK56);
 const RadPluginInfo kInfo = { RAD_PLUGIN_KERNEL, "g4r_kernels", "0.1.0",
                               "GGUF q4_K, iq4_xs, iq2_s, iq3_s, iq2_xs, iq1_m, q3_K, q4_0, q5_0 and Q2_0 blocks", "gfx1201" };
 }  // namespace
@@ -237,9 +244,19 @@ static int nh() {
     static const int v = g4r_hc_level() >= 1 ? kNH : 0;
     return v;
 }
-extern "C" int rad_kernel_count(void) { return kN + 1 + nh(); }
+static int nk() {
+    static const int v = [] {
+        const char* e = g4r_getenv("G4R_GV_K56");
+        const bool on = e && std::atoi(e) == 1;
+        if (on) std::fprintf(stderr, "g4r: G4R_GV_K56=1: q5_K and q6_K dense decode rows served by the plugin\n");
+        return on ? kNK : 0;
+    }();
+    return v;
+}
+extern "C" int rad_kernel_count(void) { return kN + 1 + nh() + nk(); }
 extern "C" const RadKernelInfo* rad_kernel_at(int i) {
-    if (i < 0 || i >= kN + 1 + nh()) return nullptr;
+    if (i < 0 || i >= kN + 1 + nh() + nk()) return nullptr;
+    if (i >= kN + 1 + nh()) return &kK56[i - kN - 1 - nh()];
     return i < kN ? &kStandard[i] : i == kN ? &kRegroup : &kHc[i - kN - 1];
 }
 static const RadKernelSchemaSubset& subset() {

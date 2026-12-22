@@ -257,9 +257,9 @@ template <> struct Gg<GG_IQ3_XXS> {
 #endif
 
 /* q5_K and q6_K exactly as libr4d/r4d_ds41_ggml.hip decodes them (Radiance 2.10.1, Apache-2.0, LICENSE.radiance): the
- * same loads into the same raw dwords and the same per-value formula. No row of this plugin serves them now (K56,
- * the plugin's own q5_K and q6_K decode rows, lost: docs/attempts, 18 Dec); they stay as the reference the
- * rescoring rows' host check (tests/host_check.py) compares g4r_rerank.h's q5_K and q6_K reads with.
+ * same loads into the same raw dwords and the same per-value formula. The plugin's own q5_K and q6_K decode rows (K56)
+ * lost on 18 Dec (docs/attempts) and are served only with G4R_GV_K56=1 (21 Dec step 3, for G4R_GV_W16's forms); they
+ * are also the reference the rescoring rows' host check (tests/host_check.py) compares g4r_rerank.h's reads with.
  *
  * Q5_K: d, dmin, scales[12], qh[32], qs[128]. Chunk j of 64: d1 = d * sc, m1 = dmin * m from
  * scale_min_k4(2j + hi); y = d1 * (nibble + 16 * qh bit (2j + hi)) - m1. A unit is one l-range of
@@ -719,7 +719,7 @@ __global__ __launch_bounds__((PF & kGvW16) ? 2 * kGgThreads : kGgThreads) void g
 
 /* The review's dense-row forms (docs/attempts/REVIEW-2026-12-21-coder.md, docs/attempts/WORKLIST-2026-12-21-coder.md),
  * each off unless its variable is 1, read at load. Dense rows of q4_K, iq4_xs, iq4_nl, iq2_s, q5_K and q6_K
- * (the last two with K56's service restored, docs/attempts, 21 Dec step 3), bf16 outputs.
+ * (the last two only with G4R_GV_K56=1, docs/attempts, 21 Dec step 3), bf16 outputs.
  * G4R_GV_W16: 16-wave blocks at two or more token rows (kGvW16); the same bits as the served kernel. */
 static int g4r_env1_note(const char* n, const char* what) {
     const char* e = g4r_getenv(n);

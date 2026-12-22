@@ -70,7 +70,8 @@ one that loses comes out of the source again.
 
 | switch | effect |
 |---|---|
-| `G4R_GV_W16=1` | the plugin's dense decode rows of q4_K, iq4_xs, iq4_nl and iq2_s run in 16-wave blocks at two or more token rows, so one staged copy of the token rows serves 16 weight rows and the LDS no longer caps them at 10 waves a SIMD. The serve log says `G4R_GV_W16=1` once at load |
+| `G4R_GV_K56=1` | the plugin serves stock's q5_K and q6_K dense decode rows (M 1..16, one priority above stock's), as v0.1.4's `Q4G_GV_K56`. Lost on 18 Dec (18.75 against 18.38 ms a step); back on 21 Dec for `G4R_GV_W16`'s q5_K and q6_K forms. Off, the plugin claims no q5_K or q6_K row. The serve log says `G4R_GV_K56=1` once at load |
+| `G4R_GV_W16=1` | the plugin's dense decode rows of q4_K, iq4_xs, iq4_nl and iq2_s (and q5_K and q6_K with `G4R_GV_K56=1`) run in 16-wave blocks at two or more token rows, so one staged copy of the token rows serves 16 weight rows and the LDS no longer caps them at 10 waves a SIMD. The serve log says `G4R_GV_W16=1` once at load |
 | `G4R_MOE_SPLIT=1` | the expert decode grids (exact and int8) give each expert at most 256 / L work items (L the experts that can have rows), so the live experts' items never pass the 256-block grid and no block runs a second item after the rest have finished; the three-rows-a-wave downs (`G4R_I8_TRI`) get whole passes of three. Rows are independent of which block computes them. The serve log says `G4R_MOE_SPLIT=1` once at load |
 
 ### Memory
@@ -210,7 +211,7 @@ wasted: it caches the n-gram table.
 
 The switches of ideas that were tried and lost are gone from the code (21 Dec 2026). [attempts/README.md](attempts/README.md)
 lists them, with their results and the commits that held them: among them the drafter round's `G4R_DRAFT_TOPK` and
-`G4R_I8_QUAD`, the 18 Dec round's `G4R_GV_K56` and `G4R_GV_RPW` forms, and `G4R_MOE_MIXED_SPLIT`.
+`G4R_I8_QUAD`, the 18 Dec round's `G4R_GV_RPW` forms (`G4R_GV_K56` came back as a test switch, below), and `G4R_MOE_MIXED_SPLIT`.
 
 ## Other configs
 

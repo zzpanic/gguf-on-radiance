@@ -375,8 +375,8 @@ __constant__ __attribute__((aligned(16))) uint32_t kQgIq3xxsGrid[256] = {
 
 /* The block types and the float logical form. Every block is read as dwords at 2-byte alignment. */
 /* GG_Q2_0U: q2_0 as an expert gate or up (K = 2560): the same blocks and values, the int8 kernel in its gate_up forms.
- * GG_IQ2_S2, GG_Q5_K and GG_Q6_K name nothing now (B10's super-blocks and K56's rows lost, docs/attempts); they keep
- * their places so every other type keeps its number, and every kernel its name. */
+ * GG_IQ2_S2 names nothing now (B10's super-blocks lost, docs/attempts); GG_Q5_K and GG_Q6_K only with G4R_GV_K56=1
+ * (K56's rows lost on 18 Dec). They keep their places so every other type keeps its number, and every kernel its name. */
 enum : int { GG_Q4_K = 0, GG_IQ4_XS, GG_IQ2_S, GG_IQ3_S, GG_Q2_0, GG_IQ4_NL, GG_IQ3_XXS, GG_F32, GG_IQ2_S2, GG_Q5_K, GG_Q6_K,
                GG_IQ2_XXS, GG_IQ2_XS, GG_IQ1_M, GG_Q3_K, GG_Q4_0, GG_Q5_0, GG_Q2_0U, GG_NTYPES };
 
