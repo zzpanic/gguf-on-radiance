@@ -8,6 +8,7 @@
  *   checksum HASH  (FNV-1a over the bf16 outputs of the four activation sets on two weight copies)
  * with BENCH_REF=1 (q4_K, q5_K, q6_K), the error of the first 64 weight rows against a double-precision sum on the CPU,
  * decoded by llama.cpp's formulas: rms and max of |y - ref| over the rms of ref (bf16 rounding alone is about 1e-3);
+ * with BENCH_ROWS=1, how many outputs change when each token row is launched alone (should be 0);
  * then the median, min and max microseconds a launch and GB/s at the median. Built by tests/gemv_bench.sh. */
 #include <hip/hip_runtime.h>
 #include <algorithm>
@@ -136,6 +137,21 @@ int main(int argc, char** argv) {
             }
         if (have) std::printf("against f64: rms %.3e  max %.3e  (over the rms output)\n", std::sqrt(se / sr), mx / std::sqrt(sr / (R * M)));
         else std::printf("against f64: no reference for %s\n", ty);
+    }
+    if (const char* rf = std::getenv("BENCH_ROWS"); rf && std::atoi(rf) == 1 && M > 1) {   /* each token row alone: the same bits? */
+        if (launch(0, 0)) return 1;
+        HIP(hipDeviceSynchronize()); HIP(hipMemcpy(yc.data(), dy, yc.size() * 2, hipMemcpyDeviceToHost));
+        std::vector<uint16_t> y1((size_t)N);
+        long long bad = 0;
+        for (int m = 0; m < M; ++m) {
+            const RadTensor ops[3] = { tensor(dx + (size_t)m * K, RAD_BF16, { 1, K }, { K, 1 }), tensor(dw, RAD_U8, { N, rb }, { rb, 1 }),
+                                       tensor(dy, RAD_BF16, { 1, N }, { N, 1 }) };
+            RadArgs ra{}; ra.t = ops; ra.n_t = 3; ra.p = par; ra.n_p = 3;
+            if (g4r_gemm_nt_ggml(&ra, nullptr)) return 1;
+            HIP(hipDeviceSynchronize()); HIP(hipMemcpy(y1.data(), dy, y1.size() * 2, hipMemcpyDeviceToHost));
+            for (int n = 0; n < N; ++n) bad += y1[(size_t)n] != yc[(size_t)m * N + n];
+        }
+        std::printf("rows alone: %lld of %lld outputs differ\n", bad, (long long)M * N);
     }
     /* timing */
     const int batch = 200, reps = 21, P = (int)pfs.size();
