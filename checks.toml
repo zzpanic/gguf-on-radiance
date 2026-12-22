@@ -13,9 +13,9 @@
 # A new check starts as "warn" until it has passed once on a release build; then it moves to "required".
 
 [release]
-# The packs made again and tested for this release: each pack check is wanted for each of them. The release notes must say which
-# shipped configs are not in this list (IQ2_XS, IQ3_XXS and IQ3_S in the first release on 2.12.0).
-packs = ["qwen3.8-flash-next-coder-iq1_m", "qwen3.8-flash-next-q2_0"]
+# The packs made again and tested for the release (build/model/NAME.rad): each pack check is wanted for each of them.
+packs = ["qwen3.8-flash-next-coder-iq1_m", "qwen3.8-flash-next-iq3_s", "qwen3.8-flash-next-iq3_xxs",
+         "qwen3.8-flash-next-iq2_xs", "qwen3.8-flash-next-q2_0"]
 
 [checks.manifest]
 command = 'python3 -I tools/manifest.py check --radiance "$RADIANCE_SRC"'

@@ -2,8 +2,8 @@
 
 Updated 22 December 2026, evening. Rewritten as things change; the history is in [worklog/](worklog/).
 
-**Goal:** Flash-Next Coder as fast as possible on one R9700 with Radiance 2.12.0, then a release with two
-models remade and benchmarked: **the Coder and Flash-Next Q2_0** (maintainer, 22 December; Q2_0 uses the most of what is new). The release notes say the other three should work but were not tested in this build (maintainer).
+**Goal:** Flash-Next Coder as fast as possible on one R9700 with Radiance 2.12.0, then a release, v0.1.5, with all
+five models remade, checked and benchmarked: the Coder and Flash-Next Q2_0, IQ2_XS, IQ3_XXS and IQ3_S (maintainer, 22 December).
 
 **Now:** about 17.3 ms a step with one request at 1K (109 tok/s) and 23.3 at 128K (83 tok/s), against 19.0 and 25.8 this morning. No build from
 this branch is released; v0.1.4 is. The plugin sources are frozen for v0.1.5: a change to them means a new build and every check again.
@@ -20,7 +20,8 @@ this branch is released; v0.1.4 is. The plugin sources are frozen for v0.1.5: a 
 ## Next
 
 1. IQ2_XS, IQ3_XXS and IQ3_S started once each from the hard disk with the shipped configs, and the system RAM table checked against them.
-2. Published benchmarks with those defaults: Q2_0, then the Coder in a new pack. Then RESULTS.md, the front page and the `@@` marks in
+2. One commit with the final settings; from it, one pack at a time: make it on the SSD, compare it with the GGUF, score it, benchmark it, copy it
+   over the old one. Q2_0, IQ2_XS, IQ3_XXS, IQ3_S, then the Coder. Then RESULTS.md, the front page and the `@@` marks in
    [the release notes](releases/v0.1.5.md).
 3. Copy the new packs over the old ones on the main drive; the Coder's only with the maintainer's word, together with the live plugins.
 4. Package, unpack somewhere new, start a server from it. Publishing is the maintainer's decision.
