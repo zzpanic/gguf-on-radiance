@@ -19,7 +19,7 @@ dev = rd(K + "g4r_dev.h").replace('#include "g4r_grids.h"', rd(K + "g4r_grids.h"
 ker = rd(K + "g4r_kernels.hip")
 for f in ("g4r_gemv_body.inc", "g4r_i8_body.inc", "g4r_i8_lean.inc"):
     ker = ker.replace(f'#include "{f}"', rd(K + f))
-body = cut(ker, "template <int T> struct Gg;", "/* The review's dense-row forms (docs/attempts/REVIEW") \
+body = cut(ker, "template <int T> struct Gg;", "/* The review's dense-row forms (") \
      + cut(ker, "__device__ __forceinline__ int gg_sd4(", "/* ================================================================== tiled")
 if body.count("#endif") > len(re.findall(r"^#if", body, re.M)):   # the cut starts inside `#ifdef G4R_I8`
     i = body.rindex("#endif")
