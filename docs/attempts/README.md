@@ -99,6 +99,7 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [Flash-Next's n-gram tensors in their published types (22 Dec)](2026-12-22-radiance-2.12.md#flash-nexts-n-gram-tensors-in-their-published-types-22-dec) | **`ple_key` needed no kernel; `ple_conv1d` (f16) got one, `g4r_ple_conv`:** the same bits as Radiance's on the same weights |
 | [The winners served: `G4R_I8_LEAN`, `G4R_OVERLAP`, and with `G4R_GV_TIGHT` and `G4R_GV_LOGITS` (22 Dec)](2026-12-22-radiance-2.12.md#the-winners-served-g4r_i8_lean-g4r_overlap-and-with-g4r_gv_tight-and-g4r_gv_logits-22-dec) | **1.8 ms a step at 1K (10 %), 1.6 at 128K, 2.3 with two requests, the same text.** `G4R_GV_W16` on top helps two requests and costs one |
 | [The v0.1.5 defaults together: the four winners with `G4R_HEAT_DECODE=2` (22 Dec)](2026-12-22-radiance-2.12.md#the-v015-defaults-together-the-four-winners-with-g4r_heat_decode2-22-dec) | **They add up: 104 tok/s at 128K, 121 at 1K, 160 with two requests.** One request's text is unchanged at every depth |
+| [`G4R_GV_DOTX` on Q2_0, served and scored (22 Dec)](2026-12-22-radiance-2.12.md#g4r_gv_dotx-on-q2_0-served-and-scored-22-dec) | **On by default:** 1.8 ms a step at 1K (11 % faster), 0.9 at 128K (6 %), no measurable KL |
 
 ### [Earlier write-offs, and tests that could not measure](earlier-write-offs.md)
 

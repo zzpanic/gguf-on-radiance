@@ -28,18 +28,16 @@ this branch is released; v0.1.4 is. The plugin sources are frozen for v0.1.5: a 
 
 ## Waiting for the maintainer
 
-| Decision | Waits for |
-|---|---|
-| `G4R_GV_DOTX` by default (Q2_0's dense layers) | item 4 on the card: speed and KL |
+The Coder's new pack on the main drive with the live plugins, and publishing: each when the runs are done.
 
-Decided on 22 December: `G4R_I8_LEAN`, `G4R_OVERLAP`, `G4R_GV_TIGHT`, `G4R_GV_LOGITS` and `G4R_HEAT_DECODE=2` are on by default, `G4R_GV_W16` off.
+Decided on 22 December: `G4R_I8_LEAN`, `G4R_OVERLAP`, `G4R_GV_TIGHT`, `G4R_GV_LOGITS`, `G4R_GV_DOTX` and `G4R_HEAT_DECODE=2` are on by default, `G4R_GV_W16` off.
 
 ## Later
 
 - **First after the release: does radiance-ktq's 2048-wave cliff hit our dense kernels?** It found launches of (2048k - 32, 2048k] waves up to 5.3
   times slower and pads past them. Our 10240x2560 dense launch is exactly 5 x 2048. Bench: one block more, nothing else changed.
-- **Expert placement for the packs that don't fit the card** (Q2_0, IQ2_XS, IQ3_XXS, IQ3_S): first count misses a step, then Radiance's slot
-  settings `RAD_PLACE_SHADOW_SLOTS` and `RAD_PLACE_TURNOVER_SLOTS` ([record](attempts/2026-12-21-radiance-2.11.md)), as the DeepSeek fork uses them.
+- **Expert placement for the packs that don't fit the card** (Q2_0, IQ2_XS, IQ3_XXS, IQ3_S): count expert misses a step first. The DeepSeek fork's
+  slot counts gained 1.1 % there, but they are constants in Radiance 2.12.0's own source, so trying them means asking upstream, not a setting here.
 - One launch over two small matrices with the same input and type (the shared expert's gate and up), the kernel otherwise unchanged. Trace first:
   `G4R_OVERLAP` may already hide the cost.
 

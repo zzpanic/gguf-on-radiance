@@ -11,7 +11,8 @@ type, and the settings renamed.
 - **Faster decode,** about 16-22 % on Flash-Next Coder: dense and output layers on bf16 pairs (`G4R_GV_FACT=2`, `G4R_GV_IQ4DOT`,
   `G4R_GV_LOGITS`, with `G4R_GV_K56`) and in kernels built for one or two token rows (`G4R_GV_TIGHT`), leaner int8 expert kernels
   (`G4R_I8_LEAN`), independent launches side by side (`G4R_OVERLAP`), and Radiance's own hyper-connection kernels in place of ours.
-- **Long prompts no longer fill the card with the wrong experts** (`G4R_HEAT_DECODE=2`): 81 to 95 tok/s after a 128K prompt. @@ G4R_GV_DOTX
+- **Long prompts no longer fill the card with the wrong experts** (`G4R_HEAT_DECODE=2`): 81 to 95 tok/s after a 128K prompt.
+- **The other Flash-Next packs' dense layers** in the same faster form (`G4R_GV_DOTX`): on Q2_0, 101 to 112 tok/s at 1K, 117 to 124 at 128K.
 - **Every tensor in its published type.** Q2_0's n-gram key projection is read as q2_0, and the n-gram convolution as f16 by a new kernel
   (`g4r_ple_conv`). The pack script converts nothing and refuses, by name, what it can't keep. Packs made earlier hold a few of these as bf16.
 - **The pack round trip:** `tools/pack.sh` ends by rebuilding every GGUF tensor from the pack and comparing it byte for byte.
