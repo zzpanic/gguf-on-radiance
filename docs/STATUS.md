@@ -40,7 +40,8 @@ Decided on 22 December: `G4R_I8_LEAN`, `G4R_OVERLAP`, `G4R_GV_TIGHT`, `G4R_GV_LO
 - **The n-gram wait (1.6 ms a step):** `io_uring` changed nothing, so perhaps it isn't the read but the round trip: the CPU can't look a row up until the
   card has given it the token. Test: time the token's arrival, the read and the upload apart. If so, fetch the rows of the draft's likeliest tokens early.
 - **Kernel arguments cross the PCIe link at every launch,** because the card's window is 256 MB (no resizable BAR). A refetch cost 0.85 us in a bench,
-  so at most about 0.9 ms a step over 1,100 launches. Routes: resizable BAR on the host, or asking upstream to keep a replayed step's arguments in VRAM.
+  so at most about 0.9 ms a step over 1,100 launches. Routes: resizable BAR on the host (the board's
+  manual lists the BIOS option it needs; the VM part is untried), or asking upstream to keep a replayed step's arguments in VRAM.
 - One launch over two small matrices with the same input and type (the shared expert's gate and up), the kernel otherwise unchanged. Trace first:
   `G4R_OVERLAP` may already hide the cost.
 
