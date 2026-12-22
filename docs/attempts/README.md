@@ -943,3 +943,15 @@ LDS and memory also limit waves, and the pinned-wave tries (G10) gained nothing.
 
 Vector spills: three forms of the iq3_s prompt kernel (`gg_wm_kernel`, 256 registers, 8-16 bytes of scratch), in no decode kernel.
 Dual-issue instructions: none in any hot loop; a post-link patcher for that was tried and lost (above).
+
+### KL of stock's hc and of the iq4 dot rows (22 Dec)
+
+264 standard texts, 48 greedy tokens each, scored by llama.cpp; the difference is over steps with the same past.
+
+| Build | KL mean | Top token agrees | Difference, same past |
+|---|---|---|---|
+| `G4R_GV_FACT=2`, our hc | 0.01237 +- 0.00228 | 96.60 % | |
+| the same, stock's hc (`Q4G_HC=0`) | 0.01110 +- 0.00184 | 96.84 % | -0.00028 +- 0.00064 against the row above |
+| the same, plus `G4R_GV_IQ4DOT=1` | 0.01095 +- 0.00187 | 96.75 % | +0.00001 +- 0.00047 against the row above |
+
+No measurable loss from either. Both are the Coder's default. Long context isn't covered.
