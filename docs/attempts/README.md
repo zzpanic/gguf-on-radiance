@@ -88,6 +88,9 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [Hardware counters: the kernels wait for memory, not arithmetic (22 Dec)](2026-12-22-radiance-2.12.md#hardware-counters-the-kernels-wait-for-memory-not-arithmetic-22-dec) | Memory units 71-89 % busy, arithmetic 23-36 % |
 | [Every dense launch costs about 5-6 us before it moves a byte (22 Dec, unchained trace)](2026-12-22-radiance-2.12.md#every-dense-launch-costs-about-5-6-us-before-it-moves-a-byte-22-dec-unchained-trace) | Fixed 5-6 us a launch, about 1.5 ms a step; two untried ideas |
 | [IQ3_XXS experts: ours against Radiance's int8 kernel (22 Dec)](2026-12-22-radiance-2.12.md#iq3_xxs-experts-ours-against-radiances-int8-kernel-22-dec) | **Ours kept:** about 0.9 ms a step faster at 128K and with two requests, level at 1K |
+| [The two waits: `io_uring`, and prompts left out of expert placement (22 Dec)](2026-12-22-radiance-2.12.md#the-two-waits-io_uring-and-prompts-left-out-of-expert-placement-22-dec) | **`G4R_HEAT_DECODE=1` saves 3.6 ms a step at 128K (+18 % tok/s)** but costs 0.3 at 1K; not decided. `io_uring`: nothing |
+| [Do more waves pay in the int8 gate and up kernels? `G4R_I8_WIDE=0` (22 Dec)](2026-12-22-radiance-2.12.md#do-more-waves-pay-in-the-int8-gate-and-up-kernels-g4r_i8_wide0-22-dec) | No: `G4R_I8_WIDE=1` stays. Fewer registers don't make up for loading the rows one at a time |
+| [The new kernels, benched: `G4R_GV_DOTX`, `G4R_GV_LOGITS`, `G4R_I8_XS` (22 Dec)](2026-12-22-radiance-2.12.md#the-new-kernels-benched-g4r_gv_dotx-g4r_gv_logits-g4r_i8_xs-22-dec) | All faster at the same or lower error; wide matrices need `G4R_GV_W16=1` with them. Not served yet |
 
 ### [Earlier write-offs, and tests that could not measure](earlier-write-offs.md)
 
@@ -100,9 +103,8 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 ## Also here
 
 - `patches/`: code that never merged, so a lost idea can be rebuilt.
-- [REVIEW-2026-12-21-coder.md](REVIEW-2026-12-21-coder.md): candidates from reading the code, ranked. Its worklist, with how each is
-  measured: [WORKLIST-2026-12-21-coder.md](WORKLIST-2026-12-21-coder.md).
-- `history/`: old READMEs, release notes and the roadmap, as they stood when later ones replaced them.
+- `history/`: the 21 December review of the kernels and its worklist, and the December 13-15 release notes. Older pages are in git:
+  `git log --diff-filter=D --name-only -- docs/attempts/history`.
 
 Switches named here may be gone from the source: on 21 December the losing forms were taken out (`98fc050` is the last commit that
 has them). `build/...` paths and "shared folder" are on the author's machine and not published. "Patrick" is the maintainer.

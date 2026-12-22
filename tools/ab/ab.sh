@@ -14,7 +14,7 @@
 #        NEEDLE="ARM ..."  one more boot for each named arm: codes hidden in a 246,000-token document
 #        BASEYAML, MEM     another pack's config and container memory; PROFILES a folder mounted at /profiles
 #        KLD_SRC      a Radiance checkout: collect tests/kld_decode.py's texts instead of timing
-# Stops when a boot fails, a G4R_X=1 switch of an arm doesn't show in its log, or the card's memory isn't at full speed.
+# Stops when a boot fails, a G4R_X=1 or =2 switch of an arm doesn't show in its log, or the card's memory isn't at full speed.
 # Writes build/ab/STEP/: summary.txt, log.txt, and each boot's config, log and results.
 set -u
 [ $# -eq 2 ] || { sed -n '2,/^set -u/p' "$0" | grep '^#' >&2; exit 2; }
@@ -77,7 +77,7 @@ PY
   echo "$tag ($a) booted in $((SECONDS-t0)) s; level $(cat /sys/class/drm/card*/device/power_dpm_force_performance_level | head -1), fclk levels $(tr '\n' ' ' < $(ls -d /sys/class/drm/card*/device/pp_dpm_fclk | head -1))" >> "$L"
   grep -m1 'expert prefetch on' "$O/serve-$tag.log" >> "$L" || echo "NO 'expert prefetch on' LINE $tag" >> "$L"
   grep -m1 'kernel selection' "$O/serve-$tag.log" >> "$L" || true
-  for kv in ${ENVS[$a]}; do case $kv in G4R_*=1) grep -q "${kv}" "$O/serve-$tag.log" || { echo "NO BANNER ${kv} IN $tag: the arm ran with it off" >> "$L"; exit 1; };; esac; done
+  for kv in ${ENVS[$a]}; do case $kv in *_ROWS=*) ;; G4R_*=[12]) grep -q "${kv}" "$O/serve-$tag.log" || { echo "NO BANNER ${kv} IN $tag: the arm ran with it off" >> "$L"; exit 1; };; esac; done
 }
 run() { # run TAG ARM
   local tag=$1 a=$2

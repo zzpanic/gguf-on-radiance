@@ -1,6 +1,6 @@
 {
  "pack": "StillDeadcode/qwen3.8-27b-iqr-v4 qwen3.8-27b-iq4r-v4.rad",
- "order": 21,
+ "order": 26,
  "model": "Qwen3.8-27B (StillDeadcode)",
  "quant": "iq4r-v4",
  "cards": 1,

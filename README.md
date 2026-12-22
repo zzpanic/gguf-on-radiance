@@ -8,7 +8,7 @@ Currently supported models, ISTA-DASLab's **Qwen3.8-Flash-Next GSQ-RCO** GGUFs:
 | name here | model | GGUF quants |
 |---|---|---|
 | **Flash-Next Coder** | [Qwen3.8-Flash-Next GSQ-RCO Coder](https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF) (256 experts a layer) | IQ1_M |
-| **Flash-Next** | [Qwen3.8-Flash-Next GSQ-RCO](https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF) (unpruned, 512 experts a layer) | Q2_0, IQ2_XS, IQ3_XXS, IQ3_S |
+| **Flash-Next** | [Qwen3.8-Flash-Next GSQ-RCO](https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF) (unpruned, 512 experts a layer) | Q2_0 (v0.1.4 only for now), IQ2_XS, IQ3_XXS, IQ3_S |
 
 ## What fits in your system RAM
 
@@ -42,7 +42,7 @@ model (354 GB) at xhigh reasoning effort, not measured here:
 | Flash-Next | IQ2_XS | 68.0 GB | 95.7 %; smallest at equal quality |
 | Flash-Next | Q2_0 | 66.4 GB | 95.7 %; fastest, no lookup-table formats |
 
-Flash-Next Coder is the main target here (about 96 tok/s); Flash-Next is newer ([docs/UNPRUNED.md](docs/UNPRUNED.md)).
+Flash-Next Coder is the main target here (about 96 tok/s); Flash-Next is newer ([figures](docs/RESULTS.md#flash-next-the-unpruned-model)).
 The weights are served as published and Radiance is not patched. Text, tool calls and images work.
 
 ## Results
@@ -124,7 +124,7 @@ tools/build.sh                         # SDK image and plugins (long the first t
 tools/pack.sh MODELDIR DONOR.rad       # the model pack: build/model/qwen3.8-flash-next-coder-iq1_m.rad
 tools/serve_default.sh --bg            # Flash-Next Coder on 127.0.0.1:5810; `flash-next --bg` for Flash-Next
 curl -s http://127.0.0.1:5810/health
-tools/bench_default.sh my-run          # optional: BetterBench, no concurrency phase, into benchmark/my-run/
+tools/bench_default.sh my-run          # optional: BetterBench, no concurrency phase, into build/bench/my-run/
 ```
 
 [docs/README.md](docs/README.md) lists every page: building, packing, settings, results, and working on the project.

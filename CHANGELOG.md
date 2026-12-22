@@ -40,7 +40,7 @@ second model. The plugin code is v0.1.1's.
 - `tools/pack.sh` stops if the converter copies anything else from the donor, or if a weight of the finished pack is
   all zeros (`tools/check_pack.py`, which also checks an existing pack).
 - Flash-Next, the unpruned model, as IQ3_S: `tools/pack.sh` packs it, `tools/serve_default.sh flash-next` serves it,
-  one request at a time with up to 256K tokens on a 40 GB machine ([docs/UNPRUNED.md](docs/UNPRUNED.md)).
+  one request at a time with up to 256K tokens on a 40 GB machine ([docs/RESULTS.md](docs/RESULTS.md#flash-next-the-unpruned-model)).
 - [README](README.md#what-fits-in-your-system-ram): how many 256K contexts fit in your system RAM, for each model and KV
   format.
 - `tools/pack.sh` runs the converter in 4 GB of RAM instead of 24, and without its error report.
@@ -77,7 +77,7 @@ For Radiance 2.10.1 (plugin ABI 51), gfx1201. [Release notes](docs/releases/v0.1
   `Q4G_I8_WAVES`.
 - Test tools: `tests/gemv_so_bench.cpp`, the `fma` build variant, `tests/moe_bench_w64.sh` and
   `tests/moe_bench_w64_ab.sh`, `tools/rows/`.
-- Benchmark: `benchmark/release/` is v0.1.1's BetterBench run; earlier runs are in `benchmark/archive/`.
+- Benchmark: v0.1.1's BetterBench run and the earlier ones (`benchmark/runs/`).
 
 ## v0.1.0 (16 Dec 2026)
 

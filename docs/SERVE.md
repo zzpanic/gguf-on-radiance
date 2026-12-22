@@ -7,7 +7,7 @@ tools/serve_default.sh --check    # the engine checks the config and the pack, t
 ```
 
 `tools/serve_default.sh flash-next` serves Flash-Next IQ3_S instead of Flash-Next Coder, with the same options; its config is
-`serve/flash-next-iq3s.yaml` ([UNPRUNED.md](UNPRUNED.md)). `flash-next-q2_0`, `flash-next-iq2_xs` and `flash-next-iq3_xxs`
+`serve/flash-next-iq3s.yaml`. `flash-next-q2_0`, `flash-next-iq2_xs` and `flash-next-iq3_xxs`
 serve the other builds, each with its config in `serve/`.
 
 The server listens on `127.0.0.1:5810` only and serves the model as `qwen3.8-flash-next-coder` (or `qwen3.8-flash-next`, for every Flash-Next build)
@@ -78,7 +78,7 @@ The serve log names each plugin switch that is on.
 | `G4R_GV_LOGITS=1` | the same for the output layer; needs the switches of its type above |
 | `G4R_I8_XS=1` | iq4_xs experts in the int8 kernel (one layer of the Coder and of IQ3_S) |
 | `G4R_MOE_SPLIT=1` | each expert gets an equal share of a 256-block grid, so no block waits for a second round. Same output |
-| `G4R_HEAT_DECODE=1` | a prompt doesn't count toward which experts stay on the card. Leave it off if experts are on the disk tier. Same output |
+| `G4R_HEAT_DECODE=1`, `=2` | a prompt (2: only its full chunks) doesn't count toward which experts stay on the card. Leave it off if experts are on the disk tier. Same output |
 
 ### Memory
 
@@ -193,7 +193,7 @@ Each further 256K context needs `max-num-seqs` one higher, `max-tokens` 262144 h
 prompts of 216K and 245K tokens on Flash-Next Coder, at about the same speed. Their effect on quality hasn't been
 measured.
 
-**If it doesn't start.** Radiance wants 4 GiB of system RAM left over and says so when there isn't
+**If it doesn't start.** IQ3_XXS needs about 30 GiB of system RAM free at that moment, and IQ3_S more. Radiance wants 4 GiB of system RAM left over and says so when there isn't
 (`host-headroom-mib`, under `memory:`). Anything else running on the machine counts against it. Spare RAM isn't
 wasted: it caches the n-gram table.
 

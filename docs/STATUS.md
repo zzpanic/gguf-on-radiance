@@ -10,30 +10,30 @@ released; v0.1.4 is.
 
 ## On the card, in order
 
-These three were started by scripts older than `tools/card.sh`, so its `status` doesn't list them.
+`tools/card.sh status` shows what is running.
 
-1. The two waits: n-gram rows read in parallel (`io_uring`), and prompts left out of expert placement (`G4R_HEAT_DECODE=1`)
-2. Registers: `G4R_I8_WIDE` off and on for three expert types
-3. The new kernels: accuracy, then speed (`G4R_GV_DOTX`, `G4R_GV_LOGITS`, `G4R_I8_XS`)
+1. `G4R_HEAT_DECODE=2` against 1 and off, at 1K, 8K and 128K
+2. The Coder with the new output layer and `iq4_xs` expert kernels, and with `G4R_GV_W16=1`: speed, then KL
 
 ## Next
 
 1. Judge those results; run radisa on the new kernels.
-2. Published benchmarks: the four Flash-Next packs, then the Coder (`tools/measure.sh`). Then RESULTS.md, UNPRUNED.md and the front page,
+2. Published benchmarks: the four Flash-Next packs, then the Coder (`tools/measure.sh`). Then RESULTS.md and the front page,
    which still have v0.1.4's figures.
 3. The fixed cost of a launch: load the first weights before the chained wait; one launch for matrices with the same input.
-4. The expert profile on different text; experts at 128K; the draft head's experts at long context.
-5. Take out our hyper-connection rows, now that Radiance's are the default.
-6. Tune the four Flash-Next packs, one at a time, from pass 1 of [OPTIMISING.md](OPTIMISING.md). None has been served on 2.12.0 yet.
+4. The n-gram wait, 1.6 ms a step: `io_uring` was not the cause.
+5. The expert profile on different text; experts at 128K; the draft head's experts at long context.
+6. Take out our hyper-connection rows, now that Radiance's are the default.
+7. Tune the four Flash-Next packs, one at a time, from pass 1 of [OPTIMISING.md](OPTIMISING.md). None has been served on 2.12.0 yet.
 
 ## Waiting for the maintainer
 
 | Decision | Waits for |
 |---|---|
-| Which new kernels go in the first published set | item 3 on the card |
-| Allow `io_uring` in the default container (faster, a little less isolated) | item 1 on the card |
-| `G4R_HEAT_DECODE=1` by default | item 1 on the card |
-| `G4R_GV_W16=1` by default: helps two requests most | nothing: figures in [attempts](attempts/2026-12-22-radiance-2.12.md) |
+| Which new kernels go in the first published set | item 2 on the card; all are faster in the bench |
+| `G4R_HEAT_DECODE` by default: +18 % tok/s at 128K, but `=1` costs 2 % at 1K | item 1 on the card: whether `=2` avoids the cost |
+| Flash-Next Q2_0: one tensor (`ple_key`) has no kernel, so it can't be packed under the rules. Write the kernel, permit the swap v0.1.4 made, or leave Q2_0 out | nothing; it decides whether Q2_0 is in the published set |
+| `G4R_GV_W16=1` by default: helps two requests most, and the new kernels need it on wide matrices | item 2 on the card |
 
 ## Later
 

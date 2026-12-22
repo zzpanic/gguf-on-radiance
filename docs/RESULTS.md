@@ -6,9 +6,7 @@ Measured on:
 
 - One R9700 (32 GB) in a QEMU guest with a 256 MiB BAR, 40 GB of RAM (39 GiB visible), Linux, rootless
   podman, the ROCm kernel driver on the host.
-- Radiance 2.10.1, pinned: `docker.io/stilldeadcode/radiance:2.10.1`, source tag `v2.10.1`, commit `fb0b4a3c`.
-  The plugins use Radiance's plugin ABI and copy parts of its headers and kernels, so each Radiance release
-  needs a rebuild and may need changes.
+- Radiance 2.10.1, `docker.io/stilldeadcode/radiance:2.10.1`, commit `fb0b4a3c`.
 
 <!-- table: tools/results.py -->
 | model | quant | cards | VRAM for all weights, GiB | KL mean | KL p99 | top-1 | decode, tok/s | two requests, total tok/s | prefill at 32K, tok/s | KV tokens | system RAM for 2 x 256K, GiB |
@@ -20,7 +18,12 @@ Measured on:
 | Qwen3.8-Flash-Next | GSQ-RCO IQ2_XS | 1 | 36.2 | - | - | - | - | - | - | - | 31 (32 GB machine) |
 | Qwen3.8-Flash-Next | GSQ-RCO Q2_0 | 1 | 34.8 | - | - | - | - | - | - | - | 30 (32 GB machine) |
 | Qwen3.8-Flash-Next Coder | GSQ-RCO IQ1_M | 1 | 27.2 | - | - | - | 96.0 | 127.1 | 3,124 | 524,288 (i8) | 22 (24 GB machine) |
+| Qwen3.8-27B (StillDeadcode) | iq2r-l-v4 | 1 | 8.4 | 0.0349 | 0.39 | 93.53 % | - | - | - | - | - |
+| Qwen3.8-27B (Unsloth) | UD-Q2_K_XL (llama.cpp) | 1 | 8.5 | 0.0598 | 0.63 | 90.93 % | - | - | - | - | - |
+| Qwen3.8-27B (ByteShape) | IQ3_XS 3.01 bpw (llama.cpp) | 1 | 8.8 | 0.0842 | 0.91 | 89.63 % | - | - | - | - | - |
 | Qwen3.8-27B | GSQ-RCO IQ3_XXS (llama.cpp) | 1 | 9.0 | 0.0629 | 0.67 | 90.86 % | - | - | - | - | - |
+| Qwen3.8-27B (Unsloth) | UD-IQ3_XXS (llama.cpp) | 1 | 9.5 | 0.0489 | 0.49 | 91.73 % | - | - | - | - | - |
+| Qwen3.8-27B (StillDeadcode) | iq3r-s-v4 | 1 | 9.6 | 0.0216 | 0.23 | 94.92 % | - | - | - | - | - |
 | Qwen3.8-27B (StillDeadcode) | iq4r-v4 | 1 | 13.5 | 0.0046 | 0.04 | 97.82 % | - | - | - | - | - |
 <!-- end -->
 
@@ -39,7 +42,7 @@ Measured on:
 - **Speed**: [BetterBench](../benchmark/README.md), 20 passes a category, on one R9700, with two requests of 128K tokens
   each configured and MTP depth 1. Decode is the weighted single-stream figure. The n-gram rows its prompts read are already
   in RAM, as they come from a fast SSD; a pack on a hard disk is far slower on new text.
-- The **Flash-Next Coder** speeds are the release run's ([benchmark/release](../benchmark/release/summary.md)): two requests of 256K each, so
+- The **Flash-Next Coder** speeds are the release run's ([raw run](../benchmark/runs/2026-12-18-v0.1.1/summary.md)): two requests of 256K each, so
   its KV pool is twice the size.
 - **KV tokens**: what the KV pool holds in the speed run, and its format.
 - **System RAM**: worked out, not measured: the least a machine needs for two requests of 256K each with an `i8` KV cache, 20 GDN
@@ -59,67 +62,41 @@ tools/results.py sizes PACK FIRST-SHARD.gguf       # for the system RAM column
 
 ## Flash-Next Coder in detail
 
-Measured on one R9700 with Radiance 2.10.1 and v0.1.1's default config. v0.1.2 and v0.1.3 have the same plugin code, v0.1.4's
-kernels time the same,
-and the config changes were measured separately ([docs/releases/v0.1.2.md](releases/v0.1.2.md)). Earlier figures,
-on Radiance 2.9.0, are in `benchmark/archive/` and [docs/attempts/history/](attempts/history/).
+v0.1.4's default config on one R9700, Radiance 2.10.1. The [raw run](../benchmark/runs/2026-12-18-v0.1.1/summary.md) is v0.1.1's, which has the
+same kernels; BetterBench, `reasoning-effort: low`, temperature 0.7.
 
-BetterBench, 20 passes a category, with its concurrency sweep at 1 and 2 requests (`benchmark/release/`, 18 Dec
-2026, build `fd5831c`, served through llama-swap with `reasoning-effort: low`, temp 0.7):
-
-| | value |
+| | |
 |---|---|
-| weighted single-stream decode, tok/s | 96.0 |
-| time to first token, p50 | 124 ms |
-| update gap, p99 | 30.1 ms |
-| prefill 2K / 8K / 16K / 32K / 64K, tok/s | 2,675 / 2,969 / 3,003 / 3,124 / 3,215 |
+| decode, one request, weighted | 96.0 tok/s |
+| first token, median | 124 ms |
+| gap between updates, worst 1 % | 30.1 ms |
+| prompts of 2K / 8K / 16K / 32K / 64K | 2,675 / 2,969 / 3,003 / 3,124 / 3,215 tok/s |
 
-| requests at once | total tok/s | decode per request, tok/s (median) | TTFT p50 |
+| requests at once | tok/s in total | tok/s each, median | first token, median |
 |---|---|---|---|
 | 1 | 93.3 | 99.9 | 123 ms |
 | 2 | 127.1 | 67.7 | 143 ms |
 
-97 of the 160 decode runs stopped at the token limit, many of them still in the thinking phase, so the decode
-figure mostly measures thinking. The prefill targets are nominal: BetterBench's prompts come out shorter (medians
-1.6K, 6.0K, 11.8K, 23.6K and 47.1K tokens). Two requests give 1.36 times the total of one, and each runs a third
-slower; a request's text can differ from what it gives alone. Two full-length (251K-token) requests run together,
-and with v0.1.2's prefix cache short requests sent right after them keep their speed
-([docs/CONCURRENCY.md](CONCURRENCY.md#how-memory-is-shared)).
+97 of the 160 decode runs hit the token limit, many still thinking, so the decode figure mostly measures thinking. BetterBench's prompts come
+out shorter than their names: 1.6K, 6.0K, 11.8K, 23.6K and 47.1K tokens.
 
-Draft coupling, the same build and config with it off and on, sampled requests at the server defaults (temperature
-1.0, top_p 0.95, top_k 20; code, prose, tool-call and SQL prompts, fixed seeds; 2 rounds):
+**What the text does to speed.** Greedy, one request: code 98.6 tok/s, prose 94.8, tool calls 101.7, SQL 94.0. The more drafts are accepted, the
+faster.
 
-| | coupling off | coupling on |
-|---|---|---|
-| drafts accepted | 66 % | 76-79 % |
-| one request, tok/s | 91.6 | 97.3 |
-| two requests at once, total tok/s | 123-127 | 130-136 |
+**What context does to speed.** A step takes 18.8 ms at 1K tokens, 22.2 at 32K, 25.5 at 128K and 29.6 at 246K, because the growing KV cache
+pushes experts out to system RAM ([record](attempts/2026-12-19-levers.md#why-decode-slows-with-context)).
 
-The time a step is the same either way; the gain is the extra drafts accepted. Greedy requests are not coupled and
-give the same text with it off and on.
+## Flash-Next, the unpruned model
 
-Greedy decode, one request at a time, MTP depth 1 (`tests/conc_bench.py ref`, each prompt sent twice, the mean of the
-second and third of 3 boots; 17 Dec 2026 on main `78696ef`, whose default kernels v0.1.1 keeps):
+It has 512 experts a layer where the Coder keeps 256, and is otherwise the same model. BetterBench hasn't been run on it yet. One run each
+with the shipped config on Radiance 2.10.1:
 
-| prompt | tok/s | ms a step | tokens a step |
+| build | prompt of about 258,000 tokens, read at | decode after it | decode, short prompts sent before |
 |---|---|---|---|
-| code | 98.6 | 18.6 | 1.84 |
-| prose | 94.8 | 18.6 | 1.77 |
-| tool calls | 101.7 | 18.7 | 1.91 |
-| SQL | 94.0 | 18.6 | 1.76 |
-| a long-context prompt | 94.8 | 19.5 | 1.86 |
+| Q2_0 | 1,790 tok/s | 8.3 tok/s | 90-109 tok/s |
+| IQ2_XS | 1,594 tok/s | 12.1 tok/s | 75-104 tok/s |
+| IQ3_XXS | 1,085 tok/s | 12.0 tok/s | 60-98 tok/s |
+| IQ3_S | 830 tok/s | - | 77-89 tok/s |
 
-Decode slows as a request's context grows (greedy, one request, measured under a kernel tracer, which adds a little):
-
-| context | ms a step |
-|---|---|
-| 1K | 18.8 |
-| 32K | 22.2 |
-| 128K | 25.5 |
-| 246K | 29.6 |
-
-The likely cause is experts moving to host RAM as the KV cache grows
-([docs/attempts](attempts/2026-12-19-levers.md#why-decode-slows-with-context)).
-
-Drafter rescoring (`G4R_DRAFT_RERANK=1`), measured greedy on Radiance 2.9.0 against the same build with it off,
-raised acceptance from 74.7 % to 85.4 % and tokens a step from 1.749 to 1.856, with identical text.
+**These ran from hard disks,** which decide the long-prompt figures: new text then decodes at 2-8 tok/s, waiting for the n-gram table. Every
+build found the codes hidden in its long prompt. Not checked: speed from an SSD, quality, and two requests at full context.
