@@ -221,7 +221,16 @@ read    = "e220003"
 date    = "2026-12-21"
 why     = "Radiance fork for DeepSeek V4.1; runs radisa as a release gate (125 findings in foundation kernels, 36 CHAIN_MISSING_DCACHE_INV in r4d_hc_bf16.hip)"
 took    = "125 radisa findings in stock kernels, none fixed; flush then s_wait_kmcnt; last-block reduce flush; GGUF multi-row decode; IQ2_XXS WMMA LDS-bound; tile order and routing that benches get wrong; expert placement losses and settings; tests that pass on nothing"
-next    = "archived: work moved to Pearcenator/RadianceTP4-Lab, not listed here yet"
+next    = "archived: work moved to RadianceTP4-Lab (below)"
+
+[source."RadianceTP4-Lab"]
+url     = "https://github.com/Pearcenator/RadianceTP4-Lab"
+kind    = "engine"
+read    = "bf94700"
+date    = "2026-12-22"
+why     = "Radiance fork, successor of RadianceDeepSeek41: DeepSeek V4.1 with most experts in host RAM"
+took    = "docs/branches/ds41-place-sched-wave.md only: shadow slots, turnover floor, --expert-fast-adapt, --expert-early-promote, copyless residents; CPU tail also on plain AVX2"
+next    = "core/place/early_tiering.h and the heat changes, if stock's own slot settings help at 128K on Q2_0 and the IQ3 packs"
 
 [source."RadianceErnie55"]
 url     = "https://github.com/Code000-211/RadianceErnie55"
