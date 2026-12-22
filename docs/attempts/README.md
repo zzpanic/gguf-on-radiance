@@ -19,6 +19,21 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [The 14 Dec round (G11; built on g9-stack 3278047 and 6dd89f4)](2026-12-13-kernel-switches.md#the-14-dec-round-g11-built-on-g9-stack-3278047-and-6dd89f4) | Holding gate_up activations in registers won (`HOLD=3`, +5 %); the other forms of it, CU mode and hc grids dropped |
 | [The 14 Dec drafter round (on the release 37133fd; builds 6f32943 and earlier on the drafter branch)](2026-12-13-kernel-switches.md#the-14-dec-drafter-round-on-the-release-37133fd-builds-6f32943-and-earlier-on-the-drafter-branch) | Rescoring the draft won (G7). Fewer draft experts, depth 2-3 and history lookup lost |
 
+### [16-19 December 2026: several requests at once](2026-12-16-concurrency.md)
+
+| Section | Outcome |
+|---|---|
+| [The limits, kernel by kernel](2026-12-16-concurrency.md#the-limits-kernel-by-kernel) | 16 token rows is where the decode kernels end; the int8 cap was host-side only and was raised |
+| [Where the output changes when a second request joins](2026-12-16-concurrency.md#where-the-output-changes-when-a-second-request-joins) | The int8 rows keep their bits at any step size; attention's kernel choice and mixed steps can still change a request's text |
+| [The drafter's acceptance cost](2026-12-16-concurrency.md#the-drafters-acceptance-cost) | Raising the cap keeps each request drafting as it would alone; depth stays 1 |
+| [A 2-request and an 8-request step, kernel by kernel](2026-12-16-concurrency.md#a-2-request-and-an-8-request-step-kernel-by-kernel) | Two requests stay on the fast kernels; a prompt beside a decode does not. The split pass for that showed no gain |
+| [Registers, LDS and the card's caches (read from the 16 Dec builds)](2026-12-16-concurrency.md#registers-lds-and-the-cards-caches-read-from-the-16-dec-builds) | Raising the row cap changes no served kernel and spills nothing |
+| [Deeper drafts for one request](2026-12-16-concurrency.md#deeper-drafts-for-one-request) | The higher cap makes depth 2-3 neither faster nor the same text |
+| [Where more rows stop paying (estimate)](2026-12-16-concurrency.md#where-more-rows-stop-paying-estimate) | Estimates, too high from two requests up; the measured column is next to them |
+| [Measured: two slots, 16 Dec 2026](2026-12-16-concurrency.md#measured-two-slots-16-dec-2026) | **Two slots kept:** 119 tok/s in total against 88 for one (v0.1.1 improved both since) |
+| [Three and four requests, 19 Dec 2026](2026-12-16-concurrency.md#three-and-four-requests-19-dec-2026) | 158-160 tok/s in total at four, 15-18 % over two, with half the context |
+| [The elastic KV pool: two full-length requests](2026-12-16-concurrency.md#the-elastic-kv-pool-two-full-length-requests) | **Kept:** a 512K-token pool, an 8 GiB host pool and a 7 GiB prefix cache |
+
 ### [17-18 December 2026: chaining, waves and token rows](2026-12-17-chaining-and-rows.md)
 
 | Section | Outcome |
@@ -34,6 +49,13 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [The 19-20 Dec lever sitting (Radiance 2.10.1, plugins `fd5831c`, `-DQ4G_I8 -DQ4G_I8_MAXM=4`)](2026-12-19-levers.md#the-19-20-dec-lever-sitting-radiance-2101-plugins-fd5831c--dq4g_i8--dq4g_i8_maxm4) | **Scheduler keys removed, larger prefix cache kept.** Launch, compiler and dense-form tricks: noise |
 | [Why decode slows with context](2026-12-19-levers.md#why-decode-slows-with-context) | Experts read from host RAM over the link, not slower kernels |
 
+### [21 December 2026: NemoChonk-Nano IQ2_XS](2026-12-21-nemochonk-nano.md)
+
+| Section | Outcome |
+|---|---|
+| [Where it stopped](2026-12-21-nemochonk-nano.md#where-it-stopped) | Paused: its pack failed. The importer converts two `mxfp4` tensors, which is against the rules; they need a kernel |
+| [The kernels at its shapes, and its ceiling](2026-12-21-nemochonk-nano.md#the-kernels-at-its-shapes-and-its-ceiling) | Expert kernels are right and near their floor; dense layers read 72 % of the bytes. About 66 tok/s expected, not measured |
+
 ### [21 December 2026: the review round on Radiance 2.11.0](2026-12-21-radiance-2.11.md)
 
 | Section | Outcome |
@@ -44,6 +66,7 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [Step 2.4's A/B (settings, interleaved, 21 Dec night)](2026-12-21-radiance-2.11.md#step-24s-ab-settings-interleaved-21-dec-night) | `expert-profile` won at every depth on 2.11.0; draft experts in host RAM lost badly |
 | [Step 2.3 counters (21 Dec night)](2026-12-21-radiance-2.11.md#step-23-counters-21-dec-night) | No expert is read in place from the host; the PMC route deadlocks a served device |
 | [Step 3: dense rows in 16-wave blocks, `G4R_GV_W16=1` (21 Dec night)](2026-12-21-radiance-2.11.md#step-3-dense-rows-in-16-wave-blocks-g4r_gv_w161-21-dec-night) | Bench wins; its served result is void (capped card). Redone on 2.12.0 |
+| [The Flash-Next kernels against the kernel checklist (21 Dec, from the source and the v0.1.3 build)](2026-12-21-radiance-2.11.md#the-flash-next-kernels-against-the-kernel-checklist-21-dec-from-the-source-and-the-v013-build) | Two flags: a fixed LDS variable beside the run-time region, and experts in system RAM at long context |
 
 ### [22 December 2026: Radiance 2.12.0](2026-12-22-radiance-2.12.md)
 

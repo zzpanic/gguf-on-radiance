@@ -322,66 +322,20 @@ The forks are older than Radiance 2.11.0 (1.10 to 2.10.1), so what they say of s
 4. **At long context too.** Codes hidden at about half and full context must come back exactly. A short prompt hides experts in system RAM.
 5. **Write it down either way** in `attempts/`: the idea, switch, reference, result and reason.
 
-## The Flash-Next kernels against this list (21 Dec 2026, read from the source and the v0.1.3 + `all-quants` build, nothing timed)
+## 9. Kernels still missing
 
-| Item | Result |
-|---|---|
-| Scalar cache emptied before the first scalar load | passes, all 1,492 chained kernels |
-| Radiance's source audit | passes, 31 files |
-| Int8 decode for every expert type | all but **`iq4_xs`**: one layer's gate and up in Flash-Next Coder and in Flash-Next IQ3_S runs the exact kernel. The Q2_0, IQ2_XS and IQ3_XXS builds have none |
-| Idle lanes (three rows a wave) | covered: every build's downs are `q2_0` or `iq4_nl` |
-| Shapes inside the fast kernels' limits | yes, up to 4 token rows a step: two requests at draft depth 1 |
-| **Fixed LDS variable beside the run-time region** | **flagged**: int8 and exact expert decode, and the matrix-core prompt kernels. Dense decode compiles without it |
-| Fence after the weight loads | not in the dense decode rows; not tested |
-| Non-temporal reads in the prompt kernels | plain loads; the other way is not tested |
-| Spills | only the `iq3_s` prompt kernel, outside its loop |
-| **Experts in system RAM at long context** | **flagged**: 18.8 ms a step at 1K, 29.6 at 246K. Expert placement was only tested on short prompts |
+Packs that the checks stop because no kernel reads a tensor in its GGUF type. Each needs a kernel that reads the GGUF's own
+encoding, not a conversion: stock Radiance's only where it is the bit-exact same encoding, ours where none is. Until then the
+check stays a hard failure, and the pack round trip fails any tensor stored in another type or format.
 
-## First use: NemoChonk-Nano, IQ2_XS
+Storing a tensor in another format instead is the exception in `AGENTS.md`: only with the maintainer's explicit permission
+for that model and tensor type, as an entry in `rewrites.toml`. An `exact` entry is a format of the same width in which every value
+decodes to the same number. A `lossy` entry trades a small loss of precision for a format the R9700 runs faster, and needs
+a KL score with and without it, a served speed gain and its own commit. The round trip checks each against its entry.
 
-**Ceiling, worked out from the pack plan, nothing measured.** One token reads about 4.86 GB on the card:
-
-| Part | GB a token | Share |
+| What | Stopped by | Stock Radiance |
 |---|---|---|
-| Dense layers (int8, from Mistral's release) | 3.50 | 72 % |
-| Output layer (int8) | 0.82 | 17 % |
-| Experts (10 of 512 a layer) | 0.54 | 11 % |
-
-- At 640 GB/s that is **132 tok/s** without drafting, so about 66 at the half of peak the Coder reached. The one published single-card
-  figure, for a different pack, is 64.9.
-- **The expert kernels aren't the main lever** while experts are on the card: they read 11 % of the bytes.
-- **Experts in system RAM may be.** If a fifth of expert reads came over PCIe, that alone would add about 9 ms to a token whose card
-  reads take about 15.
-- **So the first things to test are settings:** KV type, what else leaves the card, and draft depth. Smaller dense layers would cut the
-  largest share and free about 1.7 GB for experts, but cost quality, so they need a KL comparison first.
-
-Kernels:
-
-**Measured, 21 Dec** (`moe_bench`, 10 random experts of 256, so colder than served; floor = 9.5 us + bytes / 540 GB/s):
-
-| Kernel, int8, hold 3 | 1 token | floor | exact kernel | 4 tokens |
-|---|---|---|---|---|
-| down `iq2_xxs` | 28.5 us | 24.5 | 44.4 | 77 |
-| down `iq2_xs` | 30.4 us | 26.4 | 47.6 | 82 |
-| up `iq3_xxs` | 39.3 us | 31.8 | 65.2 | 134 |
-| up `iq2_xxs` | 36.9 us | 24.5 | 63.2 | - |
-| up `iq2_xs` | 40.0 us | 26.4 | 64.0 | - |
-
-All 56 expert launches of a token come to about **1.9 ms**, and reaching the floor everywhere would save under 0.4 ms. The up kernels hold most
-of that, as the idle lanes suggest. Experts in VRAM aren't where NemoChonk's time goes.
-
-Expert shapes: up K 768, N 4,096; down K 4,096, N 768. Types: `iq2_xxs`, `iq2_xs`, `iq3_xxs`, and `q8_0` for two layers' up.
-
-| Item | State |
-|---|---|
-| Int8, loads together, chaining, scalar addresses | in; the down kernel's scalar addresses only with hold 3 |
-| Right answers | all three types match llama.cpp at both shapes, 1 to 40 tokens (int8 error 0.41-0.42 %, as on the Coder); rows don't change with the number of tokens sharing a step, 1 to 4 (checked for three of the five shapes) |
-| K 4,096 | new form works |
-| Hold 1 or 3 | **hold 3**: 3-14 % faster, level for `iq2_xs` up |
-| **Idle lanes in the up kernel** | **not covered.** K 768 is 24 units, so a wave uses 24 lanes of one pass out of three. The three-rows-a-wave form does this for `q2_0` and `iq4_nl` only. First kernel change to try |
-| Passes of 4 rows | built, off; the draft head is made for depth 3, so a step has 4 rows. To be tested |
-| `q8_0` up in two layers | Radiance's exact kernel, no int8 form; 2 of 56 tensors |
-| Prompts | matrix cores for all its types, ours or Radiance's; not timed |
-| Hyper-connections | not applicable: Radiance's own wide-residual kernels |
-| Merging relu2 into the expert kernels | not tried; last, see section 6 |
-| Draft depth 0 to 3 | to be measured |
+| Flash-Next Q2_0: `blk.1.ple_key.weight` is `q2_0` | `tools/skeleton.py` | No `q2_0` kernel in the copied `r4d.h`. Our libquant packs and unpacks `q2_0` planes, so the pack can hold the blocks; the n-gram path needs a GEMM that reads them |
+| NemoChonk-Nano: two `mxfp4` expert tensors | `ggufimport` | Stock has an OCP MXFP4 expert format (`mxfp4a8`: e2m1 codes, an e8m0 scale per 32) and its GEMMs, prompt and decode (`r4d.h`). Same codes, values, block of 32 and scale byte as ggml's `mxfp4`, with the values in another order, but the two decode differently at a scale byte of 255 (ggml 2^127, OCP NaN) and at code 8 (ggml +0, OCP -0), so it is not the same encoding (read in radiance-ktq's copy of libquant): using it would need an `exact` entry in `rewrites.toml`, and the round trip would need to decode both formats. Check against a 2.11.0 clone that its libquant packs ggml's `mxfp4` blocks; the model plugin may need its expert format chosen per tensor |
+| Floats kept in their GGUF type where the GGUF stores f32 or f16 and the arch read bf16: router weight and bias, shared-expert gate, `ssm_conv1d`, `ssm_alpha`/`ssm_beta`, `ple_conv`, and `token_embd`/`output` when float | Radiance at load, naming the weight | Norms already read f32. The router GEMM reads bf16 weights only in the kernels seen here; a 2.11.0 clone says what else reads f32. `tools/skeleton.py` prints which leaves are f32 or f16 in each GGUF |
+| The vision tower's f32 tensors in the mmproj | the round trip | The tower is stock (`arch/common/rad_block_vit.h`): check in a 2.11.0 clone which types it declares |

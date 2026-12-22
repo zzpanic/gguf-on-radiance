@@ -17,6 +17,7 @@ t "shell scripts parse"                shells
 t "python files parse"                 pythons
 t "links between pages resolve"        python3 -I tools/doc_check.py links
 t "nothing private in tracked files"   python3 -I tools/doc_check.py private
+t "one current page a subject"         python3 -I tools/doc_check.py pages
 t "attempts index is current"          python3 tools/attempts.py index --check
 t "sources.toml matches the files"     python3 -I tools/manifest.py check
 t "release gate (its own cases)"       python3 tests/checks_test.py

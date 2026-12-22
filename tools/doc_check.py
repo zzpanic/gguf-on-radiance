@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""tools/doc_check.py links | private: checks on the tracked files, for tools/check.sh.
+"""tools/doc_check.py links | private | pages: checks on the tracked files, for tools/check.sh.
   links    every relative link in a page points at a file that exists, and its #anchor at a heading there
-  private  no home folder, private address, e-mail address or session link (AGENTS.md, Releasing)"""
+  private  no home folder, private address, e-mail address or session link (AGENTS.md, Releasing)
+  pages    the pages in docs/ are all on the map and say what is true now: no dated headings, STATUS.md on one screen"""
 import os, re, subprocess, sys
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FILES = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], capture_output=True, text=True).stdout.split("\0")[:-1]
@@ -41,5 +42,14 @@ def private():
                 m = re.search(r, line)
                 if m: bad.append(f"{f}:{n}: {what}: {m[0]}")
 
-{"links": links, "private": private}[sys.argv[1]]()
+def pages():
+    here = [f for f in FILES if re.fullmatch(r"docs/[^/]+\.md", f)]; mapped = open("docs/README.md", encoding="utf-8").read()
+    for f in here:
+        text = open(f, encoding="utf-8").read().split("\n")
+        if f != "docs/README.md" and f"({f[5:]})" not in mapped: bad.append(f"{f}: not in docs/README.md. Does another page have this subject?")
+        for n, line in enumerate(text, 1):
+            if re.match(r"#+ .*\b\d{1,2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)", line): bad.append(f"{f}:{n}: a dated heading: history goes to docs/worklog or docs/attempts")
+        if f == "docs/STATUS.md" and len(text) > 60: bad.append(f"{f}: {len(text)} lines; keep it to 60")
+
+{"links": links, "private": private, "pages": pages}[sys.argv[1]]()
 print("\n".join(bad)); sys.exit(bool(bad))

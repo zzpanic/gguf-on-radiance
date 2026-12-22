@@ -227,7 +227,7 @@ def entry(m, f):
     die(f"{f} isn't in sources.toml")
 
 def tracked():
-    out = subprocess.run(["git", "-C", HERE, "ls-files"], capture_output=True, text=True).stdout.split()
+    out = subprocess.run(["git", "-C", HERE, "ls-files", "--cached", "--others", "--exclude-standard"], capture_output=True, text=True).stdout.split()
     return [f for f in out if os.path.isfile(os.path.join(HERE, f))]
 
 def loaded():

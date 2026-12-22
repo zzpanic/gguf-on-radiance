@@ -29,6 +29,20 @@ The standing lessons from the work, one line each, and where the full record is:
 7. **Finish:** add the day's steps to `docs/worklog/YYYYMMDD-worklog.md`, bring `docs/STATUS.md` up to date, and write a result into
    its home (`docs/OPTIMISING.md`, Where a measurement goes). What stays only in the conversation is lost.
 
+**One page for each subject, and it says what is true now.** Change the page that has the subject; don't write a second one beside it, and don't
+add "since 22 Dec" or "was X, now Y" to it. Replace the old text. Where things go:
+
+| What | Where |
+|---|---|
+| a fact, setting, figure or rule that holds today | its page in the [map](docs/README.md) |
+| what was done, decided or broken | the day's `docs/worklog/` file |
+| a test's result, won or lost | `docs/attempts/`, one section |
+| what is next, open or waiting | `docs/STATUS.md`, one screen |
+
+A new page needs a subject no page has, and a line in the map. When a page's subject is done, dissolve it: what still holds moves to its
+page, the rest to the worklog. A review, plan or report for one task isn't a page. `tools/check.sh` fails on a page missing from the map, a
+dated heading, or a STATUS.md past 60 lines.
+
 Plain words in what people read: the maintainer isn't a programmer. Say what a change does for speed, memory or quality before how.
 
 ## Skills

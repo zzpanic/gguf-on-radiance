@@ -41,7 +41,7 @@ mv MODELDIR/IQ3_S/*.gguf MODELDIR/
 
 For another build, put its name (`IQ3_XXS`, `IQ2_XS`, `Q2_0`) in place of `IQ3_S`. **Q2_0 waits on a kernel.** Its GGUF
 holds the projection that reads the n-gram table (`ple_key`) as `q2_0`, where the other builds keep it in bf16, and no kernel
-reads a `q2_0` `ple_key` yet (`docs/NEXT-BUILD.md`, Kernels to write). Packs made before 21 December took the bf16 one out of
+reads a `q2_0` `ple_key` yet (`docs/NEW-KERNELS.md`, Kernels still missing). Packs made before 21 December took the bf16 one out of
 the IQ2_XS GGUF in its place (`tools/fetch_ple_key.py`); that is a substitution, so `tools/skeleton.py` now stops on it and the
 round trip fails it, until a kernel reads the GGUF's own tensor.
 

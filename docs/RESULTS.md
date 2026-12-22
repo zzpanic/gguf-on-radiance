@@ -84,7 +84,7 @@ figure mostly measures thinking. The prefill targets are nominal: BetterBench's 
 1.6K, 6.0K, 11.8K, 23.6K and 47.1K tokens). Two requests give 1.36 times the total of one, and each runs a third
 slower; a request's text can differ from what it gives alone. Two full-length (251K-token) requests run together,
 and with v0.1.2's prefix cache short requests sent right after them keep their speed
-([docs/CONCURRENCY.md](CONCURRENCY.md#the-elastic-kv-pool-two-full-length-requests)).
+([docs/CONCURRENCY.md](CONCURRENCY.md#how-memory-is-shared)).
 
 Draft coupling, the same build and config with it off and on, sampled requests at the server defaults (temperature
 1.0, top_p 0.95, top_k 20; code, prose, tool-call and SQL prompts, fixed seeds; 2 rounds):

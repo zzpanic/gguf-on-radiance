@@ -212,12 +212,12 @@ def float_summary(g, kinds):
 def refuse_quantised_ple_key(g):
     """The model plugin reads the n-gram key projection as a float weight. The Q2_0 build's GGUF holds it block-quantised,
     and no kernel reads that yet: stop and say so, rather than put another file's bf16 tensor in its place (weights are
-    served as published). The pack can hold the GGUF's blocks; what is missing is a kernel (docs/NEXT-BUILD.md)."""
+    served as published). The pack can hold the GGUF's blocks; what is missing is a kernel (docs/NEW-KERNELS.md)."""
     for n, t in g.tensors.items():
         if n.endswith(".ple_key.weight") and t.type not in gguflib.FLOAT_TYPES:
             kind = gguflib.TYPES.get(t.type, (f"type {t.type}",))[0]
             raise SystemExit(f"skeleton: '{n}' is GGUF type {kind}, and no kernel reads a {kind} ple_key yet: use stock "
-                             f"Radiance's if it has one, or write one (docs/NEXT-BUILD.md). It is not replaced by a bf16 "
+                             f"Radiance's if it has one, or write one (docs/NEW-KERNELS.md). It is not replaced by a bf16 "
                              "one from another file")
 
 

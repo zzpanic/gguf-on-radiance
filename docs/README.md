@@ -17,10 +17,9 @@ For work on the project:
 | what was done on a day | [worklog/](worklog/) |
 | what has been tried | [attempts/](attempts/README.md) |
 | how to make a model faster | [OPTIMISING.md](OPTIMISING.md) |
-| to write or change a kernel | [NEW-KERNELS.md](NEW-KERNELS.md) |
-| to test | [TESTS.md](TESTS.md) |
+| to write or change a kernel, and which are missing | [NEW-KERNELS.md](NEW-KERNELS.md) |
+| to test, or run the benchmarks | [TESTS.md](TESTS.md), [benchmark/](../benchmark/README.md) |
 | to move to a new Radiance | [ABI-REBASE.md](ABI-REBASE.md) |
 | the standing lessons, a line each | [LESSONS.md](LESSONS.md) |
-| kernels still missing, and paused work | [NEXT-BUILD.md](NEXT-BUILD.md) |
 
-Each fact has one home, and other pages link to it. STATUS.md is rewritten; the worklog and attempts are only added to.
+A page says what is true now. How it came about is in the worklog and `attempts/`, which are only added to.

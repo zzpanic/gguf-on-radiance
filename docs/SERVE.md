@@ -50,7 +50,7 @@ picked, lowered or switched off quietly.
 | prefix cache in host RAM | `prefix-cache-mib`, `prefix-cache-ttl` | 7168, 0: a finished conversation's KV moves to pinned host memory (527,524 tokens, two full sessions) and is kept until the memory is wanted |
 | linear-state snapshots | `checkpoint-slots` | 30, at 111 MiB each |
 | default reasoning effort | `reasoning-effort` | `medium`. The model's template takes `low`, `medium` and `xhigh`; `high` is read as `xhigh`, and unset means `xhigh`. A request's own `reasoning_effort` wins |
-| prefill beside decode | `busy-prefill-chunk`, `prefill-interleave`, `prefill-room-gate`, `preempt-wait-ms` | not set: Radiance's defaults. v0.1.1's values halved the decode rate beside a long prompt |
+| prefill beside decode | `busy-prefill-chunk`, `prefill-interleave`, `prefill-room-gate`, `preempt-wait-ms` | not set: Radiance's defaults, which are the faster choice here |
 | sampling defaults | `defaults:` | temp 1.0, top-p 0.95, top-k 20; request fields override |
 | VRAM left free | `gpu-headroom-mib` | 96 |
 
@@ -61,23 +61,24 @@ picked, lowered or switched off quietly.
 | `G4R_I8_TRI=1` | the int8 down kernels take three rows a wave (B1) |
 | `G4R_I8_WIDE=1` | the int8 gate_up kernels issue their row loads together (B2-W) |
 | `G4R_I8_HOLD=3` | the int8 gate_up kernels hold the activation scales and all three units' int8 activations in registers, instead of reading them from LDS for every weight row (B19.h3). Stacks on `G4R_I8_WIDE`. Any other value is the form without it |
-| `G4R_HC=2` | the plugin declares its own `hc_read` and `hc_write_read` rows for bf16 mixes at up to 8 rows, and their kernel A loads a thread's h and gain values (and y, for the write) before the norm (HC1). Larger batches and prefill stay on Radiance's rows. The serve log says `G4R_HC=2 (HC1 preload)` once at load. **Off in the Coder's default config since 22 Dec:** Radiance 2.12.0's own kernels are faster |
-| `G4R_DRAFT_RERANK=1` | the MTP draft head's top 8 candidates are rescored against Flash-Next Coder's own q6_K output layer before the draft is taken (G7). Acceptance rose from 74.7 % to 85.4 % and tokens a step from 1.749 to 1.856 on the test host on 14 Dec, with identical output and no extra VRAM. Ignored, with a note in the serve log, if the output layer is not q6_K or q8_0. `G4R_DRAFT_RERANK=0` drafts the raw top-1 again. The serve log says `G4R_DRAFT_RERANK: the draft head's candidates are rescored against the q6_K head` once at load |
+| `G4R_HC=0` | the hyper-connection mixes run on Radiance's own kernels, which are faster than the plugin's (`2` turns those on) |
+| `G4R_DRAFT_RERANK=1` | the draft head's 8 best candidates are rescored against the model's own output layer before one is taken, so more drafts are accepted (85 % against 75 %) with the same output. The output layer must be q6_K or q8_0. Draft coupling needs it |
+| `G4R_GV_K56=1` | the plugin serves the q5_K and q6_K dense layers, for the next row's form. Slower without it |
+| `G4R_GV_FACT=2` | q4_K, q5_K and q6_K dense layers apply each eight weights' scale once, on pairs of bf16 values: about 1 ms a step faster. The weights are unchanged; the output's last bits differ, with no measurable quality loss |
+| `G4R_GV_IQ4DOT=1` | the same for iq4_xs and iq4_nl dense layers |
 
-Switches under test, off by default and not in the served config. Each gives the same bits as the served kernels unless
-its row says so; [docs/attempts/WORKLIST-2026-12-21-coder.md](attempts/WORKLIST-2026-12-21-coder.md) says how each is measured, and
-one that loses comes out of the source again.
+The serve log names each plugin switch that is on.
+
+**Off, still being tested.** One that loses is taken out of the source.
 
 | switch | effect |
 |---|---|
-| `G4R_GV_K56=1` | the plugin serves stock's q5_K and q6_K dense decode rows (M 1..16, one priority above stock's), as v0.1.4's `Q4G_GV_K56`. Lost on 18 Dec (18.75 against 18.38 ms a step); back on 21 Dec for `G4R_GV_W16`'s q5_K and q6_K forms. Off, the plugin claims no q5_K or q6_K row. The serve log says `G4R_GV_K56=1` once at load. **On in the Coder's default config** with `G4R_GV_FACT=2`; alone it is slower |
-| `G4R_GV_W16=1` | the plugin's dense decode rows of q4_K, iq4_xs, iq4_nl and iq2_s (and q5_K and q6_K with `G4R_GV_K56=1`) run in 16-wave blocks at two or more token rows, so one staged copy of the token rows serves 16 weight rows and the LDS no longer caps them at 10 waves a SIMD. The serve log says `G4R_GV_W16=1` once at load |
-| `G4R_GV_FACT=1`, `=2` | the plugin's dense decode rows of q4_K (and q5_K and q6_K with `G4R_GV_K56=1`) apply each eight values' scale once to their sum instead of to every weight; 2 does it on bf16 pairs, which halves the reads of on-chip memory. The weights are unchanged, but the output's last bits differ. **2 is on in the Coder's default config** (22 Dec; no measurable KL difference); off elsewhere. The serve log names it |
-| `G4R_GV_IQ4DOT=1` | `G4R_GV_FACT=2`'s form for the plugin's dense iq4_xs and iq4_nl decode rows. The weights are unchanged, but the output's last bits differ. **On in the Coder's default since 22 Dec** (no measurable KL difference; `docs/attempts/README.md`). The serve log names it |
-| `G4R_GV_DOTX=1` | the same form for dense q3_K, q4_0, q5_0, q2_0 and iq3_s decode rows (the other Flash-Next packs). Off: not yet measured (22 Dec) |
-| `G4R_GV_LOGITS=1` | the same form for the output layer's decode rows: q4_K, q5_K and q6_K with `G4R_GV_FACT=2` (q5_K and q6_K also need `G4R_GV_K56=1`), iq4_xs with `G4R_GV_IQ4DOT=1`. Off: not yet measured (22 Dec) |
-| `G4R_I8_XS=1` | iq4_xs experts in the int8 kernel (one gate_up layer of the Coder and of IQ3_S). Off: not yet measured (22 Dec) |
-| `G4R_MOE_SPLIT=1` | the expert decode grids (exact and int8) give each expert at most 256 / L work items (L the experts that can have rows), so the live experts' items never pass the 256-block grid and no block runs a second item after the rest have finished; the three-rows-a-wave downs (`G4R_I8_TRI`) get whole passes of three. Rows are independent of which block computes them. The serve log says `G4R_MOE_SPLIT=1` once at load |
+| `G4R_GV_W16=1` | dense layers in blocks of 16 waves, at two or more token rows. Helps two requests most. Same output |
+| `G4R_GV_DOTX=1` | the form of `G4R_GV_FACT=2` for q3_K, q4_0, q5_0, q2_0 and iq3_s dense layers (the other Flash-Next packs) |
+| `G4R_GV_LOGITS=1` | the same for the output layer; needs the switches of its type above |
+| `G4R_I8_XS=1` | iq4_xs experts in the int8 kernel (one layer of the Coder and of IQ3_S) |
+| `G4R_MOE_SPLIT=1` | each expert gets an equal share of a 256-block grid, so no block waits for a second round. Same output |
+| `G4R_HEAT_DECODE=1` | a prompt doesn't count toward which experts stay on the card. Leave it off if experts are on the disk tier. Same output |
 
 ### Memory
 
@@ -119,8 +120,8 @@ throughout):
 | Flash-Next | IQ3_S | `i4r` | - | - | - | 1 x 256K | 3 x 256K | 4 x 256K |
 <!-- end ram-fit -->
 
-Each context comes with its GDN state and 20 GDN snapshots, and 6 GiB is left for the rest of the system. The released
-plugins' fast kernels cover two requests at once; three or four need another build to keep their speed. The 16 to 40 GB
+Each context comes with its GDN state and 20 GDN snapshots, and 6 GiB is left for the rest of the system. For three or
+four requests at once see [CONCURRENCY.md](CONCURRENCY.md). The 16 to 40 GB
 columns were checked by starting Radiance with each config for Flash-Next Coder IQ1_M and Flash-Next IQ3_S; the rest is
 worked out the same way. What to set for each machine is below.
 
@@ -165,9 +166,7 @@ is resumed.
 free beside the server and the system. The tightest cells are 1 x 256K on 16 GB and on 40 GB, with about 4-5 GiB free;
 that also has to cache the n-gram table, so don't plan on running much else there.
 
-The table stops at 4; more was never tried. The released plugins' fast kernels cover two requests at once. Three or four
-need the 16-row build to keep their speed: on Flash-Next Coder, four gave 158-160 tok/s in total against 128-142 for two
-([CONCURRENCY.md](CONCURRENCY.md#three-and-four-requests-19-dec-2026)).
+The table stops at 4; more was never tried.
 
 Every cell up to 40 GB was checked by starting Radiance with that config: it accepted the number shown and, below 4,
 refused one more (the machines under 40 GB were simulated by locking part of the test host's RAM). Flash-Next
@@ -208,15 +207,13 @@ wasted: it caches the n-gram table.
 | `G4R_NO_CHAIN=1` | the plugin answers "no chaining" for every row |
 | `G4R_FORCE_DECODE=1` | test only: the decode kernels on prompts too (KLD) |
 | `G4R_HC=1` | test only: the plugin's hc rows with Radiance's kernels copied as they are (HC0); proves the rows, no gain |
-| `max-num-seqs: 2` (YAML) | two requests at once; needs the int8 cap at 4 rows (the default). Measured in [CONCURRENCY.md](CONCURRENCY.md#measured-two-slots-16-dec-2026) |
-| `G4R_I8_ROWS=N` | the most token rows a step may have and still take the int8 expert kernels (default: the build's `-DG4R_I8_MAXM`, 4 unless set). For S requests at once set 2 S, on a build of at least that ([CONCURRENCY.md](CONCURRENCY.md)) |
+| `max-num-seqs: 2` (YAML) | two requests at once; the default ([CONCURRENCY.md](CONCURRENCY.md)) |
+| `G4R_I8_ROWS=N` | the most token rows a step may have and still take the int8 expert kernels (default: the build's `-DG4R_I8_MAXM`, 8). For S requests at once set 2 S, on a build of at least that ([CONCURRENCY.md](CONCURRENCY.md)) |
 | `G4R_HC_ROWS=N` | the most rows the plugin's hc rows take (default 8; up to 16 on a `-DG4R_HC_MAXM=16` build) |
-| `G4R_MOE_CHAIN_ROWS=N` | the most token rows of an expert step that launch chained (default 8, 4 up to v0.1.4); speed only |
+| `G4R_MOE_CHAIN_ROWS=N` | the most token rows of an expert step that launch chained (default 8); speed only |
 | `RAD_R4D_TRACE=1` | `tools/serve.sh` passes it through: a row that refuses its operands prints the exact check (`[r4d] FILE:LINE refused`) |
 
-The switches of ideas that were tried and lost are gone from the code (21 Dec 2026). [attempts/README.md](attempts/README.md)
-lists them, with their results and the commits that held them: among them the drafter round's `G4R_DRAFT_TOPK` and
-`G4R_I8_QUAD`, the 18 Dec round's `G4R_GV_RPW` forms (`G4R_GV_K56` came back as a test switch, below), and `G4R_MOE_MIXED_SPLIT`.
+A switch that isn't here was tried and taken out: `tools/attempts.py find NAME` says how it did.
 
 ## Other configs
 
@@ -241,6 +238,6 @@ plugin build and switches, rescoring included.
 - Decode is about a third slower near the full 262,144-token context than on a short prompt ([RESULTS.md](RESULTS.md#flash-next-coder-in-detail)). The
   longest prompts sent were about 251,000 tokens.
 - With two requests at once, or a prompt arriving beside a decode, a request's text can differ from what it gives alone.
-- Images and tool calls have not been re-tested since draft coupling was turned on (v0.1.1).
+- Images and tool calls have not been re-tested since draft coupling was turned on.
 - On long prompts (44K tokens) the greedy text at MTP depth 1 differs from depth 0 after a few hundred
   characters; short prompts match byte for byte.

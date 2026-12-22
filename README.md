@@ -76,26 +76,8 @@ The method, draft coupling, greedy speeds, how decode slows with context, and ev
 
 ## The default setup (Flash-Next Coder)
 
-| setting | value | where |
-|---|---|---|
-| concurrency | 2 requests at once | `max-num-seqs: 2` in `serve/coder-default.yaml` |
-| KV pool | 128K to 512K tokens, elastic | `flex: {kv: {min-tokens: 131072, max-tokens: 524288}}` |
-| host pool | 8192 MiB | `host-pool-mib: 8192` |
-| context | 262,144 tokens (256K) | `max-model-len: 262144` |
-| prefix cache | 7 GiB of host RAM, kept until the memory is wanted; 30 snapshots | `prefix-cache-mib: 7168`, `prefix-cache-ttl: 0`, `checkpoint-slots: 30` |
-| reasoning effort | medium, for requests that name none | `reasoning-effort: medium` |
-| vision tower | host RAM (857 MiB, pinned) | `vision-tower-placement: ram` |
-| speculative decoding | MTP head, depth 1 | `num-speculative-tokens: 1` |
-| draft coupling | on: the draft is coupled to the request's own sample | `draft-coupling: on` (needs `G4R_DRAFT_RERANK=1`) |
-| KV cache | int8 | `kv-cache-dtype: i8` |
-| expert decode | int8 kernels | `G4R_I8=1` in `serve/coder-default.env`, with the `-DG4R_I8` build |
-| launches | chained, forced on | `RADIANCE_AQL_HOST_CHAIN=1` |
-| down kernels | three rows a wave (B1) | `G4R_I8_TRI=1` |
-| gate_up kernels | row loads issued together (B2-W) | `G4R_I8_WIDE=1` |
-| gate_up kernels | activations and their scales held in registers (B19.h3) | `G4R_I8_HOLD=3` |
-| hc mixes | Radiance 2.12.0's own matrix-core kernels; the plugin's older rows are off | `G4R_HC=0` |
-| draft candidates | rescored against the q6_K output layer (G7) | `G4R_DRAFT_RERANK=1` |
-| int8 expert kernels | wave-uniform values in scalar registers (G10) | on in the build; `G4R_I8_UNI=0` turns it off |
+Two requests at once, up to 256K tokens of context each, with one draft token a step and a medium reasoning effort for requests that name
+none. The KV cache is int8; experts that don't fit on the card, finished conversations and the vision tower live in system RAM.
 
 [docs/SERVE.md](docs/SERVE.md) explains each setting and the memory it takes.
 
@@ -145,20 +127,8 @@ curl -s http://127.0.0.1:5810/health
 tools/bench_default.sh my-run          # optional: BetterBench, no concurrency phase, into benchmark/my-run/
 ```
 
-| step | document |
-|---|---|
-| host, disk, the plugin builds | [docs/BUILD.md](docs/BUILD.md) |
-| the model download and the pack | [docs/PACK.md](docs/PACK.md) |
-| serving, settings and switches | [docs/SERVE.md](docs/SERVE.md) |
-| the benchmark run and its folder | [benchmark/README.md](benchmark/README.md) |
-| the checks and test tools | [docs/TESTS.md](docs/TESTS.md) |
-| quality and speed of each pack | [docs/RESULTS.md](docs/RESULTS.md) |
-| scoring a pack's KL yourself | [docs/KL.md](docs/KL.md) |
-| every release, one entry each | [CHANGELOG.md](CHANGELOG.md) |
-| this release: what is new, what was checked, the known limits | [docs/releases/v0.1.4.md](docs/releases/v0.1.4.md) |
-| everything tried, with the numbers | [docs/attempts/README.md](docs/attempts/README.md) |
-| where the work stands, and a map of every page | [docs/STATUS.md](docs/STATUS.md), [docs/README.md](docs/README.md) |
-| how to contribute | [CONTRIBUTING.md](CONTRIBUTING.md) |
+[docs/README.md](docs/README.md) lists every page: building, packing, settings, results, and working on the project.
+[CHANGELOG.md](CHANGELOG.md) has the releases.
 
 ## Licences
 
