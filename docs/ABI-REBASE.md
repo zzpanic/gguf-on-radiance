@@ -38,7 +38,8 @@ What to tune again afterwards is in [OPTIMISING.md](OPTIMISING.md).
    kernels.** Any edit under `plugins/`, `vendor/`, `CMakeLists.txt`, `exports.map` or `tests/stub_kernels.cpp` means a 40-minute build.
    The model plugins alone are quick.
 5. **Test in this order,** cheapest first:
-   1. `tests/chain_check.sh PLUGIN.so`: no card, about a minute.
+   1. `tests/chain_check.sh PLUGIN.so`: no card, about a minute. Then `tests/claims_check.sh PLUGIN.so`: the rows the plugin
+      claims with no switch set, against `tests/claims.expected` (a claim moved is a served change no checksum shows).
    2. `tests/so_tests.sh`: answers against llama.cpp, then rows against step size. Compare checksums with the old build: the kernels we
       didn't change must give the same ones.
    3. Serve each model with its usual pack and config. Same prompts, greedy, old version against new: text, **draft acceptance**, speed,
@@ -66,7 +67,33 @@ What to tune again afterwards is in [OPTIMISING.md](OPTIMISING.md).
   no change in our code.
 - **Don't mix the move with anything else.** Renames and new kernels go in separate commits, after the checksums match.
 
-## State of the 2.11.0 move (21 December 2026)
+## State of the 2.12.0 move (22 December 2026)
+
+2.12.0 keeps ABI 52 but adds fields to `RadPrefetchNext` and `RadGeneratorDecl`, so the layout fingerprint
+changes and every plugin is rebuilt. The operations we serve keep their schemas. The image's headers are
+byte-identical to the v2.12.0 source (`45bdf76`, all 34 `abi/` files). Copies whose upstream changed between
+2.11.0 and 2.12.0, ported by a three-way merge (base = upstream at our copy's base, ours, theirs = v2.12.0;
+`git merge-file`), each read after the merge:
+
+| Our file | 2.11.0 → 2.12.0 upstream | Done |
+|---|---|---|
+| `g4r_kernels/r4d_chain.h` | +16 -3: `r4d_chain_done` takes the counter pointer once from the kernarg segment (`r4d_chain_ctr_checked`), not re-loaded behind the acquire | **Ported** (fix), base v2.12.0 |
+| `qwen4exp_gguf/rad_block_mtp_hc.h` | +6 -7: the draft head's pre-fc norm grouped again (upstream issue #1469: the flat norm lost acceptance) | **Ported**; `G4R_MTP_GROUPED_NORM` removed, base v2.12.0 |
+| `qwen4exp_gguf/arch/rad_block_attn_gated_q.h` | +162 -101: q/k head norms optional (`head_norms`, `no_norm` on the fused qk ops); the dense gated decode probe bounded at 8 rows | **Ported** (two conflicts, upstream's guard around our `decl_wf`), base v2.12.0 |
+| `qwen4exp_gguf/arch/rad_block_moe_q.h` | +190 -94: per-cohort expert widths, `quantize_expert_input`, multi-cohort relu2 fp8, the i8a8h gated fusion now checks `f == 10` | **Ported** (clean; differs from 2.12.0 by exactly our 78 lines), base v2.12.0 |
+| `g4r_kernels/r4d.h`, `r4d_plugin.h` | +29 -2, +10: declarations | **Taken** (`update`), base v2.12.0 |
+| `g4r_kernels/g4r_hc.hip` | +1 -2 in `r4d_rad_hc_enter`'s chain gate | Not ours: our copy has no `hc_enter` |
+| `nemochonk_gguf/` (`nemochonk_gguf.cpp`, `rad_block_latent_moe.h`; `rad_block_gdp.h`, `rad_block_ml5_mtp.h`, `rad_block_sdsa.h` unchanged copies) | +447 -62, +192 -45, and the three `same` ones | **Open:** upstream added int8/IQR experts and width-split TP where our GGUF-expert changes sit (five conflicts in `latent_moe`). Kept at 2.11.0 as one unit; they must compile against 2.12.0. NemoChonk isn't served |
+
+- [x] SDK image for 2.12.0 (`localhost/radiance-sdk:2.12.0`); `set-radiance v2.12.0`; every script and doc that names the current version
+- [x] `rad_qsa.h` recorded as modified (it was changed by `5e0d843` and still marked `same`)
+- [x] The Coder's copies ported (table above); `tools/manifest.py check --radiance CLONE` passes
+- [ ] Build (`tests/build_variants.sh i8`), `chain_check`, `claims_check`, `so_tests` checksums against v0.1.4 and the 2.11.0 build
+- [ ] The Coder served on 2.12.0 against v0.1.4 on 2.10.1 (and the 2.11.0 build): text, draft acceptance, speed, one full-length prompt
+- [ ] Port the NemoChonk copies (row above)
+- [ ] Carried from 2.11.0: `g4r_kernels.hip`'s and `g4r_hc.hip`'s upstream changes since 2.9.0 (read for fixes); Flash-Next served; rename to `g4r`; remove this page's import from `AGENTS.md`
+
+## State of the 2.11.0 move (21 December 2026; carried into the 2.12.0 move above)
 
 Compared with 2.11.0, all but seven of the files we copied before it have no upstream changes. Those seven are below. (An eighth,
 `r4d_ggml_wmma.hip`, was one of six copies that nothing here compiled; they were dropped on 21 December, and stock `libr4d` serves them.)
