@@ -1018,3 +1018,20 @@ cycles over the launch's cycles on 128 SIMDs. The counts cover the whole card: t
   there are few LDS instructions, so it's a lead, not a finding: the int8 activations sit 32 bytes a lane apart, which puts 32
   lanes on part of the banks.
 - The counters work under `profile_standard`; under the served `manual` level they read 0 (August).
+
+### Every dense launch costs about 5-6 us before it moves a byte (22 Dec, unchained trace)
+
+Rows at K 2560, both dense forms and `W16` on, median us: q6_K 26.0 at N 6144, 39.6 at 10240, 46.1 at 12288. A line through them is
+642 GB/s plus 5.9 us, so the kernel streams at the memory's full rate and the shortfall is the fixed part. The other types:
+
+| Type | Streams at | Fixed |
+|---|---|---|
+| q6_K | 642 GB/s | 5.9 us |
+| q5_K | 578 GB/s | 5.6 us |
+| iq4_xs | 570 GB/s | 5.5 us |
+| q4_K | 484 GB/s | 4.6 us |
+
+A step has about 299 dense launches: roughly 1.5 ms of the 1.9 the dense rows lose. About 165 of them are the shared expert's and
+other matrices of about 1 MB, 5.6-7.1 us each where the bytes need 1.5-2. The same bytes cost 4 us more as 2560x6144 than as
+6144x2560. Chaining overlaps some of the fixed cost; how much isn't measured. Untried: first weight loads before the chained wait,
+and one launch for matrices that share an activation.

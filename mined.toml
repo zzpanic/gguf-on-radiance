@@ -1,6 +1,12 @@
 # Outside repositories read for ideas, and what to look for when they change.
 # WRITTEN BY tools/mined.py: don't edit by hand. `tools/mined.py check` lists the ones that moved since we read them.
 
+[source."aiter"]
+url     = "https://github.com/ROCm/aiter"
+kind    = "kernels"
+why     = "AMD's own tuned kernels for ROCm: tile tables and MoE kernels, some for gfx1201"
+next    = "22 Dec: searched d899241 for bandwidth only: tuned MoE tables and a small-M bf16 kernel for gfx1201, nothing on launch cost"
+
 [source."AtomicChat/NemoChonk-Nano-95B-A7B-GGUF"]
 url     = "https://huggingface.co/AtomicChat/NemoChonk-Nano-95B-A7B-GGUF"
 kind    = "model"
@@ -49,6 +55,11 @@ date    = "2026-12-20"
 why     = "GSQ-RCO 27B quants"
 took    = "IQ3_XXS scored (KL 0.0629 at 9.68 GB)"
 next    = "new files or sizes"
+
+[source."kernels-community"]
+url     = "https://huggingface.co/kernels-community"
+kind    = "list"
+why     = "Hugging Face's kernel collection; HIP builds of gemm, activation, conv and fp8 kernels"
 
 [source."libr4d"]
 url     = "https://codeberg.org/StillDeadcode/libr4d"
@@ -255,7 +266,12 @@ read    = "9dfcc70"
 date    = "2026-12-21"
 why     = "Code000: multi-model serving branch of Radiance"
 took    = "VRAM remap aliasing; zero-copy GEMV 21.9-28.4 GB/s; residency 99.5 to 95.4 % cost 9 %; pinned pools push the page cache; chain wait backs off"
-next    = "only if we serve several models at once"
+next    = "KERNELS.md about line 2842: launch floor and read-size curve on an R9700, to compare with our 5-6 us a launch"
+
+[source."RadianceTP4-Lab"]
+url     = "https://github.com/Pearcenator/RadianceTP4-Lab"
+kind    = "engine"
+why     = "Radiance 2.12.0 fork, the successor of RadianceDeepSeek41"
 
 [source."redgum-inference"]
 url     = "https://github.com/posidon16/redgum-inference"
