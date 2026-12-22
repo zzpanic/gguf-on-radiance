@@ -93,7 +93,7 @@ The method, draft coupling, greedy speeds, how decode slows with context, and ev
 | down kernels | three rows a wave (B1) | `G4R_I8_TRI=1` |
 | gate_up kernels | row loads issued together (B2-W) | `G4R_I8_WIDE=1` |
 | gate_up kernels | activations and their scales held in registers (B19.h3) | `G4R_I8_HOLD=3` |
-| hc mixes | the plugin's rows, with the prologue loaded up front (HC1) | `G4R_HC=2` |
+| hc mixes | Radiance 2.12.0's own matrix-core kernels; the plugin's older rows are off | `G4R_HC=0` |
 | draft candidates | rescored against the q6_K output layer (G7) | `G4R_DRAFT_RERANK=1` |
 | int8 expert kernels | wave-uniform values in scalar registers (G10) | on in the build; `G4R_I8_UNI=0` turns it off |
 
