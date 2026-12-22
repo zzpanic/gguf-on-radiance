@@ -51,6 +51,12 @@ Maintenance is a short run of the same passes, after the steps in [ABI-REBASE.md
 - **Pass 1:** profile again. Has stock caught up with one of our kernels? Then remove ours (rule 8).
 - **Pass 3:** only the settings whose code changed.
 - **Pass 7:** before anything ships.
+- **Re-time every kernel of ours that outranks a stock one** (a higher priority for the same op, type and rows) against the new
+  stock kernel. Radiance's pull requests say what changed; many are "closed" because they were merged by hand. Missed for `hc` at
+  2.10-2.12: stock gained matrix-core forms for the Coder's shape while our 2.9.0 copy kept serving. The overlaps at 2.12.0:
+  `hc_read` / `hc_write_read` (being timed), `q5_K` and `q6_K` dense rows (`G4R_GV_K56`; timed on 2.12.0, ours wins), `iq3_xxs` and
+  `iq2_xxs` experts at 1-4 rows (`g4r_moe_xxs_gemv`; stock's changed, **not re-timed**; not in the Coder), `iq4_nl` prompt rows
+  (stock's matrix-core kernel still leaves that type out).
 
 ## Where each model is (21 December 2026)
 
