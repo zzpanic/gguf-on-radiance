@@ -790,7 +790,24 @@ About 1 ms a step (5 %). The text differs from the served form's, as it must; ac
 
 128K context, one request, same method: off 25.79 (25.78-25.83), `FACT=2` **25.04** (24.98-25.04), with W16 25.09
 (25.07-25.11): 0.75 ms, 3 %. Prefill 42.2, 42.4 and 42.6 s. The 246K needle is exact in both forms, with the served
-form's message hash. Not done yet: KL.
+form's message hash.
+
+KL of generated text against llama.cpp (b12738, Vulkan) on the original GGUF (`tests/kld_decode.py`; llama.cpp's KV f16, ours the
+served i8). 264 standard texts (164 HumanEval prompts, 100 WikiText-2 paragraphs), 48 greedy tokens each, top 20 plus a rest bucket;
++- is a 95 % bootstrap over texts:
+
+| | Served form | `FACT=2` (K56 on) |
+|---|---|---|
+| KL, all steps | 0.01174 +- 0.00211 | 0.01237 +- 0.00228 |
+| Median | 0.00030 | 0.00032 |
+| Same top token as llama.cpp | 96.93 % | 96.60 % |
+| HumanEval / WikiText-2 | 0.0032 / 0.0238 | 0.0028 / 0.0257 |
+| KL, the 8,156 steps with the same text so far | 0.00731 | 0.00755 |
+
+**The difference on the same past is +0.00024 +- 0.00065: none measurable.** 160 of 264 texts are identical. An earlier pass
+over 48 texts from Radiance's own sources said the same (+0.00069 +- 0.00231). On those 48, MTP off changes no bit; the i8 KV cache
+moves the output about three times as far as this kernel does (KL between builds 0.016 against 0.005; which of i8 and bf16 is nearer
+llama.cpp is not scored yet). Not covered: long context.
 
 ## Earlier write-offs
 
