@@ -221,7 +221,7 @@ template <int T, int R> static void rr(const char* ty) {
     say("rr", ty, (long)n * Gg<T>::QK, wrong);
 }
 /* One weight row of K values, MR token rows, the row whole or in chunks of KC: every lane's sums. */
-template <int T, int MR, bool PERM> static void exact1(int K, int KC, long& cnt, long& wrong) {
+template <int T, int MR> static void exact1(int K, int KC, long& cnt, long& wrong) {
     using Q = Gg<T>;
     const auto b = blocks<T>(K / Q::QK);
     std::vector<uint16_t> x((size_t)MR * K + 8);
@@ -240,7 +240,7 @@ template <int T, int MR, bool PERM> static void exact1(int K, int KC, long& cnt,
             for (threadIdx.x = 0; threadIdx.x < 256; ++threadIdx.x) gg_stage16<256>(A, (float*)xs.data(), 0, MR, k0, k1, xr);
             gg_row<T, 1, kGvFact | kGvDot>(A, b.data(), (const float*)xs.data(), xr, k0, U0, U1, 0, MR, lane, tb, p);
             uint32_t raw[kGvExactUF][1][Q::NR];
-            gg_row_exact<T, 1, MR>(wr, (const float*)xs.data(), xr, k0, U0, U1, lane, tb, raw, false, q);
+            gg_row_exact<T, 1, MR>(wr, (const float*)xs.data(), xr, k0, U0, U1, lane, tb, raw, q);
         }
         for (int m = 0; m < MR; ++m) { ++cnt; wrong += std::memcmp(&p[0][m], &q[0][m], 4) != 0; }
     }
@@ -252,7 +252,7 @@ template <int T> static void exact(const char* ty) {
             exact1<T, 1>(K, K, cnt, wrong); exact1<T, 2>(K, K, cnt, wrong);
             if (K > 4096) exact1<T, 2>(K, 4096, cnt, wrong);
         }
-    say(PERM ? "exact2" : "exact", ty, cnt, wrong);
+    say("exact", ty, cnt, wrong);
 }
 int main() {
     exact<GG_Q4_K>("q4_K"); exact<GG_Q5_K>("q5_K"); exact<GG_Q6_K>("q6_K"); exact<GG_Q3_K>("q3_K"); exact<GG_IQ3_S>("iq3_s");

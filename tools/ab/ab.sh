@@ -41,6 +41,7 @@ while read -r name rel img rest; do
   mkdir -p "$O/cache-$name" "$O/tune-$name"
 done < "$ARMS"
 [ ${#names[@]} -ge 2 ] || { echo "need two arms or more" | tee -a "$L"; exit 1; }
+trap 'podman stop -t 60 g4r-ab >/dev/null 2>&1' EXIT   # an arm that fails its check must not leave its server on the card
 boot() { # boot TAG ARM
   local tag=$1 a=$2
   echo "== $(date +%H:%M:%S) boot $tag ($a)" >> "$L"
