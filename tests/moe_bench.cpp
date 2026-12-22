@@ -102,7 +102,8 @@ int main(int argc, char** argv) {
         }
         std::printf("checksum %016llx\n", (unsigned long long)h);
     }
-    for (int i = 0; i < 50; ++i) if (launch(i % R)) { std::fprintf(stderr, "launch refused\n"); return 1; }
+    for (int i = 0; i < 50; ++i) { const int e = launch(i % R);
+        if (e) { std::fprintf(stderr, "launch refused (routing %d): rc=%d %s\n", i % R, e, hipGetErrorString(hipGetLastError())); return 1; } }
     HIP(hipDeviceSynchronize());
     hipEvent_t a, b; HIP(hipEventCreate(&a)); HIP(hipEventCreate(&b));
     /* EXPERT_DECOY_MB=n: stream n MB of a separate buffer (a stand-in for the KV scan) before every launch; EXPERT_FIXED=1:
