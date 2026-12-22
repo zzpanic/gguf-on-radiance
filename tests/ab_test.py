@@ -42,9 +42,13 @@ r = run(AB + "summary.py", D); case("summary: a 1 ms gain counts", "-1.00 ms BEY
 # the queue: in a repository of its own, with a stand-in fuser, so the real queue and card aren't touched
 G = T + "/g/tools"; os.makedirs(G); open(G + "/card.sh", "w").write(open(ROOT + "/tools/card.sh").read()); os.chmod(G + "/card.sh", 0o755)
 os.mkdir(T + "/bin"); open(T + "/bin/fuser", "w").write(f"#!/bin/sh\n[ -e {T}/held ] && echo ' 123'\n"); os.chmod(T + "/bin/fuser", 0o755)
-Q = dict(os.environ, PATH=T + "/bin:" + os.environ["PATH"], G4R_CARD_POLL="0.1"); Q.pop("G4R_CARD_HELD", None)
+# Without git's own variables: in a commit hook they name the real repository, and this test once committed to it (22 Dec).
+Q = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}; Q.update(PATH=T + "/bin:" + os.environ["PATH"], G4R_CARD_POLL="0.1"); Q.pop("G4R_CARD_HELD", None)
 g = ["git", "-C", T + "/g", "-c", "user.name=t", "-c", "user.email=t@t"]
-subprocess.run(["git", "init", "-q", T + "/g"], env=Q); subprocess.run(g + ["commit", "-q", "--allow-empty", "-m", "x"], env=Q)
+subprocess.run(["git", "init", "-q", T + "/g"], env=Q, check=True)
+at = subprocess.run(g + ["rev-parse", "--absolute-git-dir"], env=Q, capture_output=True, text=True).stdout.strip()
+if at != os.path.realpath(T) + "/g/.git": sys.exit(f"FAIL the test's repository isn't its own: {at}")
+subprocess.run(g + ["commit", "-q", "--allow-empty", "-m", "x"], env=Q)
 open(T + "/held", "w").close(); ps = []
 for i in range(3):
     ps.append(subprocess.Popen([G + "/card.sh", "-n", f"j{i}", "sh", "-c", f"echo {i} >> {T}/order; exit {i}"], env=Q, stderr=subprocess.DEVNULL)); time.sleep(0.3)

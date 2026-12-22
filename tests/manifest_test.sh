@@ -6,6 +6,7 @@ here=$(cd "$(dirname "$0")/.." && pwd)
 t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
 git -C "$here" ls-files -z | (cd "$here" && xargs -0 tar cf -) | (mkdir "$t/repo" && cd "$t/repo" && tar xf -)
 git_q() { git -c user.email=t@t -c user.name=t "$@" >/dev/null; }
+unset $(git rev-parse --local-env-vars)     # in a hook these name the real repository
 cd "$t/repo" && git init -q && git add -A && git_q commit -qm base
 mkdir -p "$t/up/src" && cd "$t/up" && git init -q && echo 'int a;' > src/a.h && git add -A && git_q commit -qm one && git tag r1 &&
   echo 'int b;' >> src/a.h && git_q commit -qam two && git tag r2

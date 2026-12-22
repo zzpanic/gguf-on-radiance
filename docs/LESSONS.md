@@ -26,3 +26,4 @@ in the same commits that record the round (AGENTS.md, Testing: the write-back).
 
 Dated in the rows' full records, and short on purpose: a lesson that needs a paragraph lives in its doc, and this
 line points at it.
+| A test that makes its own git repository must drop git's `GIT_*` variables first: in a commit hook they name the real one, and the test's `git init` and commit landed there (22 Dec) | `tests/ab_test.py` |
