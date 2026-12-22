@@ -43,6 +43,7 @@ from skeleton import HEAD_ROWS, PER_HEAD  # noqa: E402
 from vision import BLOCK as VISION_BLOCK  # noqa: E402
 
 ENTRY = re.compile(r"^\s+(\S+)\s+(\S+)\s+(\d+(?:x\d+)*)\s+[\d.]+ (?:[KMGT]i)?B\s+@(\d+)\s*(.*?)\s*$")
+PLANE = re.compile(r"^\s+plane\s+(\S+)\s.*@(\d+)\s*$")
 PLAIN = {"bf16": 2, "f16": 2, "f32": 4, "i32": 4, "i64": 8}
 FLOAT_SIZE = {"f32": 4, "f16": 2, "bf16": 2}
 GGUF_FLOAT = {0: "f32", 1: "f16", 30: "bf16", 26: "i32", 27: "i64"}
@@ -67,9 +68,11 @@ def listing(path):
     return out
 
 
-def planes(path, names):
-    """{weight: [(role, offset, bytes)]} from `rad-info --planes '*'` (`offset bytes name` lines). A plane's name is its
-    weight's name, then a separator, then its role; a weight's only plane may carry no role."""
+def planes(path, names, lst):
+    """{weight: [(role, offset, bytes)]} from `rad-info --planes '*'`: `offset bytes name` lines, whose name is the weight's alone (Radiance
+    2.12.0). The role comes from the plane line with that offset in `rad-info -v` (lst): `plane ROLE dtype size @offset`."""
+    with open(lst) as f:
+        roles = {int(m[2]): m[1] for m in map(PLANE.match, f) if m}
     out, by_len = {}, sorted(names, key=len, reverse=True)
     with open(path) as f:
         for line in f:
@@ -81,7 +84,7 @@ def planes(path, names):
             if w is None:
                 out.setdefault("", []).append((name, off, size))       # a plane of no listed weight
                 continue
-            out.setdefault(w, []).append((name[len(w):].lstrip(":./[ ").rstrip("]"), off, size))
+            out.setdefault(w, []).append((name[len(w):].lstrip(":./[ ").rstrip("]") or roles.get(off, ""), off, size))
     if not out:
         sys.exit(f"{path}: no `offset bytes name` lines (it wants rad-info --planes '*')")
     return out
@@ -329,11 +332,11 @@ def plan(a):
     g = gguflib.GGUF(a.gguf)
     mm = gguflib.GGUF(a.mmproj) if a.mmproj else None
     lst = listing(a.list)
-    pl = planes(a.planes, set(lst))
+    pl = planes(a.planes, set(lst), a.list)
     src = sources(a.sources)
     skel = safetensors(a.skeleton) if a.skeleton else {}
     donor = listing(a.donor_list) if a.donor_list else {}
-    dpl = planes(a.donor_planes, set(donor)) if a.donor_planes else {}
+    dpl = planes(a.donor_planes, set(donor), a.donor_list) if a.donor_planes else {}
     layers = int(g.get("qwen4exp.block_count", 0))
     head = lambda n: n.startswith("mtp.") or n.startswith(f"blk.{layers}.")      # noqa: E731
 

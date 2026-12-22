@@ -110,13 +110,18 @@ def build(d, fake, with_mx=False, drop=None, flip=None, conv_wrong=False, narrow
         if head:
             f.write(bytes(-f.tell() % 256))
             L.write(f"  mtp.draft_head.weight u2 4x64 64 B  @{f.tell()}  rtn codes=u2\n")
-            P.write(f"{f.tell()} 64 mtp.draft_head.weight:codes\n")
+            L.write(f"          plane codes u2 64 B  @{f.tell()}\n")
+            P.write(f"{f.tell()} 64 mtp.draft_head.weight\n")
             f.write(rng.randbytes(64))
     with open(f"{d}/sources.jsonl", "w") as f:
         f.writelines(json.dumps(s) + "\n" for s in src)
     if flip:
         plane, at, mask = flip
-        off = next(int(line.split()[0]) for line in open(pls) if line.split()[2] == plane)
+        weight, _, role = plane.partition(":")
+        rows = [line.split() for line in open(lst)]
+        i = next(i for i, r in enumerate(rows) if r and r[0] == weight)
+        off = next(int(r[-1][1:]) for r in rows[i + 1:] if r[:2] == ["plane", role]) if role else \
+            next(int(x[1:]) for x in rows[i] if x[0] == "@")
         with open(pack, "r+b") as f:
             f.seek(off + at)
             b = f.read(1)

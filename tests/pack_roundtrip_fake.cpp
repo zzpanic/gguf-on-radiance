@@ -88,7 +88,9 @@ int main(int argc, char** argv) {
         for (int i = 0; i < e.n_planes; ++i) {
             static const char zero[256] = {};
             std::fwrite(zero, 1, (size_t)((256 - std::ftell(out) % 256) % 256), out);
-            std::fprintf(pls, "%ld %zu %s:%s\n", std::ftell(out), pl[(size_t)i].size(), name.c_str(), e.plane[i].role);
+            /* as rad-info 2.12.0 prints them: --planes gives no role, -v does */
+            std::fprintf(pls, "%ld %zu %s\n", std::ftell(out), pl[(size_t)i].size(), name.c_str());
+            std::fprintf(lst, "          plane %-12s x  1.0 KiB  @%ld\n", e.plane[i].role, std::ftell(out));
             std::fwrite(pl[(size_t)i].data(), 1, pl[(size_t)i].size(), out);
         }
     }
