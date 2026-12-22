@@ -36,6 +36,11 @@ Decided on 22 December: `G4R_I8_LEAN`, `G4R_OVERLAP`, `G4R_GV_TIGHT`, `G4R_GV_LO
 
 ## Later
 
+- **First after the release: does radiance-ktq's 2048-wave cliff hit our dense kernels?** It found launches of (2048k - 32, 2048k] waves up to 5.3
+  times slower and pads past them. Our 10240x2560 dense launch is exactly 5 x 2048. Bench: one block more, nothing else changed.
+- One launch over two small matrices with the same input and type (the shared expert's gate and up), the kernel otherwise unchanged. Trace first:
+  `G4R_OVERLAP` may already hide the cost.
+
 - After the release: take out our hyper-connection rows and `G4R_MOE_SPLIT`; the DFlash2 code in `qwen4exp_gguf`; the n-gram wait (1.6 ms a
   step); the expert profile on other text; the other three Flash-Next packs, tuned one at a time ([OPTIMISING.md](OPTIMISING.md)).
 
