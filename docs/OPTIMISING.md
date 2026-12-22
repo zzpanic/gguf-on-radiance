@@ -22,6 +22,9 @@ sides, stop after three misses. The passes are its loop, split up for this repos
    reopened when one turned up.
 10. **Know when to stop.** Below about 0.1 ms a step is noise. A kernel within a few per cent of its floor is finished. Three misses in
     a row end a pass.
+11. **Search before you build.** Someone has probably hit a hard bottleneck before and written it down. Before a new kernel or a long test, read,
+    in this order: `docs/attempts/`, the source comments of the kernel you want to beat, the repositories in `mined.toml` (new commits
+    first), then the web. Check each claim on our own trace: a note can be true and still not be our problem. Record what was searched.
 
 ## Passes
 

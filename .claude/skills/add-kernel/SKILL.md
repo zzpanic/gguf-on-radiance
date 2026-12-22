@@ -5,7 +5,8 @@ description: Write, change or extend a GPU kernel in plugins/g4r_kernels - a new
 
 # Add or change a kernel
 
-Read `docs/NEW-KERNELS.md` first, and search `docs/attempts/README.md` for the idea.
+Read `docs/NEW-KERNELS.md` first, and search for the idea as `docs/OPTIMISING.md` rule 11 says: `docs/attempts/`, the comments of the kernel
+to beat, `mined.toml`'s repositories, the web.
 
 1. **Is it needed?** Stock Radiance may serve the type, or it may convert without loss to one that is served. For a speed change, work out
    the kernel's floor and the time a step it could save. Under 0.1 ms a step: stop.

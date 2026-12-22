@@ -22,6 +22,7 @@ in the same commits that record the round (AGENTS.md, Testing: the write-back).
 | An A/B arm is only on if its log says so: check each arm's switch banner before reading a result (step 4's first bench ran both arms with the switch off: a hand-kept pass-through list lacked it) | attempts README, "Review of the 2.11.0 run"; `tests/moe_bench.sh` |
 | Two requests started together share different steps from boot to boot, so their text hash is not a gate unless the arrival is fixed; the one-request legs carry the text gate | attempts README, "Review of the 2.11.0 run" |
 | Stock and this plugin both have a `gg_gemv_kernel<T, ...>` with different type numbers (stock: 1 q5_K, 2 q6_K; ours: 1 iq4_xs, 2 iq2_s). Ours has a sixth template argument. Match a traced kernel to the pack by tensor count and row count before naming its type: the 21 Dec table called stock's q6_K rows a 10x `iq2_s` gap | attempts README, "Step 1's table, corrected" |
+| A hard bottleneck has usually been hit and written down by someone else: search before building, then test the note on our own trace, split by matrix shape. 22 Dec: another project's launch-size notes were not our problem, but the check found the loss in one shape (2560x6144: 338 GB/s, against 490 for the same bytes as 6144x2560) | [OPTIMISING.md](OPTIMISING.md) rule 11 |
 
 Dated in the rows' full records, and short on purpose: a lesson that needs a paragraph lives in its doc, and this
 line points at it.

@@ -702,6 +702,22 @@ What it changes in the worklist:
 - **Steps 6 and 7 (chain polling) can reach only about 0.2 ms** of the idle; chaining the q6_K/q5_K rows addresses the rest.
 - **Long context (step 2) is a separate gap** and isn't in this 1K table.
 
+Stock's q6_K rows by shape, same trace (own time, median of 60 steps; 2 token rows):
+
+| N x K | MB | Calls a step | us | GB/s | Over the floor, ms a step |
+|---|---|---|---|---|---|
+| 2560 x 6144 | 12.9 | 40 | 38.2 | **338** | **0.72** |
+| 10240 x 2560 | 21.5 | 22 | 50.7 | 424 | 0.37 |
+| 640 and 512 x 2560 | 1.3, 1.1 | 47 | 7.8, 7.1 | 173, 151 | 0.26 |
+| 6144 x 2560 | 12.9 | 14 | 26.3 | 490 | 0.09 |
+| 12288 x 2560 | 25.8 | 5 | 52.3 | 493 | 0.06 |
+
+The same bytes take 45 % longer as few wide rows. Two candidate causes, neither tested: 320 workgroups against about 256
+resident, so a nearly empty second round; and stock's chunked path, which re-stages the token rows behind a barrier for
+each chunk of K when they don't fit in LDS whole (`KC`, `libr4d/r4d_ds41_ggml.hip`). Splitting K may help this shape only.
+Ruled out: the gfx1201 stall on workgroup counts that are multiples of 256 (rdna-boosts INVARIANTS r413; tried on our
+kernels 19 Dec, no served gain). The shapes that hit it, 768, 1280 and 1536 groups, are the faster ones.
+
 ## Earlier write-offs
 
 | Idea | Result | Why dropped | Code |
