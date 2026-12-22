@@ -8,7 +8,9 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
 - **Check the card's memory speed first** (`tests/vram_bw.sh`). Writing `manual` back after `profile_standard` leaves it at a quarter, for days.
 - **A difference counts only beyond its own spread,** with the text the same or the change explained. Measure the spread each time.
 - **Read the log for the switch** before believing an arm: a switch that didn't reach the server looks like "no gain".
-- Compare times only within one build and one power level.
+- Compare times only within one build and one power level, with nothing else compiling, copying or downloading.
+- **A bench on random data can't clear a kernel that rounds.** Score the served model's own text (KL) before accepting one; scoring each
+  switch alone against the build before takes minutes.
 - Two requests at once share different steps each boot, so only a single request's text is a gate.
 - GPU counters read 0 at the `manual` level and work at `profile_*`. Use them on a bench: a served model hangs under them.
 - A median hides rare waits. Look at how the steps differ, too.
