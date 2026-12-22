@@ -859,3 +859,24 @@ When one is tried, its row goes in the tables above.
 One row for each idea: what it was, its switch, the measured result against the reference of the day (say which),
 why it was dropped, and where the code lives. Copy the code into `patches/` when it isn't on a
 published branch (a patch, or the script or bench itself).
+
+### `hc` research before any code (22 Dec)
+
+Reading only: nothing below is built or timed. The gap is about 1.0 ms a step (3.03 against a 2.01 ms floor); each matrix is
+6.55 MB, 10.3 us at 639 GB/s, and took 14.4 us in R4's bench.
+
+- **Where the cost may be [inferred].** The up kernel (`wave_dot_lds_rows`) writes every bf16 weight to LDS, reads it back one
+  value at a time, reads `d` as f32 once per token row, and does one f32 multiply-add a value. The down kernel with `G4R_HC=2`
+  already loads its weights transposed (`load_tr_b128`), without the staging, but still multiplies one value at a time.
+- **Candidate: `v_dot2_f32_bf16` in both**, with `d` held in LDS as bf16 (it is already rounded to bf16) in the down kernel's
+  transposed layout, so the up kernel loses its staging too. Per 8 weights and two token rows, its LDS traffic would fall from
+  96 bytes to 32. The 64-value tail (320 = 256 + 64) needs its own form; stock found one wide staged load there 4.6 % slower.
+- **Nobody has it:** no `dot2` in stock's hc files or in the hc kernel of RadianceQwen4, RadianceDeepSeek41, RadianceErnie55 or
+  RadianceDARTree.
+- **Second candidate: one launch a mixer.** saber-engine (`docs/QWEN4-HC.md`): split 28.30, fused 23.87 us at 1 row, 5 % a step,
+  bit-identical, with the sum reduced in LDS, compact bf16 `d` and the next 8 operand pairs preloaded; its tests ran on two
+  cards. Our own one-launch form (HC2) had none of those and lost to HC1.
+- **Accuracy.** llama-cpp-rdna-boosts dropped `v_dot2_f32_bf16` for dense bf16 on Flash-Next IQ3_S: KLD 0.0130 against a 0.005
+  limit. The reference there is another kernel's exact bits, and every other summation order it tried read about the same
+  (0.012-0.013), so that limit asks for identical bits; it doesn't show which order is nearer exact arithmetic. This model
+  turns any last-bit change into about that much KL. An hc form would change bits, so it needs f64 errors and `kld_decode`.
