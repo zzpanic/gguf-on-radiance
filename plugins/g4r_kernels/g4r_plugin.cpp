@@ -286,6 +286,23 @@ extern "C" const RadKernelInfo* rad_kernel_at(int i) {
     if (i >= kN + kNO + nh()) return &kK56[i - kN - kNO - nh()];
     return i < kN ? &kStandard[i] : i < kN + kNO ? &kOwn[i - kN] : &kHc[i - kN - kNO];
 }
+/* G4R_OVERLAP=1: the GEMM, expert and regroup rows promise that a launch touches nothing but its operands (RadKernelConcurrentFn).
+ * It holds: they are asked for no scratch and keep no state between launches. Without the promise a recorded pass orders each of
+ * our launches behind everything before it, and the next one behind it, though stock makes it for its own rows of these ops. With
+ * it, the engine's own range check (Ctx::haz_mark) lets a launch start beside the one in front when neither reads what the other
+ * writes: the shared expert's gate and up beside the routed gate_up, its down beside the routed down, a layer's two or three
+ * projections of one input. The same launches and the same bits. The other rows (hc has counters of its own) stay ordered. */
+extern "C" int rad_kernel_concurrent(int i) {
+    static const bool on = [] {
+        const char* e = g4r_getenv("G4R_OVERLAP");
+        const bool v = e && std::atoi(e) == 1;
+        if (v) std::fprintf(stderr, "g4r: G4R_OVERLAP=1: independent GEMM launches may run side by side\n");
+        return v;
+    }();
+    if (!on || i < 0 || i >= rad_kernel_count()) return 0;
+    const RadKernelInfo* k = rad_kernel_at(i);
+    return k && (!std::strcmp(k->op, "gemm_nt_ggml") || !std::strcmp(k->op, "moe_gemm_ggml") || !std::strcmp(k->op, "g4r_ssm_regroup"));
+}
 static const RadKernelSchemaSubset& subset() {
     static const RadKernelSchemaSubset s = rad_build_kernel_schema_subset(kStandard, kN);
     return s;

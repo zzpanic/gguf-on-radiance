@@ -6,7 +6,7 @@
  * sums in the same order, so weights that both formats can hold give the same bytes (tests/ple_conv_check.sh). Its own op, so
  * Radiance still serves `ple_conv` for every other weight. The model plugin asks for it (rad_block_ple.h).
  *
- * MODIFIED from Radiance 2.12.0's libgeneric/gen_ple_conv_bf16.hip (Apache-2.0, LICENSE.radiance): the one body kept, without the
+ * MODIFIED from Radiance 2.12.0's libgeneric/gen_ple_conv_bf16.hip (Apache-2.0, LICENSES/Apache-2.0.txt): the one body kept, without the
  * bias, sconv_res and causal_conv1d forms and the width-4, dilation-1 fast path; r4d's helpers in place of libgeneric's.
  *
  *   y[t][c] = resid[t][c] + silu( sum_j w[c][j] * x[t - (width-1-j)*dilation][c] )

@@ -79,6 +79,10 @@ The serve log names each plugin switch that is on.
 | `G4R_I8_XS=1` | iq4_xs experts in the int8 kernel (one layer of the Coder and of IQ3_S) |
 | `G4R_MOE_SPLIT=1` | each expert gets an equal share of a 256-block grid, so no block waits for a second round. Same output |
 | `G4R_HEAT_DECODE=1`, `=2` | a prompt (2: only its full chunks) doesn't count toward which experts stay on the card. Leave it off if experts are on the disk tier. Same output |
+| `G4R_OVERLAP=1` | launches that don't read each other's output may run side by side. Same output. Not timed yet |
+| `G4R_GV_TIGHT=1`, `=2` | dense and output layers in kernels built for exactly one or two token rows, where the pair forms above are on (2: the iq4 types without their table). Same output. Not timed yet |
+| `G4R_GV_PRE=1` | with `G4R_GV_TIGHT`: asks for the first weights before the launch in front has finished. Same output. Not timed yet |
+| `G4R_I8_LEAN=1` | a second int8 expert kernel with fewer waits before its first weight. Same output. Not timed yet |
 
 ### Memory
 
