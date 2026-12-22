@@ -69,3 +69,7 @@ Maintenance is a short run of the same passes, after the steps in [ABI-REBASE.md
 | 4 | Expert kernels done. Open: dense rows (51-64 % of bandwidth), the fixed LDS variable, `iq4_xs` experts | Later. Idle lanes in the up kernels are known |
 | 5 | Done: merging lost | - |
 | 6, 7 | v0.1.3 shipped; v0.1.4 waits on its notes | - |
+
+**Next, after the Coder's pass (22 Dec):** tune the four unpruned Flash-Next packs (IQ3_S, IQ3_XXS, IQ2_XS, Q2_0), each from Pass 1.
+The Coder's switches are a first guess there (rule 7), and these packs keep more experts in host memory. Start with the `iq3_xxs` /
+`iq2_xxs` expert kernels against stock 2.12.0's.
