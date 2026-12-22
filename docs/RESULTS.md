@@ -9,22 +9,22 @@ Measured on:
 - Radiance 2.10.1, `docker.io/stilldeadcode/radiance:2.10.1`, commit `fb0b4a3c`.
 
 <!-- table: tools/results.py -->
-| model | quant | cards | VRAM for all weights, GiB | KL mean | KL p99 | top-1 | decode, tok/s | two requests, total tok/s | prefill at 32K, tok/s | KV tokens | system RAM for 2 x 256K, GiB |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Qwen3.8-Flash-Next (StillDeadcode) | iqr-v4 | 2 | 62.0 | 0.0224 | 0.29 | 94.93 % | - | - | - | - | - |
-| Qwen3.8-Flash-Next (StillDeadcode) | fp8-iq4r-moe | 2 | 62.3 | 0.0250 | 0.34 | 94.54 % | - | - | - | - | - |
-| Qwen3.8-Flash-Next | GSQ-RCO IQ3_S | 1 | 50.7 | - | - | - | - | - | - | - | 46 (48 GB machine) |
-| Qwen3.8-Flash-Next | GSQ-RCO IQ3_XXS | 1 | 43.5 | - | - | - | - | - | - | - | 38 (40 GB machine) |
-| Qwen3.8-Flash-Next | GSQ-RCO IQ2_XS | 1 | 36.2 | - | - | - | - | - | - | - | 31 (32 GB machine) |
-| Qwen3.8-Flash-Next | GSQ-RCO Q2_0 | 1 | 34.8 | - | - | - | - | - | - | - | 30 (32 GB machine) |
-| Qwen3.8-Flash-Next Coder | GSQ-RCO IQ1_M | 1 | 27.2 | - | - | - | 96.0 | 127.1 | 3,124 | 524,288 (i8) | 22 (24 GB machine) |
-| Qwen3.8-27B (StillDeadcode) | iq2r-l-v4 | 1 | 8.4 | 0.0349 | 0.39 | 93.53 % | - | - | - | - | - |
-| Qwen3.8-27B (Unsloth) | UD-Q2_K_XL (llama.cpp) | 1 | 8.5 | 0.0598 | 0.63 | 90.93 % | - | - | - | - | - |
-| Qwen3.8-27B (ByteShape) | IQ3_XS 3.01 bpw (llama.cpp) | 1 | 8.8 | 0.0842 | 0.91 | 89.63 % | - | - | - | - | - |
-| Qwen3.8-27B | GSQ-RCO IQ3_XXS (llama.cpp) | 1 | 9.0 | 0.0629 | 0.67 | 90.86 % | - | - | - | - | - |
-| Qwen3.8-27B (Unsloth) | UD-IQ3_XXS (llama.cpp) | 1 | 9.5 | 0.0489 | 0.49 | 91.73 % | - | - | - | - | - |
-| Qwen3.8-27B (StillDeadcode) | iq3r-s-v4 | 1 | 9.6 | 0.0216 | 0.23 | 94.92 % | - | - | - | - | - |
-| Qwen3.8-27B (StillDeadcode) | iq4r-v4 | 1 | 13.5 | 0.0046 | 0.04 | 97.82 % | - | - | - | - | - |
+| model | quant | cards | VRAM for all weights, GiB | KL mean | KL p99 | top-1 | decode, tok/s | two requests, total tok/s | prefill at 32K, tok/s | KV tokens | system RAM for 2 x 256K, GiB | speed measured at commit |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Qwen3.8-Flash-Next (StillDeadcode) | iqr-v4 | 2 | 62.0 | 0.0224 | 0.29 | 94.93 % | - | - | - | - | - | - |
+| Qwen3.8-Flash-Next (StillDeadcode) | fp8-iq4r-moe | 2 | 62.3 | 0.0250 | 0.34 | 94.54 % | - | - | - | - | - | - |
+| Qwen3.8-Flash-Next | GSQ-RCO IQ3_S | 1 | 50.7 | - | - | - | - | - | - | - | 46 (48 GB machine) | - |
+| Qwen3.8-Flash-Next | GSQ-RCO IQ3_XXS | 1 | 43.5 | - | - | - | - | - | - | - | 38 (40 GB machine) | - |
+| Qwen3.8-Flash-Next | GSQ-RCO IQ2_XS | 1 | 36.2 | - | - | - | - | - | - | - | 31 (32 GB machine) | - |
+| Qwen3.8-Flash-Next | GSQ-RCO Q2_0 | 1 | 34.8 | - | - | - | - | - | - | - | 30 (32 GB machine) | - |
+| Qwen3.8-Flash-Next Coder | GSQ-RCO IQ1_M | 1 | 27.2 | - | - | - | 96.0 | 127.1 | 3,124 | 524,288 (i8) | 22 (24 GB machine) | [`fd5831c`](https://github.com/zzpanic/gguf-on-radiance/commit/fd5831cdf7) |
+| Qwen3.8-27B (StillDeadcode) | iq2r-l-v4 | 1 | 8.4 | 0.0349 | 0.39 | 93.53 % | - | - | - | - | - | - |
+| Qwen3.8-27B (Unsloth) | UD-Q2_K_XL (llama.cpp) | 1 | 8.5 | 0.0598 | 0.63 | 90.93 % | - | - | - | - | - | - |
+| Qwen3.8-27B (ByteShape) | IQ3_XS 3.01 bpw (llama.cpp) | 1 | 8.8 | 0.0842 | 0.91 | 89.63 % | - | - | - | - | - | - |
+| Qwen3.8-27B | GSQ-RCO IQ3_XXS (llama.cpp) | 1 | 9.0 | 0.0629 | 0.67 | 90.86 % | - | - | - | - | - | - |
+| Qwen3.8-27B (Unsloth) | UD-IQ3_XXS (llama.cpp) | 1 | 9.5 | 0.0489 | 0.49 | 91.73 % | - | - | - | - | - | - |
+| Qwen3.8-27B (StillDeadcode) | iq3r-s-v4 | 1 | 9.6 | 0.0216 | 0.23 | 94.92 % | - | - | - | - | - | - |
+| Qwen3.8-27B (StillDeadcode) | iq4r-v4 | 1 | 13.5 | 0.0046 | 0.04 | 97.82 % | - | - | - | - | - | - |
 <!-- end -->
 
 - **VRAM for all weights**: the bytes of the weights the GPU computes with, the size to compare KL by. Not in it: what the engine
@@ -44,6 +44,7 @@ Measured on:
   in RAM, as they come from a fast SSD; a pack on a hard disk is far slower on new text.
 - The **Flash-Next Coder** speeds are the release run's ([raw run](../benchmark/runs/2026-12-18-v0.1.1/summary.md)): two requests of 256K each, so
   its KV pool is twice the size.
+- **Commit**: the code and settings the speed was measured with. Check it out, run `tools/build.sh`, then `tools/measure.sh` to repeat it.
 - **KV tokens**: what the KV pool holds in the speed run, and its format.
 - **System RAM**: worked out, not measured: the least a machine needs for two requests of 256K each with an `i8` KV cache, 20 GDN
   snapshots a request, a 1 GiB prefix cache and 6 GiB for the rest of the system, and the next usual size up. It comes

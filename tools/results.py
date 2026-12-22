@@ -18,6 +18,7 @@ import sys
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROWS = os.path.join(HERE, "benchmark", "results")
+REPO = "https://github.com/zzpanic/gguf-on-radiance"
 
 
 def config(kind, path):
@@ -67,6 +68,7 @@ def speed(pack, out, model):
     ver = os.path.join(out, "betterbench.txt")
     save(pack, "speed", dict(
         betterbench=open(ver).read().split()[-1] if os.path.exists(ver) else None,
+        commit=os.environ.get("RUN_COMMIT"), build_commit=os.environ.get("BUILD_COMMIT"),      # tools/measure.sh
         decode=round(sum(med[c] * w[c] for c in med) / sum(w[c] for c in med), 1), total=conc, prefill=pre,
         kv_tokens=int(kv[2]), kv_kib_token=float(kv[3]), kv=kv[4], ram_gib=round(ram / 2**30, 1),
         pack_gib=round(os.path.getsize(model) / 2**30, 1)))
@@ -168,13 +170,14 @@ def table():
             cell(lambda: f"{100 * k['written']['top1']:.2f} %"),
             cell(lambda: f"{s['decode']:.1f}"), cell(lambda: f"{s['total']['2']:.1f}"),
             cell(lambda: f"{s['prefill']['32000']:,}"),
-            cell(lambda: f"{s['kv_tokens']:,} ({s['kv']})"), "-" if d.get("cards", 1) > 1 else cell(lambda: "{0:.0f} ({1} GB machine)".format(system_ram(d["sizes"]), machine(system_ram(d["sizes"]))))]) + " |")
+            cell(lambda: f"{s['kv_tokens']:,} ({s['kv']})"), "-" if d.get("cards", 1) > 1 else cell(lambda: "{0:.0f} ({1} GB machine)".format(system_ram(d["sizes"]), machine(system_ram(d["sizes"])))),
+            cell(lambda: f"[`{s['commit'][:7]}`]({REPO}/commit/{s['commit']})" if s["commit"] else "-")]) + " |")
     p = os.path.join(HERE, "docs", "RESULTS.md")
     t = open(p).read()
     a, b = "<!-- table: tools/results.py -->\n", "<!-- end -->"
     i, j = t.index(a) + len(a), t.index(b)
     head = ("| model | quant | cards | VRAM for all weights, GiB | KL mean | KL p99 | top-1 | decode, tok/s | two requests, total tok/s | "
-            "prefill at 32K, tok/s | KV tokens | system RAM for 2 x 256K, GiB |\n|" + "---|" * 12 + "\n")
+            "prefill at 32K, tok/s | KV tokens | system RAM for 2 x 256K, GiB | speed measured at commit |\n|" + "---|" * 13 + "\n")
     open(p, "w").write(t[:i] + head + "\n".join(L) + "\n" + t[j:])
     print("docs/RESULTS.md:", len(L), "rows")
 

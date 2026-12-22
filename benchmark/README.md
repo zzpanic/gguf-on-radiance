@@ -21,6 +21,9 @@ Nothing else may use the card.
 | publish a pack's speed | `tools/measure.sh NAME speed` | its row in the results table; the raw run stays in `build/measure/` |
 | try the default setup | `tools/bench_default.sh NAME` (`QUICK=1` for 5 passes) | `build/bench/NAME/`, not committed |
 
+A published run belongs to a commit: `tools/measure.sh` refuses uncommitted changes and a build made from other plugin sources, and saves the
+commit with the figures. Merge such commits, never squash or rebase them, or the link in the results table breaks.
+
 To keep a raw run here, copy its folder to `runs/DATE-SUBJECT/`, replace the machine's name with `test host` (`tools/check.sh` looks for
 it), and add a line below.
 

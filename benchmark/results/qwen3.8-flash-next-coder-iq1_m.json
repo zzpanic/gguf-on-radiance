@@ -22,7 +22,8 @@
   },
   "kv_tokens": 524288,
   "kv": "i8",
-  "pack_gib": 57.2
+  "pack_gib": 57.2,
+  "commit": "fd5831cdf7"
  },
  "sizes": {
   "experts": 23.42,
