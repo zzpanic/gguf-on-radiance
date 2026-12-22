@@ -5,38 +5,36 @@ Updated 22 December 2026, evening. Rewritten as things change; the history is in
 **Goal:** Flash-Next Coder as fast as possible on one R9700 with Radiance 2.12.0, then a release with two
 models remade and benchmarked: **the Coder and Flash-Next Q2_0** (maintainer, 22 December; Q2_0 uses the most of what is new). The release notes say the other three should work but were not tested in this build (maintainer).
 
-**Now:** about 17.3 ms a step with one request at 1K (109 tok/s) and 23.3 at 128K (83 tok/s), against 19.0 and 25.8 this morning. No build from this branch is
-released; v0.1.4 is.
+**Now:** about 17.3 ms a step with one request at 1K (109 tok/s) and 23.3 at 128K (83 tok/s), against 19.0 and 25.8 this morning. No build from
+this branch is released; v0.1.4 is. The plugin sources are frozen for v0.2.0: a change to them means a new build and every check again.
 
 ## On the card, in order
 
 `tools/card.sh status` shows what is running.
 
-1. `G4R_HEAT_DECODE=2` against 1 and off, at 1K, 8K and 128K
-2. The Coder with the new output layer and `iq4_xs` expert kernels, and with `G4R_GV_W16=1`: speed, then KL
+1. The Coder with `G4R_I8_LEAN`, `G4R_OVERLAP`, and all the winners together, with and without `G4R_GV_W16`
+2. An IQ3_S pack made with an earlier release, on the new plugins
+3. The release build's checks (`checks.toml`)
+4. The new Q2_0 pack: the same switches and `G4R_GV_DOTX`, speed and KL
 
 ## Next
 
-1. Judge those results; run radisa on the new kernels. Branch `q2_0-ple-20261222` (every Flash-Next tensor in its published form) goes into the
-   next long build; then all five packs are made again, since the ones on disk hold a few floats as bf16.
-2. Published benchmarks, one pack at a time: make it new on the SSD, test and measure it there, then copy it over the old one. The four Flash-Next
-   packs, then the Coder. Then RESULTS.md and the front page, which still have v0.1.4's figures. v0.1.4's plugins read `ple_conv` and
-   `ssm_conv1d` as bf16, so they likely refuse a new pack: a server on them moves to the new plugins first.
-3. The fixed cost of a launch: load the first weights before the chained wait; one launch for matrices with the same input.
-4. The n-gram wait, 1.6 ms a step: `io_uring` was not the cause.
-5. The expert profile on different text; experts at 128K; the draft head's experts at long context.
-6. Take out our hyper-connection rows, now that Radiance's are the default.
-7. Tune the four Flash-Next packs, one at a time, from pass 1 of [OPTIMISING.md](OPTIMISING.md). None has been served on 2.12.0 yet.
+1. The maintainer picks the default switches (below); they go into `serve/coder-default.env`, renamed to `G4R_*` throughout.
+2. Published benchmarks with those defaults: Q2_0, then the Coder in a new pack. Then RESULTS.md, the front page and the `@@` marks in
+   [the release notes](releases/v0.2.0.md).
+3. Copy the new packs over the old ones on the main drive; the Coder's only with the maintainer's word, together with the live plugins.
+4. Package, unpack somewhere new, start a server from it. Publishing is the maintainer's decision.
 
 ## Waiting for the maintainer
 
 | Decision | Waits for |
 |---|---|
-| Which new kernels go in the first published set | item 2 on the card; all are faster in the bench |
-| `G4R_HEAT_DECODE` by default: +18 % tok/s at 128K, but `=1` costs 2 % at 1K | item 1 on the card: whether `=2` avoids the cost |
-| `G4R_GV_W16=1` by default: helps two requests most, and the new kernels need it on wide matrices | item 2 on the card |
+| The default switches: `G4R_HEAT_DECODE=2`, `G4R_I8_LEAN`, `G4R_OVERLAP`, `G4R_GV_TIGHT`, `G4R_GV_LOGITS`, `G4R_GV_W16`, `G4R_GV_DOTX` | items 1 and 4 on the card |
 
 ## Later
+
+- After the release: take out our hyper-connection rows and `G4R_MOE_SPLIT`; the DFlash2 code in `qwen4exp_gguf`; the n-gram wait (1.6 ms a
+  step); the expert profile on other text; the other three Flash-Next packs, tuned one at a time ([OPTIMISING.md](OPTIMISING.md)).
 
 - NemoChonk-Nano: paused. Its plugin's files aren't ported to 2.12.0, and two of its tensors need a kernel
   ([record](attempts/2026-12-21-nemochonk-nano.md)).

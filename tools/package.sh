@@ -16,6 +16,7 @@ b=${BUILT:-build}
 [ -z "$(git status --porcelain)" ] || { echo "package: uncommitted changes" >&2; exit 1; }
 [ "$(cat "$b/release/SOURCES")" = "$(tools/source_id.sh)" ] || { echo "package: $b/release was built from other plugin sources; run tools/build.sh" >&2; exit 1; }
 [ -f "docs/releases/$ver.md" ] || { echo "package: no docs/releases/$ver.md" >&2; exit 1; }
+if grep -n '@@' "docs/releases/$ver.md" CHANGELOG.md README.md docs/RESULTS.md >&2; then echo "package: @@ marks a figure still to fill in" >&2; exit 1; fi
 # The release checks (checks.toml): each must have passed on this very build (its fingerprint), or nothing is packaged.
 python3 -I tools/checks.py gate "$b" --notes "docs/releases/$ver.md" || exit 1
 name=gguf-on-radiance-$ver-radiance-$rad-linux-x86_64-gfx1201

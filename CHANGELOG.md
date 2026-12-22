@@ -3,6 +3,25 @@
 One entry per release. Each release's notes (what is in it, what was checked, the known limits) are in
 `docs/releases/`; what was tried and dropped along the way is in [docs/attempts/README.md](docs/attempts/README.md).
 
+## v0.2.0 (not released)
+
+For Radiance 2.12.0 (plugin ABI 52), gfx1201. [Release notes](docs/releases/v0.2.0.md). Faster Flash-Next Coder, every tensor in its published
+type, and the settings renamed.
+
+- **Faster decode:** dense layers on bf16 pairs (`G4R_GV_FACT=2`, `G4R_GV_IQ4DOT=1`, with `G4R_GV_K56=1`) and Radiance's own hyper-connection
+  kernels in place of ours (`G4R_HC=0`). @@ the last choices: `G4R_I8_LEAN`, `G4R_OVERLAP`, `G4R_GV_TIGHT`, `G4R_GV_LOGITS`, `G4R_GV_W16`,
+  `G4R_HEAT_DECODE`, `G4R_GV_DOTX`
+- **Every tensor in its published type.** Q2_0's n-gram key projection is read as q2_0, and the n-gram convolution as f16 by a new kernel
+  (`g4r_ple_conv`). The pack script converts nothing and refuses, by name, what it can't keep. Packs made earlier hold a few of these as bf16.
+- **The pack round trip:** `tools/pack.sh` ends by rebuilding every GGUF tensor from the pack and comparing it byte for byte.
+- **Settings are named `G4R_*`.** The old `Q4G_*` names still work; the two set to different values stop the server with a message.
+- **Up to four requests at once** in the int8 expert kernels (8 token rows, 4 before).
+- Radiance's changes to the copied attention, expert and draft-head code since 2.10.1.
+- A release is packaged only from a build that passed the checks in `checks.toml`; the record is in the tarball (`CHECKS.json`).
+- KL of what the server writes, scored by llama.cpp on the original GGUF ([docs/KL.md](docs/KL.md)).
+- Licence texts in `LICENSES/`; `sources.toml` lists every copied file and where it came from.
+- Gone: the DFlash2 drafter's converter, `tools/fetch_ple_key.py`, five test configs and the finished rounds' scripts.
+
 ## v0.1.4 (21 Dec 2026)
 
 For Radiance 2.10.1 (plugin ABI 51), gfx1201. [Release notes](docs/releases/v0.1.4.md). Adds ISTA-DASLab's other three Flash-Next
