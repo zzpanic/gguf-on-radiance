@@ -5,7 +5,7 @@
  "quant": "GSQ-RCO IQ1_M",
  "cards": 1,
  "speed": {
-  "source": "benchmark/release (v0.1.1, 18 Dec 2026): two requests of 256K each, so a 512K-token pool",
+  "source": "benchmark/runs/2026-12-18-v0.1.1 (v0.1.1, 18 Dec 2026): two requests of 256K each, so a 512K-token pool",
   "date": "2026-12-18",
   "plugins": "fd5831c",
   "decode": 96.0,

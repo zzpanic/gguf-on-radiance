@@ -1,0 +1,20 @@
+{
+ "pack": "unsloth/Qwen3.8-27B-GGUF Qwen3.8-27B-UD-Q2_K_XL",
+ "order": 21,
+ "model": "Qwen3.8-27B (Unsloth)",
+ "quant": "UD-Q2_K_XL (llama.cpp)",
+ "cards": 1,
+ "vram_gib": 8.5,
+ "kl": {
+  "reference": "StillDeadcode/qwen3.8-27b-quant-challenge golden/public",
+  "engine": "llama.cpp b12738 Vulkan, llama_kld.cpp",
+  "date": "2026-12-21",
+  "written": {
+   "n": 1167650,
+   "mean": 0.059778108934798325,
+   "median": 0.016754410229623318,
+   "p99": 0.6253255158662799,
+   "top1": 0.909318745136261
+  }
+ }
+}

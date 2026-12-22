@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """tools/doc_check.py links | private | pages: checks on the tracked files, for tools/check.sh.
   links    every relative link in a page points at a file that exists, and its #anchor at a heading there
-  private  no home folder, private address, e-mail address or session link (AGENTS.md, Releasing)
+  private  no home folder, private address, e-mail address, session link or machine name in a benchmark run (AGENTS.md, Releasing)
   pages    the pages in docs/ are all on the map and say what is true now: no dated headings, STATUS.md on one screen"""
 import os, re, subprocess, sys
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -34,7 +34,7 @@ def links():
 
 def private():
     rules = {"home folder": r"/(?:home|Users)/(?!you\b|user\b|runner\b)[a-z]\w*", "private address": r"\b(?:192\.168|10\.\d+|172\.(?:1[6-9]|2\d|3[01]))\.\d+\.\d+\b",
-             "e-mail address": r"\b[\w.+-]+@(?:gmail|outlook|hotmail|icloud|proton)\w*\.\w+", "session link": r"claude\.ai/(?:code|chat)/|Claude-Session"}
+             "e-mail address": r"\b[\w.+-]+@(?:gmail|outlook|hotmail|icloud|proton)\w*\.\w+", "machine name": r'"host": *"(?!test host"|")[^"]+"|\*\*host\*\*: (?!test host)\S+|BetterBench [\d.]+ · [^<]* · (?!test host)[^<·]+</div>', "session link": r"claude\.ai/(?:code|chat)/|Claude-Session"}
     for f in FILES:
         if f == "tools/doc_check.py" or f.endswith((".png", ".bin", ".gz")): continue
         for n, line in enumerate(open(f, encoding="utf-8", errors="replace"), 1):

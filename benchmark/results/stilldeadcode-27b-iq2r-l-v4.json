@@ -1,0 +1,20 @@
+{
+ "pack": "StillDeadcode/qwen3.8-27b-iqr-v4 qwen3.8-27b-iq2r-l-v4",
+ "order": 20,
+ "model": "Qwen3.8-27B (StillDeadcode)",
+ "quant": "iq2r-l-v4",
+ "cards": 1,
+ "vram_gib": 8.4,
+ "kl": {
+  "reference": "StillDeadcode/qwen3.8-27b-quant-challenge golden/public",
+  "engine": "radiance 2.10.1",
+  "date": "2026-12-21",
+  "written": {
+   "n": 1167650,
+   "mean": 0.03489846805966384,
+   "median": 0.007526866160333157,
+   "p99": 0.3907733440399173,
+   "top1": 0.9352999329566956
+  }
+ }
+}

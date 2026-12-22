@@ -128,5 +128,4 @@ All need the card except `regs`, `tools/g7`'s conversion and `tools/drafter`'s r
 | `tests/pack_roundtrip_fake.cpp` | writes the made-up pack's planes for `tests/pack_roundtrip_test.py`, as `ggufimport` would |
 | `tools/convert.sh` | the conversion without the MTP head; `tools/pack.sh` replaced it, and `tests/dflash_convert.sh` still builds on it |
 | `tests/dflash_convert.sh`, `tools/dflash_gguf.py`, `tools/lm_head_shard.py` | add the dropped DFlash2 drafter to a pack |
-| `tools/fill_placeholders.py` | filled the 14 Dec release's numbers into the documents; not used since |
 | `tools/package.sh` | the release tarball, its checksum and manifest |

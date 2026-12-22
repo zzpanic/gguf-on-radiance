@@ -77,7 +77,7 @@ For Radiance 2.10.1 (plugin ABI 51), gfx1201. [Release notes](docs/releases/v0.1
   `Q4G_I8_WAVES`.
 - Test tools: `tests/gemv_so_bench.cpp`, the `fma` build variant, `tests/moe_bench_w64.sh` and
   `tests/moe_bench_w64_ab.sh`, `tools/rows/`.
-- Benchmark: `benchmark/release/` is v0.1.1's BetterBench run; earlier runs are in `benchmark/archive/`.
+- Benchmark: v0.1.1's BetterBench run and the earlier ones (`benchmark/runs/`).
 
 ## v0.1.0 (16 Dec 2026)
 

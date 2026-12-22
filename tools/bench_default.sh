@@ -1,8 +1,8 @@
 #!/bin/bash
 # tools/bench_default.sh [RUN_NAME]: one BetterBench run, no concurrency phase, against the default served
-# config (tools/serve_default.sh), with the raw results and the charted report saved in benchmark/RUN_NAME/.
+# config (tools/serve_default.sh), with the raw results and the charted report saved in build/bench/RUN_NAME/.
 #
-#   RUN_NAME   folder under benchmark/ (default: default-YYYYMMDD); refused if it already holds results
+#   RUN_NAME   folder under build/bench/ (default: default-YYYYMMDD); refused if it already holds results
 #   QUICK=1    betterbench --quick (5 passes) instead of the full 20; a quick run is too thin to publish
 #   KEEP=1     leave the server running afterwards (default: stopped)
 #   BETTERBENCH=PATH   if betterbench isn't on PATH
@@ -12,7 +12,7 @@ set -eu
 here=$(cd "$(dirname "$0")/.." && pwd); cd "$here"
 bb=${BETTERBENCH:-betterbench}
 name=${1:-default-$(date +%Y%m%d)}
-dir=$here/benchmark/$name
+dir=$here/build/bench/$name
 die() { echo "bench: $*" >&2; exit 1; }
 command -v "$bb" >/dev/null || die "no betterbench on PATH (set BETTERBENCH)"
 [ ! -e "$dir/results.json" ] || die "$dir already holds a run; pick another RUN_NAME"
@@ -20,7 +20,6 @@ if podman ps --format '{{.Names}}' | grep -q .; then
   podman ps --format '{{.Names}}' | sed 's/^/running container: /'
   die "a container is running (stop it first); the card must be free for the whole run"
 fi
-pgrep -f g9_sitting.sh >/dev/null && die "a g9_sitting.sh run is going; wait for it to stop"
 mkdir -p "$dir"
 commit=$(git rev-parse --short HEAD); dirty=""
 git status --short --untracked-files=no | grep -q . && dirty="-dirty"
@@ -67,4 +66,4 @@ grep -i -E "vision|placement|chain|host.pool|error|warn" "$log" > "$dir/serve-no
 [ -f "$dir/results.json" ] && "$bb" report "$dir/results.json" > "$dir/summary.md" 2>/dev/null || true
 [ "${KEEP:-0}" = 1 ] || podman stop -t 10 g4r-serve > /dev/null 2>&1 || true
 [ -f "$dir/results.json" ] || die "no results.json in $dir (exit $st); see $dir/betterbench.log"
-echo "saved in benchmark/$name: results.json, results.html, summary.md, run.txt, serve-notes.txt (full serve log: $log)"
+echo "saved in build/bench/$name: results.json, results.html, summary.md, run.txt, serve-notes.txt (full serve log: $log)"

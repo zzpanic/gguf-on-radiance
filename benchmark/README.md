@@ -1,60 +1,42 @@
-# Benchmark
+# Benchmarks
 
-BetterBench (<https://github.com/GGZ14/BetterBench>) runs against the default setup, one folder a run. `release/` is
-v0.1.1's run and the newest one: v0.1.2 changed only the config and has no run of its own. Earlier runs are in `archive/`.
+The published figures are in [docs/RESULTS.md](../docs/RESULTS.md). This folder holds what they come from.
 
-| folder | run |
+| Here | What |
 |---|---|
-| `release/` | v0.1.1, its default config (the scheduler keys and 1 GiB prefix cache that v0.1.2 replaced; two slots, MTP depth 1 with draft coupling, rescoring), a full run (20 passes a category) with a concurrency sweep at 1 and 2 requests, 18 Dec 2026 on `fd5831c`, Radiance 2.10.1, served through llama-swap: 96.0 tok/s weighted single-stream decode, 124 ms TTFT p50, prefill 2,675 to 3,215 tok/s; 93.3 tok/s at one request and 127.1 tok/s total at two; 97 of 160 runs hit the token limit |
-| `archive/2026-12-16-two-slot/` | two slots on Radiance 2.9.0 (`max-num-seqs: 2`, the 4-row int8 cap, `host-pool-mib: 4096`, no `flex` keys), a full run with a concurrency sweep at 1 and 2 requests, 16 Dec 2026 on `6897baa`: 119.3 tok/s total at two requests and 87.9 at one; 88.8 tok/s weighted single-stream decode, 133 ms TTFT p50, prefill 2,123 to 2,968 tok/s |
-| `archive/2026-12-15-release-rerank/` | the 15 Dec final config on Radiance 2.9.0 (one slot; B1, B2-W, B19.h3, HC1, rescoring), a full run, no concurrency phase, on `6f32943`: 91.3 tok/s weighted decode, 125 ms TTFT p50, prefill 3,137 to 3,216 tok/s |
-| `archive/2026-12-14-release-b19h3-hc1/` | the 14 Dec release, a quick run (5 passes a category), on `fb9269e` (B1, B2-W, B19.h3, HC1; no rescoring): 82.4 tok/s weighted decode, 137 ms TTFT p50, prefill 2,662 to 3,100 tok/s |
-| `archive/2026-12-13-release-b1-b2w/` | the 13 Dec release on `38d2f73` (B1, B2-W): 79.6 tok/s weighted decode, 125 ms TTFT p50, prefill 2,883 to 3,126 tok/s |
-| `archive/` (the rest) | the 12 Dec runs (MTP depth 1, before forced chaining and B1) |
+| `results/` | one small file a model pack; `tools/results.py` makes the results table from them |
+| `runs/` | raw runs, a folder each, named by date |
+| `config.json` | the settings every published run uses: one and two requests at once |
+| `host-notes.txt` | the machine, saved with each run, since BetterBench doesn't record it |
 
-Runs before `release/` used Radiance 2.9.0 and other builds and settings, so their figures are not a measure of any one change.
+Speed is measured with [BetterBench](https://github.com/GGZ14/BetterBench): decode over eight kinds of text (weighted code 0.3, reasoning
+0.2, prose 0.15, json 0.15, file_edit 0.1, summarization 0.1), 20 passes each, and prompts of 2K to 64K tokens.
 
-## Running it
+## Run one
 
-On the host with the card, with the pack built and nothing else using the card:
+Nothing else may use the card.
 
-```
-tools/bench_default.sh my-run      # any folder name that holds no results yet
-```
+| To | Run | Writes |
+|---|---|---|
+| publish a pack's speed | `tools/measure.sh NAME speed` | its row in the results table; the raw run stays in `build/measure/` |
+| try the default setup | `tools/bench_default.sh NAME` (`QUICK=1` for 5 passes) | `build/bench/NAME/`, not committed |
 
-It starts the default config (`tools/serve_default.sh --bg`), sends three short untimed requests so the card
-settles, then runs
+To keep a raw run here, copy its folder to `runs/DATE-SUBJECT/`, replace the machine's name with `test host` (`tools/check.sh` looks for
+it), and add a line below.
 
-```
-betterbench run --endpoint http://127.0.0.1:5810/v1 --model qwen3.8-flash-next-coder --no-concurrency \
-  --name flashnext-coder-my-run --out benchmark/my-run/results.json --note ...
-```
+## The runs
 
-and stops the server. A full run is 20 measured passes for each category (24 minutes for `release/`, with the concurrency sweep); `QUICK=1` takes
-BetterBench's 5-pass `--quick` instead. `KEEP=1` leaves the server running. `BETTERBENCH=PATH` if it isn't on
-`PATH`. It refuses to start while any container runs or a `tools/archive/g9/g9_sitting.sh` run is going, and refuses
-a folder that already holds results.
+All Flash-Next Coder on one R9700. Builds and settings differ, so the difference between two rows is no measure of any one change.
 
-The phases are BetterBench's single-stream decode (eight categories, weighted code 0.3, reasoning 0.2,
-prose 0.15, json 0.15, file_edit 0.1, summarization 0.1) and the prefill sweep at 2K, 8K, 16K, 32K and 64K
-prompt tokens. `--no-concurrency` leaves out the load sweep. `release/` was run through llama-swap with the
-sweep at 1 and 2 requests instead (`--config config.json`, which holds `{"concurrency_levels": [1, 2]}`); its
-`run.txt` has the options.
+| Folder | Radiance | Setup | Decode, tok/s | Two requests, tok/s in total | First token | Prompt, tok/s |
+|---|---|---|---|---|---|---|
+| `2026-12-18-v0.1.1` | 2.10.1 | two slots, draft coupling | **96.0** | 127.1 | 124 ms | 2,675-3,215 |
+| `2026-12-16-two-slot` | 2.9.0 | two slots | 88.8 | 119.3 | 133 ms | 2,123-2,968 |
+| `2026-12-15-release-rerank` | 2.9.0 | drafts rescored | 91.3 | - | 125 ms | 3,137-3,216 |
+| `2026-12-14-release-b19h3-hc1` | 2.9.0 | faster expert kernels; quick run | 82.4 | - | 137 ms | 2,662-3,100 |
+| `2026-12-13-release-b1-b2w` | 2.9.0 | chained launches | 79.6 | - | 125 ms | 2,883-3,126 |
+| `2026-12-12-llama-swap-vision-ram` | 2.9.0 | vision tower in system RAM; quick run | 77.6 | - | 127 ms | 3,215-3,238 |
+| `2026-12-12-direct-vision-vram` | 2.9.0 | one draft token a step; quick run | 74.9 | - | 144 ms | 2,423-3,169 |
 
-## What a run folder holds
-
-| file | what |
-|---|---|
-| `results.json` | BetterBench's raw results, with the run's notes |
-| `results.html` | its charted report, one offline file |
-| `summary.md` | `betterbench report results.json` |
-| `run.txt` | date, repo and build commits, switches, BetterBench version and options |
-| `coder-default.yaml`, `coder-default.env` | the config and switches served |
-| `config.json` | BetterBench's config, where the run set one (the concurrency levels) |
-| `serve-notes.txt` | the server log's lines on placement, chaining, warnings and errors (the full log stays in `build/`) |
-| `betterbench.log` | BetterBench's console output |
-
-Notes recorded in each run: `engine`, `engine_version`, `quant`, `kv`, `spec`, `tp`, `seqs`, `ctx`, `vision`, `chain`,
-`phase`, `switches`, `patch`, `plugins_commit`, and `served_by` where the run went through llama-swap. `release/`
-records `engine_version=2.10.1`, `spec=mtp1-coupled` and `draft_coupling=on`. The `host` field in the JSON is the
-machine's hostname.
+A run's folder has `results.json` (raw) and `results.html` (charts, one offline file); most also have `summary.md`, `run.txt` (commits,
+switches, options) and the config served.

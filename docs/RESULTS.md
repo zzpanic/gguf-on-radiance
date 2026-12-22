@@ -20,7 +20,12 @@ Measured on:
 | Qwen3.8-Flash-Next | GSQ-RCO IQ2_XS | 1 | 36.2 | - | - | - | - | - | - | - | 31 (32 GB machine) |
 | Qwen3.8-Flash-Next | GSQ-RCO Q2_0 | 1 | 34.8 | - | - | - | - | - | - | - | 30 (32 GB machine) |
 | Qwen3.8-Flash-Next Coder | GSQ-RCO IQ1_M | 1 | 27.2 | - | - | - | 96.0 | 127.1 | 3,124 | 524,288 (i8) | 22 (24 GB machine) |
+| Qwen3.8-27B (StillDeadcode) | iq2r-l-v4 | 1 | 8.4 | 0.0349 | 0.39 | 93.53 % | - | - | - | - | - |
+| Qwen3.8-27B (Unsloth) | UD-Q2_K_XL (llama.cpp) | 1 | 8.5 | 0.0598 | 0.63 | 90.93 % | - | - | - | - | - |
+| Qwen3.8-27B (ByteShape) | IQ3_XS 3.01 bpw (llama.cpp) | 1 | 8.8 | 0.0842 | 0.91 | 89.63 % | - | - | - | - | - |
 | Qwen3.8-27B | GSQ-RCO IQ3_XXS (llama.cpp) | 1 | 9.0 | 0.0629 | 0.67 | 90.86 % | - | - | - | - | - |
+| Qwen3.8-27B (Unsloth) | UD-IQ3_XXS (llama.cpp) | 1 | 9.5 | 0.0489 | 0.49 | 91.73 % | - | - | - | - | - |
+| Qwen3.8-27B (StillDeadcode) | iq3r-s-v4 | 1 | 9.6 | 0.0216 | 0.23 | 94.92 % | - | - | - | - | - |
 | Qwen3.8-27B (StillDeadcode) | iq4r-v4 | 1 | 13.5 | 0.0046 | 0.04 | 97.82 % | - | - | - | - | - |
 <!-- end -->
 
@@ -39,7 +44,7 @@ Measured on:
 - **Speed**: [BetterBench](../benchmark/README.md), 20 passes a category, on one R9700, with two requests of 128K tokens
   each configured and MTP depth 1. Decode is the weighted single-stream figure. The n-gram rows its prompts read are already
   in RAM, as they come from a fast SSD; a pack on a hard disk is far slower on new text.
-- The **Flash-Next Coder** speeds are the release run's ([benchmark/release](../benchmark/release/summary.md)): two requests of 256K each, so
+- The **Flash-Next Coder** speeds are the release run's ([raw run](../benchmark/runs/2026-12-18-v0.1.1/summary.md)): two requests of 256K each, so
   its KV pool is twice the size.
 - **KV tokens**: what the KV pool holds in the speed run, and its format.
 - **System RAM**: worked out, not measured: the least a machine needs for two requests of 256K each with an `i8` KV cache, 20 GDN
@@ -62,9 +67,9 @@ tools/results.py sizes PACK FIRST-SHARD.gguf       # for the system RAM column
 Measured on one R9700 with Radiance 2.10.1 and v0.1.1's default config. v0.1.2 and v0.1.3 have the same plugin code, v0.1.4's
 kernels time the same,
 and the config changes were measured separately ([docs/releases/v0.1.2.md](releases/v0.1.2.md)). Earlier figures,
-on Radiance 2.9.0, are in `benchmark/archive/` and [docs/attempts/history/](attempts/history/).
+on Radiance 2.9.0, are in `benchmark/runs/` and [docs/attempts/history/](attempts/history/).
 
-BetterBench, 20 passes a category, with its concurrency sweep at 1 and 2 requests (`benchmark/release/`, 18 Dec
+BetterBench, 20 passes a category, with its concurrency sweep at 1 and 2 requests (`benchmark/runs/2026-12-18-v0.1.1/`, 18 Dec
 2026, build `fd5831c`, served through llama-swap with `reasoning-effort: low`, temp 0.7):
 
 | | value |

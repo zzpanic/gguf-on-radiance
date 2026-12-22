@@ -1,6 +1,6 @@
 {
  "pack": "Qwen3.8-27B-GSQ-RCO-IQ3_XXS.gguf",
- "order": 20,
+ "order": 23,
  "model": "Qwen3.8-27B",
  "quant": "GSQ-RCO IQ3_XXS (llama.cpp)",
  "cards": 1,

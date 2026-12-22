@@ -124,7 +124,7 @@ tools/build.sh                         # SDK image and plugins (long the first t
 tools/pack.sh MODELDIR DONOR.rad       # the model pack: build/model/qwen3.8-flash-next-coder-iq1_m.rad
 tools/serve_default.sh --bg            # Flash-Next Coder on 127.0.0.1:5810; `flash-next --bg` for Flash-Next
 curl -s http://127.0.0.1:5810/health
-tools/bench_default.sh my-run          # optional: BetterBench, no concurrency phase, into benchmark/my-run/
+tools/bench_default.sh my-run          # optional: BetterBench, no concurrency phase, into build/bench/my-run/
 ```
 
 [docs/README.md](docs/README.md) lists every page: building, packing, settings, results, and working on the project.

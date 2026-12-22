@@ -3,7 +3,7 @@
 # tools/results.py redraws docs/RESULTS.md. NAME is tools/serve_default.sh's (coder, flash-next, flash-next-q2_0, ...).
 # MODEL=PACK.rad and G4R_HOME=BUILD/radiance_home as there. Every pack is measured the same way:
 #   speed  the served config with two requests of 128K each (one 256K-token int8 KV pool). BetterBench with
-#          benchmark/release/config.json: 20 passes a category, 1 and 2 requests at once, prefill 2K-64K. A quick pass runs
+#          benchmark/config.json: 20 passes a category, 1 and 2 requests at once, prefill 2K-64K. A quick pass runs
 #          first and is thrown away: it brings the n-gram rows of the prompts into RAM, as a pack on an SSD would have them.
 #   kl     Radiance's kld-ref against a bf16 recording (REFDIR: kld.json, tokens.i32, top.bin, rows.f32, gen.u8), with a bf16
 #          KV cache, deterministic, no drafts. It reads documents as prompts, so it doesn't see the int8 decode kernels.
@@ -26,7 +26,7 @@ else
   trap 'podman stop -t 10 g4r-serve >/dev/null 2>&1 || true' EXIT
   SERVE_LOG=$out/serve.log tools/serve_default.sh "$name" --bg
   host=(); while IFS= read -r l; do case $l in ''|'#'*) ;; *) host+=(--note "$l") ;; esac; done < "${HOST_NOTES:-benchmark/host-notes.txt}"   # the machine
-  bb() { BETTERBENCH_NO_UPDATE_CHECK=1 "$BB" run --endpoint http://127.0.0.1:5810/v1 --model "$model_id" --config benchmark/release/config.json \
+  bb() { BETTERBENCH_NO_UPDATE_CHECK=1 "$BB" run --endpoint http://127.0.0.1:5810/v1 --model "$model_id" --config benchmark/config.json \
     --note engine=radiance --note engine_version=2.12.0 --note quant="${pack##*-}" --note kv=i8 --note spec=mtp1-coupled --note tp=1 \
     --note seqs=2 --note maxlen=131072 --note patch="$(tools/source_id.sh | cut -c1-12)" "${host[@]}" "$@"; }
   "$BB" --version > "$out/betterbench.txt"
