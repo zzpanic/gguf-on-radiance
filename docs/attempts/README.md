@@ -97,6 +97,7 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [The output layer and `iq4_xs` experts, served and scored (22 Dec)](2026-12-22-radiance-2.12.md#the-output-layer-and-iq4_xs-experts-served-and-scored-22-dec) | **`G4R_I8_XS` dropped: 0.055 KL from one layer.** `G4R_GV_LOGITS` changes no text; its speed is retested without the other |
 | [Dense rows for exactly one or two token rows, early loads, and a leaner expert kernel, benched (22 Dec)](2026-12-22-radiance-2.12.md#dense-rows-for-exactly-one-or-two-token-rows-early-loads-and-a-leaner-expert-kernel-benched-22-dec) | `G4R_I8_LEAN` 10-29 % faster; `G4R_GV_TIGHT` wins on most shapes and is limited to those; early loads lost. Served test below |
 | [Flash-Next's n-gram tensors in their published types (22 Dec)](2026-12-22-radiance-2.12.md#flash-nexts-n-gram-tensors-in-their-published-types-22-dec) | **`ple_key` needed no kernel; `ple_conv1d` (f16) got one, `g4r_ple_conv`:** the same bits as Radiance's on the same weights |
+| [The winners served: `G4R_I8_LEAN`, `G4R_OVERLAP`, and with `G4R_GV_TIGHT` and `G4R_GV_LOGITS` (22 Dec)](2026-12-22-radiance-2.12.md#the-winners-served-g4r_i8_lean-g4r_overlap-and-with-g4r_gv_tight-and-g4r_gv_logits-22-dec) | **1.8 ms a step at 1K (10 %), 1.6 at 128K, 2.3 with two requests, the same text.** `G4R_GV_W16` on top helps two requests and costs one |
 
 ### [Earlier write-offs, and tests that could not measure](earlier-write-offs.md)
 
