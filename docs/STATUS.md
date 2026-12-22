@@ -21,7 +21,10 @@ Q2_0, IQ2_XS, IQ3_XXS, IQ3_S, then the Coder. `tools/card.sh status` shows what 
 
 ## Waiting for the maintainer
 
-The Coder's new pack on the main drive with the live plugins, and publishing: each when the runs are done.
+Publishing v0.1.5: nothing is merged to `main`, tagged or released before the maintainer's word.
+
+Approved on 22 December: once the Coder's new pack has passed every check, it replaces the old one on the main drive, together with the live
+server's plugins and settings. The old pack goes only after the live server has answered from the new one.
 
 Decided on 22 December: `G4R_I8_LEAN`, `G4R_OVERLAP`, `G4R_GV_TIGHT`, `G4R_GV_LOGITS`, `G4R_GV_DOTX` and `G4R_HEAT_DECODE=2` are on by default,
 `G4R_GV_W16` off.
