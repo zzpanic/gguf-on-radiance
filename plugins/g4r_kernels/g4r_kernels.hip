@@ -670,7 +670,7 @@ __device__ __forceinline__ void gg_unit(const uint32_t (&raw)[RPW][Gg<T>::NR], i
  * a lane in flight (eight for the three-word I-quant units, two for the K-quants' and q8_0's). A
  * lane's units and their order are the same whether K is staged whole or in chunks of a multiple
  * of 32 units, so the bits do not depend on M or on the path. */
-template <int T, int RPW, bool FN = false>
+template <int T, int RPW>
 __device__ __forceinline__ void gg_row(const GgGemvArgs& A, const uint8_t* wb, const float* xs,
                                        int xr, int kb, int U0, int U1, int n0, int mc, int lane,
                                        const void* tab, float (&acc)[RPW][kGgXM]) {
@@ -695,9 +695,6 @@ __device__ __forceinline__ void gg_row(const GgGemvArgs& A, const uint8_t* wb, c
                     if (ok[r]) Q::template load<false>(wr[r] + (long long)b * Q::BB, V - b * Q::UPB, raw[F][r]);
             }
         });
-        /* FN (G4R_GV_FENCE): every load above is issued before any decode below; the compiler may not sink a load
-         * to its first use. Orders instructions only: the same bits. */
-        if constexpr (FN) __builtin_amdgcn_sched_barrier(0);
         gg_for<UF>([&](auto fi) {
             constexpr int F = decltype(fi)::value;
             const int V = U + 32 * F;
@@ -709,16 +706,13 @@ __device__ __forceinline__ void gg_row(const GgGemvArgs& A, const uint8_t* wb, c
 /* CH `r4dchain`: the chained form (r4d_chain.h); no block returns before its add.
  * PF named B6's load placements (docs/attempts, dropped); 0 is the served kernel, and keeps its name. Its bits now name
  * the review's dense-row forms (docs/attempts/REVIEW-2026-12-21-coder.md), dense rows only, each on its own switch:
- *   kGvFence (1) G4R_GV_FENCE: a scheduling fence between a lane's weight loads and their decode in gg_row, so all
- *               UF x RPW loads are in flight before the first wait. Instruction order only: the same bits.
  *   kGvW16 (2)  G4R_GV_W16: 16 waves a block, so one staged copy of the token rows serves 16 weight rows. At two or more
  *               token rows the staged rows cap an 8-wave block at 10 waves a SIMD (23 KB at K 2560); 16-wave blocks
  *               reach 16. Each wave computes its rows exactly as before: the same bits. */
-constexpr int kGvFence = 1;
 constexpr int kGvW16 = 2;
 template <int T, int RPW, bool MOE, typename OT, class CH = R4dUnchained, int PF = 0>
 __global__ __launch_bounds__((PF & kGvW16) ? 2 * kGgThreads : kGgThreads) void gg_gemv_kernel(GgGemvArgs A) {
-    static_assert(PF == 0 || (!MOE && (PF & ~(kGvFence | kGvW16)) == 0), "PF: dense-row forms only");
+    static_assert(PF == 0 || (!MOE && (PF & ~kGvW16) == 0), "PF: dense-row forms only");
     constexpr int GW = (PF & kGvW16) ? 2 * kGgWaves : kGgWaves;   /* waves a block */
 #include "g4r_gemv_body.inc"
 }
@@ -726,8 +720,7 @@ __global__ __launch_bounds__((PF & kGvW16) ? 2 * kGgThreads : kGgThreads) void g
 /* The review's dense-row forms (docs/attempts/REVIEW-2026-12-21-coder.md, docs/attempts/WORKLIST-2026-12-21-coder.md),
  * each off unless its variable is 1, read at load. Dense rows of q4_K, iq4_xs, iq4_nl, iq2_s, q5_K and q6_K
  * (the last two with K56's service restored, docs/attempts, 21 Dec step 3), bf16 outputs.
- * G4R_GV_W16: 16-wave blocks at two or more token rows (kGvW16). G4R_GV_FENCE: the loads-first fence (kGvFence), at
- * every token row count. Either or both; the same bits as the served kernel. */
+ * G4R_GV_W16: 16-wave blocks at two or more token rows (kGvW16); the same bits as the served kernel. */
 static int g4r_env1_note(const char* n, const char* what) {
     const char* e = g4r_getenv(n);
     const int v = e && std::atoi(e) == 1 ? 1 : 0;
@@ -735,7 +728,6 @@ static int g4r_env1_note(const char* n, const char* what) {
     return v;
 }
 static const int g4r_gv_w16 = g4r_env1_note("G4R_GV_W16", "dense decode rows in 16-wave blocks at 2+ token rows");
-static const int g4r_gv_fence = g4r_env1_note("G4R_GV_FENCE", "dense decode rows issue all their weight loads first");
 /* G4R_MOE_SPLIT: the expert decode grids (exact and int8) split rows so live experts x items never pass the grid's 256
  * blocks (gg_moe). The same bits. */
 static const int g4r_moe_split = g4r_env1_note("G4R_MOE_SPLIT", "expert decode grids split with no second round");
@@ -746,7 +738,6 @@ static int gg_gv_pf(int ty, long long M) {
     if (!gg_gv_pf_type(ty)) return 0;
     int pf = 0;
     if (g4r_gv_w16 && M >= 2) pf |= kGvW16;
-    if (g4r_gv_fence) pf |= kGvFence;
     return pf;
 }
 
@@ -1367,9 +1358,7 @@ int gg_launch_gemv_pf_t(RadStream s, int rpw, const GgGemvArgs& A, unsigned grid
 template <int T, class CH>
 int gg_launch_gemv_pf_c(RadStream s, int rpw, const GgGemvArgs& A, unsigned grid, unsigned lds, int pf) {
     switch (pf) {
-    case kGvFence: return gg_launch_gemv_pf_t<T, CH, kGvFence>(s, rpw, A, grid, lds);
     case kGvW16: return gg_launch_gemv_pf_t<T, CH, kGvW16>(s, rpw, A, grid, lds);
-    case kGvFence | kGvW16: return gg_launch_gemv_pf_t<T, CH, kGvFence | kGvW16>(s, rpw, A, grid, lds);
     default: return R4D_NO(RAD_E_UNSUPPORTED);
     }
 }

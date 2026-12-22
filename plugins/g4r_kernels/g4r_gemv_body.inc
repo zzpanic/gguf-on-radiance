@@ -72,7 +72,7 @@
 #pragma unroll
                     for (int m = 0; m < kGgXM; ++m) acc[r][m] = 0.0f;
                 if (whole) {
-                    if (active) gg_row<T, RPW, (PF & kGvFence) != 0>(A, wb, xs, A.XR, 0, 0, UK, n0, mc, lane, tab, acc);
+                    if (active) gg_row<T, RPW>(A, wb, xs, A.XR, 0, 0, UK, n0, mc, lane, tab, acc);
                 } else {
                     /* The pass's rows do not fit whole: K in chunks, restaged a row group (every
                      * wave takes part in the barriers). */
@@ -82,7 +82,7 @@
                         gg_stage<MOE, GW * 32>(A, xs, p0, mc, k0, k1, XRC);
                         lds_barrier();
                         if (active)
-                            gg_row<T, RPW, (PF & kGvFence) != 0>(A, wb, xs, XRC, k0, k0 / Q::QK * Q::UPB, k1 / Q::QK * Q::UPB,
+                            gg_row<T, RPW>(A, wb, xs, XRC, k0, k0 / Q::QK * Q::UPB, k1 / Q::QK * Q::UPB,
                                            n0, mc, lane, tab, acc);
                     }
                     cur_e = -1;
