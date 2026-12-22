@@ -1,0 +1,14 @@
+# The test machine, one KEY=VALUE a line: tools/measure.sh and tools/bench_default.sh pass each as a BetterBench --note.
+# Written by hand, because a VM can misreport its host (this one's guest claims PCIe 5.0 and a generic CPU).
+# HOST_NOTES=FILE names another machine's. No host names or addresses here: the notes are published with the results.
+gpu=AMD Radeon AI PRO R9700 32 GB (gfx1201)
+gpu_power_cap=300 W
+gpu_voltage_offset=-50 mV
+gpu_driver=amdgpu 6.19.14 (31.40)
+cpu=Intel Core i5-7600 (4 cores, 4 threads)
+ram=40 GB for the VM; host 4 x 16 GB DDR4-2400, dual channel
+pcie=3.0 x16
+bar=256 MiB (no resizable BAR)
+motherboard=ASUS P10S WS
+vm=TrueNAS guest (QEMU/KVM), 4 vCPUs
+os=Ubuntu 24.04, kernel 6.8

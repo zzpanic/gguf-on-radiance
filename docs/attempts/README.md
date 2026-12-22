@@ -979,3 +979,18 @@ The step is 18.0 ms chained; the parts add to 15.5 alone. Two things a median st
   median 20.6, mean 22.9 (24.6 over the whole reply). The int8 experts take the difference: 15.2 ms in the slowest 60 steps,
   4.8 in the fastest. They read experts from host RAM over the link until the engine has moved the reply's experts into VRAM.
   The profile was on, so it doesn't cure this. A long reply gets close to the 1K speed; a short one after a long prompt doesn't.
+
+### radisa over the whole plugin (22 Dec)
+
+[radisa](https://github.com/Code000-211/radiance-rdna4-isa-suite) `ec779d8` (Code000) on the af8fc7b build, in a container with no
+network and no card: 599 kernels, 4,527,490 instructions, **no errors**: no missing wait, hazard, barrier or register-range bug.
+The 197 warnings, all looked at:
+
+| Warning | Kernels | Verdict |
+|---|---|---|
+| Scalar registers spilled | 154 (`gg_gemv_kernel`, exact expert forms among them) | Up to 48, parked in vector registers, 0 bytes of memory. Nothing to fix |
+| A vector register read before anything wrote it | 40 (`gg_i8_kernel`: iq4_nl, q2_0, iq2_xxs, iq2_xs) | A copy of an array slot the type doesn't use. In all 40 the next instruction to touch the copy overwrites it. Harmless |
+| Vector registers spilled | 3 (the iq3_s prompt kernel) | 1-3 registers, 8-16 bytes. Real but small; prompt only |
+
+It takes the GPU code object, not the .so: cut the bundles out first, or it checks 0 kernels and says INCOMPLETE. It doesn't check
+arithmetic, or this release's new forms, which need their own run.

@@ -43,11 +43,12 @@ if ! grep -q -- '--no-concurrency' <<< "$help" && grep -q -- '--decode' <<< "$he
 phase=full-no-concurrency; [ "${QUICK:-0}" = 1 ] && phase=quick-no-concurrency
 has_out=0; grep -q -- '--out' <<< "$help" && has_out=1
 [ $has_out = 1 ] && opts+=(--out "$dir/results.json")
+host=(); while IFS= read -r l; do case $l in ''|'#'*) ;; *) host+=(--note "$l") ;; esac; done < "${HOST_NOTES:-benchmark/host-notes.txt}"   # the machine
 echo "== betterbench run ${opts[*]}"
 BETTERBENCH_NO_UPDATE_CHECK=1 "$bb" run --endpoint http://127.0.0.1:5810/v1 --model qwen3.8-flash-next-coder \
   --name "flashnext-coder-$name" "${opts[@]}" \
   --note engine=radiance --note engine_version=2.12.0 --note quant=iq1_m --note kv=i8 --note spec=mtp1-coupled --note draft_coupling=on \
-  --note server_gpu=R9700 --note tp=1 --note seqs=2 --note ctx=262144 --note vision=ram --note chain=forced --note phase=$phase \
+  "${host[@]}" --note tp=1 --note seqs=2 --note ctx=262144 --note vision=ram --note chain=forced --note phase=$phase \
   --note "switches=$(echo "$switches" | sed 's/=1//g; s/ /,/g')" \
   --note patch=qwen4exp_gguf,g4r_kernels,ggufimport,wmma,i8,iq3xxs-i8,chain \
   --note plugins_commit=$commit$dirty --note build_commit=$build \
