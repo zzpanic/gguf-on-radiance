@@ -104,7 +104,7 @@ podman run --rm --device /dev/kfd --device /dev/dri --group-add keep-groups --ul
 ```
 
 Make `cache/` first. `model-dir` holds `qwen3.8-flash-next-coder-iq1_m.rad`, which you convert yourself
-([docs/PACK.md](docs/PACK.md)). For Flash-Next use `serve/flash-next-iq3s.yaml`, `--memory 36g` and its pack in the
+([docs/PACK.md](docs/PACK.md)). For Flash-Next use `serve/flash-next-iq3s.yaml`, `--memory 37g` and its pack in the
 command above. To convert: clone this repository at the release tag, copy the tarball's `convert/build`
 into it as `build`, and run `tools/pack.sh`.
 

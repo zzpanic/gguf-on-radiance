@@ -18,7 +18,7 @@ set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
 case ${1:-} in
   flash-next) shift; pack=qwen3.8-flash-next-iq3_s; config=$here/serve/flash-next-iq3s.yaml
-              export G4R_MEMORY=${G4R_MEMORY:-36g} ;;
+              export G4R_MEMORY=${G4R_MEMORY:-37g} ;;
   flash-next-q2_0|flash-next-iq2_xs|flash-next-iq3_xxs)
               b=${1#flash-next-}; shift; pack=qwen3.8-flash-next-$b; config=$here/serve/flash-next-$b.yaml
               case $b in q2_0) m=22g ;; iq2_xs) m=24g ;; *) m=31g ;; esac; export G4R_MEMORY=${G4R_MEMORY:-$m} ;;
