@@ -13,7 +13,7 @@
     constexpr int RG = GW * RPW;                    /* GW: the kernel's waves a block */
     const int nrg = (A.N + RG - 1) / RG;
     const int UK = A.K / Q::QK * Q::UPB;              /* units a row */
-    const int XRC = A.KC + A.KC / 8;                  /* floats a chunked row */
+    const int XRC = (PF & kGvDot) ? gg_xr16(A.KC) : A.KC + A.KC / 8;                  /* floats a chunked row */
     int n_items = A.ipe;
     if constexpr (MOE) {
         /* The experts with rows, in ascending order. */
@@ -51,7 +51,8 @@
             const bool whole = mc <= A.XLM;            /* block-uniform */
             if (whole && (cur_e != e || cur_p != p0)) {
                 lds_barrier();
-                gg_stage<MOE, GW * 32>(A, xs, p0, mc, 0, A.K, A.XR);
+                if constexpr (PF & kGvDot) gg_stage16<GW * 32>(A, xs, p0, mc, 0, A.K, A.XR);
+                else gg_stage<MOE, GW * 32, (PF & kGvFact) != 0>(A, xs, p0, mc, 0, A.K, A.XR);
                 lds_barrier();
                 cur_e = e;
                 cur_p = p0;
@@ -72,17 +73,18 @@
 #pragma unroll
                     for (int m = 0; m < kGgXM; ++m) acc[r][m] = 0.0f;
                 if (whole) {
-                    if (active) gg_row<T, RPW>(A, wb, xs, A.XR, 0, 0, UK, n0, mc, lane, tab, acc);
+                    if (active) gg_row<T, RPW, PF>(A, wb, xs, A.XR, 0, 0, UK, n0, mc, lane, tab, acc);
                 } else {
                     /* The pass's rows do not fit whole: K in chunks, restaged a row group (every
                      * wave takes part in the barriers). */
                     for (int k0 = 0; k0 < A.K; k0 += A.KC) {
                         const int k1 = min(k0 + A.KC, A.K);
                         lds_barrier();
-                        gg_stage<MOE, GW * 32>(A, xs, p0, mc, k0, k1, XRC);
+                        if constexpr (PF & kGvDot) gg_stage16<GW * 32>(A, xs, p0, mc, k0, k1, XRC);
+                        else gg_stage<MOE, GW * 32, (PF & kGvFact) != 0>(A, xs, p0, mc, k0, k1, XRC);
                         lds_barrier();
                         if (active)
-                            gg_row<T, RPW>(A, wb, xs, XRC, k0, k0 / Q::QK * Q::UPB, k1 / Q::QK * Q::UPB,
+                            gg_row<T, RPW, PF>(A, wb, xs, XRC, k0, k0 / Q::QK * Q::UPB, k1 / Q::QK * Q::UPB,
                                            n0, mc, lane, tab, acc);
                     }
                     cur_e = -1;

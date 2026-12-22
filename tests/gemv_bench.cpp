@@ -6,6 +6,8 @@
  * a launch reads one the Infinity Cache does not hold (>= 256 MB in all, a fresh copy a launch); four activation
  * sets of gaussian bf16. It prints
  *   checksum HASH  (FNV-1a over the bf16 outputs of the four activation sets on two weight copies)
+ * with BENCH_REF=1 (q4_K, q5_K, q6_K), the error of the first 64 weight rows against a double-precision sum on the CPU,
+ * decoded by llama.cpp's formulas: rms and max of |y - ref| over the rms of ref (bf16 rounding alone is about 1e-3);
  * then the median, min and max microseconds a launch and GB/s at the median. Built by tests/gemv_bench.sh. */
 #include <hip/hip_runtime.h>
 #include <algorithm>
@@ -13,7 +15,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <cmath>
 #include <random>
+#include <string>
 #include <vector>
 #include "g4r_wmma.h"
 #include "block_scales.h"
@@ -22,6 +26,38 @@ extern "C" int g4r_gemm_nt_ggml(const RadArgs* a, RadStream s);
 
 #define HIP(x) do { const hipError_t e_ = (x); if (e_ != hipSuccess) { \
     std::fprintf(stderr, "%s: %s\n", #x, hipGetErrorString(e_)); std::exit(2); } } while (0)
+
+static double h2d(uint16_t h) {
+    const int e = (h >> 10) & 31, m = h & 1023;
+    const double v = e ? std::ldexp(1.0 + m / 1024.0, e - 15) : std::ldexp((double)m, -24);
+    return h & 0x8000 ? -v : v;
+}
+/* One 256-value K-quant block as doubles, by ggml-quants.c's dequantize_row_q{4,5,6}_K. False: another type. */
+static bool ref_block(const std::string& ty, const uint8_t* b, double* y) {
+    auto u16 = [](const uint8_t* p) { return (uint16_t)(p[0] | (p[1] << 8)); };
+    if (ty == "q6_K") {
+        const double d = h2d(u16(b + 208));
+        for (int i = 0; i < 256; ++i) {
+            const int h = i / 128, j = i % 128, q = j / 32, l = j % 32;
+            const int nib = (b[64 * h + 32 * (q & 1) + l] >> (q >= 2 ? 4 : 0)) & 15, hb = (b[128 + 32 * h + l] >> (2 * q)) & 3;
+            y[i] = d * (int8_t)b[192 + i / 16] * ((nib | (hb << 4)) - 32);
+        }
+        return true;
+    }
+    if (ty != "q4_K" && ty != "q5_K") return false;
+    const bool five = ty == "q5_K";
+    const double d = h2d(u16(b)), dm = h2d(u16(b + 2));
+    const uint8_t *s = b + 4, *qh = b + 16, *q = b + (five ? 48 : 16);
+    for (int i = 0; i < 256; ++i) {
+        const int j = i / 32, c = i / 64, l = i % 32, hi = j & 1;
+        const int sc = j < 4 ? s[j] & 63 : (s[j + 4] & 15) | ((s[j - 4] >> 6) << 4);
+        const int mn = j < 4 ? s[j + 4] & 63 : (s[j + 4] >> 4) | ((s[j] >> 6) << 4);
+        int v = (q[32 * c + l] >> (hi ? 4 : 0)) & 15;
+        if (five) v |= ((qh[l] >> j) & 1) << 4;
+        y[i] = d * sc * v - dm * mn;
+    }
+    return true;
+}
 
 int main(int argc, char** argv) {
     if (argc != 5) { std::fprintf(stderr, "usage: gemv_bench TYPE N K M\n"); return 1; }
@@ -79,6 +115,27 @@ int main(int argc, char** argv) {
             }
         sums.push_back(h);
         std::printf("checksum %016llx\n", (unsigned long long)h);
+    }
+    if (const char* rf = std::getenv("BENCH_REF"); rf && std::atoi(rf) == 1) {
+        const int R = std::min(N, 64);
+        HIP(hipMemcpy(w.data(), dw, w.size(), hipMemcpyDeviceToHost));
+        if (launch(0, 0)) return 1;
+        HIP(hipDeviceSynchronize()); HIP(hipMemcpy(yc.data(), dy, yc.size() * 2, hipMemcpyDeviceToHost));
+        auto bf = [](uint16_t v) { const uint32_t u = (uint32_t)v << 16; float f; std::memcpy(&f, &u, 4); return (double)f; };
+        double se = 0, sr = 0, mx = 0, bl[256];
+        bool have = true;
+        for (int n = 0; n < R && have; ++n)
+            for (int m = 0; m < M; ++m) {
+                double t = 0;
+                for (int k = 0; k < K && have; k += 256) {
+                    have = ref_block(ty, &w[(size_t)n * rb + (size_t)(k / 256) * bb], bl);
+                    for (int i = 0; i < 256; ++i) t += bl[i] * bf(x[(size_t)m * K + k + i]);
+                }
+                const double er = std::fabs(bf(yc[(size_t)m * N + n]) - t);
+                se += er * er; sr += t * t; mx = std::max(mx, er);
+            }
+        if (have) std::printf("against f64: rms %.3e  max %.3e  (over the rms output)\n", std::sqrt(se / sr), mx / std::sqrt(sr / (R * M)));
+        else std::printf("against f64: no reference for %s\n", ty);
     }
     /* timing */
     const int batch = 200, reps = 21, P = (int)pfs.size();

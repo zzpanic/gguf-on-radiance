@@ -24,6 +24,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <algorithm>
 #include <type_traits>
 
 /* r4d_emit.h's dispatch log, which libr4d defines in its row table; never set here. */
@@ -93,6 +94,20 @@ template <> struct Gg<GG_Q4_K> {
             const uint32_t qlb = gg_byte(r[4 + 2 * JL + t / 4], t % 4);
             w[t] = d1 * (float)(int)(HI ? (qlb >> 4) : (qlb & 0xFu)) - m1;
         }
+    }
+    /* Group G for the factored form (gg_unit_fs): its eight codes as bytes, and a, o with value = a * code + o. */
+    template <int G>
+    __device__ static __forceinline__ void fs(const uint32_t* r, int u, uint32_t* c, float& a, float& o) {
+        constexpr int JL = G >> 1, HI = G & 1;
+        const int jp = u >> 2;
+        const uint32_t qa = gg_byte(r[1], G), qb = gg_byte(r[2], G), qc = gg_byte(r[3], G);
+        const uint32_t sc = jp ? ((qc & 0xFu) | ((qa >> 6) << 4)) : (qa & 63u);
+        const uint32_t mn = jp ? ((qc >> 4) | ((qb >> 6) << 4)) : (qb & 63u);
+        a = gg_h2f(r[0] & 0xffffu) * (float)sc;
+        o = -(gg_h2f(r[0] >> 16) * (float)mn);
+#pragma unroll
+        for (int i = 0; i < 2; ++i)
+            c[i] = (HI ? (r[4 + 2 * JL + i] >> 4) : r[4 + 2 * JL + i]) & 0x0F0F0F0Fu;
     }
 };
 
@@ -301,6 +316,21 @@ template <> struct Gg<GG_Q5_K> {
             w[t] = d1 * (float)(int)(q + (hb << 4)) - m1;
         }
     }
+    /* Group G for the factored form (gg_unit_fs): its eight codes as bytes, and a, o with value = a * code + o. */
+    template <int G>
+    __device__ static __forceinline__ void fs(const uint32_t* r, int u, uint32_t* c, float& a, float& o) {
+        constexpr int JL = G >> 1, HI = G & 1;
+        const int jp = u >> 2;
+        const uint32_t qa = gg_byte(r[1], G), qb = gg_byte(r[2], G), qc = gg_byte(r[3], G);
+        const uint32_t sc = jp ? ((qc & 0xFu) | ((qa >> 6) << 4)) : (qa & 63u);
+        const uint32_t mn = jp ? ((qc >> 4) | ((qb >> 6) << 4)) : (qb & 63u);
+        a = gg_h2f(r[0] & 0xffffu) * (float)sc;
+        o = -(gg_h2f(r[0] >> 16) * (float)mn);
+#pragma unroll
+        for (int i = 0; i < 2; ++i)
+            c[i] = ((HI ? (r[6 + 2 * JL + i] >> 4) : r[6 + 2 * JL + i]) & 0x0F0F0F0Fu)
+                 | (((r[4 + i] >> (4 * jp + G)) & 0x01010101u) << 4);
+    }
 };
 
 /* Q6_K (as above): ql[128], qh[64], scales[16] (int8), d. Half h of 128: y[l + 32q] =
@@ -336,6 +366,17 @@ template <> struct Gg<GG_Q6_K> {
             const uint32_t hb = (gg_byte(r[4 + t / 4], t % 4) >> (2 * G)) & 3u;
             w[t] = ds * (float)((int)(nib | (hb << 4)) - 32);
         }
+    }
+    /* Group G for the factored form (gg_unit_fs): its eight codes as bytes, and a, o with value = a * code + o. */
+    template <int G>
+    __device__ static __forceinline__ void fs(const uint32_t* r, int u, uint32_t* c, float& a, float& o) {
+        const int is = (u & 3) >> 1;
+        a = gg_h2f(r[8]) * (float)gg_sbyte(G < 2 ? r[6] : r[7], 2 * (G & 1) + is);
+        o = -32.0f * a;
+#pragma unroll
+        for (int i = 0; i < 2; ++i)
+            c[i] = ((G >= 2 ? (r[(G & 1) * 2 + i] >> 4) : r[(G & 1) * 2 + i]) & 0x0F0F0F0Fu)
+                 | (((r[4 + i] >> (2 * G)) & 0x03030303u) << 4);
     }
 };
 
@@ -604,6 +645,9 @@ struct GgGemvArgs {
  * sub-blocks read different banks. */
 __device__ __forceinline__ int gg_xphys(int kk) { return kk + ((kk >> 5) << 2); }
 
+/* Where the sum of the eight values from kk on sits: the pad behind their 32 (gg_stage's SUM). */
+__device__ __forceinline__ int gg_xsum(int kk) { return (kk >> 5) * 36 + 32 + ((kk >> 3) & 3); }
+
 /* The activation row a pass row reads (null: a dropped slot, a row of zeros). */
 template <bool MOE>
 __device__ __forceinline__ const uint16_t* gg_xrow(const GgGemvArgs& A, int i) {
@@ -614,7 +658,8 @@ __device__ __forceinline__ const uint16_t* gg_xrow(const GgGemvArgs& A, int i) {
 }
 
 /* Values [k0, k1) of rows p0 .. p0 + mc - 1 widened into LDS by the block, `xr` floats a row. */
-template <bool MOE, int NTH = kGgThreads>
+/* SUM: also each group of eight's f32 sum, in the four floats of pad behind its 32 values (gg_unit_fs reads it). */
+template <bool MOE, int NTH = kGgThreads, bool SUM = false>
 __device__ __forceinline__ void gg_stage(const GgGemvArgs& A, float* xs, int p0, int mc, int k0,
                                          int k1, int xr) {
     const int c8n = (k1 - k0) >> 3;
@@ -631,6 +676,8 @@ __device__ __forceinline__ void gg_stage(const GgGemvArgs& A, float* xs, int p0,
         float* d = xs + m * xr + gg_xphys(kk);
         *(float4*)d = make_float4(v[0], v[1], v[2], v[3]);
         *(float4*)(d + 4) = make_float4(v[4], v[5], v[6], v[7]);
+        if constexpr (SUM)
+            xs[m * xr + gg_xsum(kk)] = ((v[0] + v[1]) + (v[2] + v[3])) + ((v[4] + v[5]) + (v[6] + v[7]));
     }
 }
 
@@ -666,11 +713,124 @@ __device__ __forceinline__ void gg_unit(const uint32_t (&raw)[RPW][Gg<T>::NR], i
     });
 }
 
+/* gg_unit in the factored form (G4R_GV_FACT; q4_K, q5_K, q6_K): a group's scale and offset are applied once to its
+ * sums, sum(x (a q + o)) = a sum(x q) + o sum(x), so a value costs a conversion and one FMA a token row, where dec()
+ * and the f32 sum cost it about nine operations at one row. The weights are the same values; the rounding order isn't,
+ * so the last bits differ from the served kernel's. A row's bits don't depend on the other rows or on M.
+ * The idea is llama.cpp's (vec_dot_q4_K_q8_1, vec_dot_q6_K_q8_1; MIT), on f32 activations as in ErikBAndersen's
+ * radiance-gguf-pack 53412ee (vendor/libr4d/r4d_ggml_k1.hip, Apache-2.0: one token row); no code is copied. */
+template <int T> constexpr bool gg_fs_type() { return T == GG_Q4_K || T == GG_Q5_K || T == GG_Q6_K; }
+template <int T, int RPW>
+__device__ __forceinline__ void gg_unit_fs(const uint32_t (&raw)[RPW][Gg<T>::NR], int U, const float* xs, int xr,
+                                           int kb, int mc, const bool (&ok)[RPW], float (&acc)[RPW][kGgXM]) {
+    using Q = Gg<T>;
+    const int b = U / Q::UPB, u = U - b * Q::UPB;
+    gg_for<4>([&](auto gi) {
+        constexpr int G = decltype(gi)::value;
+        const int kk = b * Q::QK + Q::goff(u, G) - kb;
+        float q[RPW][8], a[RPW], o[RPW];
+#pragma unroll
+        for (int r = 0; r < RPW; ++r)
+            if (ok[r]) {
+                uint32_t c[2];
+                Q::template fs<G>(raw[r], u, c, a[r], o[r]);
+#pragma unroll
+                for (int t = 0; t < 8; ++t) q[r][t] = (float)((c[t >> 2] >> (8 * (t & 3))) & 0xffu);
+            }
+#pragma unroll
+        for (int m = 0; m < kGgXM; ++m) {
+            if (m < mc) {
+                const float* xp = xs + m * xr + gg_xphys(kk);
+                const float4 e = *(const float4*)xp;
+                const float4 f = *(const float4*)(xp + 4);
+                const float xv[8] = { e.x, e.y, e.z, e.w, f.x, f.y, f.z, f.w };
+                const float X = xs[m * xr + gg_xsum(kk)];
+#pragma unroll
+                for (int r = 0; r < RPW; ++r)
+                    if (ok[r]) {
+                        float s = xv[0] * q[r][0];
+#pragma unroll
+                        for (int t = 1; t < 8; ++t) s = __builtin_fmaf(xv[t], q[r][t], s);
+                        acc[r][m] = __builtin_fmaf(o[r], X, __builtin_fmaf(a[r], s, acc[r][m]));
+                    }
+            }
+        }
+    });
+}
+
+/* The factored form on bf16 pairs (kGvDot, G4R_GV_FACT=2). The token rows stay bf16 in LDS, so a value costs half the LDS
+ * bytes (a CU reads 64 bytes of LDS a clock, and every weight row reads every token row), and v_dot2_f32_bf16 takes two
+ * values an instruction. The codes (0..63) and their products with a bf16 value are exact. 32 values take 80 bytes: 64 of
+ * bf16, then their four groups' f32 sums. Stock uses the same instruction for iq1_s and iq2_xxs (mdd_unit). */
+typedef __bf16 gg_bf16x2 __attribute__((ext_vector_type(2)));
+__device__ __forceinline__ float gg_dot2(uint32_t a, uint32_t b, float c) {
+    return __builtin_amdgcn_fdot2_f32_bf16(__builtin_bit_cast(gg_bf16x2, a), __builtin_bit_cast(gg_bf16x2, b), c, false);
+}
+__host__ __device__ __forceinline__ int gg_xr16(int k) { return k / 8 * 5; }     /* floats k staged values take */
+template <int NTH>
+__device__ __forceinline__ void gg_stage16(const GgGemvArgs& A, float* xs, int p0, int mc, int k0, int k1, int xr) {
+    const int c8n = (k1 - k0) >> 3;
+    for (int idx = (int)threadIdx.x; idx < mc * c8n; idx += NTH) {
+        const int m = idx / c8n, kk = (idx - m * c8n) << 3;
+        uint32_t q[4];
+        gg_x8raw(A.x + (long long)(p0 + m) * A.x_ld + k0 + kk, A.x_al != 0, q);
+        float* d = xs + m * xr + (kk >> 5) * 20;
+        *(r4d_u32x4*)(void*)(d + ((kk & 31) >> 1)) = r4d_u32x4{ q[0], q[1], q[2], q[3] };
+        float s = 0.0f;
+#pragma unroll
+        for (int i = 0; i < 4; ++i)
+            s += __uint_as_float(q[i] << 16) + __uint_as_float(q[i] & 0xffff0000u);
+        d[16 + ((kk >> 3) & 3)] = s;
+    }
+}
+template <int T, int RPW>
+__device__ __forceinline__ void gg_unit_dot(const uint32_t (&raw)[RPW][Gg<T>::NR], int U, const float* xs, int xr,
+                                            int kb, int mc, const bool (&ok)[RPW], float (&acc)[RPW][kGgXM]) {
+    using Q = Gg<T>;
+    const int b = U / Q::UPB, u = U - b * Q::UPB;
+    gg_for<4>([&](auto gi) {
+        constexpr int G = decltype(gi)::value;
+        const int kk = b * Q::QK + Q::goff(u, G) - kb;
+        uint32_t q[RPW][4];                              /* the codes as bf16 pairs: a small integer's f32 has a zero low half */
+        float a[RPW], o[RPW];
+#pragma unroll
+        for (int r = 0; r < RPW; ++r)
+            if (ok[r]) {
+                uint32_t c[2];
+                Q::template fs<G>(raw[r], u, c, a[r], o[r]);
+#pragma unroll
+                for (int i = 0; i < 4; ++i) {
+                    const uint32_t w = c[i >> 1] >> (16 * (i & 1));
+                    q[r][i] = (__float_as_uint((float)(w & 0xffu)) >> 16) | __float_as_uint((float)((w >> 8) & 0xffu));
+                }
+            }
+#pragma unroll
+        for (int m = 0; m < kGgXM; ++m) {
+            if (m < mc) {
+                const float* xp = xs + m * xr + (kk >> 5) * 20;
+                const r4d_u32x4 xv = *(const r4d_u32x4*)(const void*)(xp + ((kk & 31) >> 1));
+                const float X = xp[16 + ((kk >> 3) & 3)];
+#pragma unroll
+                for (int r = 0; r < RPW; ++r)
+                    if (ok[r]) {
+                        float s = 0.0f;
+#pragma unroll
+                        for (int i = 0; i < 4; ++i) s = gg_dot2(xv[i], q[r][i], s);
+                        acc[r][m] = __builtin_fmaf(o[r], X, __builtin_fmaf(a[r], s, acc[r][m]));
+                    }
+            }
+        }
+    });
+}
+
+/* gg_gemv_kernel's PF bits (see there), needed by gg_row. */
+constexpr int kGvW16 = 2, kGvFact = 4, kGvDot = 8;
+
 /* Units [U0, U1) of rows n0.. into the sums: lane = unit mod 32 (U0 a multiple of 32), UF units
  * a lane in flight (eight for the three-word I-quant units, two for the K-quants' and q8_0's). A
  * lane's units and their order are the same whether K is staged whole or in chunks of a multiple
  * of 32 units, so the bits do not depend on M or on the path. */
-template <int T, int RPW>
+template <int T, int RPW, int PF = 0>
 __device__ __forceinline__ void gg_row(const GgGemvArgs& A, const uint8_t* wb, const float* xs,
                                        int xr, int kb, int U0, int U1, int n0, int mc, int lane,
                                        const void* tab, float (&acc)[RPW][kGgXM]) {
@@ -698,7 +858,11 @@ __device__ __forceinline__ void gg_row(const GgGemvArgs& A, const uint8_t* wb, c
         gg_for<UF>([&](auto fi) {
             constexpr int F = decltype(fi)::value;
             const int V = U + 32 * F;
-            if (V < U1) gg_unit<T, RPW>(raw[F], V, xs, xr, kb, mc, tab, ok, acc);
+            if (V < U1) {
+                if constexpr (PF & kGvDot) gg_unit_dot<T, RPW>(raw[F], V, xs, xr, kb, mc, ok, acc);
+                else if constexpr (PF & kGvFact) gg_unit_fs<T, RPW>(raw[F], V, xs, xr, kb, mc, ok, acc);
+                else gg_unit<T, RPW>(raw[F], V, xs, xr, kb, mc, tab, ok, acc);
+            }
         });
     }
 }
@@ -708,11 +872,14 @@ __device__ __forceinline__ void gg_row(const GgGemvArgs& A, const uint8_t* wb, c
  * the review's dense-row forms (docs/attempts/REVIEW-2026-12-21-coder.md), dense rows only, each on its own switch:
  *   kGvW16 (2)  G4R_GV_W16: 16 waves a block, so one staged copy of the token rows serves 16 weight rows. At two or more
  *               token rows the staged rows cap an 8-wave block at 10 waves a SIMD (23 KB at K 2560); 16-wave blocks
- *               reach 16. Each wave computes its rows exactly as before: the same bits. */
-constexpr int kGvW16 = 2;
+ *               reach 16. Each wave computes its rows exactly as before: the same bits.
+ *   kGvFact (4) G4R_GV_FACT=1: q4_K, q5_K and q6_K with each group's scale applied once to its sums (gg_unit_fs): not
+ *               the served kernel's bits.
+ *   kGvDot (8)  G4R_GV_FACT=2: kGvFact on bf16 token rows, two values an instruction (gg_unit_dot): other bits again. */
 template <int T, int RPW, bool MOE, typename OT, class CH = R4dUnchained, int PF = 0>
 __global__ __launch_bounds__((PF & kGvW16) ? 2 * kGgThreads : kGgThreads) void gg_gemv_kernel(GgGemvArgs A) {
-    static_assert(PF == 0 || (!MOE && (PF & ~kGvW16) == 0), "PF: dense-row forms only");
+    static_assert(PF == 0 || (!MOE && (PF & ~(kGvW16 | kGvFact | kGvDot)) == 0), "PF: dense-row forms only");
+    static_assert(!(PF & (kGvFact | kGvDot)) || (gg_fs_type<T>() && (PF & kGvFact)), "the factored form: K-quants only");
     constexpr int GW = (PF & kGvW16) ? 2 * kGgWaves : kGgWaves;   /* waves a block */
 #include "g4r_gemv_body.inc"
 }
@@ -728,6 +895,16 @@ static int g4r_env1_note(const char* n, const char* what) {
     return v;
 }
 static const int g4r_gv_w16 = g4r_env1_note("G4R_GV_W16", "dense decode rows in 16-wave blocks at 2+ token rows");
+/* G4R_GV_FACT: dense q4_K, q5_K and q6_K decode rows apply a group's scale once to its sums (kGvFact); 2 does it
+ * on bf16 pairs (kGvDot). Not the served kernel's bits: off unless the maintainer accepts its KL. */
+static const int g4r_gv_fact = [] {
+    const char* e = g4r_getenv("G4R_GV_FACT");
+    const int v = e ? std::atoi(e) : 0;
+    if (v == 1 || v == 2)
+        std::fprintf(stderr, "g4r: G4R_GV_FACT=%d: dense q4_K, q5_K and q6_K decode rows in the factored form%s (other last bits)\n",
+                     v, v == 2 ? ", bf16 pairs" : "");
+    return v == 1 || v == 2 ? v : 0;
+}();
 /* G4R_MOE_SPLIT: the expert decode grids (exact and int8) split rows so live experts x items never pass the grid's 256
  * blocks (gg_moe). The same bits. */
 static const int g4r_moe_split = g4r_env1_note("G4R_MOE_SPLIT", "expert decode grids split with no second round");
@@ -738,6 +915,7 @@ static int gg_gv_pf(int ty, long long M) {
     if (!gg_gv_pf_type(ty)) return 0;
     int pf = 0;
     if (g4r_gv_w16 && M >= 2) pf |= kGvW16;
+    if (g4r_gv_fact && (ty == GG_Q4_K || ty == GG_Q5_K || ty == GG_Q6_K)) pf |= g4r_gv_fact == 2 ? kGvFact | kGvDot : kGvFact;
     return pf;
 }
 
@@ -1357,6 +1535,13 @@ int gg_launch_gemv_pf_t(RadStream s, int rpw, const GgGemvArgs& A, unsigned grid
 }
 template <int T, class CH>
 int gg_launch_gemv_pf_c(RadStream s, int rpw, const GgGemvArgs& A, unsigned grid, unsigned lds, int pf) {
+    if constexpr (gg_fs_type<T>()) switch (pf) {
+    case kGvFact: return gg_launch_gemv_pf_t<T, CH, kGvFact>(s, rpw, A, grid, lds);
+    case kGvFact | kGvW16: return gg_launch_gemv_pf_t<T, CH, kGvFact | kGvW16>(s, rpw, A, grid, lds);
+    case kGvFact | kGvDot: return gg_launch_gemv_pf_t<T, CH, kGvFact | kGvDot>(s, rpw, A, grid, lds);
+    case kGvFact | kGvDot | kGvW16: return gg_launch_gemv_pf_t<T, CH, kGvFact | kGvDot | kGvW16>(s, rpw, A, grid, lds);
+    default: break;
+    }
     switch (pf) {
     case kGvW16: return gg_launch_gemv_pf_t<T, CH, kGvW16>(s, rpw, A, grid, lds);
     default: return R4D_NO(RAD_E_UNSUPPORTED);
@@ -1517,11 +1702,18 @@ int gg_gemm(const RadArgs* a, RadStream s, const char* nN, const char* nK, bool 
         A.y = y->data; A.y_ld = y_ld;
         A.M = (int)M; A.N = (int)N; A.K = (int)K;
         A.XM = (int)(M < kGgXM ? M : kGgXM);
-        const long long xbuf = gg_xbuf(A.XM, K, &A.XLM, &A.XR, &A.KC);
+        const int pf = logits ? 0 : gg_gv_pf(ty, M);
+        long long xbuf = gg_xbuf(A.XM, K, &A.XLM, &A.XR, &A.KC);
+        if (pf & kGvDot) {                               /* gg_xbuf's rule for rows of 5/8 float a value */
+            A.XR = gg_xr16((int)K);
+            A.XLM = std::min(A.XM, 9216 / A.XR);
+            A.KC = (int)std::min(1024LL * std::max(1, 9216 / (A.XM * gg_xr16(1024))), (K + 1023) / 1024 * 1024);
+            const long long whole = (long long)A.XLM * A.XR, chunk = (long long)A.XM * gg_xr16(A.KC);
+            xbuf = A.XLM >= A.XM ? whole : std::max(whole, chunk);
+        }
         /* Two weight rows a wave at 3 or more token rows on wide weights; one otherwise. Other rules were tried and
          * lost (docs/attempts, 18 Dec: RPW1, RPW_M2 / M3, B14, B18). */
         const int rpw = (M >= 3 && ty != GG_F32 && (N + 15) / 16 >= 128) ? 2 : 1;
-        const int pf = logits ? 0 : gg_gv_pf(ty, M);
         const int gw = (pf & kGvW16) ? 2 * kGgWaves : kGgWaves;
         const long long nrg = (N + gw * rpw - 1) / (gw * rpw);
         A.rgpi = 1; A.ipe = (int)nrg;

@@ -72,6 +72,7 @@ one that loses comes out of the source again.
 |---|---|
 | `G4R_GV_K56=1` | the plugin serves stock's q5_K and q6_K dense decode rows (M 1..16, one priority above stock's), as v0.1.4's `Q4G_GV_K56`. Lost on 18 Dec (18.75 against 18.38 ms a step); back on 21 Dec for `G4R_GV_W16`'s q5_K and q6_K forms. Off, the plugin claims no q5_K or q6_K row. The serve log says `G4R_GV_K56=1` once at load |
 | `G4R_GV_W16=1` | the plugin's dense decode rows of q4_K, iq4_xs, iq4_nl and iq2_s (and q5_K and q6_K with `G4R_GV_K56=1`) run in 16-wave blocks at two or more token rows, so one staged copy of the token rows serves 16 weight rows and the LDS no longer caps them at 10 waves a SIMD. The serve log says `G4R_GV_W16=1` once at load |
+| `G4R_GV_FACT=1`, `=2` | the plugin's dense decode rows of q4_K (and q5_K and q6_K with `G4R_GV_K56=1`) apply each eight values' scale once to their sum instead of to every weight; 2 does it on bf16 pairs, which halves the reads of on-chip memory. The weights are unchanged, but the output's last bits differ. Off: under test, and judged by KL (22 Dec). The serve log names it |
 | `G4R_MOE_SPLIT=1` | the expert decode grids (exact and int8) give each expert at most 256 / L work items (L the experts that can have rows), so the live experts' items never pass the 256-block grid and no block runs a second item after the rest have finished; the three-rows-a-wave downs (`G4R_I8_TRI`) get whole passes of three. Rows are independent of which block computes them. The serve log says `G4R_MOE_SPLIT=1` once at load |
 
 ### Memory
