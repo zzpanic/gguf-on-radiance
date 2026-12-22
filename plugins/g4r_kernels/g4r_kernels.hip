@@ -1150,14 +1150,21 @@ __global__ __launch_bounds__((PF & kGvW16) ? 2 * kGgThreads : kGgThreads) void g
 /* The review's dense-row forms (docs/attempts/history/REVIEW-2026-12-21-coder.md, docs/attempts/history/WORKLIST-2026-12-21-coder.md),
  * each off unless its variable is 1, read at load. Dense rows of q4_K, iq4_xs, iq4_nl, iq2_s, q5_K and q6_K
  * (the last two only with G4R_GV_K56=1, docs/attempts, 21 Dec step 3), bf16 outputs.
- * G4R_GV_W16: 16-wave blocks at two or more token rows (kGvW16); the same bits as the served kernel. */
+ * G4R_GV_W16: 16-wave blocks (kGvW16) at two or more token rows, or with 2 at three or more, so that a single request's steps keep
+ * the blocks that are faster for them (docs/attempts, 23 Dec); the same bits as the served kernel. */
 static int g4r_env1_note(const char* n, const char* what) {
     const char* e = g4r_getenv(n);
     const int v = e && std::atoi(e) == 1 ? 1 : 0;
     if (v) std::fprintf(stderr, "g4r: %s=1: %s\n", n, what);
     return v;
 }
-static const int g4r_gv_w16 = g4r_env1_note("G4R_GV_W16", "dense decode rows in 16-wave blocks at 2+ token rows");
+static const int g4r_gv_w16 = [] {                             /* the fewest token rows it takes; 0 is off */
+    const char* e = g4r_getenv("G4R_GV_W16");
+    const int v = e ? std::atoi(e) : 0;
+    if (v != 1 && v != 2) return 0;
+    std::fprintf(stderr, "g4r: G4R_GV_W16=%d: dense decode rows in 16-wave blocks at %d+ token rows\n", v, v + 1);
+    return v + 1;
+}();
 /* G4R_GV_FACT: dense q4_K, q5_K and q6_K decode rows apply a group's scale once to its sums (kGvFact); 2 does it
  * on bf16 pairs (kGvDot). Not the served kernel's bits: off unless the maintainer accepts its KL. */
 static const int g4r_gv_fact = [] {
@@ -1183,13 +1190,13 @@ static bool gg_gv_pf_type(int ty) { return ty == GG_Q4_K || ty == GG_IQ4_XS || t
 static int gg_gv_pf(int ty, long long M, bool logits) {
     if (logits) {
         const bool on = g4r_gv_logits && ((g4r_gv_fact == 2 && (ty == GG_Q4_K || ty == GG_Q5_K || ty == GG_Q6_K)) || (g4r_gv_iq4dot && ty == GG_IQ4_XS));
-        return on ? kGvFact | kGvDot | (g4r_gv_w16 && M >= 2 ? kGvW16 : 0) : 0;
+        return on ? kGvFact | kGvDot | (g4r_gv_w16 && M >= g4r_gv_w16 ? kGvW16 : 0) : 0;
     }
     if (ty == GG_Q3_K || ty == GG_Q4_0 || ty == GG_Q5_0 || ty == GG_Q2_0 || ty == GG_IQ3_S)
-        return g4r_gv_dotx ? kGvFact | kGvDot | (g4r_gv_w16 && M >= 2 ? kGvW16 : 0) : 0;
+        return g4r_gv_dotx ? kGvFact | kGvDot | (g4r_gv_w16 && M >= g4r_gv_w16 ? kGvW16 : 0) : 0;
     if (!gg_gv_pf_type(ty)) return 0;
     int pf = 0;
-    if (g4r_gv_w16 && M >= 2) pf |= kGvW16;
+    if (g4r_gv_w16 && M >= g4r_gv_w16) pf |= kGvW16;
     if (g4r_gv_fact && (ty == GG_Q4_K || ty == GG_Q5_K || ty == GG_Q6_K)) pf |= g4r_gv_fact == 2 ? kGvFact | kGvDot : kGvFact;
     if (g4r_gv_iq4dot && (ty == GG_IQ4_XS || ty == GG_IQ4_NL)) pf |= kGvFact | kGvDot;
     return pf;
