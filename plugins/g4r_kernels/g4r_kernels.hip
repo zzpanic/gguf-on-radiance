@@ -1044,7 +1044,7 @@ static bool g4r_i8_type(int ty) {
                      : ty == GG_IQ4_XS ? "iq4_xs" : "iq4_nl";
     return std::strstr(e, name) != nullptr;
 }
-/* G4R_I8_MAXM (g4r_rows.h): the most token rows of an expert step the int8 kernels are built for (default 4: two
+/* G4R_I8_MAXM (g4r_rows.h): the most token rows of an expert step the int8 kernels are built for (default 8: four
  * requests' decode and depth-1 verify). G4R_I8_ROWS picks the cap at run time, up to it (default: it): with S sequences at MTP depth 1
  * a step has 2 S rows. Each row's staging, dot, multiply-add order and wave sum are its own, so a row's bits are the
  * same whatever else is in the step; only a row past the cap changes, to the exact kernel's bits. */
@@ -1954,7 +1954,7 @@ int gg_moe(const RadArgs* a, RadStream s, bool gemv) {
     const long long tb = gg_r16(gg_tab_bytes(ty));
     const long long tokens = a_sorted ? (T + top_k - 1) / top_k : AR;
     const long long L = ne < T ? ne : T;       /* experts that can have rows */
-    /* G4R_MOE_CHAIN_ROWS (default 4, as before): the expert steps that launch chained. */
+    /* G4R_MOE_CHAIN_ROWS (default 8): the expert steps that launch chained. */
     const bool chain = r4d_geti_or(a, "chain", 0) != 0 && tokens <= g4r_moe_chain_rows() && r4d_chain_rows_ok(tokens);
     /* One kernel for the decode band whichever row (gemv or tiled) the engine picked, so a token's
      * outputs are the same bits whatever else is in the pass. */

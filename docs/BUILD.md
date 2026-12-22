@@ -46,7 +46,7 @@ compiles 493 kernels instead of 3,204, and `g4r_kernels.hip` took 530 s instead 
 | switch | effect |
 |---|---|
 | `-DG4R_I8` | compiles the int8 expert decode kernels (switched on at run time with `G4R_I8=1`) |
-| `-DG4R_I8_MAXM=N` | the most token rows the int8 expert kernels are built for, 1-16 (default 4: two requests at MTP depth 1); `G4R_I8_ROWS` lowers it at run time |
+| `-DG4R_I8_MAXM=N` | the most token rows the int8 expert kernels are built for, 1-16 (default 8: four requests at MTP depth 1; 4 up to v0.1.4); `G4R_I8_ROWS` lowers it at run time |
 | `-DG4R_HC_MAXM=N` | the most rows the plugin's hc rows are built for, 1-16 (default 8); `G4R_HC_ROWS` picks it at run time |
 | `-DG4R_I8_XXS_ALLM` | iq3_xxs int8 at every token count (KLD test build only) |
 

@@ -13,7 +13,7 @@ kernels; [NEW-KERNELS.md](NEW-KERNELS.md) is the checklist for a new type, shape
 |---|---|---|
 | `exact` | `build/cmake` | none |
 | `i8` | `build/cmake-i8`, copied to `build/serve-i8-5` | `-DG4R_I8` |
-| `i8m4` | `build/cmake-i8m4` | `-DG4R_I8 -DG4R_I8_MAXM=4` (the same as `i8` since the cap's default became 4) |
+| `i8m4` | `build/cmake-i8m4` | `-DG4R_I8 -DG4R_I8_MAXM=4` (the cap before 22 Dec; `i8` is built for 8) |
 | `i8m16` | `build/cmake-i8m16` | `-DG4R_I8 -DG4R_I8_MAXM=16 -DG4R_HC_MAXM=16` (several requests at once) |
 | `i8x` | `build/cmake-i8x` | `-DG4R_I8 -DG4R_I8_XXS_ALLM` |
 | `fma` | `build/cmake-fma` | `-DG4R_I8 -DG4R_I8_MAXM=4 -DG4R_FMA`: the kernels with fused multiply-add (`-ffp-contract=fast`), to size what exact rounding costs. Not the same bits; not for serving |

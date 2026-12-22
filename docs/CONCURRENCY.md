@@ -18,7 +18,7 @@ rows, two are 4, four are 8, eight are 16.
 | expert matmuls (gate_up, down) | plugin int8 kernel (`gg_i8_kernel`) | 2 (`G4R_I8_MAXM`, compiled) | a step past it fell to the exact expert kernels: other bits, slower | built up to 16 (`-DG4R_I8_MAXM=16`), cap chosen at run time (`G4R_I8_ROWS`) |
 | | iq3_xxs row constraint | 2 | the same cap, declared to the engine | follows `G4R_I8_ROWS` |
 | | int8 rows a pass | 2 (passes of 4, `G4R_I8_QUAD`, were taken out on 21 Dec) | VGPRs: the hold form keeps 24 a row, so 8 a pass would need 192 | a pass is over one expert's rows, so passes of 2 serve any step; an expert rarely has more than 2 rows of a 16-row step, and passes of 4 cost occupancy (below) |
-| | chained launch | 4 rows | launched-ahead blocks hold CUs | run time `G4R_MOE_CHAIN_ROWS` (default 4), to measure |
+| | chained launch | 4 rows (8 since 22 Dec) | launched-ahead blocks hold CUs | run time `G4R_MOE_CHAIN_ROWS` (default 8) |
 | hc_read, hc_write_read | plugin hc rows | 8 (`kG4rHcMaxRows`) | past 8, Radiance's own rows serve, and they switch to their tiled forms at 9 (other order) | built up to 16 (`-DG4R_HC_MAXM=16`), run time `G4R_HC_ROWS`; rows 9-16 run as a second row group |
 | dense decode rows (gemv, folds) | plugin decode band | 16 (`BAND`) | past 16 the prompt kernels (tiled, WMMA) serve | unchanged: this is the ceiling |
 | exact expert / dense gemv | libr4d decode kernels | 8 rows a pass, 16 in two | | unchanged, row-invariant |

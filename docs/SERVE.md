@@ -211,7 +211,7 @@ wasted: it caches the n-gram table.
 | `max-num-seqs: 2` (YAML) | two requests at once; needs the int8 cap at 4 rows (the default). Measured in [CONCURRENCY.md](CONCURRENCY.md#measured-two-slots-16-dec-2026) |
 | `G4R_I8_ROWS=N` | the most token rows a step may have and still take the int8 expert kernels (default: the build's `-DG4R_I8_MAXM`, 4 unless set). For S requests at once set 2 S, on a build of at least that ([CONCURRENCY.md](CONCURRENCY.md)) |
 | `G4R_HC_ROWS=N` | the most rows the plugin's hc rows take (default 8; up to 16 on a `-DG4R_HC_MAXM=16` build) |
-| `G4R_MOE_CHAIN_ROWS=N` | the most token rows of an expert step that launch chained (default 4); speed only |
+| `G4R_MOE_CHAIN_ROWS=N` | the most token rows of an expert step that launch chained (default 8, 4 up to v0.1.4); speed only |
 | `RAD_R4D_TRACE=1` | `tools/serve.sh` passes it through: a row that refuses its operands prints the exact check (`[r4d] FILE:LINE refused`) |
 
 The switches of ideas that were tried and lost are gone from the code (21 Dec 2026). [attempts/README.md](attempts/README.md)

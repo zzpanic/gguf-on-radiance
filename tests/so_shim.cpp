@@ -44,6 +44,6 @@ extern "C" int g4r_logit_rerank_ggml(const RadArgs* a, RadStream s) {      /* on
 }
 static int env(const char* n, int d) { const char* v = std::getenv(n); return v && *v ? std::atoi(v) : d; }
 int g4r_proto_i8 = env("G4R_I8", 0);
-int g4r_i8_rows_cap() { return env("G4R_I8_ROWS", 4); }
+int g4r_i8_rows_cap() { return env("G4R_I8_ROWS", 8); }
 bool g4r_wm_ok(int, int) { return false; }
 int g4r_launch_wm(RadStream, int, bool, bool, const GgTiledArgs&) { return RAD_E_UNSUPPORTED; }

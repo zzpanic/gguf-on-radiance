@@ -1,10 +1,10 @@
 #!/bin/bash
 # tests/build_variants.sh [VARIANT...]: the builds the test and serve scripts expect, in the SDK image (long: many minutes uncached).
 #   exact   build/cmake                 stock decode kernels only (the reference for KLD and the "exact" arm of the overnight pass)
-#   i8      build/cmake-i8, copied to build/serve-i8-5   -DG4R_I8: int8 expert decode, token cap 4 (G4R_I8_MAXM default). THE SERVED BUILD.
+#   i8      build/cmake-i8, copied to build/serve-i8-5   -DG4R_I8: int8 expert decode, token cap 8 (G4R_I8_MAXM default). THE SERVED BUILD.
 #                                        Turn the kernels on at run time with G4R_I8=1 (tests/serve_i8_five.sh does).
 #   i8next  build/cmake-i8next          -DG4R_I8: i8's flags in its own directory, for a change under test beside a finished i8
-#   i8m4    build/cmake-i8m4            -DG4R_I8 -DG4R_I8_MAXM=4: int8 up to 4 token rows (the same cap as i8 now)
+#   i8m4    build/cmake-i8m4            -DG4R_I8 -DG4R_I8_MAXM=4: int8 up to 4 token rows (the cap before 22 Dec)
 #   i8m16   build/cmake-i8m16           -DG4R_I8 -DG4R_I8_MAXM=16 -DG4R_HC_MAXM=16: int8 experts and the plugin's hc rows on
 #                                        steps of up to 16 rows (eight requests at MTP depth 1). Run-time caps G4R_I8_ROWS
 #                                        (default 16) and G4R_HC_ROWS (default 8); G4R_I8_ROWS=2 gives the earlier cap's bits.

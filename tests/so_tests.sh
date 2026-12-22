@@ -10,7 +10,7 @@ run="podman run --rm --network none --memory 12g -v $here:/p"
 if [ $# -eq 0 ]; then
   exec $run localhost/radiance-sdk:2.12.0 sh -ec '
     for t in wmma_check rows_check moe_bench gemv_bench rerank_gpu_check; do
-      hipcc --offload-arch=gfx1201 -O3 -std=c++20 -ffp-contract=off -DG4R_I8 -DG4R_I8_MAXM=4 -I /p/plugins/g4r_kernels -I /opt/radiance/include/radiance \
+      hipcc --offload-arch=gfx1201 -O3 -std=c++20 -ffp-contract=off -DG4R_I8 -DG4R_I8_MAXM=8 -I /p/plugins/g4r_kernels -I /opt/radiance/include/radiance \
         -include /p/tests/wmma_shim.h -x hip /p/tests/so_shim.cpp -x hip /p/tests/$t.cpp -o /p/build/so/$t -ldl & done; wait
     ls /p/build/so'
 fi
