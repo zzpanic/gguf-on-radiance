@@ -47,6 +47,7 @@ What to tune again afterwards is in [OPTIMISING.md](OPTIMISING.md).
    4. Check that old packs still load. If not, that is a change to announce.
 6. **Change the version:** `tools/manifest.py set-radiance CLONE NEW` reads the version, commit and ABI from the clone; `tools/package.sh`
    reads them from the manifest. Then
+   copy the new version's `NOTICE` over `NOTICE.radiance`, and add the version to `NOTICE`. Then
    `tools/manifest.py check` lists every other file that still names the old version as something to run, and leaves records
    ("measured on 2.10.1") alone. The places it will find:
    - Used by scripts: `sdk/Containerfile`, `tools/build.sh`, `tools/pack.sh`, `tools/convert.sh`, `tools/serve.sh`,

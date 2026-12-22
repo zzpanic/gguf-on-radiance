@@ -10,8 +10,8 @@ Anyone's open-source code may be used here, as long as it is cited this way: a `
 copyright and notice texts, and a row per copied file. Ideas without code are cited in `mined.toml` and beside the code instead.
 
 Radiance itself carries code from llama.cpp / ggml and from mikoskinen's r9700-exact-serving; where a file we copied from Radiance
-carries their work, its row says so. `NOTICE.radiance` keeps the parts of Radiance's NOTICE that apply to what is copied here
-(Apache-2.0 section 4(d)).
+carries their work, its row says so. `NOTICE.radiance` is Radiance's whole NOTICE at v2.12.0 (Apache-2.0
+section 4(d)); take the new one at each move to a new Radiance.
 
 `LICENSES/` holds each licence's text once, named by its SPDX identifier as in the [REUSE](https://reuse.software/spec/) convention:
 `Apache-2.0.txt`, and `MIT.txt` with the ggml authors' copyright line. MIT asks for each project's own copyright line: when code comes from
@@ -71,7 +71,7 @@ Each carries a MODIFIED line at its top, or says in its first lines where it cam
 | `plugins/g4r_kernels/g4r_dev.h` | llama.cpp / ggml | `ggml/src/ggml-common.h` | - | Apache-2.0 AND MIT | only the lookup grids (`ggml-common.h`'s values) come from llama.cpp; the rest of the file is ours |
 | `plugins/g4r_kernels/g4r_grids.h` | llama.cpp / ggml | `ggml/src/ggml-common.h` | - | Apache-2.0 AND MIT | only the codebooks of the block types ISTA-DASLab's builds add (`ggml-common.h`'s values, through `vendor/libquant/lq_ggml_tables.cpp`); the rest is ours |
 | `plugins/g4r_kernels/g4r_hc.hip` | Radiance | `libr4d/r4d_hc_bf16.hip` | `v2.9.0` (`acd90986`) | Apache-2.0 | the bf16 decode path of `hc_read` and `hc_write_read` only (E4M3, tiled, prefill and G/S forms left out), with a few helpers from `libr4d/r4d_gdn_wmma.h` and `r4d_gdn_args.h`, `g4r_` names, and a preloaded prologue for bf16 behind `G4R_HC` (says so in its header) |
-| `plugins/g4r_kernels/g4r_kernels.hip` | Radiance | `libr4d/r4d_ds41_ggml.hip` | `v2.9.0` (`acd90986`) | Apache-2.0 | cut-down copy: other block types and decoders. New: the int8 expert kernels (with `g4r_i8_body.inc`), the `logit_rerank` rows over q6_K and q8_0 heads and `g4r_ssm_regroup` (says so in its header) |
+| `plugins/g4r_kernels/g4r_kernels.hip` | Radiance | `libr4d/r4d_ds41_ggml.hip` | `v2.9.0` (`acd90986`) | Apache-2.0 | cut-down copy: other block types and decoders. New: the int8 expert kernels (with `g4r_i8_body.inc`), the `logit_rerank` rows over q6_K and q8_0 heads and `g4r_ssm_regroup` (says so in its header). The q5_K and q6_K decoders are from 2.10.1 |
 | `plugins/g4r_kernels/g4r_layout.cpp` | Radiance | `libr4d/r4d_ds41_ggml_layout.cpp` | `v2.9.0` (`acd90986`) | Apache-2.0 | includes, names, type list (says so in its header) |
 | `plugins/g4r_kernels/g4r_wmma.hip` | Radiance | `libr4d/r4d_ds41_ggml.hip` | `v2.9.0` (`acd90986`) | Apache-2.0 | the WMMA kernel, unchanged but for an odd slab count; the per-type decoders are new (says so in its header) |
 | `plugins/g4r_kernels/r4d_chain.h` | Radiance | `libr4d/r4d_chain.h` | `v2.12.0` (`45bdf76`) | Apache-2.0 | `r4d_chain_wait_impl` empties the scalar data cache before it reads the record (matches upstream Radiance PR 1104), and with `-DG4R_CHAIN_TRAP_MS=N` (debug builds only) its wait traps after N ms; otherwise unchanged (says so in its header) |
