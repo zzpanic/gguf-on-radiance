@@ -35,6 +35,8 @@ Decided on 22 December: `G4R_I8_LEAN`, `G4R_OVERLAP`, `G4R_GV_TIGHT`, `G4R_GV_LO
 - **MTP up to depth 3, only where the draft head is sure:** `draft-depth: adaptive` with `draft-coupling: on`, sweeping `draft-depth-stop` (0.5, 0.7,
   0.85, 0.95) on sampled requests, one and two at once. Strata ships this with a stop of 0.5. On 18 December depth 3 tied depth 1 here at the
   default stop, which was never swept; two more token rows cost 10.1 ms then and 8.0 now. Settings only; then KL.
+- **Prompts:** `max-num-batched-tokens` 4096 and 8192 against 2048, on the Coder and Q2_0 (bigger chunks move the same experts fewer times); work out the
+  compute ceiling. **Images:** time one, small and full size, before deciding anything.
 - One launch over two small matrices with the same input and type (the shared expert's gate and up), the kernel otherwise unchanged. Trace first:
   `G4R_OVERLAP` may already hide the cost.
 
