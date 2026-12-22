@@ -19,7 +19,7 @@ this branch is released; v0.1.4 is. The plugin sources are frozen for v0.1.5: a 
 
 ## Next
 
-1. The maintainer picks the default switches (below); they go into `serve/coder-default.env`, renamed to `G4R_*` throughout.
+1. IQ2_XS, IQ3_XXS and IQ3_S started once each from the hard disk with the shipped configs, and the system RAM table checked against them.
 2. Published benchmarks with those defaults: Q2_0, then the Coder in a new pack. Then RESULTS.md, the front page and the `@@` marks in
    [the release notes](releases/v0.1.5.md).
 3. Copy the new packs over the old ones on the main drive; the Coder's only with the maintainer's word, together with the live plugins.
@@ -29,7 +29,9 @@ this branch is released; v0.1.4 is. The plugin sources are frozen for v0.1.5: a 
 
 | Decision | Waits for |
 |---|---|
-| The default switches: `G4R_HEAT_DECODE=2`, `G4R_I8_LEAN`, `G4R_OVERLAP`, `G4R_GV_TIGHT`, `G4R_GV_LOGITS`, `G4R_GV_W16`, `G4R_GV_DOTX` | items 1 and 4 on the card |
+| `G4R_GV_DOTX` by default (Q2_0's dense layers) | item 4 on the card: speed and KL |
+
+Decided on 22 December: `G4R_I8_LEAN`, `G4R_OVERLAP`, `G4R_GV_TIGHT`, `G4R_GV_LOGITS` and `G4R_HEAT_DECODE=2` are on by default, `G4R_GV_W16` off.
 
 ## Later
 

@@ -19,7 +19,7 @@ models:
     kv-cache-dtype: i8
     num-speculative-tokens: 1        # MTP depth 1
     reasoning-effort: medium         # for requests that name none
-    draft-coupling: on               # needs Q4G_DRAFT_RERANK=1
+    draft-coupling: on               # needs G4R_DRAFT_RERANK=1
     vision-tower-placement: ram
     placement: expert_tiered
     host-pool-mib: 13312             # pinned: room for the experts that a full 256K-token KV pool pushes out of VRAM

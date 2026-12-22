@@ -8,9 +8,10 @@ One entry per release. Each release's notes (what is in it, what was checked, th
 For Radiance 2.12.0 (plugin ABI 52), gfx1201. [Release notes](docs/releases/v0.1.5.md). Faster Flash-Next Coder, every tensor in its published
 type, and the settings renamed.
 
-- **Faster decode:** dense layers on bf16 pairs (`G4R_GV_FACT=2`, `G4R_GV_IQ4DOT=1`, with `G4R_GV_K56=1`) and Radiance's own hyper-connection
-  kernels in place of ours (`G4R_HC=0`). @@ the last choices: `G4R_I8_LEAN`, `G4R_OVERLAP`, `G4R_GV_TIGHT`, `G4R_GV_LOGITS`, `G4R_GV_W16`,
-  `G4R_HEAT_DECODE`, `G4R_GV_DOTX`
+- **Faster decode,** about 16-22 % on Flash-Next Coder: dense and output layers on bf16 pairs (`G4R_GV_FACT=2`, `G4R_GV_IQ4DOT`,
+  `G4R_GV_LOGITS`, with `G4R_GV_K56`) and in kernels built for one or two token rows (`G4R_GV_TIGHT`), leaner int8 expert kernels
+  (`G4R_I8_LEAN`), independent launches side by side (`G4R_OVERLAP`), and Radiance's own hyper-connection kernels in place of ours.
+- **Long prompts no longer fill the card with the wrong experts** (`G4R_HEAT_DECODE=2`): 81 to 95 tok/s after a 128K prompt. @@ G4R_GV_DOTX
 - **Every tensor in its published type.** Q2_0's n-gram key projection is read as q2_0, and the n-gram convolution as f16 by a new kernel
   (`g4r_ple_conv`). The pack script converts nothing and refuses, by name, what it can't keep. Packs made earlier hold a few of these as bf16.
 - **The pack round trip:** `tools/pack.sh` ends by rebuilding every GGUF tensor from the pack and comparing it byte for byte.

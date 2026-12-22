@@ -29,8 +29,7 @@ curl -s http://127.0.0.1:5810/v1/chat/completions -H 'Content-Type: application/
 Two files. `serve/coder-default.yaml` is the engine's config; `serve/coder-default.env` holds the switches,
 passed to the container with `podman --env-file`.
 
-The switches are named `G4R_*`. Before the rename to g4r they were `Q4G_*`, and the old names still work wherever a new one
-isn't set: `serve/coder-default.env` and `Dockerfile.overlay` still use them, and so do the records in `docs/attempts/`.
+The switches are named `G4R_*`. Before the rename to g4r they were `Q4G_*`, and the old names still work wherever a new one isn't set.
 Setting both names to different values stops the engine (or the script) with both named, and so does a row cap such as
 `G4R_I8_ROWS` set past what the build holds, or `G4R_DRAFT_RERANK=1` over a head the rerank rows don't read: nothing is
 picked, lowered or switched off quietly.
@@ -66,6 +65,11 @@ picked, lowered or switched off quietly.
 | `G4R_GV_K56=1` | the plugin serves the q5_K and q6_K dense layers, for the next row's form. Slower without it |
 | `G4R_GV_FACT=2` | q4_K, q5_K and q6_K dense layers apply each eight weights' scale once, on pairs of bf16 values: about 1 ms a step faster. The weights are unchanged; the output's last bits differ, with no measurable quality loss |
 | `G4R_GV_IQ4DOT=1` | the same for iq4_xs and iq4_nl dense layers |
+| `G4R_GV_LOGITS=1` | the same for the output layer, where its type's switch above is on. The text was the same in every test |
+| `G4R_GV_TIGHT=1` | dense and output layers in kernels built for exactly one or two token rows, where that is faster. Same output |
+| `G4R_I8_LEAN=1` | int8 expert kernels with fewer waits before their first weight. Same output |
+| `G4R_OVERLAP=1` | launches that don't read each other's output run side by side: about 0.8 ms a step. Same output |
+| `G4R_HEAT_DECODE=2` | a prompt's full chunks don't count toward which experts stay on the card: 81 to 95 tok/s at 128K. `1` leaves out every prompt step. Take it out if experts are on the disk tier. Same output |
 
 The serve log names each plugin switch that is on.
 
@@ -73,14 +77,9 @@ The serve log names each plugin switch that is on.
 
 | switch | effect |
 |---|---|
-| `G4R_GV_W16=1` | dense layers in blocks of 16 waves, at two or more token rows. Helps two requests most. Same output |
+| `G4R_GV_W16=1` | dense layers in blocks of 16 waves, at two or more token rows. About 3 % faster with two requests, 1-2 % slower with one. Same output |
 | `G4R_GV_DOTX=1` | the form of `G4R_GV_FACT=2` for q3_K, q4_0, q5_0, q2_0 and iq3_s dense layers (the other Flash-Next packs) |
-| `G4R_GV_LOGITS=1` | the same for the output layer; needs the switches of its type above |
 | `G4R_MOE_SPLIT=1` | each expert gets an equal share of a 256-block grid, so no block waits for a second round. Same output |
-| `G4R_HEAT_DECODE=1`, `=2` | a prompt (2: only its full chunks) doesn't count toward which experts stay on the card. Leave it off if experts are on the disk tier. Same output |
-| `G4R_OVERLAP=1` | launches that don't read each other's output may run side by side. Same output. Not timed yet |
-| `G4R_GV_TIGHT=1` | dense and output layers in kernels built for exactly one or two token rows, where the pair forms above are on and it is faster. Same output |
-| `G4R_I8_LEAN=1` | a second int8 expert kernel with fewer waits before its first weight. Same output. Not timed yet |
 
 ### Memory
 
