@@ -19,6 +19,8 @@ The method is the *Guide to the expression of uncertainty in measurement* (JCGM 
 | 7. Widen it to a stated confidence | 95 % ranges, over texts and over **several** harmless changes | `kld_decode.py direct` |
 | 8. Report, and say how | The table below, with build, pack, texts and token counts | `docs/attempts/` |
 
+**Keep the four layers apart** (`docs/KL.md`, "The layers of loss"): engine, weights, KV format, kernels. Calculate first, then measure to check.
+
 **Write down the model's algorithm first,** as formulas in the order they run, from the plugin's `forward` and checked against the engine's own list (`debug-graph: true` in the
 config prints every declared operation and stops before loading weights; it needs the card for a moment). The structure of the budget follows from it; only the numbers are measured.
 Never fill in the structure from a count of launches.
