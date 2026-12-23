@@ -98,8 +98,8 @@ top-1 agreement as 100 %.
 
 ## How much may a faster kernel cost?
 
-KL has no known value at which people notice, so the limit is measured on the model itself. Not measured yet; the sources are in
-[attempts](attempts/2026-12-24-kernel-experiment.md).
+`tools/ab/accuracy.sh` runs this. KL has no known value at which people notice, so the limit is measured on the model itself. The floor on the Coder is about
+0.003 on short texts ([results](attempts/2026-12-24-kernel-experiment.md)); what others found is in [REFERENCES.md](REFERENCES.md).
 
 1. **The floor:** the KL between two runs that differ only in something harmless, such as the order a sum is added in. A shortcut that costs no more than that is free.
 2. **Above the floor** it has to buy speed: compare KL added for each ms a step saved, and take the best first.

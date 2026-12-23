@@ -5,8 +5,7 @@ description: Write, change or extend a GPU kernel in plugins/g4r_kernels - a new
 
 # Add or change a kernel
 
-Read `docs/NEW-KERNELS.md` first, and search for the idea as `docs/OPTIMISING.md` rule 11 says: `docs/attempts/`, the comments of the kernel
-to beat, `mined.toml`'s repositories, the web.
+Read `docs/NEW-KERNELS.md` first, and search for the idea (`find-prior-work`). To try a faster form of a kernel that exists, start with `try-kernel-form`.
 
 1. **Is it needed?** Stock Radiance may serve the type, or it may convert without loss to one that is served. For a speed change, work out
    the kernel's floor and the time a step it could save. Under 0.1 ms a step: stop.
@@ -24,5 +23,5 @@ to beat, `mined.toml`'s repositories, the web.
    (`G4R_CASE_NK=NxK` for another model's shape), then `rows_check`. Forms meant to be identical must print the same checksum, and so
    must every type you didn't touch.
 8. **Then time it:** `moe_bench` or `gemv_bench` at the model's real N, K and rows, against the old form and the floor.
-9. **Then serve it** (section 8, step 3). The server decides.
+9. **Then serve it** (section 8, step 3). The server decides. A form with other last bits also needs `score-accuracy`.
 10. **Write it down either way.** If it lost, record it in `docs/attempts/` and take the code out.

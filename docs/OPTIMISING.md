@@ -25,6 +25,8 @@ sides, stop after three misses. The passes are its loop, split up for this repos
 11. **Search before you build.** Someone has probably hit a hard bottleneck before and written it down. Before a new kernel or a long test, read,
     in this order: `docs/attempts/`, the source comments of the kernel you want to beat, the repositories in `mined.toml` (new commits
     first), then the web. Check each claim on our own trace: a note can be true and still not be our problem. Record what was searched.
+12. **Count power as well as time.** Long prompts run at the card's 300 W limit, so less arithmetic, and fewer bytes moved, can also raise the clock. A bench on a cool card doesn't show it.
+13. **Accuracy is spent, not guarded everywhere.** Measure the model's own noise floor; what costs no more is free, and the rest has to buy speed ([KL.md](KL.md#how-much-may-a-faster-kernel-cost)).
 
 ## Passes
 

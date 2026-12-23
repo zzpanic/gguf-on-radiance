@@ -140,6 +140,12 @@ def report(scores, seqs, names, arms):
 
 def direct(names, arms):
     """KL(reference || arm) on the steps where both had written the same tokens; tokens the arm didn't list join the rest."""
+    lengths = sorted({len(r["prompt"]) for r in arms[0]})
+    if 1 < len(lengths) <= 6:                      # texts cut to a few lengths: a table for each
+        for n in lengths:
+            print(f"-- {n} tokens of context")
+            direct(names, [[r for r in a if len(r["prompt"]) == n] for a in arms])
+        return
     for name, a in list(zip(names, arms))[1:]:
         per = []
         for r0, r1 in zip(arms[0], a, strict=True):

@@ -14,15 +14,26 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
   switch alone against the build before takes minutes.
 - Two requests at once share different steps each boot, so only a single request's text is a gate.
 - GPU counters read 0 at the `manual` level and work at `profile_*`. Use them on a bench: a served model hangs under them.
+- **Try an idea in one weight type first:** `tests/quick.sh` and `tests/form_bench.sh` answer in minutes what a full build answers in 40.
 - A median hides rare waits. Look at how the steps differ, too.
+
+## Accuracy
+
+- **A harmless change moves the text too:** other last bits in one kernel give KL 0.003, and other words in 4 texts of 10. Measure that floor first; a shortcut at
+  the floor is free.
+- **What is stored matters more than how it is calculated.** On short texts int8 experts and the dense pair forms sit at the floor; the `i8` KV cache is above it.
+- **Short texts can't show an error that builds up.** A rounded cache is read again by every later token: test it at depth.
+- Errors that lean one way do more harm than larger ones that cancel.
 
 ## Kernels
 
-- **An idea is probably not new.** Search for it, then record who had it and what it means here in [REFERENCES.md](REFERENCES.md).
-- **Search before you build.** Someone has usually hit it and written it down; then test the note on our own trace.
+- **An idea is probably not new.** Search before you build, test what you find on our own trace, and record who had it and what it means here in
+  [REFERENCES.md](REFERENCES.md).
+- **Ask what the stored bits already say.** `v_perm_b32` picking each byte from a value or its negative beat two multiplies by 9-21 %, with the same bits.
 - **At every new Radiance, re-time each kernel of ours that outranks a stock one.** Stock's hyper-connections were faster for three versions.
-- The dense rows wait for memory, not arithmetic; the table-type expert rows wait for the lookup and the dot (24 Dec, bench). A launch costs 5-6 us before it moves a byte.
+- The dense rows wait for memory, not arithmetic; the table-type expert rows wait for arithmetic: time follows the instructions, not the bytes. A launch costs 5-6 us before it moves a byte.
 - A trick that won in another kernel of the same card is a guess here: signs by arithmetic won in stock's `iq2_xxs`, lost 7 % in our `iq2_s`.
+- **Long prompts run at the 300 W power limit,** so less arithmetic there may pay twice. Look at power before calling a saving useless.
 - A form that needs more registers usually loses, unless it halves the memory reads.
 - A new type needs all five places: `kGgTypes`, `gg_tab_bytes`, the dispatch switches, its row in `g4r_plugin.cpp`, and the tests'
   `block_scales.h`. One missing fails quietly.

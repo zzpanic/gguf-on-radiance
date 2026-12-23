@@ -14,7 +14,8 @@ references for ceilings and measurement; where it and this repository differ, th
 2. **Say what this pass will answer,** and what result would change a decision, before running anything.
 3. **Queue for the card:** run everything on it through `tools/card.sh`; `tools/card.sh status` says what is there. Don't stop a server you didn't start. Record power limit, performance level, power profile and build.
 4. **Work the pass.** One change at a time, a control on each side, at least three interleaved boots for a served comparison, short and full
-   context (`tools/ab/ab.sh`). Before each idea, search as rule 11 says: `tools/attempts.py find WORDS`, the comments of the kernel to beat, `mined.toml`'s repositories, the web.
+   context (`tools/ab/ab.sh`). Before each idea, `find-prior-work`. Log power beside
+   each served run (`tools/profile/power.py`).
 5. **Stop** at the pass's "finished when", or after three misses in a row. Don't slide into the next pass: kernels are pass 4, however
    tempting.
 6. **Write it down:** results and losers in `docs/attempts/`, the new state in the table, the served config and its docs if a setting won,

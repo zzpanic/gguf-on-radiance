@@ -40,13 +40,14 @@ anything timed: a profiling level that isn't undone properly leaves the card at 
 
 | Run | Measures |
 |---|---|
+| `tools/ab/accuracy.sh` | what each shortcut does to the text against the most exact build, one at a time, beside a harmless change; short texts or by context length |
 | `tests/kld_decode.py`, `tests/llama_score.cpp` | KL of what a build **writes**, scored by llama.cpp on the original GGUF. The only one that runs the decode kernels |
 | `tests/kld_run.sh`, `kld.py` | KL between two builds |
 | `tests/quality.sh` | GSM8K and IFEval (`LM_EVAL_DIR`, `NLTK_DATA`) |
 
 ## Is it faster?
 
-**Trying a form of one kernel:** `tests/quick.sh iq2_s` builds a plugin with that type's kernels only, in about a minute and a half, without the card. Then
+**Trying a form of one kernel** (skill `try-kernel-form`): `tests/form_bench.sh SWITCH TYPE...` times a switch off and on in one plugin and compares the bits. `tests/quick.sh iq2_s` builds a plugin with that type's kernels only, in about a minute and a half, without the card. Then
 `SO=build/quick/iq2_s.so G4R_I8=1 tests/so_tests.sh moe_bench ...`; without `G4R_I8=1` it times the plain expert kernels, not the served ones. It serves no model.
 
 **A served A/B decides:** `tools/ab/ab.sh STEP ARMSFILE`. It boots each version in turn, three times over after a warm-up, and prints
