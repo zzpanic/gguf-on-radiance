@@ -2,6 +2,7 @@
  * outside the server: random weights of the real shapes, a fresh random routing a launch (experts drawn at
  * random from 256 so no cache flatters it), median and spread of batches of launches.
  *   moe_bench TYPE N K TOKENS EXPERTS_USED [table|stacked]     e.g. iq2_s 1280 2560 1 10 table
+ * A prompt chunk: EXPERT_TOPK=10 EXPERT_BATCH=20 moe_bench iq2_s 1280 2560 2048 256 (10 experts a token, 256 in use).
  * TYPE: iq2_s iq3_s q2_0 (the types this plugin serves for decode). Built by tests/so_tests.sh.
  * The last argument "i8" (int8 against exact) works only in a build of the kernels themselves. Against a finished plugin
  * (so_tests.sh) its switch is not reached and it prints 0.0000 %: run twice, with G4R_I8=0 and 1, instead. */
@@ -36,7 +37,7 @@ int main(int argc, char** argv) {
     const BlockType* bt = block_type(ty);
     if (!bt) { std::fprintf(stderr, "type?\n"); return 1; }
     const int qk = bt->qk, bb = bt->bb;
-    const int E = 256, top_k = used / M > 0 ? used / M : 1, T = M * top_k;   /* T output rows: used experts, 1 row each */
+    const int E = 256, top_k = std::getenv("EXPERT_TOPK") ? std::atoi(std::getenv("EXPERT_TOPK")) : used / M > 0 ? used / M : 1, T = M * top_k;   /* T output rows: used experts, 1 row each */
     const long long rb = (long long)(K / qk) * bb, es = (long long)N * rb, x_ld = K + 8, y_ld = N + 16;
     /* random weights, small f16 scales */
     std::vector<uint8_t> w((size_t)(es * E));
@@ -109,7 +110,7 @@ int main(int argc, char** argv) {
     /* EXPERT_DECOY_MB=n: stream n MB of a separate buffer (a stand-in for the KV scan) before every launch; EXPERT_FIXED=1:
      * the same routing every launch (the weights stay warm, as consecutive decode steps do). The decoy's own time is
      * measured alone and subtracted, so the figure is the expert kernel's. */
-    const int batch = 200, reps = 21;
+    const int batch = std::getenv("EXPERT_BATCH") ? std::atoi(std::getenv("EXPERT_BATCH")) : 200, reps = 21;
     const size_t decoy_mb = std::getenv("EXPERT_DECOY_MB") ? (size_t)std::atoll(std::getenv("EXPERT_DECOY_MB")) : 0;
     const bool fixed = std::getenv("EXPERT_FIXED") && std::atoi(std::getenv("EXPERT_FIXED")) != 0;
     uint4* dd = nullptr; float* dsink = nullptr; const size_t dn = decoy_mb << 16;   /* uint4 count: n MB / 16 B */

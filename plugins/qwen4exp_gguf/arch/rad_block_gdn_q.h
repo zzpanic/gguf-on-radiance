@@ -1,4 +1,4 @@
-// MODIFIED from Radiance 2.10.0 arch/common/rad_block_gdn_q.h (Apache-2.0, see LICENSES/Apache-2.0.txt and NOTICE.radiance). Changes: see THIRD_PARTY.md.
+// MODIFIED from Radiance 2.13.0 arch/common/rad_block_gdn_q.h (Apache-2.0, see LICENSES/Apache-2.0.txt and third_party/NOTICE.radiance). Changes: see third_party/THIRD_PARTY.md.
 /* rad_block_gdn_q.h -- the gated-delta-net block over LinearQ projections.
  *
  * The architecture (A_log convention, in-kernel L2 norm of q and k, the two declared paths,
@@ -570,9 +570,8 @@ inline int GdnQ::declare(RadBuilder* b, Names& nm, const Geom& geom, const Confi
             return RAD_E_UNSUPPORTED;
         }
     }
-    /* qwen4exp_lora: linear_attn.out_proj is a LoRA module kind. The plain bf16 view is
-     * taken only when a runtime adapter targets this source (see the gated attn block). */
-    out.plain_bf16_view = s.out && rad_lora_source_targeted(b, s.out);
+    /* linear_attn.out_proj is a LoRA module kind, carried on its own i8a8h GEMM (see the gated
+     * attention block). */
     RAD_ARCH_TRY(out.declare(b, nm, g, nm.f("blk.%d.ssm_out", l), g.n_embd, v_dim,
                              RAD_SHARD_COL, grp_layer(l), { s.out }, o_in, w.h.x, 0, {},
                              cfg.uneven() ? cfg.v_first * cfg.head_v : 0,

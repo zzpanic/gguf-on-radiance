@@ -1,4 +1,4 @@
-// MODIFIED from Radiance 2.12.0 arch/qwen4exp_fp8/rad_block_mtp_hc.h (Apache-2.0, see LICENSES/Apache-2.0.txt and NOTICE.radiance). Changes: see THIRD_PARTY.md.
+// MODIFIED from Radiance 2.13.0 arch/qwen4exp_fp8/rad_block_mtp_hc.h (Apache-2.0, see LICENSES/Apache-2.0.txt and third_party/NOTICE.radiance). Changes: see third_party/THIRD_PARTY.md.
 /* rad_block_mtp_hc.h -- the multi-token-prediction head of a model whose residual stream is `hc`
  * times the model width.
  *

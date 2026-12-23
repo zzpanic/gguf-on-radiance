@@ -8,7 +8,7 @@ if [ -n "${ABI:-}" ]; then
   g++ $flags -I "$ABI" -I "$here/plugins/g4r_kernels" "$here/tests/ngram_check.cpp" -o "$here/build/dec/ngram_check"
   G4R_NGRAM_SCALES=1 G4R_NGRAM_LOG=1 "$here/build/dec/ngram_check" "$here/build/dec/ngram_check.bin" 2> "$here/build/dec/ngram_check.log"
 else
-  podman run --rm --network none --cpus 1 --memory 1g -v "$here:/p" -e G4R_NGRAM_SCALES=1 -e G4R_NGRAM_LOG=1 localhost/radiance-sdk:2.12.0 sh -ec "
+  podman run --rm --network none --cpus 1 --memory 1g -v "$here:/p" -e G4R_NGRAM_SCALES=1 -e G4R_NGRAM_LOG=1 localhost/radiance-sdk:2.13.0 sh -ec "
     g++-14 $flags -I /opt/radiance/include/radiance -I /p/plugins/g4r_kernels /p/tests/ngram_check.cpp -o /p/build/dec/ngram_check
     /p/build/dec/ngram_check /p/build/dec/ngram_check.bin 2> /p/build/dec/ngram_check.log"
 fi

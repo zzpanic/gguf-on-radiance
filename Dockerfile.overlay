@@ -1,9 +1,10 @@
 # Stock Radiance with the prebuilt plugins baked in. Build from an unpacked release tarball:
-#   docker build -f Dockerfile.overlay -t gguf-on-radiance:2.12.0 gguf-on-radiance-*-gfx1201/
+#   docker build -f Dockerfile.overlay -t gguf-on-radiance:2.13.0 gguf-on-radiance-*-gfx1201/
 # The ENV lines are serve/coder-default.env's switches; tools/check.sh fails if they differ.
-FROM docker.io/stilldeadcode/radiance:2.12.0
+FROM docker.io/stilldeadcode/radiance:2.13.0
 COPY radiance_home /opt/gguf-on-radiance
-COPY LICENSE NOTICE NOTICE.radiance THIRD_PARTY.md /opt/gguf-on-radiance/licenses/
+COPY LICENSE NOTICE /opt/gguf-on-radiance/licenses/
+COPY third_party /opt/gguf-on-radiance/licenses/third_party
 COPY LICENSES /opt/gguf-on-radiance/licenses/LICENSES
 ENV RADIANCE_HOME=/opt/gguf-on-radiance:/opt/radiance/share/radiance \
     G4R_I8=1 RADIANCE_AQL_HOST_CHAIN=1 G4R_I8_TRI=1 G4R_I8_WIDE=1 G4R_I8_HOLD=3 \

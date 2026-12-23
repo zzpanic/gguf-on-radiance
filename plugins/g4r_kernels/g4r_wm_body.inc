@@ -1,6 +1,6 @@
 /* gg_wm_kernel's body (g4r_wmma.hip). It had a second user, the set step schedules (SGB, dropped, docs/attempts); kept
  * in a file of its own, as g4r_gemv_body.inc is, so the kernel keeps its name and its code. */
-    using W = Wq<T>;
+    using W = WqForm<T, V>;
     using Pf = typename W::Pf;
     constexpr int BM = 16 * MT;
     constexpr int XE = BM * kWmXP;                                  /* bf16 a staged slab */
@@ -65,7 +65,7 @@
     }
     __syncthreads();
     const int nmt = __builtin_amdgcn_readfirstlane(s_nmt);   /* 16-row tiles up to the last live row */
-    const int n0 = (int)blockIdx.y * kWmBN;
+    const int n0 = (int)g4r_block_y() * kWmBN;
     if (nmt == 0) {
         for (int i = tid; i < (r1 - r0) * kWmBN; i += 256) {
             const int n = n0 + (i & (kWmBN - 1));
@@ -205,7 +205,7 @@
              * on some path leaves the wait-count pass assuming the worst, a wait for the loads just
              * issued. */
             const int sn = s + 1 < S ? s + 1 : s;
-            if constexpr (PB == 0) prefetch(s);
+            if constexpr (PB == 0 && W::PF) prefetch(s);
 #pragma unroll
             for (int nt = 0; nt < 2; ++nt) {
                 uint32_t t[W::RAW];

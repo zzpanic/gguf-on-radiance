@@ -17,7 +17,7 @@ The steps, traps and current state are in `docs/ABI-REBASE.md`. Follow it; this 
 5. Tests, cheapest first: `chain_check`, `claims_check` (the default claims, which checksums can't see), then `so_tests`. Untouched kernels must print the same checksums.
 6. Serve each model on old and new with the same prompts: text, draft acceptance, speed, one full-length prompt. Start it; don't rely on `--check`.
 7. Through `tools/manifest.py` only: `set-radiance CLONE NEW`, `update CLONE NEW --same`, and `rebased FILE NEW` for each ported copy.
-   They rewrite `THIRD_PARTY.md`'s tables; reword `change` where a port changed what we changed, until `tools/manifest.py check --radiance CLONE` passes.
+   They rewrite `third_party/THIRD_PARTY.md`'s tables; reword `change` where a port changed what we changed, until `tools/manifest.py check --radiance CLONE` passes.
 8. Put the state in the page's last section, ticked or open, so the next person can carry on.
 
 No renames, new kernels or tuning in the same commits.

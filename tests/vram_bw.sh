@@ -8,7 +8,7 @@ set -eu
 here=$(cd "$(dirname "$0")/.." && pwd); min=${1:-600}; mkdir -p "$here/build/so"
 d=$(ls -d /sys/class/drm/card*/device | while read -r x; do [ -f "$x/pp_dpm_fclk" ] && echo "$x"; done | head -1)
 gbs=$(podman run --rm --network none --device /dev/kfd --device /dev/dri --group-add keep-groups -v "$here:/p" \
-  localhost/radiance-sdk:2.12.0 sh -ec 'hipcc --offload-arch=gfx1201 -O3 -w /p/tests/vram_bw.cpp -o /p/build/so/vram_bw && /p/build/so/vram_bw')
+  localhost/radiance-sdk:2.13.0 sh -ec 'hipcc --offload-arch=gfx1201 -O3 -w /p/tests/vram_bw.cpp -o /p/build/so/vram_bw && /p/build/so/vram_bw')
 lvl=$(cat "$d/power_dpm_force_performance_level" 2>/dev/null || echo ?)
 prof=$(grep '\*' "$d/pp_power_profile_mode" 2>/dev/null | awk '{print $2}' | tr -d '*:' || echo ?)
 od=$(sed -n '/OD_VDDGFX_OFFSET/{n;p}' "$d/pp_od_clk_voltage" 2>/dev/null || echo ?)

@@ -27,7 +27,7 @@ find "$t" -name "nemochonk_gguf*" -delete          # unfinished and unsupported:
 cp -r "$b/stub_home" "$t/convert/build/"
 cp serve/coder-default.yaml serve/flash-next-iq3s.yaml serve/flash-next-q2_0.yaml serve/flash-next-iq2_xs.yaml serve/flash-next-iq3_xxs.yaml serve/coder-default.env "$t/serve/"
 cp -r LICENSES "$t/"
-cp LICENSE NOTICE NOTICE.radiance THIRD_PARTY.md "$t/"
+cp LICENSE NOTICE "$t/"; cp -r third_party "$t/"
 cp "docs/releases/$ver.md" "$t/RELEASE-NOTES.md"
 cp "$b/checks/GATE.json" "$t/CHECKS.json"
 python3 -I - "$t" "$ver" "$commit" "$rad" "$radcommit" "$abi" <<'PY'

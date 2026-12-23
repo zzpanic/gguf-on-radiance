@@ -1,4 +1,4 @@
-// MODIFIED from Radiance 2.10.0 arch/qwen4exp_fp8/rad_qsa.h (Apache-2.0, see NOTICE.radiance). Changes: see THIRD_PARTY.md.
+// MODIFIED from Radiance 2.13.0 arch/qwen4exp_fp8/rad_qsa.h (Apache-2.0, see third_party/NOTICE.radiance). Changes: see third_party/THIRD_PARTY.md.
 /* rad_qsa.h -- Qwen4-Exp's QSA indexer: decides which blocks of key history a full-attention
  * layer's attention reads.
  *

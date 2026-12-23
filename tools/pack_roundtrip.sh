@@ -19,8 +19,8 @@
 # summary.txt, the lines it prints, which `tools/checks.py record roundtrip` takes as the release check's log.
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
-IMAGE=docker.io/stilldeadcode/radiance:2.12.0
-SDK=localhost/radiance-sdk:2.12.0
+IMAGE=docker.io/stilldeadcode/radiance:2.13.0
+SDK=localhost/radiance-sdk:2.13.0
 HOMES=/b/cmake/radiance_home:/b/stub_home:/opt/radiance/share/radiance
 die() { echo "pack_roundtrip: $*" >&2; exit 1; }
 [ $# -ge 2 ] || die "usage: tools/pack_roundtrip.sh PACK.rad MODELDIR [DONOR.rad]"
@@ -48,7 +48,7 @@ podman run --rm --network none -v "$here:/p:ro" -v "$rt:/w" "${rs[@]}" "$SDK" sh
 
 radinfo() {  # radinfo FILE ARGS... > out
   local f=$1; shift
-  podman run --rm --network none --entrypoint /opt/radiance/bin/rad-info -v "$here/build:/b:ro" \
+  podman run --rm --user 0:0 --network none --entrypoint /opt/radiance/bin/rad-info -v "$here/build:/b:ro" \
       -v "$(dirname "$f"):/r:ro" -e RADIANCE_HOME=$HOMES $IMAGE "$@" "/r/$(basename "$f")"
 }
 echo "== listing the pack"

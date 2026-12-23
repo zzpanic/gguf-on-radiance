@@ -32,6 +32,7 @@
 #include <utility>
 #include "r4d_args.h"
 #include "r4d_chain.h"
+#include "g4r_grid.h"
 #include "r4d_common.h"
 #include "r4d_emit.h"
 #include "r4d_q8.h"
@@ -132,7 +133,7 @@ __device__ __forceinline__ void hc_write_body(HC_WRITE_PARAMS) {
     __syncthreads();
     const unsigned short* yp = y + r * yrow;
     unsigned short*       hp = h + r * hrow;
-    for (long i = (long)blockIdx.y * kThreads + threadIdx.x; i < n; i += (long)gridDim.y * kThreads) {
+    for (long i = (long)g4r_block_y() * kThreads + threadIdx.x; i < n; i += (long)gridDim.y * kThreads) {
         const float v = bf2f(yp[i]);
         for (int c = 0; c < hc; ++c) {
             unsigned short* p = hp + (long)c * n + i;
@@ -590,7 +591,7 @@ void g4r_hc_read_a_kernel(const unsigned short* __restrict__ h, const float* __r
                           float eps, float wadd) {
     if (CH::on) r4d_chain_wait();
     hc_read_a_body<HCP, PER, false, DN2>(h, w, down, injw, dout, inj, scaleout, rows, n, hc, lr, ta,
-                             hrow, irow, eps, wadd, blockIdx.y, blockIdx.x, gridDim.y - 1u);
+                             hrow, irow, eps, wadd, g4r_block_y(), blockIdx.x, gridDim.y - 1u);
     if (CH::on) r4d_chain_done();
 }
 
@@ -610,7 +611,7 @@ void g4r_hc_read_aw_kernel(const unsigned short* __restrict__ h, const float* __
                            long iprow) {
     if (CH::on) r4d_chain_wait();
     hc_read_a_body<HCP, PER, true, DN2>(h, w, down, injw, dout, inj, scaleout, rows, n, hc, lr,
-                                   ta, hrow, irow, eps, wadd, blockIdx.y, blockIdx.x,
+                                   ta, hrow, irow, eps, wadd, g4r_block_y(), blockIdx.x,
                                    gridDim.y - 1u, yv, injp, hstash, yrow, iprow);
     if (CH::on) r4d_chain_done();
 }
@@ -654,7 +655,7 @@ void g4r_hc_up_kernel(const unsigned short* __restrict__ up, const unsigned shor
                       unsigned short* __restrict__ ubuf, long rows, long hn, long lr) {
     extern __shared__ __attribute__((aligned(16))) float sd[];   /* [RG * lr] */
     __shared__ unsigned short s_stage[kWaves][kWave * 8];   /* wave_dot_lds, one slot a wave */
-    const long r0 = (long)blockIdx.y * RG;
+    const long r0 = (long)g4r_block_y() * RG;
     if (r0 >= rows) return;
     const int  tid = threadIdx.x, lane = tid & (kWave - 1), wave = tid / kWave;
 
@@ -1032,7 +1033,7 @@ void g4r_hc_up_mix_kernel(const unsigned short* __restrict__ up,
     if (CH::on) r4d_chain_wait();
     hc_up_mix_body<RG, I8, false, UP2>(up, dbuf, h, w, scalein, x, q, qs, rq, rqs, ctr, rows, n,
                            hc, lr, hrow, xrow, qrow, srow, rqrow, rsrow, wadd, blockIdx.x,
-                           blockIdx.y, nullptr, 0u, 0u, hout, horow);
+                           g4r_block_y(), nullptr, 0u, 0u, hout, horow);
     if (CH::on) r4d_chain_done();
 }
 
@@ -1094,7 +1095,7 @@ void g4r_hc_mix_kernel(const unsigned short* __restrict__ h, const float* __rest
     const long r = blockIdx.x;
     if (r >= rows) return;
     const int  tid = threadIdx.x, lane = tid & (kWave - 1), wave = tid / kWave;
-    const long i0  = (long)blockIdx.y * kUpTB;
+    const long i0  = (long)g4r_block_y() * kUpTB;
     const long hn  = (long)hc * n;
 
     const float inv_hc = 1.0f / (float)hc;
@@ -1127,7 +1128,7 @@ void g4r_hc_mix_kernel(const unsigned short* __restrict__ h, const float* __rest
         for (int k = 0; k < kWaves; ++k) amax = fmaxf(amax, s_amax[k]);
         const float sc  = amax > 0.0f ? amax * (1.0f / q8_top<I8>()) : 1.0f;
         const float inv = 1.0f / sc;
-        if (tid == 0) qs[r * srow + blockIdx.y] = sc;
+        if (tid == 0) qs[r * srow + g4r_block_y()] = sc;
         if (tid < kUpTB / 4) {
             const long c0 = i0 + (long)tid * 4;
             float v[4];
@@ -1141,7 +1142,7 @@ void g4r_hc_mix_kernel(const unsigned short* __restrict__ h, const float* __rest
         float v[4];
 #pragma unroll
         for (int j = 0; j < 4; ++j) v[j] = nbf(s_x[lane * 4 + j]);
-        hc_rot_group<I8>(v, lane, rq + r * rqrow + i0, rqs + r * rsrow + blockIdx.y);
+        hc_rot_group<I8>(v, lane, rq + r * rqrow + i0, rqs + r * rsrow + g4r_block_y());
     }
 }
 

@@ -12,11 +12,11 @@ model=$(realpath "$1"); shift
 config=$here/serve/coder.yaml
 if [ $# -gt 0 ] && [ "$1" != --check ]; then config=$(realpath "$1"); shift; fi
 mkdir -p "$here/build/cache" "$here/build/tune"
-exec podman run --rm --replace --name g4r-serve --memory "${G4R_MEMORY:-31g}" \
+exec podman run --rm --replace --user 0:0 --name g4r-serve --memory "${G4R_MEMORY:-31g}" \
     --device /dev/kfd --device /dev/dri --group-add keep-groups --ulimit memlock=-1:-1 --ipc=host \
     -p 127.0.0.1:5810:5810 \
     -v "${G4R_HOME:-$here/build/cmake/radiance_home}:/plugins:ro" -v "$(dirname "$model"):/model:ro" \
     -v "$here/build/cache:/cache" -v "$here/build/tune:/opt/radiance/share/radiance/tune" \
     -v "$config:/config.yaml:ro" \
     -e RADIANCE_HOME=/plugins:/opt/radiance/share/radiance ${RAD_R4D_TRACE:+-e RAD_R4D_TRACE=1} ${G4R_ENV:-} \
-    docker.io/stilldeadcode/radiance:2.12.0 --config /config.yaml "$@"
+    docker.io/stilldeadcode/radiance:2.13.0 --config /config.yaml "$@"

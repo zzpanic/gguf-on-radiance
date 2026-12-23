@@ -22,7 +22,7 @@ Everything compiles in a container, so the host needs no ROCm compiler.
 tools/build.sh
 ```
 
-It builds the SDK image from `sdk/Containerfile` if podman doesn't have `localhost/radiance-sdk:2.12.0` yet,
+It builds the SDK image from `sdk/Containerfile` if podman doesn't have `localhost/radiance-sdk:2.13.0` yet,
 then three things, each in that image with the tree mounted at `/p`:
 
 | output | flags | used by |
@@ -58,7 +58,7 @@ The plugins work with one Radiance version only. [ABI-REBASE.md](ABI-REBASE.md) 
 | `plugins/` | the four plugins |
 | `vendor/libquant/` | block-plane code adapted from Radiance |
 | `sdk/Containerfile` | the build image |
-| `LICENSES/` | the licence texts of copied code, one file a licence ([THIRD_PARTY.md](../THIRD_PARTY.md)) |
+| `LICENSES/` | the licence texts of copied code, one file a licence ([third_party/THIRD_PARTY.md](../third_party/THIRD_PARTY.md)) |
 | `serve/` | serve configs; `coder-default.yaml` and `coder-default.env` are the default, `flash-next-iq3s.yaml` Flash-Next's |
 | `tools/` | build, pack, serve and bench scripts, and the conversion helpers |
 | `tests/` | the checks and benches ([docs/TESTS.md](TESTS.md)) |
@@ -76,7 +76,7 @@ The plugins work with one Radiance version only. [ABI-REBASE.md](ABI-REBASE.md) 
 From a clone, pointing at an unpacked release:
 
 ```
-podman build -f Dockerfile.overlay -t gguf-on-radiance:2.12.0 path/to/gguf-on-radiance-*-gfx1201/
+podman build -f Dockerfile.overlay -t gguf-on-radiance:2.13.0 path/to/gguf-on-radiance-*-gfx1201/
 ```
 
 Run that image with the front page's command, without `--env-file`, `-e RADIANCE_HOME` and the `/plugins` mount. The config, the model and the cache

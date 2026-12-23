@@ -1,7 +1,7 @@
 # gguf-on-radiance: Qwen3.8 Flash-Next (GGUF) on one AMD R9700
 
 Runs ISTA-DASLab's **Qwen3.8-Flash-Next** and **Flash-Next Coder** GGUFs on a single 32 GB **Radeon AI PRO R9700**, with up to 256K
-tokens of context. It is a set of plugins for the **Radiance 2.12.0** inference server. Text, tool calls and images work.
+tokens of context. It is a set of plugins for the **Radiance 2.13.0** inference server. Text, tool calls and images work.
 
 **About 118 tokens a second** for Flash-Next Coder, and 156 in total with two requests at once ([all five models](#results)).
 The weights are served exactly as published, and Radiance is not patched.
@@ -23,7 +23,7 @@ New here? Start with Flash-Next Coder: it is the main target, and needs the leas
 
 ## Results
 
-One R9700, Radiance 2.12.0, set up for two requests of 128K:
+One R9700 (measured on 2.12.0), set up for two requests of 128K:
 
 <!-- results-top: tools/results.py table -->
 | model | GGUF quant | decode, tok/s | concurrency 1, total tok/s | concurrency 2, total tok/s | prefill at 32K, tok/s | KL against llama.cpp, same GGUF | same top token |
@@ -78,25 +78,24 @@ step, and keeps an int8 KV cache. [docs/SERVE.md](docs/SERVE.md) explains each s
 ## Install the prebuilt plugins
 
 This saves the build, not the pack. Download the tarball and its `.sha256` from
-[Releases](https://github.com/zzpanic/gguf-on-radiance/releases). Releases up to v0.1.4 need the 2.10.1 image instead.
+[Releases](https://github.com/zzpanic/gguf-on-radiance/releases). v0.1.5 needs the 2.12.0 or 2.12.1 image instead, releases up to v0.1.4 the 2.10.1 image.
 
 ```
 sha256sum -c gguf-on-radiance-*.tar.gz.sha256
 tar -xzf gguf-on-radiance-*.tar.gz
 cd gguf-on-radiance-*-gfx1201 && mkdir -p cache
-podman run --rm --device /dev/kfd --device /dev/dri --group-add keep-groups --ulimit memlock=-1:-1 --ipc=host \
+podman run --rm --user 0:0 --device /dev/kfd --device /dev/dri --group-add keep-groups --ulimit memlock=-1:-1 --ipc=host \
     --memory 31g -p 127.0.0.1:5810:5810 --env-file serve/coder-default.env \
     -e RADIANCE_HOME=/plugins:/opt/radiance/share/radiance \
     -v "$PWD/radiance_home:/plugins:ro" -v "$PWD/serve/coder-default.yaml:/config.yaml:ro" \
     -v /path/to/model-dir:/model:ro -v "$PWD/cache:/cache" \
-    docker.io/stilldeadcode/radiance:2.12.0 --config /config.yaml
+    docker.io/stilldeadcode/radiance:2.13.0 --config /config.yaml
 ```
 
 - `model-dir` holds `qwen3.8-flash-next-coder-iq1_m.rad`, which you make ([docs/PACK.md](docs/PACK.md)): clone this repository at the release's tag,
   copy the tarball's `convert/build` into it as `build`, and run `tools/pack.sh`.
-- **The 2.12.1 image** works with the same plugins (v0.1.5 was tested on it with Flash-Next Coder; the speeds here are from 2.12.0). Change the image tag and add
-  `--user 0:0` to the command. From 2.12.1 the image runs as an unprivileged user, which may not be able to read the config or write to the cache:
-  `cannot read the configuration: Permission denied`. With rootless podman, user 0 in the container is your own account.
+- `--user 0:0`: the image runs as an unprivileged user, which may not be able to read your files (`cannot read the configuration: Permission
+  denied`). With rootless podman, user 0 in the container is your own account.
 - For Flash-Next IQ3_S use `serve/flash-next-iq3s.yaml`, `--memory 37g` and its pack.
 - To bake the plugins into an image instead, see [docs/BUILD.md](docs/BUILD.md#an-image-with-the-plugins-in-it).
 
@@ -116,5 +115,5 @@ Bugs and questions: open an issue ([CONTRIBUTING.md](CONTRIBUTING.md)). Security
 ## Licences
 
 Apache-2.0 (`LICENSE`). The licence texts of copied code are in `LICENSES/`. Third-party code (Radiance, llama.cpp, a part ported from
-`mikoskinen/r9700-exact-serving`) and the model licences are in `THIRD_PARTY.md`. You download the model
+`mikoskinen/r9700-exact-serving`) and the model licences are in `third_party/THIRD_PARTY.md`. You download the model
 files and convert them yourself; a pack that holds the weights must not be published from here.

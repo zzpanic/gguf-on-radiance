@@ -78,7 +78,7 @@ Not imported, because they are long:
 | make or change a pack | `docs/PACK.md` |
 | change a served config or a RAM figure | `docs/SERVE.md` |
 | quote or compare quality | `docs/KL.md`, `docs/RESULTS.md` |
-| copy or update code from another project | `THIRD_PARTY.md` |
+| copy or update code from another project | `third_party/THIRD_PARTY.md` |
 
 ## Outside sources
 
@@ -113,7 +113,7 @@ speed pass or a new kernel, run `tools/mined.py check` and read what moved since
 - **`sources.toml` is the one place** that says which Radiance this builds against, which projects we copy from or credit, and where
   every copied file came from, under which licence and what we changed. Scripts read it.
   **Only `tools/manifest.py` writes it** (`source`, `import`, `update`, `modified`, `rebased`, `set-radiance`; run it with no arguments
-  for the list), against `sources.schema.json`, and it rewrites `THIRD_PARTY.md`'s tables from it each time.
+  for the list), against `sources.schema.json`, and it rewrites `third_party/THIRD_PARTY.md`'s tables from it each time.
 - **Open-source code from any project may be used, as long as it is cited:** a `[sources.NAME]` entry (`tools/manifest.py source`) with its
   licence, copyright and its notice texts kept here (the licence in `LICENSES/`, a project's whole NOTICE file when it has one), then `import`, then `modified` with
   what changed. A copied file keeps its MODIFIED line; `tools/manifest.py check --radiance CLONE` (and `--clone NAME=CLONE` for other

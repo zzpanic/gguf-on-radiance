@@ -70,7 +70,7 @@ def listing(path):
 
 def planes(path, names, lst):
     """{weight: [(role, offset, bytes)]} from `rad-info --planes '*'`: `offset bytes name` lines, whose name is the weight's alone (Radiance
-    2.12.0). The role comes from the plane line with that offset in `rad-info -v` (lst): `plane ROLE dtype size @offset`."""
+    2.13.0). The role comes from the plane line with that offset in `rad-info -v` (lst): `plane ROLE dtype size @offset`."""
     with open(lst) as f:
         roles = {int(m[2]): m[1] for m in map(PLANE.match, f) if m}
     out, by_len = {}, sorted(names, key=len, reverse=True)

@@ -13,6 +13,7 @@
 #include "r4d.h"
 #include "r4d_args.h"
 #include "r4d_chain.h"
+#include "g4r_grid.h"
 #include "r4d_common.h"
 #include "r4d_emit.h"
 #include "r4d_plugin.h"
@@ -1585,7 +1586,7 @@ __global__ __launch_bounds__(kGgThreads) void gg_tiled_kernel(GgTiledArgs A) {
     }
     __syncthreads();
 
-    const int n0 = (int)blockIdx.y * kTN;
+    const int n0 = (int)g4r_block_y() * kTN;
     const uint8_t* wb = A.w;
     if constexpr (MOE) wb = A.wtab ? A.wtab[e] : A.w + (long long)e * A.w_es;
     const int S = A.K / Q::QK * Q::UPB;
@@ -2269,7 +2270,7 @@ __global__ __launch_bounds__(256) void g4r_regroup_kernel(const uint16_t* x, lon
                                                           uint16_t* y, long long y_ld, int M,
                                                           int head_v, int n_head_v, int n_group) {
     if (CH::on) r4d_chain_wait();
-    const int p = (int)blockIdx.x, m = (int)blockIdx.y;
+    const int p = (int)blockIdx.x, m = (int)g4r_block_y();
     const int per = n_head_v / n_group;
     const int from = (p % n_group) * per + p / n_group;
     if (m < M) {

@@ -31,7 +31,7 @@ What to tune again afterwards is in [OPTIMISING.md](OPTIMISING.md).
    - A changed copy is ported by hand (`upstream CLONE NEW FILE` gives the patch), then `rebased FILE NEW`.
    - `import CLONE NEW PATH FILE` brings in a new file; `modified FILE` records that we changed it and adds its MODIFIED line.
 
-   Each of these rewrites `THIRD_PARTY.md`'s tables; `change FILE TEXT` rewords what a port changed. `tools/manifest.py check --radiance CLONE`
+   Each of these rewrites `third_party/THIRD_PARTY.md`'s tables; `change FILE TEXT` rewords what a port changed. `tools/manifest.py check --radiance CLONE`
    says when the files, the manifest and that page disagree.
 3. **Look for work we no longer need.** If Radiance now serves a block type or has the fix, drop ours, or check that ours is still faster.
 4. **Make the SDK image** from the new runtime image (`sdk/Containerfile`), and build into a new directory. **Never build over saved release
@@ -47,14 +47,14 @@ What to tune again afterwards is in [OPTIMISING.md](OPTIMISING.md).
    4. Check that old packs still load. If not, that is a change to announce.
 6. **Change the version:** `tools/manifest.py set-radiance CLONE NEW` reads the version, commit and ABI from the clone; `tools/package.sh`
    reads them from the manifest. Then
-   copy the new version's `NOTICE` over `NOTICE.radiance`, and add the version to `NOTICE`. Then
+   copy the new version's `NOTICE` over `third_party/NOTICE.radiance`, and add the version to `NOTICE`. Then
    `tools/manifest.py check` lists every other file that still names the old version as something to run, and leaves records
    ("measured on 2.10.1") alone. The places it will find:
    - Used by scripts: `sdk/Containerfile`, `tools/build.sh`, `tools/pack.sh`, `tools/serve.sh`,
      `Dockerfile.overlay`, and the tests' `radiance-sdk` tag.
    - Easily missed: `tools/package.sh` (version, commit **and** ABI number), and the `engine_version` notes in `tools/measure.sh` and
      `tools/bench_default.sh`.
-   - Docs: `README.md`, `docs/BUILD.md`, `THIRD_PARTY.md`, `CHANGELOG.md`, the release notes.
+   - Docs: `README.md`, `docs/BUILD.md`, `third_party/THIRD_PARTY.md`, `CHANGELOG.md`, the release notes.
 
 7. **Keep the old launcher, plugins and cache directories** until the new ones have served for a while. Use new cache directories.
 

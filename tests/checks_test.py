@@ -64,7 +64,7 @@ def main():
         notes = os.path.join(d, "notes.md")
         with open(notes, "w") as f:
             f.write(f"Needs Radiance {V}. No KL score for pack-b.\n")
-        bi = ["buildinfo", b, "--sources", "s1", "--commit", "c1", "--radiance", f"{V} 45bdf76 52", "--sdk-image", "sha256:x",
+        bi = ["buildinfo", b, "--sources", "s1", "--commit", "c1", "--radiance", f"{V} fdf733d 52", "--sdk-image", "sha256:x",
               "--flags", "release=-DG4R_I8", "cmake="]
 
         def case(name, code, want, args):

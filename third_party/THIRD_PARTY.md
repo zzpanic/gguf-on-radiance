@@ -10,7 +10,7 @@ Anyone's open-source code may be used here, as long as it is cited this way: a `
 copyright and notice texts, and a row per copied file. Ideas without code are cited in `mined.toml` and beside the code instead.
 
 Radiance itself carries code from llama.cpp / ggml and from mikoskinen's r9700-exact-serving; where a file we copied from Radiance
-carries their work, its row says so. `NOTICE.radiance` is Radiance's whole NOTICE at v2.12.0 (Apache-2.0
+carries their work, its row says so. `NOTICE.radiance`, beside this page, is Radiance's whole NOTICE at v2.13.0 (Apache-2.0
 section 4(d)); take the new one at each move to a new Radiance.
 
 `LICENSES/` holds each licence's text once, named by its SPDX identifier as in the [REUSE](https://reuse.software/spec/) convention:
@@ -26,11 +26,11 @@ that isn't in this table.
 
 | source | where | licence | copyright | texts kept here | versions copied from |
 |---|---|---|---|---|---|
-| Radiance | <https://codeberg.org/StillDeadcode/radiance> | Apache-2.0 | Copyright 2026 Deadcode and the Radiance contributors | `NOTICE.radiance`, `LICENSES/Apache-2.0.txt` | `v2.9.0` (`acd90986`), `v2.10.0` (`666dc202`), `v2.11.0` (`127f164`), `v2.12.0` (`45bdf76`) |
+| Radiance | <https://codeberg.org/StillDeadcode/radiance> | Apache-2.0 | Copyright 2026 Deadcode and the Radiance contributors | `third_party/NOTICE.radiance`, `LICENSES/Apache-2.0.txt` | `v2.9.0` (`acd90986`), `v2.11.0` (`127f164`), `v2.13.0` (`fdf733d`) |
 | llama.cpp / ggml | <https://github.com/ggml-org/llama.cpp> | MIT | Copyright (c) 2023-2026 The ggml authors | `LICENSES/MIT.txt` | copied with no recorded version |
-| mikoskinen/r9700-exact-serving | no address known; named in `NOTICE.radiance` | Apache-2.0 | Copyright 2026 Mikael Koskinen | `NOTICE.radiance`, `LICENSES/Apache-2.0.txt` | credited in copies, not copied from directly |
+| mikoskinen/r9700-exact-serving | no address known; named in `third_party/NOTICE.radiance` | Apache-2.0 | Copyright 2026 Mikael Koskinen | `third_party/NOTICE.radiance`, `LICENSES/Apache-2.0.txt` | credited in copies, not copied from directly |
 
-The plugins are built against **Radiance 2.12.0** (commit `45bdf76`, plugin ABI 52), run on its image `docker.io/stilldeadcode/radiance:2.12.0` (pulled, not bundled), and built in `localhost/radiance-sdk:2.12.0`, made from that image by `sdk/Containerfile`.
+The plugins are built against **Radiance 2.13.0** (commit `fdf733d`, plugin ABI 53), run on its image `docker.io/stilldeadcode/radiance:2.13.0` (pulled, not bundled), and built in `localhost/radiance-sdk:2.13.0`, made from that image by `sdk/Containerfile`.
 
 ## Copied unchanged
 
@@ -38,29 +38,29 @@ Byte for byte the source's file at that version; `tools/manifest.py check --clon
 
 | here | from | path there | version | licence | notes |
 |---|---|---|---|---|---|
-| `plugins/g4r_kernels/r4d.h` | Radiance | `libr4d/r4d.h` | `v2.12.0` (`45bdf76`) | Apache-2.0 |  |
-| `plugins/g4r_kernels/r4d_args.h` | Radiance | `libr4d/r4d_args.h` | `v2.10.0` (`666dc202`) | Apache-2.0 |  |
-| `plugins/g4r_kernels/r4d_common.h` | Radiance | `libr4d/r4d_common.h` | `v2.10.0` (`666dc202`) | Apache-2.0 |  |
-| `plugins/g4r_kernels/r4d_ds41_elem.h` | Radiance | `libr4d/r4d_ds41_elem.h` | `v2.10.0` (`666dc202`) | Apache-2.0 | block layouts and decoders follow llama.cpp's |
-| `plugins/g4r_kernels/r4d_ds41_ggml.h` | Radiance | `libr4d/r4d_ds41_ggml.h` | `v2.10.0` (`666dc202`) | Apache-2.0 | block layouts and decoders follow llama.cpp's |
-| `plugins/g4r_kernels/r4d_ds41_sparse.h` | Radiance | `libr4d/r4d_ds41_sparse.h` | `v2.10.0` (`666dc202`) | Apache-2.0 | block layouts and decoders follow llama.cpp's |
-| `plugins/g4r_kernels/r4d_ds41_walk.h` | Radiance | `libr4d/r4d_ds41_walk.h` | `v2.10.0` (`666dc202`) | Apache-2.0 | includes work from mikoskinen/r9700-exact-serving (Apache-2.0) |
-| `plugins/g4r_kernels/r4d_emit.h` | Radiance | `libr4d/r4d_emit.h` | `v2.10.0` (`666dc202`) | Apache-2.0 |  |
-| `plugins/g4r_kernels/r4d_fwht.h` | Radiance | `libr4d/r4d_fwht.h` | `v2.10.0` (`666dc202`) | Apache-2.0 | the rotation `r4d_q8.h` uses |
-| `plugins/g4r_kernels/r4d_plugin.h` | Radiance | `libr4d/r4d_plugin.h` | `v2.12.0` (`45bdf76`) | Apache-2.0 |  |
-| `plugins/g4r_kernels/r4d_q8.h` | Radiance | `libr4d/r4d_q8.h` | `v2.10.0` (`666dc202`) | Apache-2.0 | the int8 and E4M3 row quantisers that `g4r_hc.hip`'s up-mix writes with |
-| `plugins/nemochonk_gguf/chat.h` | Radiance | `arch/mistrallarge5/chat.h` | `v2.11.0` (`127f164`) | Apache-2.0 |  |
-| `plugins/nemochonk_gguf/rad_block_gdp.h` | Radiance | `arch/mistrallarge5/rad_block_gdp.h` | `v2.11.0` (`127f164`) | Apache-2.0 |  |
-| `plugins/nemochonk_gguf/rad_block_ml5_mtp.h` | Radiance | `arch/mistrallarge5/rad_block_ml5_mtp.h` | `v2.11.0` (`127f164`) | Apache-2.0 |  |
-| `plugins/nemochonk_gguf/rad_block_sdsa.h` | Radiance | `arch/mistrallarge5/rad_block_sdsa.h` | `v2.11.0` (`127f164`) | Apache-2.0 |  |
-| `plugins/nemochonk_gguf/rad_block_vision.h` | Radiance | `arch/mistrallarge5/rad_block_vision.h` | `v2.11.0` (`127f164`) | Apache-2.0 |  |
-| `plugins/nemochonk_gguf/rad_block_wide_resid.h` | Radiance | `arch/mistrallarge5/rad_block_wide_resid.h` | `v2.11.0` (`127f164`) | Apache-2.0 |  |
-| `vendor/libquant/lq_ggml_planes.h` | Radiance | `libquant/lq_ggml_planes.h` | `v2.10.0` (`666dc202`) | Apache-2.0 AND MIT | includes work from llama.cpp / ggml (MIT) |
-| `vendor/libquant/lq_ggml_port.h` | Radiance | `libquant/lq_ggml_port.h` | `v2.10.0` (`666dc202`) | MIT | includes work from llama.cpp / ggml (MIT) |
-| `vendor/libquant/lq_ggml_tables.cpp` | Radiance | `libquant/lq_ggml_tables.cpp` | `v2.10.0` (`666dc202`) | MIT | includes work from llama.cpp / ggml (MIT) |
-| `vendor/nemochonk/mistrallarge5.jinja` | Radiance | `deploy/chat-templates/mistrallarge5.jinja` | `v2.11.0` (`127f164`) | Apache-2.0 |  |
-| `vendor/nemochonk/nemochonk-nano-iq8r-head.recipe` | Radiance | `data/recipes/nemochonk-nano-iq8r-head.recipe` | `v2.11.0` (`127f164`) | Apache-2.0 |  |
-| `vendor/nemochonk/tekken_to_hf.py` | Radiance | `tools/tekken_to_hf.py` | `v2.11.0` (`127f164`) | Apache-2.0 |  |
+| `plugins/g4r_kernels/r4d.h` | Radiance | `libr4d/r4d.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 |  |
+| `plugins/g4r_kernels/r4d_args.h` | Radiance | `libr4d/r4d_args.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 |  |
+| `plugins/g4r_kernels/r4d_common.h` | Radiance | `libr4d/r4d_common.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 |  |
+| `plugins/g4r_kernels/r4d_ds41_elem.h` | Radiance | `libr4d/r4d_ds41_elem.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 | block layouts and decoders follow llama.cpp's |
+| `plugins/g4r_kernels/r4d_ds41_ggml.h` | Radiance | `libr4d/r4d_ds41_ggml.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 | block layouts and decoders follow llama.cpp's |
+| `plugins/g4r_kernels/r4d_ds41_sparse.h` | Radiance | `libr4d/r4d_ds41_sparse.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 | block layouts and decoders follow llama.cpp's |
+| `plugins/g4r_kernels/r4d_ds41_walk.h` | Radiance | `libr4d/r4d_ds41_walk.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 | includes work from mikoskinen/r9700-exact-serving (Apache-2.0) |
+| `plugins/g4r_kernels/r4d_emit.h` | Radiance | `libr4d/r4d_emit.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 |  |
+| `plugins/g4r_kernels/r4d_fwht.h` | Radiance | `libr4d/r4d_fwht.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 | the rotation `r4d_q8.h` uses |
+| `plugins/g4r_kernels/r4d_plugin.h` | Radiance | `libr4d/r4d_plugin.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 |  |
+| `plugins/g4r_kernels/r4d_q8.h` | Radiance | `libr4d/r4d_q8.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 | the int8 and E4M3 row quantisers that `g4r_hc.hip`'s up-mix writes with |
+| `plugins/nemochonk_gguf/chat.h` | Radiance | `arch/mistrallarge5/chat.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 |  |
+| `plugins/nemochonk_gguf/rad_block_gdp.h` | Radiance | `arch/mistrallarge5/rad_block_gdp.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 |  |
+| `plugins/nemochonk_gguf/rad_block_ml5_mtp.h` | Radiance | `arch/mistrallarge5/rad_block_ml5_mtp.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 |  |
+| `plugins/nemochonk_gguf/rad_block_sdsa.h` | Radiance | `arch/mistrallarge5/rad_block_sdsa.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 |  |
+| `plugins/nemochonk_gguf/rad_block_vision.h` | Radiance | `arch/mistrallarge5/rad_block_vision.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 |  |
+| `plugins/nemochonk_gguf/rad_block_wide_resid.h` | Radiance | `arch/mistrallarge5/rad_block_wide_resid.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 |  |
+| `vendor/libquant/lq_ggml_planes.h` | Radiance | `libquant/lq_ggml_planes.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 AND MIT | includes work from llama.cpp / ggml (MIT) |
+| `vendor/libquant/lq_ggml_port.h` | Radiance | `libquant/lq_ggml_port.h` | `v2.13.0` (`fdf733d`) | MIT | includes work from llama.cpp / ggml (MIT) |
+| `vendor/libquant/lq_ggml_tables.cpp` | Radiance | `libquant/lq_ggml_tables.cpp` | `v2.13.0` (`fdf733d`) | MIT | includes work from llama.cpp / ggml (MIT) |
+| `vendor/nemochonk/mistrallarge5.jinja` | Radiance | `deploy/chat-templates/mistrallarge5.jinja` | `v2.13.0` (`fdf733d`) | Apache-2.0 |  |
+| `vendor/nemochonk/nemochonk-nano-iq8r-head.recipe` | Radiance | `data/recipes/nemochonk-nano-iq8r-head.recipe` | `v2.13.0` (`fdf733d`) | Apache-2.0 |  |
+| `vendor/nemochonk/tekken_to_hf.py` | Radiance | `tools/tekken_to_hf.py` | `v2.13.0` (`fdf733d`) | Apache-2.0 |  |
 
 ## Changed here
 
@@ -73,17 +73,17 @@ Each carries a MODIFIED line at its top, or says in its first lines where it cam
 | `plugins/g4r_kernels/g4r_hc.hip` | Radiance | `libr4d/r4d_hc_bf16.hip` | `v2.9.0` (`acd90986`) | Apache-2.0 | the bf16 decode path of `hc_read` and `hc_write_read` only (E4M3, tiled, prefill and G/S forms left out), with a few helpers from `libr4d/r4d_gdn_wmma.h` and `r4d_gdn_args.h`, `g4r_` names, and a preloaded prologue for bf16 behind `G4R_HC` (says so in its header) |
 | `plugins/g4r_kernels/g4r_kernels.hip` | Radiance | `libr4d/r4d_ds41_ggml.hip` | `v2.9.0` (`acd90986`) | Apache-2.0 | cut-down copy: other block types and decoders. New: the int8 expert kernels (with `g4r_i8_body.inc`), the `logit_rerank` rows over q6_K and q8_0 heads and `g4r_ssm_regroup` (says so in its header). The q5_K and q6_K decoders are from 2.10.1 |
 | `plugins/g4r_kernels/g4r_layout.cpp` | Radiance | `libr4d/r4d_ds41_ggml_layout.cpp` | `v2.9.0` (`acd90986`) | Apache-2.0 | includes, names, type list (says so in its header) |
-| `plugins/g4r_kernels/g4r_ple_conv.hip` | Radiance | `libgeneric/gen_ple_conv_bf16.hip` | `v2.12.0` (`45bdf76`) | Apache-2.0 | the general form of `ple_conv` only, reading its weight in f16, as the op `g4r_ple_conv`; the bias, `sconv_res`, `causal_conv1d` and width-4 fast forms left out, and r4d's helpers used (says so in its header) |
+| `plugins/g4r_kernels/g4r_ple_conv.hip` | Radiance | `libgeneric/gen_ple_conv_bf16.hip` | `v2.13.0` (`fdf733d`) | Apache-2.0 | the general form of `ple_conv` only, reading its weight in f16, as the op `g4r_ple_conv`; the bias, `sconv_res`, `causal_conv1d` and width-4 fast forms left out, and r4d's helpers used (says so in its header) |
 | `plugins/g4r_kernels/g4r_wmma.hip` | Radiance | `libr4d/r4d_ds41_ggml.hip` | `v2.9.0` (`acd90986`) | Apache-2.0 | the WMMA kernel, unchanged but for an odd slab count; the per-type decoders are new (says so in its header) |
-| `plugins/g4r_kernels/r4d_chain.h` | Radiance | `libr4d/r4d_chain.h` | `v2.12.0` (`45bdf76`) | Apache-2.0 | `r4d_chain_wait_impl` empties the scalar data cache before it reads the record (matches upstream Radiance PR 1104), and with `-DG4R_CHAIN_TRAP_MS=N` (debug builds only) its wait traps after N ms; otherwise unchanged (says so in its header) |
+| `plugins/g4r_kernels/r4d_chain.h` | Radiance | `libr4d/r4d_chain.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 | `r4d_chain_wait_impl` empties the scalar data cache before it reads the record (matches upstream Radiance PR 1104), and with `-DG4R_CHAIN_TRAP_MS=N` (debug builds only) its wait traps after N ms; otherwise unchanged (says so in its header) |
 | `plugins/nemochonk_gguf/nemochonk_gguf.cpp` | Radiance | `arch/mistrallarge5/mistrallarge5.cpp` | `v2.11.0` (`127f164`) | Apache-2.0 | GGUF expert blocks (`Config::gguf`) and the claims at the end (says so in its header) |
 | `plugins/nemochonk_gguf/rad_block_latent_moe.h` | Radiance | `arch/mistrallarge5/rad_block_latent_moe.h` | `v2.11.0` (`127f164`) | Apache-2.0 | the expert formats, after Tanguille's patch of 18 Dec 2026 (Apache-2.0) |
-| `plugins/qwen4exp_gguf/arch/rad_block_attn_gated_q.h` | Radiance | `arch/common/rad_block_attn_gated_q.h` | `v2.12.0` (`45bdf76`) | Apache-2.0 | joint [q\|gate] GEMM through a flat buffer plus copy |
-| `plugins/qwen4exp_gguf/arch/rad_block_gdn_q.h` | Radiance | `arch/common/rad_block_gdn_q.h` | `v2.10.0` (`666dc202`) | Apache-2.0 | split qkv / gate linears and the regrouped output order of a GGUF |
-| `plugins/qwen4exp_gguf/arch/rad_block_moe_q.h` | Radiance | `arch/common/rad_block_moe_q.h` | `v2.12.0` (`45bdf76`) | Apache-2.0 | split shared-expert gate / up; `report_experts` |
-| `plugins/qwen4exp_gguf/rad_block_mtp_hc.h` | Radiance | `arch/qwen4exp_fp8/rad_block_mtp_hc.h` | `v2.12.0` (`45bdf76`) | Apache-2.0 | GGUF block types for the draft head's table and head; over a GGUF head, the draft candidates are rescored only when the plugin asks (`rerank_ggml`, `G4R_DRAFT_RERANK`) |
-| `plugins/qwen4exp_gguf/rad_block_ple.h` | Radiance | `arch/qwen4exp_fp8/rad_block_ple.h` | `v2.10.0` (`666dc202`) | Apache-2.0 | `--ngram-table` tables in llama.cpp block types read as affine planes |
-| `plugins/qwen4exp_gguf/rad_qsa.h` | Radiance | `arch/qwen4exp_fp8/rad_qsa.h` | `v2.10.0` (`666dc202`) | Apache-2.0 | the q/k norms declared through `decl_wf`, so they keep their GGUF float type (5e0d843) |
+| `plugins/qwen4exp_gguf/arch/rad_block_attn_gated_q.h` | Radiance | `arch/common/rad_block_attn_gated_q.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 | joint [q\|gate] GEMM through a flat buffer plus copy |
+| `plugins/qwen4exp_gguf/arch/rad_block_gdn_q.h` | Radiance | `arch/common/rad_block_gdn_q.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 | split qkv / gate linears and the regrouped output order of a GGUF |
+| `plugins/qwen4exp_gguf/arch/rad_block_moe_q.h` | Radiance | `arch/common/rad_block_moe_q.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 | split shared-expert gate / up; `report_experts` |
+| `plugins/qwen4exp_gguf/rad_block_mtp_hc.h` | Radiance | `arch/qwen4exp_fp8/rad_block_mtp_hc.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 | GGUF block types for the draft head's table and head; over a GGUF head, the draft candidates are rescored only when the plugin asks (`rerank_ggml`, `G4R_DRAFT_RERANK`) |
+| `plugins/qwen4exp_gguf/rad_block_ple.h` | Radiance | `arch/qwen4exp_fp8/rad_block_ple.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 | `--ngram-table` tables in llama.cpp block types read as affine planes |
+| `plugins/qwen4exp_gguf/rad_qsa.h` | Radiance | `arch/qwen4exp_fp8/rad_qsa.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 | the q/k norms declared through `decl_wf`, so they keep their GGUF float type (5e0d843) |
 | `vendor/libquant/lq_ggml_planes.cpp` | Radiance | `libquant/lq_ggml_planes.cpp` | `v2.9.0` (`acd90986`) | Apache-2.0 AND MIT | pack functions for q4_K, iq4_xs, iq2_s and iq3_s, and the whole of Q2_0 (about 120 lines); includes work from llama.cpp / ggml (MIT) |
 
 ## Pieces split out of a changed copy

@@ -14,7 +14,7 @@ It holds the GGUF's own blocks (nothing is
 requantised), the tokenizer and chat template from the GGUF's metadata, the vision tower from the mmproj,
 a 26.8 GiB n-gram table that the server reads from disk, and the MTP draft head.
 
-Check the model licences in `THIRD_PARTY.md` first. A pack holds the weights, so it stays on your machine.
+Check the model licences in `third_party/THIRD_PARTY.md` first. A pack holds the weights, so it stays on your machine.
 
 ## 1. Download
 

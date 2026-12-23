@@ -4,16 +4,14 @@ Updated 23 December 2026, evening. Rewritten as things change; the history is in
 
 **Goal:** Flash-Next Coder as fast as possible on one R9700.
 
-**Now:** v0.1.5 is released, for Radiance 2.12.0. All five models are benchmarked from commit `f92870f`: Coder 118.4 tok/s and 156.2 with two requests (v0.1.4: 96.0 and 127.1),
+**Now:** v0.1.5 is released, made on 2.12.0 (it runs on 2.12.1 too). Branch `radiance-2.13-20261223` moves to Radiance 2.13.0 (plugin ABI 53). All five models are benchmarked from commit `f92870f`: Coder 118.4 tok/s and 156.2 with two requests (v0.1.4: 96.0 and 127.1),
 Q2_0 120.0, IQ2_XS 127.3, IQ3_XXS 98.9, IQ3_S 76.6 ([RESULTS.md](RESULTS.md)).
 
 ## Next
 
-1. For the next build: check our kernels that read `blockIdx.y` (`g4r_hc`, `g4r_wm_body.inc`, two in `g4r_kernels.hip`) against the 2.12.1 fix. Its note says the
-   compiler can leave out a mask when `blockIdx.z` is unused, so an interrupted kernel may read a wrong index. Its `tools/serve.sh` needs `--user 0:0` too.
+1. On the 2.13.0 branch: build, the kernel tests, a boot, then the A/Bs of `G4R_NGRAM_SCALES=1` and `G4R_GV_W16=2`, and a deeper adaptive draft.
 2. Resizable BAR: the maintainer turns on Above 4G Decoding on the host; then the Coder measured with the kernel arguments in VRAM and in host memory
    (`RADIANCE_AQL_HOST_KARGS=1`) in one boot, and the other four estimated.
-3. Move `NOTICE.radiance` and `THIRD_PARTY.md` to `third_party/`, with the comments and scripts that name them (it changes the sources, so with the next build).
 
 ## Later
 

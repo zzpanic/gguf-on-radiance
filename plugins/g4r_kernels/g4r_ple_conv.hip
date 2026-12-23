@@ -1,4 +1,4 @@
-// MODIFIED from Radiance 2.12.0 libgeneric/gen_ple_conv_bf16.hip (Apache-2.0, see NOTICE.radiance). Changes: see THIRD_PARTY.md.
+// MODIFIED from Radiance 2.13.0 libgeneric/gen_ple_conv_bf16.hip (Apache-2.0, see third_party/NOTICE.radiance). Changes: see third_party/THIRD_PARTY.md.
 /* g4r_ple_conv.hip -- `g4r_ple_conv`: Radiance's ple_conv for a weight stored in f16.
  *
  * The n-gram layer's depthwise convolution (blk.N.ple_conv1d.weight, 10240 x 4) is f16 in every Flash-Next GGUF, and Radiance's
@@ -18,6 +18,7 @@
 #include <cstdio>
 #include "r4d_args.h"
 #include "r4d_chain.h"
+#include "g4r_grid.h"
 #include "r4d_common.h"
 #include "r4d_emit.h"
 #include "g4r_dev.h"
@@ -49,7 +50,7 @@ __device__ __forceinline__ void g4r_ple_conv_body(G4R_PLE_CONV_PARAMS) {
     const int32_t bos = cu[s];
     const int32_t slen = cu[s + 1] - bos;
     if (slen <= 0) return;
-    const int32_t t0 = (int32_t)(blockIdx.y * kPcBT);
+    const int32_t t0 = (int32_t)(g4r_block_y() * kPcBT);
     if (t0 >= slen) return;
     const int32_t t1 = min(t0 + (int32_t)kPcBT, slen);
 
@@ -103,7 +104,7 @@ __device__ __forceinline__ void g4r_ple_conv_body(G4R_PLE_CONV_PARAMS) {
      * Values are copied as bf16 bits, the same tensor's bytes on both sides. The step's rows come
      * from the read-only `x`, so other tiles reading them is no hazard. Every history value is
      * loaded before the first store. */
-    if (!dst || blockIdx.y != 0) return;
+    if (!dst || g4r_block_y() != 0) return;
     uint16_t keep[kPcMaxHist];
     if (nacc) {
 #pragma unroll

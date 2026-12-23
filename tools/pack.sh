@@ -24,7 +24,7 @@
 # them (tools/pack_roundtrip.sh: needs the SDK image, and RADIANCE_SRC where its headers say so).
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
-IMAGE=docker.io/stilldeadcode/radiance:2.12.0
+IMAGE=docker.io/stilldeadcode/radiance:2.13.0
 HOMES=/b/cmake/radiance_home:/b/stub_home:/opt/radiance/share/radiance
 die() { echo "pack: $*" >&2; exit 1; }
 [ $# -ge 2 ] || die "usage: tools/pack.sh MODELDIR DONOR.rad|--no-mtp [OUT.rad]"
@@ -48,13 +48,13 @@ out=${3:-$here/build/model/$name.rad}
 mkdir -p "$(dirname "$out")"; out=$(realpath "$out")
 [ ! -e "$out" ] || die "$out exists; move it aside first (nothing is overwritten)"
 [ -d "$here/build/cmake/radiance_home" ] && [ -d "$here/build/stub_home" ] || die "run tools/build.sh first"
-podman image exists localhost/radiance-sdk:2.12.0 || die "no SDK image, which the round-trip check builds in: run tools/build.sh first"
+podman image exists localhost/radiance-sdk:2.13.0 || die "no SDK image, which the round-trip check builds in: run tools/build.sh first"
 work=$here/build/pack; rm -rf "$work/skel"; mkdir -p "$work"
 
 mtp=() dmount=() reuse=()
 if [ -n "$donor" ]; then
   echo "== listing the donor's draft head"
-  podman run --rm --network none --entrypoint /opt/radiance/bin/rad-info -v "$here/build:/b:ro" \
+  podman run --rm --user 0:0 --network none --entrypoint /opt/radiance/bin/rad-info -v "$here/build:/b:ro" \
       -v "$(dirname "$donor"):/d:ro" -e RADIANCE_HOME=$HOMES $IMAGE -v "/d/$(basename "$donor")" > "$work/donor.list"
   n=$(grep -c "blk\.48\.\|mtp\." "$work/donor.list" || true)
   [ "$n" -gt 0 ] || die "the donor lists no draft head (blk.48 / mtp.); see $work/donor.list"
@@ -71,7 +71,7 @@ python3 -I "$here/tools/skeleton.py" "$gguf" "$work/skel" --mmproj "$mm" --src-p
 
 convert() {  # convert LOG [extra rad-convert options]. --no-error: nothing is requantised, so there is no error to report
   local log=$1; shift
-  podman run --rm --network none --memory "${PACK_MEMORY:-4g}" --name g4r-pack --entrypoint /opt/radiance/bin/rad-convert \
+  podman run --rm --user 0:0 --network none --memory "${PACK_MEMORY:-4g}" --name g4r-pack --entrypoint /opt/radiance/bin/rad-convert \
       -v "$here/build:/b:ro" -v "$work:/w" -v "$mdir:/m:ro" -v "$(dirname "$out"):/o" "${dmount[@]}" \
       -e RADIANCE_HOME=$HOMES $IMAGE \
       /w/skel --recipe /w/skel/recipe.txt --cpu --no-error "${reuse[@]}" -o "/o/$(basename "$out")" "$@" > "$log" 2>&1 & local job=$! last=0 now over
@@ -100,7 +100,7 @@ if [ -n "$donor" ]; then   # the head's quantised weights and nothing else (--ch
   want=$(cat "$work/reused"); got=$(sed -n 's/^I --reuse: \([0-9]*\) weight.*/\1/p' "$work/convert.log")
   [ "$got" = "$want" ] || die "${got:-no} weights were copied from the donor, expected $want: don't use $out"
 fi
-podman run --rm --network none --entrypoint /opt/radiance/bin/rad-info -v "$here/build:/b:ro" \
+podman run --rm --user 0:0 --network none --entrypoint /opt/radiance/bin/rad-info -v "$here/build:/b:ro" \
     -v "$(dirname "$out"):/r:ro" -e RADIANCE_HOME=$HOMES $IMAGE -v "/r/$(basename "$out")" > "$work/pack.list"
 h=$(grep -c "blk\.48\.\|mtp\." "$work/pack.list" || true)
 echo "packed $out ($(du -h "$out" | cut -f1)); draft head weights: $h"

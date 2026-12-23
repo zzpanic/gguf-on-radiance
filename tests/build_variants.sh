@@ -7,12 +7,12 @@
 #   i8x        build/cmake-i8x         KL tests: iq3_xxs int8 at any token count (tests/kld_run.sh)
 #   fma        build/cmake-fma         what exact rounding costs. Other bits, not for serving
 #   chaintrap  build/cmake-chaintrap   a chained wait stops after 0.5 s instead of hanging the card. Not for serving
-# Default: exact and i8. Needs the SDK image (podman build -t localhost/radiance-sdk:2.12.0 -f sdk/Containerfile sdk).
+# Default: exact and i8. Needs the SDK image (podman build -t localhost/radiance-sdk:2.13.0 -f sdk/Containerfile sdk).
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd); cd "$here"
 mkdir -p build/ccache
 build() {  # build DIR "FLAGS"
-  podman run --rm --network none -v "$here:/p" -e CCACHE_DIR=/p/build/ccache localhost/radiance-sdk:2.12.0 sh -c "
+  podman run --rm --network none -v "$here:/p" -e CCACHE_DIR=/p/build/ccache localhost/radiance-sdk:2.13.0 sh -c "
     cmake -G Ninja -S /p -B /p/build/$1 -Dradiance_DIR=/opt/radiance/lib/cmake/radiance \\
           -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_HIP_COMPILER_LAUNCHER=ccache \\
           '-DCMAKE_CXX_FLAGS=$2' '-DCMAKE_HIP_FLAGS=$2' > /p/build/$1.configure.log &&

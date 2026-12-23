@@ -1,5 +1,5 @@
 // r4d_chain.h -- a chained launch's wait and completion (RadKernelChainFn, abi/rad_abi.h).
-// MODIFIED from Radiance 2.12.0's copy: r4d_chain_wait_impl empties the scalar data cache before it reads the record
+// MODIFIED from Radiance 2.13.0's copy: r4d_chain_wait_impl empties the scalar data cache before it reads the record
 // (see the comment there; matches upstream PR 1104), and in a build with -DG4R_CHAIN_TRAP_MS=N its wait traps after
 // N ms instead of spinning for ever (debug builds only; off unless defined). Otherwise unchanged.
 //
