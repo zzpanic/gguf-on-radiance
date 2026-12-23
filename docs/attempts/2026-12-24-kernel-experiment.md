@@ -113,7 +113,7 @@ Several tokens here pick no common experts, so the step from 1 to 4 tokens is th
 
 ## Which calculation loses accuracy (24 Dec)
 
-Outcome: On short texts int8 experts and the dense pair forms are no worse than a harmless change; the `i8` KV cache costs a little, `i4r` clearly more
+Outcome: Against a harmless change, a typical step moves 1.1 times as far with the dense pair forms, 1.2 with int8 experts, **3.8 with the `i8` KV cache** and 13 with `i4r`; `i8` doesn't get worse up to 28K
 
 Reference: this model on this engine with every step at its most exact. Then one step at a time goes back to its served form, on the same fixed text, and the KL of each is
 its share. All together against the sum of the shares shows whether they add up. What can be switched: KV `bf16` or `i8`, int8 experts (`G4R_I8`; `G4R_FORCE_DECODE=1` to
@@ -132,6 +132,19 @@ tokens on the steps with the same past (`tests/kld_decode.py direct`). Exact: `b
 | everything as served | 0.0058 +- 0.0016 | 0.00008 | 98.25 % | 66 |
 | KV `i4r` | 0.0107 +- 0.0024 | 0.00021 | 96.82 % | 40 |
 
+**How sure is that?** The steps of a text go together, and five texts of 132 make up about 30 % of a mean. So 132 texts show a difference in the mean of about 0.002, and 0.001 takes 500 to
+1,700. By the mean alone `i8` isn't told apart from the floor. The typical step, the ratio to the harmless change on the same step averaged on a log scale, is far steadier:
+
+| One change | Mean, less the harmless one | Typical step, times the harmless one |
+|---|---|---|
+| dense and output pair forms | -0.0006 +- 0.0014 | 1.07 (1.00 to 1.15) |
+| int8 experts | -0.0007 +- 0.0014 | 1.21 (1.12 to 1.30) |
+| KV `i8` | +0.0017 +- 0.0018 | **3.77** (3.31 to 4.29) |
+| everything as served | +0.0025 +- 0.0020 | 3.91 (3.43 to 4.45) |
+| KV `i4r` | +0.0074 +- 0.0025 | 13.0 (11.2 to 15.2) |
+
+One harmless change is one sample of the floor: another could read 1.1 times this one, so the first row isn't told apart from noise. Several are needed.
+
 **By context length,** 24 documents cut to each length, up to 64 written tokens, the same build:
 
 | Context | Harmless change | KV `i8` | Medians |
@@ -140,8 +153,8 @@ tokens on the steps with the same past (`tests/kld_decode.py direct`). Exact: `b
 | 8,000 | 0.0030 +- 0.0018 | 0.0064 +- 0.0056 | 0.00003, 0.00007 |
 | 28,000 | 0.0046 +- 0.0033 | 0.0092 +- 0.0092 | 0.00004, 0.00007 |
 
-No clear build-up to 28K: `i8` stays at about twice the floor. The spread at 28K is as large as the figure, the replies are short, and nothing above 28K was tried. To settle it: long
-replies, and 100K of context or more.
+No build-up to 28K: the typical step with `i8` moves 4.4 (3.3-5.8), 3.8 (3.1-4.7) and 3.7 (2.9-4.7) times as far as with the harmless change at the three lengths. The means are too unsteady to
+say (24 texts). The replies are short, and nothing above 28K was tried.
 
 ## How much accuracy may be spent: what is published (24 Dec, read only)
 

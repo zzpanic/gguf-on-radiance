@@ -22,7 +22,10 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
 
 - **A harmless change moves the text too:** other last bits in one kernel give KL 0.003, and other words in 4 texts of 10. Measure that floor first; a shortcut at
   the floor is free.
-- **What is stored matters more than how it is calculated.** On short texts int8 experts and the dense pair forms sit at the floor; the `i8` KV cache is above it.
+- **What is stored matters more than how it is calculated.** A typical step moves 1.1 to 1.2 times as far as with a harmless change for the dense pair forms
+  and int8 experts, 3.8 times for the `i8` KV cache.
+- **Work out how many samples a question needs before the run.** Steps of one text aren't independent, so count texts: 132 show 0.002 in the mean KL, 0.001 takes 500 or more. "No
+  difference seen" is worth only the smallest difference the run could have shown. The typical step (a ratio on a log scale) needs far fewer.
 - **Short texts can't show an error that builds up.** A rounded cache is read again by every later token: test it at depth.
 - Errors that lean one way do more harm than larger ones that cancel.
 

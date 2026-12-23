@@ -13,7 +13,8 @@ The rule is in `docs/KL.md` (How much may a faster kernel cost?). There is no fi
 3. **Run it:** `tools/ab/accuracy.sh STEP PLUGINS` for short texts, `... depth` for 1K, 8K and 28K tokens. A new shortcut is one more line in `ARMS=FILE`.
    Its script says what else it needs. Timing doesn't matter here, so a build can run beside it.
 4. **Check before believing:** `again` must score 0 with every text identical, and each switch must show in its server's log.
-5. **Read it against `harmless`:** no worse than that is free. Above it, compare KL added with ms saved. Use the median too: half of the mean comes from the worst 1 %
-   of steps. Separate scores added up overstate the total, so `served` decides.
+5. **Read it against `harmless`:** no worse than that is free. Above it, compare KL added with ms saved. Read the *typical step* line first: with 132 texts it shows a
+   difference of a fifth, where the mean needs 500 to 1,700 texts to show 0.001, as a few texts make up most of it. Don't call two arms equal because the mean didn't tell them
+   apart: the tool prints the smallest difference it could have seen. Decide the number of texts before the run, and use more than one harmless change. Separate scores added up overstate the total, so `served` decides.
 6. **KL says how far the text moves, not whether it gets worse.** Before a default changes on a score above the floor, run tasks too.
 7. Results go in `docs/attempts/`, with build, pack, texts and token counts.
