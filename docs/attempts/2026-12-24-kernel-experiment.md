@@ -275,7 +275,8 @@ Outcome: No error built up over 2,755 tokens, not even a 5 % one. As a pass or f
 - The limit (0.002) was set for short ordinary texts, where KL is some fifty times larger: a model that copies is sure of itself. Set a limit for the kind of text it is used on.
 - The comparison by quarter does see the bad arm, and neither it nor int8 grows along the page. So the running state doesn't carry the error on, at least while copying.
 - Eleven of twelve questions were right in every arm, the bad one too. The twelfth was cut off by the script's own limit of 24 tokens, now 80.
-- Still missing: the same long **ordinary** text through every version. Radiance has no way to force a reply's words.
+- Next: the page over and over until the context is full (`enough.py loop`), and the same long **ordinary** text through every version. A request's `grammar` can allow one fixed text
+  only, and Radiance takes its logprobs from the raw scores, before the grammar's mask (`core/sample/sampler.h`), so they stay the model's own opinion. Read in the source, not tried yet.
 
 ## Do the parts add up to the whole? (24 Dec)
 
