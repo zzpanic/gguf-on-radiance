@@ -138,8 +138,8 @@ Built like a speed floor: measured inputs, a sum, then the kernel held against i
 | What it is worth | ms a step, the same everywhere | how far the text moves, different for each part |
 
 **What can be calculated:** the error inside a kernel. For int8 with one scale per 32 values it follows from how far the largest stands out from the typical one
-([formula](REFERENCES.md#building-the-error-budget)). **What can't:** how far the text moves. In a model with experts small errors flip which experts run, so the usual squared rule fails and
-parts don't add up. That is measured.
+([formula](REFERENCES.md#building-the-error-budget)). **What can't:** how far the text moves. In a model with experts small errors flip which experts run, so close to the noise
+floor parts don't add up. Well above it they did, on the one model tried. That is measured.
 
 ### The accuracy model
 

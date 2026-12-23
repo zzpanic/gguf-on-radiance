@@ -260,6 +260,21 @@ takes 20 bytes in two, two integer dots for four bf16 ones, and the codes used a
 By the Coder's own list of dense launches that is 0.35 ms a step at one row and 0.54 at two, with `q5_K` (not timed) counted as `q6_K`. Error against a double-precision sum, random data:
 `q4_K` 0.81 %, `q5_K` 0.73, `q6_K` 0.54; the pair form 0.16-0.17.
 
+## Do the parts add up to the whole? (24 Dec)
+
+Outcome: Yes for errors of 1.5 % and more: 5 % in the experts and dense layers gave KL 0.0117 where adding the parts said 0.0122. With the output layer the typical step came out higher than the sum
+
+`G4R_NOISE` in several parts at once, the same 132 texts and settings as the section below. The expected figures were written down before the run: what each part adds above the harmless change, added up.
+
+| Error in | Mean KL, expected | Measured | Typical step, expected | Measured |
+|---|---|---|---|---|
+| experts and dense, 1.5 % | 0.0063 | 0.0043 +- 0.0015 | 2.4 | 2.27 (2.08-2.47) |
+| the same and the output layer, 1.5 % | 0.0098 | 0.0084 +- 0.0016 | 12.3 | 17.0 (14.5-19.9) |
+| experts and dense, 5 % | 0.0122 | 0.0117 +- 0.0036 | 11.4 | 11.3 (10.1-12.8) |
+
+KL grows with the square of an error, so adding KL is adding errors as the root of the sum of squares. Near the noise floor it doesn't hold: five int8 expert types at about 1.0 each made 1.2, not 2.3.
+The expected figures carry the spread of the runs they come from, about as wide as the measured ones.
+
 ## How much error each part stands: a known error turned up (24 Dec)
 
 Outcome: The output layer is by far the most sensitive, dense layers about twice the experts at 5 %; no flat part, the effect climbs from a floor

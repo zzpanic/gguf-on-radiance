@@ -24,7 +24,7 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
 - **Weights and KV are data, kernels are calculation.** Never add the two, or read one as room for the other.
 - **A harmless change moves the text too:** KL about 0.003, and other words in 4 texts of 10. Use several as the yardstick, not one.
 - **Follow the order of the calculation:** experts of a layer are blended and forgive most, the output layer forgives nothing.
-- **The usual squared rule fails with experts:** small errors flip which ones run, so parts don't add up. Only a run with everything on gives the whole.
+- **Parts add up well above the noise floor, not near it:** 5 % errors in two parts came to 0.0117 for 0.0122 expected, but five tiny ones to half their sum. The run with everything on decides.
 - **A switch that did nothing looks perfectly safe.** Check that an arm's scores differ from the exact one's.
 - **Work out how many samples a question needs before the run,** and count texts, not steps: 132 show 0.002 in the mean KL, 0.001 takes 500 or more. "No difference seen" is worth only the
   smallest difference the run could have shown.
