@@ -73,11 +73,11 @@ next    = "DEPRECATED 4 Oct 2026 (README): the maintained libr4d is in Radiance;
 [source."llama-cpp-rdna-boosts"]
 url     = "https://github.com/stew675/llama-cpp-rdna-boosts"
 kind    = "kernels"
-read    = "f31236c"
-date    = "2026-12-21"
+read    = "1693a14"
+date    = "2026-12-24"
 why     = "RDNA launch tricks for llama.cpp"
 took    = "grid pad, pre-wait L2 touch, int8 grid cap: tested, none kept (docs/attempts); 96-98 % cold matvec; unwritten slot map reads below the table; bounded spin-waits; quantiser inf below amax 3.7e-37; 0x4B400000 accumulator"
-next    = "INVARIANTS.md entries after r553; the K-split mmvq for our dense rows"
+next    = "INVARIANTS.md entries after r611; the K-split mmvq for our dense rows; r601's row concat is the lead (docs/attempts, 24 Dec)"
 
 [source."llama.cpp-rdna4-gfx1201"]
 url     = "https://github.com/tlee933/llama.cpp-rdna4-gfx1201"
@@ -117,8 +117,8 @@ next    = "NemoChonk kernels and shapes before we resume NemoChonk; its draft an
 [source."nib"]
 url     = "https://github.com/Chromadera/nib"
 kind    = "engine"
-read    = "55a8e29"
-date    = "2026-12-21"
+read    = "22ec95a"
+date    = "2026-12-24"
 why     = "RDNA3-first engine with NVFP4; spill audit gate"
 took    = "spill audit gate on every card; little else for us (RDNA3-first, NVFP4)"
 next    = "docs/rx9070xt notes only"
@@ -179,11 +179,11 @@ next    = "changes that feed upstream; candidates/ once run on a card"
 [source."radiance-gguf-pack"]
 url     = "https://github.com/ErikBAndersen/radiance-gguf-pack"
 kind    = "kernels"
-read    = "53412ee"
-date    = "2026-12-22"
+read    = "ef9237c"
+date    = "2026-12-24"
 why     = "GGUF blocks as published on stock Radiance 2.10.1, same goal as ours (Apache-2.0; mirror of codeberg.org/ErikBAndersen)"
 took    = "one-row Q4_K/Q6_K GEMV: scale applied once to each sub-block's sum, bf16 rows staged with their segment sums, first loads before the chained wait (vendor/libr4d/r4d_ggml_k1.hip)"
-next    = "a form for 2+ token rows; the multi-row kernel r4d_ds41_ggml_mr.hip; Radiance 2.12 release"
+next    = "a form for 2+ token rows (ef9237c is only the 2.12.1 port)"
 
 [source."radiance-ktq"]
 url     = "https://codeberg.org/keptn42/radiance-ktq"
@@ -222,15 +222,6 @@ date    = "2026-12-21"
 why     = "Radiance fork for DeepSeek V4.1; runs radisa as a release gate (125 findings in foundation kernels, 36 CHAIN_MISSING_DCACHE_INV in r4d_hc_bf16.hip)"
 took    = "125 radisa findings in stock kernels, none fixed; flush then s_wait_kmcnt; last-block reduce flush; GGUF multi-row decode; IQ2_XXS WMMA LDS-bound; tile order and routing that benches get wrong; expert placement losses and settings; tests that pass on nothing"
 next    = "archived: work moved to RadianceTP4-Lab (below)"
-
-[source."RadianceTP4-Lab"]
-url     = "https://github.com/Pearcenator/RadianceTP4-Lab"
-kind    = "engine"
-read    = "bf94700"
-date    = "2026-12-22"
-why     = "Radiance fork, successor of RadianceDeepSeek41: DeepSeek V4.1 with most experts in host RAM"
-took    = "docs/branches/ds41-place-sched-wave.md only: shadow slots, turnover floor, --expert-fast-adapt, --expert-early-promote, copyless residents; CPU tail also on plain AVX2"
-next    = "core/place/early_tiering.h and the heat changes, if stock's own slot settings help at 128K on Q2_0 and the IQ3 packs"
 
 [source."RadianceErnie55"]
 url     = "https://github.com/Code000-211/RadianceErnie55"
@@ -276,6 +267,15 @@ date    = "2026-12-21"
 why     = "Code000: multi-model serving branch of Radiance"
 took    = "VRAM remap aliasing; zero-copy GEMV 21.9-28.4 GB/s; residency 99.5 to 95.4 % cost 9 %; pinned pools push the page cache; chain wait backs off"
 next    = "KERNELS.md about line 2842: launch floor and read-size curve on an R9700, to compare with our 5-6 us a launch"
+
+[source."RadianceTP4-Lab"]
+url     = "https://github.com/Pearcenator/RadianceTP4-Lab"
+kind    = "engine"
+read    = "bf94700"
+date    = "2026-12-22"
+why     = "Radiance fork, successor of RadianceDeepSeek41: DeepSeek V4.1 with most experts in host RAM"
+took    = "docs/branches/ds41-place-sched-wave.md only: shadow slots, turnover floor, --expert-fast-adapt, --expert-early-promote, copyless residents; CPU tail also on plain AVX2"
+next    = "read to 58cc495 by OPTIMIZATION_QUEUE.md and e4dd1a2 only. prefill-staging off (PR #1680); core/place/early_tiering.h and the heat changes"
 
 [source."redgum-inference"]
 url     = "https://github.com/posidon16/redgum-inference"

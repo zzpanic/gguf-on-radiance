@@ -112,6 +112,12 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [Written, not built: 16-wave dense blocks from three token rows, `G4R_GV_W16=2` (23 Dec)](2026-12-23-rows-and-ngram.md#written-not-built-16-wave-dense-blocks-from-three-token-rows-g4r_gv_w162-23-dec) | Expected 0.67 ms a step with two requests (23.65 to 22.98) and no change with one. Not built, not run |
 | [The runs, in order (23 Dec)](2026-12-23-rows-and-ngram.md#the-runs-in-order-23-dec) | Five steps; the first needs no build and can end the n-gram idea by itself |
 
+### [24 December 2026: the kernel experiment](2026-12-24-kernel-experiment.md)
+
+| Section | Outcome |
+|---|---|
+| [What others changed since 20-22 December (24 Dec, read only)](2026-12-24-kernel-experiment.md#what-others-changed-since-20-22-december-24-dec-read-only) | Four leads to time here, none tested yet; pinned hot experts dropped on another project's measurement |
+
 ### [Earlier write-offs, and tests that could not measure](earlier-write-offs.md)
 
 | Section | Outcome |
