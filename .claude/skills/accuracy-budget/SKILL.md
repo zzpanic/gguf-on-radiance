@@ -10,7 +10,7 @@ The method is the *Guide to the expression of uncertainty in measurement* (JCGM 
 
 | GUM step | Here | With |
 |---|---|---|
-| 1. Relate the result to everything that enters it | The result is how far the text moves: KL and the typical step. List every step of one token that rounds: embedding, each matrix, passing between layers, KV cache, state, attention's cut-offs, expert choice, output layer. Radiance's steps too | the plugin's order of operations |
+| 1. Relate the result to everything that enters it | The result is how far the text moves: KL and the typical step. List every step of one token that rounds: embedding, each matrix, passing between layers, KV cache, state, attention's cut-offs, expert choice, output layer. Radiance's steps too | the plugin's `forward`; `debug-graph: true` |
 | 2. Estimate each input | The real activations' shape. Made-up ones give the size only | `RADIANCE_DUMP_BUF` |
 | 3. Its uncertainty, by statistics (type A) or otherwise (type B) | A: the kernel's output against a double-precision sum. B: worked out from the number format. Write which | `BENCH_REF=1` with `gemv_bench`; `wmma_check` for int8 experts |
 | 4. Which are correlated | Rounding to nearest: independent. Leaning (cut-offs, clamps, tie rules) or one stored value read many times: correlated | read the source |
@@ -19,7 +19,11 @@ The method is the *Guide to the expression of uncertainty in measurement* (JCGM 
 | 7. Widen it to a stated confidence | 95 % ranges, over texts and over **several** harmless changes | `kld_decode.py direct` |
 | 8. Report, and say how | The table below, with build, pack, texts and token counts | `docs/attempts/` |
 
-**Follow the calculation's order; don't count launches.** First draw the chain for one token, then see where each source sits in it:
+**Write down the model's algorithm first,** as formulas in the order they run, from the plugin's `forward` and checked against the engine's own list (`debug-graph: true` in the
+config prints every declared operation and stops before loading weights; it needs the card for a moment). The structure of the budget follows from it; only the numbers are measured.
+Never fill in the structure from a count of launches.
+
+**Then see where each source sits in it:**
 
 - **Side by side:** results blended into one, such as the experts picked in a layer (10 of the Coder's 256). With weights w that add to 1, independent errors shrink to
   sqrt(sum of w^2) of one expert's; ten equal ones to about a third. A lean common to all stays as it is. Ten experts are one use, not ten.
