@@ -232,7 +232,7 @@ nearly tied experts; not shown yet.
 
 ## Int8 dense rows: `G4R_GV_I8` (24 Dec)
 
-Outcome: On the bench 3-10 % faster on `q6_K`, 9-32 % on `q4_K`; about 0.5 ms a step expected on the Coder. The rounding adds no measurable KL on short texts. Not served yet, long replies not tested
+Outcome: **Won when served: 0.46 ms a step (3 %) with one request,** 0.54 expected; nothing with two requests, whose steps it doesn't take yet. No measurable KL on short texts, long ordinary replies not tested, so still off
 
 **Limits set first:** at least 0.3 ms a step; at most 0.002 mean KL more than harmless changes give.
 
@@ -259,6 +259,15 @@ takes 20 bytes in two, two integer dots for four bf16 ones, and the codes used a
 
 By the Coder's own list of dense launches that is 0.35 ms a step at one row and 0.54 at two, with `q5_K` (not timed) counted as `q6_K`. Error against a double-precision sum, random data:
 `q4_K` 0.81 %, `q5_K` 0.73, `q6_K` 0.54; the pair form 0.16-0.17.
+
+**Served,** Coder, plugins 746806e on 2.13.0, 1,000 tokens of context, three interleaved boots an arm (`tools/ab/ab.sh`), ms a step:
+
+| | Control | `G4R_GV_I8=1` | Difference |
+|---|---|---|---|
+| one request | 15.51 (15.47-15.57), 122.1 tok/s | 15.05 (15.05-15.13), 126.3 tok/s | -0.46; drafts accepted as before (237 of 263, 235 of 264) |
+| two requests | 21.49 (21.46-21.51) | 21.54 (21.48-21.73) | none: with a draft each they make steps of four token rows, and the kernel takes one or two |
+
+Power was the same, 281-297 W against 288-294 W. Next: a form for three and four rows, where the pair form's cost of each further row is largest.
 
 ## A long reply every version writes alike (24 Dec)
 
