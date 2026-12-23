@@ -115,11 +115,11 @@ Each layer is judged against the one above it, never all in one figure:
 |---|---|---|---|
 | 1. Engine | the algorithm in exact arithmetic, full-precision weights | the same weights in an engine's bf16 and f32 | any engine has it |
 | 2. Weights | full-precision weights | the published pack, everything else the same | the pack's maker; we serve it unchanged |
-| 3. KV format | bf16 KV | `i8`, `i4r` and so on | our setting |
+| 3. KV format | bf16 KV | `i8`, `i4r` and so on | our setting; **fixed at `i8`** (maintainer, 24 Dec) |
 | 4. Kernels | the exact kernels | the faster forms | ours |
 
 Calculate each layer first, from the number formats and the order of the calculation; measure to check the calculation and to get what it can't give, how far the text moves. Layer 4 is
-the only one a kernel spends from. KL figures of different layers don't simply add, and compare only on the same model, pack and texts.
+the only one a kernel spends from. With the KV format fixed, kernels are scored with `i8` KV in both arms: exact kernels against fast ones. KL figures of different layers don't simply add, and compare only on the same model, pack and texts.
 
 ### The accuracy floor
 

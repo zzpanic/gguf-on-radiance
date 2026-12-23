@@ -3,6 +3,8 @@ name: score-accuracy
 description: Find out what a rounding shortcut costs in quality - a kernel form with other last bits, int8 arithmetic, a KV cache format - against the model's own noise floor, one change at a time and by context length. Use for "does this lose accuracy", "which step loses most", or before making a form that rounds the default.
 ---
 
+**Both arms run `i8` KV** (`kv-cache-dtype: i8` in BASEYAML): it is what we serve, a fixed cost, and a kernel is judged on top of it. bf16 KV only to study the KV cache itself.
+
 # Score what a shortcut costs
 
 The rule is in `docs/KL.md` (How much may a faster kernel cost?). There is no fixed limit: the yardstick is a harmless change on the same texts.
