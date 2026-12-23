@@ -148,3 +148,24 @@ Outcome: No fixed limit exists; measure this model's own noise floor and judge s
 - KV cache: layers differ in how much they mind, the same ones whatever the text, and keys matter more than values (KVTuner, arXiv 2502.04420).
 
 Read in full text: 2606.19558 and 2610.15629, main sections only. The rest from abstracts and search summaries.
+
+## Expert weights signed by a byte permute: `G4R_I8_BITS` (24 Dec)
+
+Outcome: **9-21 % faster at two token rows on the bench, the same bits**; not served yet
+
+The served int8 kernel (`G4R_I8_LEAN`) put signs on eight grid bytes with two multiplies, one of them a full 32-bit one. With `G4R_I8_BITS=1` one subtraction makes the
+negatives of four bytes and `v_perm_b32` picks each; the f16 scale is converted by `v_cvt_f32_f16` in place of 13 instructions. Quick build of 2.13.0, both forms in one build,
+arms 0 1 1 0, 10 random experts a token, repeats within 1 %, 639.4 GB/s before and after. Checksums equal at every size.
+
+| Type, 1280x2560 | 1 token, us | 2 tokens | 4 tokens |
+|---|---|---|---|
+| `iq2_s` | 24.8 -> 23.0 | 42.5 -> 38.7 | 82.3 -> 72.3 |
+| `iq3_xxs` (arms 0 1 only here) | 27.6 -> 24.9 | 47.7 -> 43.5 | 92.0 -> 82.6 |
+| `iq2_xs` | 26.4 -> 21.6 | 45.5 -> 36.0 | 86.1 -> 67.9 |
+
+## Is the card held back by power? (24 Dec)
+
+Outcome: On prompts yes: it sits at its 300 W limit, so less arithmetic there should also raise the clock. Decode not measured yet
+
+One minute of 28,000-token prompts (Coder, 2.13.0), ten samples a second: 274-319 W over the fifths of the busy samples, against a limit of 300 W (330 at most). The clock averaged
+2.58-2.72 GHz and touched 3.19. Junction 93-96 C of 110, memory 83 of 108: the limit is power, not heat. To do: the same while only decoding, and power beside every served A/B.

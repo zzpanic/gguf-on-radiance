@@ -15,6 +15,7 @@ Q2_0 120.0, IQ2_XS 127.3, IQ3_XXS 98.9, IQ3_S 76.6 ([RESULTS.md](RESULTS.md)).
 3. **Expert decode of `iq2_xs`, `iq2_xxs` and `iq1_m`,** never tuned, on the quick bench (`tests/quick.sh`).
    `G4R_I8_BITS=1` (signs by a byte permute, the same bits) is 9-21 % faster at two token rows on the types timed. Next: serve it, then 2-byte
    grid entries for `iq1_m`, `iq2_xs` and `iq2_xxs` (levels 8, 25, 43 from codes).
+   Log power with each served test: prompts run at the 300 W limit, so a kernel with less arithmetic may also raise the clock.
 4. **A ceiling for every kernel,** prompts included, which have none: bytes over 639 GB/s, matrix-core rate (`tests/wmma_peak.cpp`), LDS bytes a WMMA, and the
    fixed 5-6 us a launch. One table: time, floor, most it could give back, for all five models.
    First candidates, from [what others changed](attempts/2026-12-24-kernel-experiment.md): cheaper second and later token rows, one launch for dense matrices that

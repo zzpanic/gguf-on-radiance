@@ -45,3 +45,10 @@ with the ideas that turned out not to be new. Code repositories are in `mined.to
 | llama.cpp's x86 kernels (`mul_sum_i8_pairs`) | Signs are moved onto the other operand by one byte instruction | `G4R_I8_BITS` is the same family: the card has no such instruction, so a subtraction and a byte permute do it. The idea isn't new; the gfx1201 form wasn't in the sources searched | background | search, 24 Dec |
 | [Kernels and codebooks for Arm CPUs](https://arxiv.org/abs/2501.00032), arXiv 2501.00032 | `iq4_nl` decoded by the CPU's table instruction, weights repacked for it | Our `iq4_nl` does the same with byte permutes. Repacking is open to us only as a layout change | lead: compare layouts | search, 24 Dec |
 | [Pretraining with NVFP4](https://arxiv.org/abs/2509.25149), arXiv 2509.25149 | Rounding to nearest for weights and activations; about 15 % of the network, mostly its end, kept finer | Supports looking for errors that lean one way, and at the last layers first | background | search, 24 Dec |
+
+## Power and heat
+
+| Source | What it says | What it means here | Use | Read |
+|---|---|---|---|---|
+| [The Illusion of Power Capping in LLM Decode](https://arxiv.org/abs/2605.11999), arXiv 2605.11999 | Writing a reply is held back by memory and stays under the power limit, so a lower clock costs almost nothing there | Would mean less arithmetic buys no clock while decoding, unless the card is at its limit: ours has to be measured | lead: power during decode | search, 24 Dec |
+| [Energy-Performance Tradeoffs](https://arxiv.org/abs/2501.08219), arXiv 2501.08219 | Decode hardly minds the clock | As above; on prompts our card does sit at its limit | background | search, 24 Dec |
