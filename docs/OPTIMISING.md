@@ -21,7 +21,7 @@ sides, stop after three misses. The passes are its loop, split up for this repos
 9. **Write down what lost, and why.** Reopen it only for a new fact, as with the output-layer screen: dropped for want of an exact limit,
    reopened when one turned up.
 10. **Know when to stop.** Below about 0.1 ms a step is noise. A kernel within a few per cent of its floor is finished. Three misses in
-    a row end a pass.
+    a row end a pass. Don't test to certainty: a test that can't change what we do isn't run (skill `plan-a-test`).
 11. **Search before you build.** Someone has probably hit a hard bottleneck before and written it down. Before a new kernel or a long test, read,
     in this order: `docs/attempts/`, the source comments of the kernel you want to beat, the repositories in `mined.toml` (new commits
     first), then the web. Check each claim on our own trace: a note can be true and still not be our problem. Record what was searched.

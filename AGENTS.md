@@ -54,6 +54,7 @@ In `.claude/skills/`, each a short list of steps over the docs below. An agent w
 | `add-model` | a new model or GGUF build, from its header to a served pack |
 | `add-kernel` | a block type, shape or faster form |
 | `try-kernel-form` | an idea for one existing kernel, tried in minutes |
+| `plan-a-test` | whether a test is worth running, how many samples, when to stop |
 | `score-accuracy` | what a rounding shortcut costs in quality |
 | `find-prior-work` | who had the idea before, and what it means here |
 | `tune-model` | the next pass on a model that runs |
