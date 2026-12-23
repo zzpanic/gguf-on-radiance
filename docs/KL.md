@@ -96,6 +96,16 @@ top-1 agreement as 100 %.
   (Salesforce/wikitext, CC BY-SA), evenly spaced among those of 600 characters or more, cut at a word before 500.
 - **The served KV format.** The score uses a BF16 KV cache, as the published ones do; the shipped configs use `i8`.
 
+## How much may a faster kernel cost?
+
+KL has no known value at which people notice, so the limit is measured on the model itself. Not measured yet; the sources are in
+[attempts](attempts/2026-12-24-kernel-experiment.md).
+
+1. **The floor:** the KL between two runs that differ only in something harmless, such as the order a sum is added in. A shortcut that costs no more than that is free.
+2. **Above the floor** it has to buy speed: compare KL added for each ms a step saved, and take the best first.
+3. **One at a time, then all together.** The separate figures added up tend to overstate the total, so the run with everything on decides.
+4. **Then tasks.** KL counts how often the answer moves, not whether it gets worse. An error that always leans one way can do harm at a small KL.
+
 ## Qwen3.8-27B: any GGUF, today
 
 For the 27B everything is public: the corpus, the BF16 recording, the mask and the tools, in the

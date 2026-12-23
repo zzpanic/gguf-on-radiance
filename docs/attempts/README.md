@@ -123,6 +123,7 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [A build of one weight type: `tests/quick.sh` (24 Dec)](2026-12-24-kernel-experiment.md#a-build-of-one-weight-type-testsquicksh-24-dec) | 81 s in place of about 40 minutes, same checksums |
 | [Expert decode kernels, all types, in their served form (24 Dec, bench)](2026-12-24-kernel-experiment.md#expert-decode-kernels-all-types-in-their-served-form-24-dec-bench) | The low-bit types don't wait for memory: time follows the number of values, and types with a lookup table cost about 40 % more than `q2_0` |
 | [Which calculation loses accuracy: the plan (24 Dec)](2026-12-24-kernel-experiment.md#which-calculation-loses-accuracy-the-plan-24-dec) | Not run yet |
+| [How much accuracy may be spent: what is published (24 Dec, read only)](2026-12-24-kernel-experiment.md#how-much-accuracy-may-be-spent-what-is-published-24-dec-read-only) | No fixed limit exists; measure this model's own noise floor and judge shortcuts against it ([KL.md](../KL.md#how-much-may-a-faster-kernel-cost)) |
 
 ### [Earlier write-offs, and tests that could not measure](earlier-write-offs.md)
 

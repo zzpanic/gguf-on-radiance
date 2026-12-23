@@ -117,3 +117,19 @@ Outcome: Not run yet
 Reference: this model on this engine with every step at its most exact. Then one step at a time goes back to its served form, on the same fixed text, and the KL of each is
 its share. All together against the sum of the shares shows whether they add up. What can be switched: KV `bf16` or `i8`, int8 experts (`G4R_I8`; `G4R_FORCE_DECODE=1` to
 reach the decode kernels while scoring a text), the dense pair form (`G4R_GV_FACT` and the others), the linear-attention state `f32` or `f16`.
+
+## How much accuracy may be spent: what is published (24 Dec, read only)
+
+Outcome: No fixed limit exists; measure this model's own noise floor and judge shortcuts against it ([KL.md](../KL.md#how-much-may-a-faster-kernel-cost))
+
+- **Quality doesn't follow small KL values.** 28 quants of Qwen3.6-35B-A3B (experts, like ours): benchmark scores had no relation to KL up to 0.064 against BF16, and fell
+  with it above. For a dense 24B model the point was 0.027. The authors say these are not general limits (arXiv 2606.19558).
+- Fireworks calls quants under about 0.007 high quality, as a rule of thumb.
+- **The floor is not zero.** On Flash-Next IQ3_S other orders of the same sum gave 0.012-0.013 (RDNA boosts, 22 Dec); on other cards and packs Strata measured
+  0.0001-0.0013. Ours against llama.cpp is 0.0066-0.0128. The texts and methods differ, so the floor has to be measured here.
+- **Small but one-sided can hurt:** Strata's router change (15-37 % faster, KL up) passed single tasks and lost agent tasks, 4.5 of 10 against 5.6, with repetition.
+- **Closest to this experiment:** arXiv 2610.15629 prices time and KL per weight group and picks the best set within a limit, on AMD cards. Separate KLs ranked the
+  choices well (0.93-0.98) and overstated the sum. It sets precision for weights and the KV cache, not for kernels: that part we haven't found anywhere.
+- KV cache: layers differ in how much they mind, the same ones whatever the text, and keys matter more than values (KVTuner, arXiv 2502.04420).
+
+Read in full text: 2606.19558 and 2610.15629, main sections only. The rest from abstracts and search summaries.
