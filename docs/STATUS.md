@@ -51,6 +51,7 @@ In order of promise, after a pass through the sources in `mined.toml` (22 Decemb
 
 What the sources rule out is in [today's log](worklog/20261222-worklog.md).
 
+- **First after the release:** move `NOTICE.radiance` and `THIRD_PARTY.md` to `third_party/`, with the comments and scripts that name them (it changes the sources, so with the next build).
 - After the release: take out our hyper-connection rows and `G4R_MOE_SPLIT`; the DFlash2 code in `qwen4exp_gguf`; the expert profile on other text; the other three Flash-Next packs, tuned one at a time ([OPTIMISING.md](OPTIMISING.md)).
 
 - NemoChonk-Nano: paused. Its plugin's files aren't ported to 2.12.0, and two of its tensors need a kernel
