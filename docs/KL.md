@@ -107,6 +107,23 @@ top-1 agreement as 100 %.
 3. **One at a time, then all together.** The separate figures added up tend to overstate the total, so the run with everything on decides.
 4. **Then tasks.** KL counts how often the answer moves, not whether it gets worse. An error that always leans one way can do harm at a small KL.
 
+### The accuracy floor
+
+Built like a speed floor: measured inputs, a sum, then the kernel held against it.
+
+| | Speed floor | Accuracy floor |
+|---|---|---|
+| The card's limit, measured | memory speed, matrix-core rate | the error of one rounding in each number format |
+| What the model asks | bytes and operations of each step | the shape of its real activations: one large value spoils its whole group of 32 in int8 |
+| Fixed cost we can't remove | a launch | the bf16 result the engine passes on |
+| How parts combine | times add up, unless they overlap | errors add as the root of the sum of squares; those that lean one way add in full |
+| Held against | the traced time | the kernel's output against a double-precision sum |
+| What it is worth | ms a step | how far the text moves (KL against the noise floor): a sensitivity, measured by adding a known error |
+
+The last row has no match in speed: a millisecond counts the same wherever it is saved, but the same error can matter in one kernel and not in another. So a kernel's budget is its
+floor, its error now, **and** how much error the model stands there. The activations are not measured yet; figures in `attempts/` that say "made-up activations" wait for that. Radiance's
+`RADIANCE_DUMP_BUF` writes out named values, as each step leaves them.
+
 ## Qwen3.8-27B: any GGUF, today
 
 For the 27B everything is public: the corpus, the BF16 recording, the mask and the tools, in the
