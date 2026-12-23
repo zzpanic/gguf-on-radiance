@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """tools/profile/power.py [SECONDS]: is the card held back by power or heat? Reads its sensors ten times a second (default 60); changes nothing.
 
-Run it beside a served load, not a bench: short benches run on a cool card with power to spare. Busy samples only, in fifths by power."""
+Ends early on SIGTERM with what it has. Run it beside a served load, not a bench: short benches run on a cool card with power to spare. Busy samples only, in fifths by power."""
 import glob
+import signal
 import sys
 import time
 
@@ -12,6 +13,8 @@ def read(p):
 
 
 def main():
+    stop = []
+    signal.signal(signal.SIGTERM, lambda *_: stop.append(1))
     dev = next((d.rsplit("/", 1)[0] for d in sorted(glob.glob("/sys/class/drm/card*/device/pp_dpm_fclk"))), None)
     if not dev:
         sys.exit("no amdgpu card")
@@ -19,7 +22,7 @@ def main():
     temps = {read(f): f.replace("_label", "_input") for f in glob.glob(hw + "/temp*_label")}
     names, power = sorted(temps), next(p for p in glob.glob(hw + "/power1_average") + glob.glob(hw + "/power1_input"))
     cap, rows, end = int(read(hw + "/power1_cap")) / 1e6, [], time.time() + float(sys.argv[1] if len(sys.argv) > 1 else 60)
-    while time.time() < end:
+    while time.time() < end and not stop:
         rows.append([int(read(power)) / 1e6, int(read(dev + "/gpu_busy_percent")), int(read(hw + "/freq1_input")) / 1e6]
                     + [int(read(temps[n])) / 1e3 for n in names])
         time.sleep(.1)
@@ -37,7 +40,7 @@ def main():
         s = [sum(c) / len(c) for c in zip(*busy[i * len(busy) // 5:(i + 1) * len(busy) // 5])]
         print(f"{i + 1}      {s[0]:5.0f}  {s[1]:5.0f}  {s[2]:8.0f}  " + "  ".join(f"{v:{len(n) + 2}.0f}" for n, v in zip(names, s[3:])))
     mean = sum(r[0] for r in busy) / len(busy)
-    print(f"mean {mean:.0f} W while busy: " + ("at the power limit, so less arithmetic can also raise the clock" if mean > .95 * cap else "under the power limit"))
+    print(f"mean {mean:.0f} W, {sum(r[2] for r in busy) / len(busy):.0f} MHz while busy: " + ("at the power limit, so less arithmetic can also raise the clock" if mean > .95 * cap else "under the power limit"))
 
 
 main()

@@ -15,7 +15,7 @@
 #        BASEYAML, MEM     another pack's config and container memory; PROFILES a folder mounted at /profiles
 #        KLD_SRC      a Radiance checkout: collect tests/kld_decode.py's texts instead of timing
 # Stops when a boot fails, a G4R_X=1 or =2 switch of an arm doesn't show in its log, or the card's memory isn't at full speed.
-# Writes build/ab/STEP/: summary.txt, log.txt, and each boot's config, log and results.
+# Logs the card's power and clock beside each timed run. Writes build/ab/STEP/: summary.txt, log.txt, and each boot's config, log and results.
 set -u
 [ $# -eq 2 ] || { sed -n '2,/^set -u/p' "$0" | grep '^#' >&2; exit 2; }
 here=$(cd "$(dirname "$0")/../.." && pwd); AB=$here/tools/ab
@@ -41,7 +41,7 @@ while read -r name rel img rest; do
   mkdir -p "$O/cache-$name" "$O/tune-$name"
 done < "$ARMS"
 [ ${#names[@]} -ge 2 ] || { echo "need two arms or more" | tee -a "$L"; exit 1; }
-trap 'podman stop -t 60 g4r-ab >/dev/null 2>&1' EXIT   # an arm that fails its check must not leave its server on the card
+trap 'kill ${PW:-} 2>/dev/null; podman stop -t 60 g4r-ab >/dev/null 2>&1' EXIT   # an arm that fails its check must not leave its server on the card
 boot() { # boot TAG ARM
   local tag=$1 a=$2
   echo "== $(date +%H:%M:%S) boot $tag ($a)" >> "$L"
@@ -87,10 +87,12 @@ run() { # run TAG ARM
     python3 -I "$here/tests/kld_decode.py" collect "$O/$tag.json" "$KLD_SRC" >> "$L" 2>&1 || { echo "KLD $tag FAILED" >> "$L"; exit 1; }
     podman stop -t 60 g4r-ab >/dev/null 2>&1; wait $SP 2>/dev/null; return
   fi
+  python3 -I "$here/tools/profile/power.py" 3600 > "$O/power-$tag.txt" 2>&1 & PW=$!
   python3 "$AB/decode.py" "$tag" $DEPTHS > "$O/ctx-$tag.txt" 2>&1 || { echo "CTX $tag FAILED" >> "$L"; tail -3 "$O/ctx-$tag.txt" >> "$L"; exit 1; }
   if [ "$TWO" = 1 ]; then
     python3 "$AB/decode.py" "$tag" --two 1000 > "$O/ctx2-$tag.txt" 2>&1 || { echo "CTX2 $tag FAILED" >> "$L"; tail -3 "$O/ctx2-$tag.txt" >> "$L"; exit 1; }
   fi
+  kill $PW 2>/dev/null; wait $PW 2>/dev/null; echo "power $tag: $(tail -1 "$O/power-$tag.txt")" >> "$L"
   cat "$O/ctx-$tag.txt" >> "$L"; [ "$TWO" = 1 ] && cat "$O/ctx2-$tag.txt" >> "$L"
   podman stop -t 60 g4r-ab >/dev/null 2>&1; wait $SP 2>/dev/null
 }

@@ -88,27 +88,28 @@ inside one quick build, never across builds.
 
 ## Expert decode kernels, all types, in their served form (24 Dec, bench)
 
-Outcome: The low-bit types don't wait for memory: time follows the number of values, and types with a lookup table cost about 40 % more than `q2_0`
+Outcome: The types with a lookup table were held back by arithmetic, not by memory; `G4R_I8_BITS` takes back much of it
 
-Full 2.13.0 build, `G4R_I8=1` with the served switches, 10 experts a token drawn at random, batches of 200, 639 GB/s before and after. Floor: the bytes at 639 GB/s.
-Several tokens here pick no common experts, so the step from 1 to 4 tokens is the worst case.
+Full 2.13.0 build with every served switch, 10 experts a token drawn at random, batches of 200, 639 GB/s before and after. Floor: the bytes at 639 GB/s.
+Several tokens here pick no common experts, so the step from 1 to 4 tokens is the worst case. The last two columns are with `G4R_I8_BITS=1` (its section is below).
 
-| Type, shape | 1 token, us | 2 tokens | 4 tokens | Floor at 4 | Share of the memory's speed at 4 |
-|---|---|---|---|---|---|
-| `iq2_s` 1280x2560 | 31.2 | 49.8 | 95.2 | 65.7 | 69 % |
-| `iq3_s` 1280x2560 | 34.3 | 55.6 | 106.6 | 88.1 | 83 % |
-| `iq3_xxs` 1280x2560 | 32.3 | 51.8 | 99.5 | 78.5 | 79 % |
-| `iq2_xs` 1280x2560 | 32.5 | 52.3 | 98.9 | 59.3 | 60 % |
-| `iq2_xxs` 1280x2560 | 30.5 | 49.0 | 91.1 | 52.9 | 58 % |
-| `iq1_m` 1280x2560 | 29.0 | 47.5 | 82.8 | 44.9 | 54 % |
-| `q2_0` 1280x2560 | 23.2 | 35.7 | 62.9 | 57.7 | 92 % |
-| `iq4_nl` 2560x640 | 20.5 | 34.4 | 61.1 | 57.7 | 94 % |
-| `q2_0` 2560x640 | 15.3 | 24.9 | 41.8 | 28.8 | 69 % |
+| Type, shape | 1 token, us | 2 tokens | 4 tokens | Floor at 4 | Share of the memory's speed at 4 | 4 tokens, `BITS` | Share |
+|---|---|---|---|---|---|---|---|
+| `iq2_s` 1280x2560 | 24.5 | 42.2 | 81.4 | 65.7 | 81 % | 72.3 | 91 % |
+| `iq3_s` 1280x2560 | 28.7 | 51.0 | 99.1 | 88.1 | 89 % | 94.6 | 93 % |
+| `iq3_xxs` 1280x2560 | 27.2 | 47.1 | 91.5 | 78.5 | 86 % | 82.6 | 95 % |
+| `iq2_xs` 1280x2560 | 26.6 | 45.8 | 88.3 | 59.3 | 67 % | 67.9 | 87 % |
+| `iq2_xxs` 1280x2560 | 25.2 | 43.2 | 82.5 | 52.9 | 64 % | 61.3 | 86 % |
+| `iq1_m` 1280x2560 | 21.3 | 36.1 | 65.6 | 44.9 | 68 % | 61.2 | 73 % |
+| `q2_0` 1280x2560 | 17.8 | 29.2 | 54.2 | 57.7 | 106 % | - | - |
+| `iq4_nl` 2560x640 | 18.8 | 31.9 | 57.5 | 57.7 | 100 % | - | - |
+| `q2_0` 2560x640 | 12.2 | 19.2 | 32.1 | 28.8 | 90 % | - | - |
 
-- `iq1_m` reads half of `iq3_s`'s bytes and takes 78 % of its time; `q2_0`, with no table, reads more than `iq2_xs` or `iq2_xxs` and takes 64-69 % of their time.
-- So for the gate and up types the limit is the table lookup and the dot, not VRAM. That bends a lesson: "these kernels wait for memory" holds for the dense rows.
-- Most the Coder's gate and up layers (`iq2_s` 20, `iq3_xxs` 17, `iq3_s` 10) could give back, down to the floor: 0.7 ms a step at 2 tokens, 1.1 at 4. At the
-  share of the floor `q2_0` reaches: about 0.3 and 0.8 ms. The step takes 15.6.
+- **The shares compare types; they aren't exact distances from a limit.** `q2_0` reads 106 %, so the floor counts too much: tokens drawn at random share an expert now and then,
+  and the card's cache may hold some of the weights from the launch before. Not separated.
+- Time follows the number of values more than the bytes: `iq1_m` reads half of `iq3_s`'s bytes and takes two thirds of its time.
+- For the Coder's gate and up layers (`iq2_s` 20, `iq3_xxs` 17, `iq3_s` 10) `BITS` is worth 0.14 ms a step at 2 tokens and 0.38 at 4, on this bench. The step takes 15.6.
+- A first table of the same morning lacked `G4R_I8_LEAN` and read up to a fifth too slow.
 
 ## Which calculation loses accuracy (24 Dec)
 
@@ -131,7 +132,16 @@ tokens on the steps with the same past (`tests/kld_decode.py direct`). Exact: `b
 | everything as served | 0.0058 +- 0.0016 | 0.00008 | 98.25 % | 66 |
 | KV `i4r` | 0.0107 +- 0.0024 | 0.00021 | 96.82 % | 40 |
 
-The texts are short, so an error that builds up over a long context doesn't show here.
+**By context length,** 24 documents cut to each length, up to 64 written tokens, the same build:
+
+| Context | Harmless change | KV `i8` | Medians |
+|---|---|---|---|
+| 1,000 | 0.0033 +- 0.0015 | 0.0058 +- 0.0023 | 0.00007, 0.00033 |
+| 8,000 | 0.0030 +- 0.0018 | 0.0064 +- 0.0056 | 0.00003, 0.00007 |
+| 28,000 | 0.0046 +- 0.0033 | 0.0092 +- 0.0092 | 0.00004, 0.00007 |
+
+No clear build-up to 28K: `i8` stays at about twice the floor. The spread at 28K is as large as the figure, the replies are short, and nothing above 28K was tried. To settle it: long
+replies, and 100K of context or more.
 
 ## How much accuracy may be spent: what is published (24 Dec, read only)
 
@@ -151,7 +161,7 @@ Read in full text: 2606.19558 and 2610.15629, main sections only. The rest from 
 
 ## Expert weights signed by a byte permute: `G4R_I8_BITS` (24 Dec)
 
-Outcome: **9-21 % faster at two token rows on the bench, the same bits**; not served yet
+Outcome: **2-21 % faster at two token rows on the bench, on all six table types, the same bits**; not served yet
 
 The served int8 kernel (`G4R_I8_LEAN`) put signs on eight grid bytes with two multiplies, one of them a full 32-bit one. With `G4R_I8_BITS=1` one subtraction makes the
 negatives of four bytes and `v_perm_b32` picks each; the f16 scale is converted by `v_cvt_f32_f16` in place of 13 instructions. Quick build of 2.13.0, both forms in one build,
@@ -162,6 +172,9 @@ arms 0 1 1 0, 10 random experts a token, repeats within 1 %, 639.4 GB/s before a
 | `iq2_s` | 24.8 -> 23.0 | 42.5 -> 38.7 | 82.3 -> 72.3 |
 | `iq3_xxs` | 27.6 -> 24.9 | 47.7 -> 43.5 | 92.0 -> 82.6 |
 | `iq2_xs` | 26.4 -> 21.6 | 45.5 -> 36.0 | 86.1 -> 67.9 |
+| `iq2_xxs` | 25.0 -> 20.6 | 43.0 -> 34.2 | 79.9 -> 61.3 |
+| `iq1_m` (scale only) | 21.5 -> 20.4 | 36.5 -> 34.2 | 65.8 -> 61.2 |
+| `iq3_s` | 28.9 -> 28.8 | 51.3 -> 50.1 | 99.1 -> 94.6 |
 
 ## Is the card held back by power? (24 Dec)
 
