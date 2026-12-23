@@ -216,3 +216,27 @@ One minute of 28,000-token prompts (Coder, 2.13.0), ten samples a second: 274-31
 2.58-2.72 GHz and touched 3.19. Junction 93-96 C of 110, memory 83 of 108: the limit is power, not heat. 
 **Decoding too:** 291-298 W in seven of eight timed boots of the A/B above (276 in the other), the clock 3.14-3.23 GHz. So this card is at its limit while it writes as well, unlike the cards in
 the literature ([REFERENCES.md](../REFERENCES.md#power-and-heat)). `BITS` drew no less power and ran at no higher clock.
+
+## Two floors for each part of a step: time and error (24 Dec)
+
+Outcome: The dense layers are at their error floor and about 2 ms above their time floor, so that is where to spend: int8 dense rows, never tried
+
+Coder, two token rows. Time: the v0.1.5 trace, floor from bytes at 639 GB/s. Error: calculated on made-up activations, relative to each step's own output; being measured against exact
+sums. The error floor is what stays when the step is done exactly and only its result is rounded to bf16, the format the engine passes on. "Text" is a typical step's move against a harmless change.
+
+| Part | Time, ms | Floor | Room | Error | Floor | Text | Reading |
+|---|---|---|---|---|---|---|---|
+| Dense layers | 5.24 | 3.32 | **1.9** | 0.17 % | 0.17 % | 1.07 x | all accuracy kept, most time to win: **spend here** |
+| Experts | 4.23 | 2.5 (1.6-3.1) | 1.7 | 1.25 % | 0.41 % | 1.21 x | already spent, and cheap |
+| Hyper-connections | 1.46 | - | with dense | about 0.17 % | 0.17 % | - | Radiance's kernels |
+| Output layer | 0.84 | 0.82 | 0 | next to none | next to none | with dense | finished both ways: leave exact |
+| Linear attention | 0.75 | 0.35 | 0.4 | about 0.17 % | 0.17 % | - | Radiance's |
+| KV cache `i8` | memory | - | - | 0.1-1.1 % | 0.17 % (bf16) | 3.8 x | the dearest item; it buys context, not speed |
+| Sum of all layers, in bf16 | - | - | - | about 1.15 % | engine's format | - | Radiance's; the largest that no switch shows |
+
+**The candidate:** activations as int8 on the dense K-quant rows (`q4_K`, `q5_K`, `q6_K`), as the experts have them. The codes fit int8. Against today's bf16 pairs it halves the bytes read
+from LDS for each weight row, over half of what a further token row costs, and one four-way dot does the work of two pair dots. Expected error about 0.5 %, as in one expert matrix.
+Against it: `iq4_xs` experts in int8 leaned and read KL 0.055, so each type is scored alone.
+
+**Prompts:** int8 matrix instructions run at twice the bf16 rate on this card (353 against 176 T/s). Strata's int8 prompt experts gave +16 to +20 % on an R9700 with the IQ3 packs, and first-token KL no
+different (its docs, read 24 Dec). Ours use bf16, for the same old reason.

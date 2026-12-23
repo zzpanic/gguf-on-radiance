@@ -25,7 +25,7 @@ Outcome: Drafters, fused MoE, spill fixes, host pool sizes: dropped
 | Host pool A/B for a longer context (run R4) | Not run | The context stays at 262,144 (the maintainer, 13 Dec) | |
 | Prefill profile, chained (run R6) | Not run then; done on 19 Dec (below) | | |
 | Resizable BAR | Not possible | The BAR stays at 256 MiB on this host | |
-| int8 activations on dense rows, int8 matrix cores for prefill, expert kernels that reorder sums | Not tried | Out under the no-accuracy-loss rule (output must stay byte-identical) | |
+| int8 activations on dense rows, int8 matrix cores for prefill, expert kernels that reorder sums | Not tried | Ruled out when output had to stay byte-identical. **Reopened 24 Dec:** a form that rounds may now buy speed, judged against the noise floor ([the two floors](2026-12-24-kernel-experiment.md)) | |
 
 ## Tests that couldn't measure
 
