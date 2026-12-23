@@ -116,11 +116,12 @@ Built like a speed floor: measured inputs, a sum, then the kernel held against i
 | The card's limit, measured | memory speed, matrix-core rate | the error of one rounding in each number format |
 | What the model asks | bytes and operations of each step | the shape of its real activations: one large value spoils its whole group of 32 in int8 |
 | Fixed cost we can't remove | a launch | the bf16 result the engine passes on |
+| How often | launches a step | uses a token: n independent errors make root n, n that lean the same way make n |
 | How parts combine | times add up, unless they overlap | errors add as the root of the sum of squares; those that lean one way add in full |
 | Held against | the traced time | the kernel's output against a double-precision sum |
 | What it is worth | ms a step | how far the text moves (KL against the noise floor): a sensitivity, measured by adding a known error |
 
-It is the uncertainty budget of a physics experiment ([REFERENCES.md](REFERENCES.md#building-the-error-budget)). Two things follow. Independent errors add as squares, so the largest rule:
+The skill `accuracy-budget` has the steps. It is the uncertainty budget of a physics experiment ([REFERENCES.md](REFERENCES.md#building-the-error-budget)). Two things follow. Independent errors add as squares, so the largest rule:
 halving a small one changes nothing. And an error counts only as far as what comes after it magnifies it, so the place to be exact is in front of a choice, such as which experts run.
 
 The last row has no match in speed: a millisecond counts the same wherever it is saved, but the same error can matter in one kernel and not in another. So a kernel's budget is its

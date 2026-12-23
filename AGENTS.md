@@ -55,6 +55,7 @@ In `.claude/skills/`, each a short list of steps over the docs below. An agent w
 | `add-kernel` | a block type, shape or faster form |
 | `try-kernel-form` | an idea for one existing kernel, tried in minutes |
 | `plan-a-test` | whether a test is worth running, how many samples, when to stop |
+| `accuracy-budget` | where a whole model loses accuracy, and where it can spend more |
 | `score-accuracy` | what a rounding shortcut costs in quality |
 | `find-prior-work` | who had the idea before, and what it means here |
 | `tune-model` | the next pass on a model that runs |
