@@ -5,7 +5,8 @@
     enough.py loop OUT.json                 the page over and over until the context is full (KLD_CTX tokens in all, 32768)
     enough.py laps REF.json ARM.json...     laps before the first wrong word, and the typical step of each lap
     enough.py cipher OUT.json               KLD_LAPS (3) laps with errors planted in the reply itself, the same for every version
-    enough.py ciphered REF.json ARM.json... how far apart the versions are, by lap, near the planted errors and away from them
+                                            KLD_FORCE=FILE: an ordinary text instead, 2,000 tokens to read and 8,000 to write
+    enough.py ciphered REF.json ARM.json... how far apart the versions are, by block, and near the planted errors
     enough.py judge REF.json ARM.json...    REF: the exact kernels; prints the verdicts under letters, then opens the key
 
 Every version writes the same several thousand tokens, so they can be compared step by step to the end: an error that is carried along shows as a KL that grows.
@@ -104,62 +105,61 @@ def rotated(page, k):
 
 
 def cipher(out):
-    """The reply is forced: a grammar allows one text only. The logprobs are the model's own, taken before the grammar's mask."""
-    page = open(PAGE, encoding="utf-8").read().rstrip("\n") + " be."
-    text, spots, starts = "", [], []
-    for k in range(1, int(os.environ.get("KLD_LAPS", 3)) + 1):
-        t, s = rotated(page, k)
-        starts.append(len(text)); spots += [len(text) + i for i in s]; text += t + "\n\n---\n\n"
-    g = 'root ::= "' + text.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n") + '"'
-    body = {"prompt": page + "\n\n---\n\n", "max_tokens": len(text), "temperature": 0, "logprobs": 20, "grammar": g, "model": MODEL}
+    """The reply is forced, token by token: a grammar allows one sequence only. The logprobs are the model's own, taken before the grammar's mask.
+    Forcing the text alone isn't enough: versions cut words into other tokens, and then even a harmless change looks bad."""
+    tok = lambda x: post("/tokenize", {"prompt": x, "add_special_tokens": False})["tokens"]
+    if os.environ.get("KLD_FORCE"):                              # ordinary text: the first 2,000 tokens are the prompt, the next 8,000 the reply, in blocks of 2,000
+        ids = tok(open(os.environ["KLD_FORCE"], encoding="utf-8").read())
+        assert len(ids) >= 10000, f"{len(ids)} tokens, 10,000 needed"
+        first, reply, starts, near = ids[:2000], ids[2000:10000], [0, 2000, 4000, 6000], []
+    else:
+        page = open(PAGE, encoding="utf-8").read().rstrip("\n") + " be."
+        first, reply, starts, near = tok(page + "\n\n---\n\n"), [], [], []
+        for k in range(1, int(os.environ.get("KLD_LAPS", 3)) + 1):
+            t, spots = rotated(page, k)
+            starts.append(len(reply))
+            at = 0
+            for e in spots:                                      # the twelve tokens behind a planted error
+                piece = tok(t[at:e]); reply += piece; at = e
+                near += range(len(reply), len(reply) + 12)
+            reply += tok(t[at:] + "\n\n---\n\n")
+    body = {"prompt": first, "max_tokens": len(reply), "temperature": 0, "logprobs": 20, "grammar": "root ::= " + " ".join(f"<[{i}]>" for i in reply), "model": MODEL}
     r = urllib.request.Request(BASE + "/v1/completions", json.dumps(body).encode(), {"Content-Type": "application/json"})
     try: c = json.load(urllib.request.urlopen(r, timeout=7200))["choices"][0]
     except urllib.error.HTTPError as e: sys.exit(f"the server said {e.code}: {e.read()[:400]}")
     s = c["logprobs"]["content"]
-    assert c["text"] == text, f"the reply isn't the forced text: {len(c['text'])} of {len(text)} characters, {c['finish_reason']}"
-    ask = []                                                     # now lead it astray: the laps above gave wrong answers to all of these
-    for q, _ in ASK[:-1]:
-        c = post("/v1/completions", {"prompt": f"{page}\n\n---\n\n{text}Questions on the first page, the one before the copies.\n\nQuestion: {q}\nAnswer:", "max_tokens": 24,
-                                     "temperature": 0, "logprobs": 20, "stop": ["\n"]})["choices"][0]
-        ask.append({"text": c["text"], "sure": math.exp(c["logprobs"]["content"][0]["logprob"])})
-    json.dump({"ask": ask, "starts": starts, "spots": spots, "word": [x["token"] for x in s], "tokens": [x["id"] for x in s], "lp": [x["logprob"] for x in s],
-               "top": [[[a["id"], a["logprob"]] for a in x["top_logprobs"]] for x in s]}, open(out, "w"))
-    print(f"{out}: {len(s)} tokens forced, {len(starts)} laps, {len(spots)} planted errors")
+    got = [x["id"] for x in s]
+    assert got == reply, f"the reply isn't the forced one: {len(got)} of {len(reply)} tokens, {c['finish_reason']}"
+    json.dump({"starts": starts, "near": near, "tokens": got, "lp": [x["logprob"] for x in s], "top": [[[a["id"], a["logprob"]] for a in x["top_logprobs"]] for x in s]}, open(out, "w"))
+    print(f"{out}: {len(s)} tokens forced, {len(starts)} blocks")
 
 
 def ciphered(names):
     arms = {os.path.basename(f)[:-5].removeprefix("w-"): json.load(open(f)) for f in names}
     ref, rest = list(arms)[0], list(arms)[1:]
-    def places(a):                                               # {characters before the step: step}; versions may cut a word into other tokens
-        at, r = 0, {}
-        for i, x in enumerate(a["word"]): r[at] = i; at += len(x)
-        return r
-    R, P = arms[ref], places(arms[ref])
-    near = {p for e in R["spots"] for p in range(e, e + 60)}      # the sixty characters behind a planted error
-    print(f"{ref}: its own likeliest word is the forced one at {100 * sum(max(t, key=lambda x: x[1])[0] == i for t, i in zip(R['top'], R['tokens'])) / len(R['tokens']):.1f} % of steps")
-    val, n = {}, len(R["starts"])
+    R = arms[ref]; n = len(R["tokens"]); near = set(R["near"])
+    assert all(a["tokens"] == R["tokens"] for a in arms.values()), "the versions weren't forced along the same tokens"
+    first = lambda t: max(t, key=lambda x: x[1])[0]
+    print(f"{n} steps; {ref}'s own first choice is the forced token at {100 * sum(first(t) == i for t, i in zip(R['top'], R['tokens'])) / n:.1f} %")
+    val, cuts, rnd = {}, list(zip(R["starts"], R["starts"][1:] + [n])), random.Random(1)
+    gm = lambda x: math.exp(sum(math.log(max(v, 1e-9)) for v in x) / len(x))
     for name in rest:
-        a, Q = arms[name], places(arms[name]); rows = []
-        for p in sorted(set(P) & set(Q))[1:]:
-            t0, t1 = R["top"][P[p]], a["top"][Q[p]]
+        k = []
+        for t0, t1 in zip(R["top"], arms[name]["top"]):
             both = {i for i, _ in t0} & {i for i, _ in t1}
-            rows.append((p, kl([x for x in t1 if x[0] in both], dict(map(tuple, t0))), max(t0, key=lambda x: x[1])[0] == max(t1, key=lambda x: x[1])[0]))
-        lap = [[v for p, v, _ in rows if s <= p < e] for s, e in zip(R["starts"], R["starts"][1:] + [1 << 60])]
-        val[name] = (rows, [sum(x) / len(x) for x in lap], [math.exp(sum(math.log(max(v, 1e-9)) for v in x) / len(x)) for x in lap],
-                     *(sum(x) / len(x) for x in ([v for p, v, _ in rows if p in near], [v for p, v, _ in rows if p not in near])))
+            k.append(kl([x for x in t1 if x[0] in both], dict(map(tuple, t0))))
+        k[0] = 0.0                                               # the prompt kernels' step
+        b = [sum(k[i:i + 100]) / len(k[i:i + 100]) for i in range(0, n, 100)]      # neighbours aren't independent: resample blocks of 100
+        m = sorted(sum(rnd.choices(b, k=len(b))) / len(b) for _ in range(1000))
+        val[name] = (k, (m[975] - m[25]) / 2, [gm(k[s:e]) for s, e in cuts], 100 * sum(first(x) == first(y) for x, y in zip(R["top"], arms[name]["top"])) / n)
     free = [val[x] for x in rest if x.startswith("harmless")]
-    base = [math.exp(sum(math.log(f[2][j]) for f in free) / len(free)) for j in range(n)]
-    HEAD = ("version      steps  mean KL  near an error  elsewhere  same first choice | mean KL by lap | typical step by lap, times the harmless arms'")
-    said = {x: [any(w.lower() in r["text"].lower() for w in a.split("|")) for (_, a), r in zip(ASK, arms[x]["ask"])] for x in arms}
-    print("questions right after being misled: " + ", ".join(f"{x} {sum(v)}/{len(v)}" for x, v in said.items()))
-    for i, (q, a) in enumerate(ASK[:-1]):
-        t = {x: arms[x]["ask"][i]["text"].strip() for x in arms}
-        if not all(said[x][i] for x in arms) or len(set(t.values())) > 1: print(f"  {q} ({a}): " + "; ".join(f"{x} {v!r} {arms[x]['ask'][i]['sure']:.2f}" for x, v in t.items()))
-    print(HEAD)
+    base = [math.exp(sum(math.log(f[2][j]) for f in free) / len(free)) for j in range(len(cuts))]
+    print("version      mean KL              " + ("by planted errors, elsewhere  " if near else "") + "same first choice   mean KL by block" + " " * 20 + "typical step by block, times the harmless arms'")
     for x in rest:
-        r, m, g, a, b = val[x]
-        print(f"{x:12s} {len(r):5d}  {sum(v for _, v, _ in r) / len(r):.5f}  {a:.5f}        {b:.5f}    {100 * sum(s for *_, s in r) / len(r):.2f} %           | " +
-              " ".join(f"{v:.5f}" for v in m) + " | " + " ".join(f"{u / v:.2f}" for u, v in zip(g, base)))
+        k, pm, g, same = val[x]
+        a, b = [v for i, v in enumerate(k) if i in near], [v for i, v in enumerate(k) if i not in near]
+        print(f"{x:12s} {sum(k) / n:.5f} +- {pm:.5f}   " + (f"{sum(a) / len(a):.5f}, {sum(b) / len(b):.5f}            " if near else "") + f"{same:.2f} %            " +
+              " ".join(f"{sum(k[s:e]) / (e - s):.5f}" for s, e in cuts) + "     " + " ".join(f"{u / v:.2f}" for u, v in zip(g, base)))
 
 
 def steps(a, b):

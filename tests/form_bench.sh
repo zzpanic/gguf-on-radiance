@@ -3,7 +3,7 @@
 #   SO=build/quick/iq2_s.so tests/form_bench.sh G4R_I8_BITS iq2_s
 # Order 0 1 1 0, at one, two and four token rows, with every other switch as served (serve/coder-default.env) and the card's memory speed
 # before and after. Prints both times, the gain, the spread between repeats, and whether the outputs have the same bits.
-# Takes SHAPE="1280 2560" (N K; the downs are "2560 640"), ROWS="1 2 4". About 25 s a type.
+# Takes ON=4 (the switch's value in place of 1), SHAPE="1280 2560" (N K; the downs are "2560 640"), ROWS="1 2 4". About 25 s a type.
 set -u
 [ $# -ge 2 ] && [ -n "${SO:-}" ] || { sed -n 2,7p "$0"; exit 2; }
 here=$(cd "$(dirname "$0")/.." && pwd); SO=$(realpath "$SO"); export SO
@@ -13,10 +13,10 @@ sw=$1; shift; set -a; . serve/coder-default.env; set +a
 export EXPERT_TOPK=10 EXPERT_BATCH=200
 out=$(mktemp); trap 'rm -f "$out"' EXIT
 tests/vram_bw.sh | tail -1; [ "${PIPESTATUS[0]}" = 0 ] || exit 1
-for t in "$@"; do for v in 0 1 1 0; do for m in ${ROWS:-1 2 4}; do
+for t in "$@"; do for v in 0 ${ON:-1} ${ON:-1} 0; do for m in ${ROWS:-1 2 4}; do
   if [ "${BENCH:-moe_bench}" = moe_bench ]; then set -- moe_bench "$t" ${SHAPE:-1280 2560} "$m" 256; else set -- "$BENCH" "$t" ${SHAPE:-6144 2560} "$m"; fi
   r=$(env "$sw=$v" tests/so_tests.sh "$@" 2>&1)
-  echo "$t $m $v $(grep -oE 'median +[0-9.]+' <<< "$r" | awk '{print $2}') $(grep -oE 'checksum [0-9a-f]+' <<< "$r" | awk '{print $2}')" >> "$out"
+  echo "$t $m $((v > 0)) $(grep -oE 'median +[0-9.]+' <<< "$r" | awk '{print $2}') $(grep -oE 'checksum [0-9a-f]+' <<< "$r" | awk '{print $2}')" >> "$out"
 done; done; done
 python3 -I - "$out" "$sw" <<'P'
 import sys

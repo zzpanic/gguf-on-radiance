@@ -1249,8 +1249,15 @@ static const int g4r_gv_logits = g4r_env1_note("G4R_GV_LOGITS", "output layer de
 /* G4R_GV_TIGHT: where the pair forms above are on, steps of one or two token rows take the kernel built for that count
  * (gg_gemv_exact_kernel). The pair form's bits. */
 static const int g4r_gv_tight = g4r_env1_note("G4R_GV_TIGHT", "bf16-pair decode rows built for one or two token rows (the same bits)");
-/* G4R_GV_I8=1: q4_K, q5_K and q6_K dense decode rows (not the output layer) of one or two token rows on int8 activations. Rounds: see docs/KL.md. */
-static const int g4r_gv_i8 = g4r_env1_note("G4R_GV_I8", "dense q4_K, q5_K and q6_K decode rows on int8 activations at one or two token rows (rounds)");
+/* G4R_GV_I8: q4_K, q5_K and q6_K dense decode rows (not the output layer) on int8 activations: 1 at one or two token rows, 4 at up to four.
+ * Rounds: see docs/KL.md. */
+static const int g4r_gv_i8 = [] {                              /* the most token rows it takes; 0 is off */
+    const char* e = g4r_getenv("G4R_GV_I8");
+    const int v = e ? std::atoi(e) : 0;
+    if (v != 1 && v != 4) return 0;
+    std::fprintf(stderr, "g4r: G4R_GV_I8=%d: dense q4_K, q5_K and q6_K decode rows on int8 activations at up to %d token rows (rounds)\n", v, v == 1 ? 2 : 4);
+    return v == 1 ? 2 : 4;
+}();
 /* G4R_MOE_SPLIT: the expert decode grids (exact and int8) split rows so live experts x items never pass the grid's 256
  * blocks (gg_moe). The same bits. */
 static const int g4r_moe_split = g4r_env1_note("G4R_MOE_SPLIT", "expert decode grids split with no second round");
@@ -1992,6 +1999,12 @@ int gg_launch_gemv_pf(RadStream s, int ty, int rpw, bool f32out, const GgGemvArg
 /* gg_gemv_exact_kernel for M = 1 or 2 token rows (G4R_GV_TIGHT); 16-wave blocks only at two. */
 template <int T, class CH, typename OT, int I8 = 0>
 int gg_launch_exact_t(RadStream s, const GgGemvArgs& A, unsigned grid, unsigned lds, bool w16) {
+    if constexpr (I8 != 0) {                                     /* three and four token rows: G4R_GV_I8=4 */
+        if (A.M == 3) return w16 ? R4D_EMIT(s, (gg_gemv_exact_kernel<T, 1, 3, OT, CH, kGvW16 | I8>), dim3(grid), dim3(2 * kGgThreads), lds, A)
+                                 : R4D_EMIT(s, (gg_gemv_exact_kernel<T, 1, 3, OT, CH, I8>), dim3(grid), dim3(kGgThreads), lds, A);
+        if (A.M == 4) return w16 ? R4D_EMIT(s, (gg_gemv_exact_kernel<T, 1, 4, OT, CH, kGvW16 | I8>), dim3(grid), dim3(2 * kGgThreads), lds, A)
+                                 : R4D_EMIT(s, (gg_gemv_exact_kernel<T, 1, 4, OT, CH, I8>), dim3(grid), dim3(kGgThreads), lds, A);
+    }
     if (A.M == 1) return R4D_EMIT(s, (gg_gemv_exact_kernel<T, 1, 1, OT, CH, I8>), dim3(grid), dim3(kGgThreads), lds, A);
     if (w16) return R4D_EMIT(s, (gg_gemv_exact_kernel<T, 1, 2, OT, CH, kGvW16 | I8>), dim3(grid), dim3(2 * kGgThreads), lds, A);
     return R4D_EMIT(s, (gg_gemv_exact_kernel<T, 1, 2, OT, CH, I8>), dim3(grid), dim3(kGgThreads), lds, A);
@@ -2157,7 +2170,7 @@ int gg_gemm(const RadArgs* a, RadStream s, const char* nN, const char* nK, bool 
         A.XM = (int)(M < kGgXM ? M : kGgXM);
         const int pf = gg_gv_pf(ty, M, logits);
         long long xbuf = gg_xbuf(A.XM, K, &A.XLM, &A.XR, &A.KC);
-        const bool gvi8 = g4r_gv_i8 && !logits && M <= 2 && (ty == GG_Q4_K || ty == GG_Q5_K || ty == GG_Q6_K);
+        const bool gvi8 = M <= g4r_gv_i8 && !logits && (ty == GG_Q4_K || ty == GG_Q5_K || ty == GG_Q6_K);
         if (gvi8) {                                      /* half a float a value */
             A.XR = (int)K / 2;
             A.XLM = std::min(A.XM, 9216 / A.XR);
@@ -2173,12 +2186,12 @@ int gg_gemm(const RadArgs* a, RadStream s, const char* nN, const char* nK, bool 
         }
         /* Two weight rows a wave at 3 or more token rows on wide weights; one otherwise. Other rules were tried and
          * lost (docs/attempts, 18 Dec: RPW1, RPW_M2 / M3, B14, B18). */
-        const int rpw = (M >= 3 && ty != GG_F32 && (N + 15) / 16 >= 128) ? 2 : 1;
+        const int rpw = (!gvi8 && M >= 3 && ty != GG_F32 && (N + 15) / 16 >= 128) ? 2 : 1;
         /* At two token rows the K-quants' rows of 2560 values lose 0-10 % to it; every other type and shape gains (docs/attempts). */
         const bool tight = gvi8 || (g4r_gv_tight && (pf & kGvDot) && (M == 1 || (M == 2 && (K > 2560 || (ty != GG_Q4_K && ty != GG_Q5_K && ty != GG_Q6_K)))));
         /* Tight rows at two token rows: a pair of CUs has 128 KB of LDS and room for 64 waves, so past 16 KB of staged rows 8-wave
          * blocks can't fill it (K 6144: 30 KB, half the waves); 16-wave blocks can. */
-        const bool w16 = (pf & kGvW16) || (tight && M == 2 && xbuf * 4 > 16384);
+        const bool w16 = (pf & kGvW16) || (tight && M >= 2 && xbuf * 4 > 16384);
         const int gw = w16 ? 2 * kGgWaves : kGgWaves;
         const long long nrg = (N + gw * rpw - 1) / (gw * rpw);
         A.rgpi = 1; A.ipe = (int)nrg;
