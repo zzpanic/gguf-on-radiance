@@ -14,7 +14,7 @@
 #        NEEDLE="ARM ..."  one more boot for each named arm: codes hidden in a 246,000-token document
 #        BASEYAML, MEM     another pack's config and container memory; PROFILES a folder mounted at /profiles
 #        KLD_SRC      a Radiance checkout: collect tests/kld_decode.py's texts instead of timing
-#                     enough: one long reply an arm, for tests/enough.py
+#                     enough, loop: one long reply an arm, for tests/enough.py
 # Stops when a boot fails, a G4R_X=1 or =2 switch of an arm doesn't show in its log, or the card's memory isn't at full speed.
 # Logs the card's power and clock beside each timed run. Writes build/ab/STEP/: summary.txt, log.txt, and each boot's config, log and results.
 set -u
@@ -85,8 +85,8 @@ run() { # run TAG ARM
   local tag=$1 a=$2
   boot $tag $a
   if [ -n "${KLD_SRC:-}" ]; then   # KLD_SRC=a Radiance checkout: collect tests/kld_decode.py's texts instead of timing
-    if [ "$KLD_SRC" = enough ]; then set -- "$tag" tests/enough.py; else set -- "$tag" tests/kld_decode.py "$KLD_SRC"; fi
-    python3 -I "$here/$2" collect "$O/$tag.json" ${3:+"$3"} >> "$L" 2>&1 || { echo "KLD $tag FAILED" >> "$L"; exit 1; }
+    if [ "$KLD_SRC" = loop ]; then set -- "$tag" tests/enough.py "" loop; elif [ "$KLD_SRC" = enough ]; then set -- "$tag" tests/enough.py; else set -- "$tag" tests/kld_decode.py "$KLD_SRC"; fi
+    python3 -I "$here/$2" ${4:-collect} "$O/$tag.json" ${3:+"$3"} >> "$L" 2>&1 || { echo "KLD $tag FAILED" >> "$L"; exit 1; }
     podman stop -t 60 g4r-ab >/dev/null 2>&1; wait $SP 2>/dev/null; return
   fi
   python3 -I "$here/tools/profile/power.py" 3600 > "$O/power-$tag.txt" 2>&1 & PW=$!
