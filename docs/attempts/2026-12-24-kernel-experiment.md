@@ -230,6 +230,36 @@ Plugins ed8cca6 on 2.13.0, the same 132 texts, each against the exact build. Typ
 Adding as squares, the five types would make about 2.3. The size of the error doesn't show either: the pair forms add almost none and int8 about 0.5 %. A trigger fits, such as a swap between
 nearly tied experts; not shown yet.
 
+## Int8 dense rows: `G4R_GV_I8` (24 Dec)
+
+Outcome: On the bench 3-10 % faster on `q6_K`, 9-32 % on `q4_K`; about 0.5 ms a step expected on the Coder. The rounding adds no measurable KL on short texts. Not served yet, long replies not tested
+
+**Limits set first:** at least 0.3 ms a step; at most 0.002 mean KL more than harmless changes give.
+
+**The rounding, faked in the plain f32 kernel** (`G4R_XQ`, branch `noise-test`; 132 short texts, 2.13.0). Mean KL against the exact build, typical step against a harmless change:
+
+| | bf16 KV | `i8` KV in both arms |
+|---|---|---|
+| harmless changes | 0.0034, 0.0029, 0.0028 | 0.0038, 0.0033 |
+| all dense rows on int8 | 0.0028; 1.18 (1.10-1.26) | 0.0032; 1.19 (1.10-1.28) |
+| `q6_K` only | 0.0041; 1.12 (1.05-1.19) | |
+| `q4_K` only | 0.0030; 1.02 (0.94-1.09) | |
+
+1.2 was predicted from the noise test. `q6_K` alone above all together shows how far one mean wanders.
+
+**The kernel** (`q4_K`, `q5_K`, `q6_K`, one or two token rows, not the output layer): one int8 scale per 32 activations, eight values with scale and sum in one 16-byte LDS read where the pair form
+takes 20 bytes in two, two integer dots for four bf16 ones, and the codes used as stored. Quick build, arms 0 1 1 0, repeats within 2.4 %, 639 GB/s before and after, us:
+
+| N x K | `q6_K`, 1 row | 2 rows | `q4_K`, 1 row | 2 rows |
+|---|---|---|---|---|
+| 6144x2560 | 26.7 -> 25.0 | 28.7 -> 25.7 | 25.7 -> 18.9 | 32.5 -> 26.2 |
+| 2560x6144 | 26.8 -> 25.7 | 27.9 -> 26.6 | 20.5 -> 18.6 | 23.8 -> 20.5 |
+| 10240x2560 | 39.7 -> 38.6 | 42.4 -> 39.4 | 37.1 -> 28.2 | 45.1 -> 37.2 |
+| 640x2560 | 7.9 -> 6.5 | 9.0 -> 7.1 | 7.2 -> 5.9 | 9.6 -> 6.5 |
+
+By the Coder's own list of dense launches that is 0.35 ms a step at one row and 0.54 at two, with `q5_K` (not timed) counted as `q6_K`. Error against a double-precision sum, random data:
+`q4_K` 0.81 %, `q5_K` 0.73, `q6_K` 0.54; the pair form 0.16-0.17.
+
 ## How much error each part stands: a known error turned up (24 Dec)
 
 Outcome: The output layer is by far the most sensitive, dense layers about twice the experts at 5 %; no flat part, the effect climbs from a floor

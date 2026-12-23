@@ -21,6 +21,7 @@
 | what was done on a day | [worklog/](worklog/) |
 | what has been tried | [attempts/](attempts/README.md) |
 | what the work has taught | [LESSONS.md](LESSONS.md) |
+| the same without the figures, as a short monologue | [RULES-OF-THUMB.md](RULES-OF-THUMB.md) |
 | what others have published, and what it means here | [REFERENCES.md](REFERENCES.md) |
 | to make a model faster | [OPTIMISING.md](OPTIMISING.md) |
 | to write a kernel, and which are missing | [NEW-KERNELS.md](NEW-KERNELS.md) |
