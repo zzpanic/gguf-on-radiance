@@ -113,13 +113,21 @@ Each layer is judged against the one above it, never all in one figure:
 
 | Layer | From | To | Whose |
 |---|---|---|---|
-| 1. Engine | the algorithm in exact arithmetic, full-precision weights | the same weights in an engine's bf16 and f32 | any engine has it |
-| 2. Weights | full-precision weights | the published pack, everything else the same | the pack's maker; we serve it unchanged |
-| 3. KV format | bf16 KV | `i8`, `i4r` and so on | our setting; **fixed at `i8`** (maintainer, 24 Dec) |
-| 4. Kernels | the exact kernels | the faster forms | ours |
+| 1. Engine (calculation) | the algorithm in exact arithmetic, full-precision weights | the same weights in an engine's bf16 and f32 | any engine has it |
+| 2. Weights (data) | full-precision weights | the published pack, everything else the same | the pack's maker; we serve it unchanged |
+| 3. KV format (data) | bf16 KV | `i8`, `i4r` and so on | our setting; **fixed at `i8`** (maintainer, 24 Dec) |
+| 4. Kernels (calculation) | the exact kernels | the faster forms | ours |
 
 Calculate each layer first, from the number formats and the order of the calculation; measure to check the calculation and to get what it can't give, how far the text moves. Layer 4 is
 the only one a kernel spends from. With the KV format fixed, kernels are scored with `i8` KV in both arms: exact kernels against fast ones. KL figures of different layers don't simply add, and compare only on the same model, pack and texts.
+
+**Data and calculation are separate accounts.** Layers 2 and 3 are errors in what a kernel is given: the stored weights and the stored keys and values. Layers 1 and 4 are errors in what
+it does with them. Numerical analysis splits them the same way: *data error*, exact arithmetic on inexact input, and *computational error*, inexact against exact arithmetic on **the same**
+input. So:
+
+- a kernel's error is its output against the exact result from the same weights and the same cache; how inexact those are doesn't enter;
+- its budget comes from its own floor and what the text stands, never from the size of the KV or weight loss. That a large data error hides a small calculation error gives no room;
+- scoring with `i8` KV in both arms gives both the same kind of input, as served. The yardstick is still a harmless change of the calculation.
 
 ### The accuracy floor
 

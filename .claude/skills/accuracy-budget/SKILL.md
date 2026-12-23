@@ -19,11 +19,12 @@ The method is the *Guide to the expression of uncertainty in measurement* (JCGM 
 | 7. Widen it to a stated confidence | 95 % ranges, over texts and over **several** harmless changes | `kld_decode.py direct` |
 | 8. Report, and say how | The table below, with build, pack, texts and token counts | `docs/attempts/` |
 
-**Work from the whole to the parts:** the model's requirement (its text as close to the original as the published pack allows) gives the budget for our two layers, KV format and
-kernels; that gives each step's share; that gives the kernel. At the end, check the whole once: the served setup's KL against the original beside the same pack's KL run exactly. The two
+**Work from the whole to the parts:** the model's requirement (its text as close to the original as the published pack allows) gives the budget for the calculation; the KV format is an input
+with its own account; the calculation's budget gives each step's share; that gives the kernel. At the end, check the whole once: the served setup's KL against the original beside the same pack's KL run exactly. The two
 should differ by less than the noise floor. A figure without its noise floor, texts and number of positions can't settle a small difference, ours or anyone's.
 
-**Keep the four layers apart** (`docs/KL.md`, "The layers of loss"): engine, weights, KV format, kernels. Calculate first, then measure to check.
+**Keep the four layers apart** (`docs/KL.md`, "The layers of loss"): engine and kernels are calculation, weights and KV format are data;
+never add one to the other. Calculate first, then measure to check.
 
 **Write down the model's algorithm first,** as formulas in the order they run, from the plugin's `forward` and checked against the engine's own list (`debug-graph: true` in the
 config prints every declared operation and stops before loading weights; it needs the card for a moment). The structure of the budget follows from it; only the numbers are measured.
