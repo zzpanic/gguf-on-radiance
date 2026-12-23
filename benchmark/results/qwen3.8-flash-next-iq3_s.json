@@ -45,5 +45,15 @@
   "pack_gib": 81.2,
   "date": "2026-12-23",
   "plugins": "992d7bb801fb"
+ },
+ "llamacpp": {
+  "steps": 11078,
+  "mean": 0.0128,
+  "error": 0.00235,
+  "median": 0.00018,
+  "p99": 0.2246,
+  "top1": 97.37,
+  "date": "2026-12-23",
+  "plugins": "992d7bb801fb"
  }
 }

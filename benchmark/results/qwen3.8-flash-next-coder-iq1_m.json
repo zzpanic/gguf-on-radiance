@@ -44,5 +44,15 @@
   "prefix_gib": 7.0,
   "date": "2026-12-23",
   "plugins": "992d7bb801fb"
+ },
+ "llamacpp": {
+  "steps": 11265,
+  "mean": 0.01095,
+  "error": 0.00187,
+  "median": 0.00032,
+  "p99": 0.1781,
+  "top1": 96.75,
+  "date": "2026-12-23",
+  "plugins": "992d7bb801fb"
  }
 }

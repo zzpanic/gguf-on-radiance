@@ -3,10 +3,10 @@
 Runs ISTA-DASLab's **Qwen3.8-Flash-Next** and **Flash-Next Coder** GGUFs on a single 32 GB **Radeon AI PRO R9700**, with up to 256K
 tokens of context. It is a set of plugins for the **Radiance 2.12.0** inference server. Text, tool calls and images work.
 
-**About 118 tokens a second** for Flash-Next Coder, and 156 in total with two requests at once ([all five models](docs/RESULTS.md)).
+**About 118 tokens a second** for Flash-Next Coder, and 156 in total with two requests at once ([all five models](#results)).
 The weights are served exactly as published, and Radiance is not patched.
 
-[What you need](#what-you-need) · [Quick start](#quick-start) · [Prebuilt plugins](#install-the-prebuilt-plugins) · [Results](docs/RESULTS.md) ·
+[What you need](#what-you-need) · [Quick start](#quick-start) · [Prebuilt plugins](#install-the-prebuilt-plugins) · [Results](#results) ·
 [Settings](docs/SERVE.md) · [All documentation](docs/README.md)
 
 ## Models
@@ -20,6 +20,24 @@ The weights are served exactly as published, and Radiance is not patched.
 | | Q2_0 | 66.4 GB | 95.7 %; fastest |
 
 New here? Start with Flash-Next Coder: it is the main target, and needs the least memory.
+
+## Results
+
+One R9700, Radiance 2.12.0, set up for two requests of 128K:
+
+<!-- results-top: tools/results.py table -->
+| model | GGUF quant | decode, tok/s | concurrency 1, total tok/s | concurrency 2, total tok/s | prefill at 32K, tok/s | KL against llama.cpp, same GGUF | same top token |
+|---|---|---|---|---|---|---|---|
+| Flash-Next Coder | IQ1_M | **118.4** | 114.0 | 156.2 | 3,262 | 0.0110 | 96.75 % |
+| Flash-Next | Q2_0 | **120.0** | 102.0 | 145.4 | 2,293 | 0.0066 | 98.06 % |
+| Flash-Next | IQ2_XS | **127.3** | 102.6 | 139.6 | 2,068 | 0.0109 | 97.42 % |
+| Flash-Next | IQ3_XXS | **98.9** | 72.5 | 89.0 | 1,129 | 0.0107 | 97.36 % |
+| Flash-Next | IQ3_S | **76.6** | 52.8 | 60.8 | 798 | 0.0128 | 97.37 % |
+<!-- end results-top -->
+
+Decode is how fast one answer is written; concurrency is all tokens over all the time, waits included. KL says how closely we match llama.cpp on the same
+file (0 is identical), not what the quant lost. New text runs somewhat slower than this. How each was measured, and every other figure:
+[docs/RESULTS.md](docs/RESULTS.md).
 
 ## What you need
 

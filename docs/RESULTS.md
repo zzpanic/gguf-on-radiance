@@ -10,33 +10,36 @@ Measured on:
 - KL of the StillDeadcode and 27B rows: Radiance 2.10.1.
 
 <!-- table: tools/results.py -->
-| model | quant | cards | VRAM for all weights, GiB | KL mean | KL p99 | top-1 | decode, tok/s | concurrency 1, total tok/s | concurrency 2, total tok/s | prefill at 32K, tok/s | KV tokens | system RAM for 2 x 256K, GiB | speed measured at commit |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Qwen3.8-Flash-Next (StillDeadcode) | iqr-v4 | 2 | 62.0 | 0.0224 | 0.29 | 94.93 % | - | - | - | - | - | - | - |
-| Qwen3.8-Flash-Next (StillDeadcode) | fp8-iq4r-moe | 2 | 62.3 | 0.0250 | 0.34 | 94.54 % | - | - | - | - | - | - | - |
-| Qwen3.8-Flash-Next | GSQ-RCO IQ3_S | 1 | 50.7 | - | - | - | 76.6 | 52.8 | 60.8 | 798 | 262,208 (i8) | 46 (48 GB machine) | [`f92870f`](https://github.com/zzpanic/gguf-on-radiance/commit/f92870f608) |
-| Qwen3.8-Flash-Next | GSQ-RCO IQ3_XXS | 1 | 43.5 | - | - | - | 98.9 | 72.5 | 89.0 | 1,129 | 262,208 (i8) | 39 (40 GB machine) | [`f92870f`](https://github.com/zzpanic/gguf-on-radiance/commit/f92870f608) |
-| Qwen3.8-Flash-Next | GSQ-RCO IQ2_XS | 1 | 36.2 | - | - | - | 127.3 | 102.6 | 139.6 | 2,068 | 262,208 (i8) | 32 (40 GB machine) | [`f92870f`](https://github.com/zzpanic/gguf-on-radiance/commit/f92870f608) |
-| Qwen3.8-Flash-Next | GSQ-RCO Q2_0 | 1 | 34.8 | - | - | - | 120.0 | 102.0 | 145.4 | 2,293 | 262,208 (i8) | 31 (32 GB machine) | [`f92870f`](https://github.com/zzpanic/gguf-on-radiance/commit/f92870f608) |
-| Qwen3.8-Flash-Next Coder | GSQ-RCO IQ1_M | 1 | 27.2 | - | - | - | 118.4 | 114.0 | 156.2 | 3,262 | 262,208 (i8) | 22 (24 GB machine) | [`f92870f`](https://github.com/zzpanic/gguf-on-radiance/commit/f92870f608) |
-| Qwen3.8-27B (StillDeadcode) | iq2r-l-v4 | 1 | 8.4 | 0.0349 | 0.39 | 93.53 % | - | - | - | - | - | - | - |
-| Qwen3.8-27B (Unsloth) | UD-Q2_K_XL (llama.cpp) | 1 | 8.5 | 0.0598 | 0.63 | 90.93 % | - | - | - | - | - | - | - |
-| Qwen3.8-27B (ByteShape) | IQ3_XS 3.01 bpw (llama.cpp) | 1 | 8.8 | 0.0842 | 0.91 | 89.63 % | - | - | - | - | - | - | - |
-| Qwen3.8-27B | GSQ-RCO IQ3_XXS (llama.cpp) | 1 | 9.0 | 0.0629 | 0.67 | 90.86 % | - | - | - | - | - | - | - |
-| Qwen3.8-27B (Unsloth) | UD-IQ3_XXS (llama.cpp) | 1 | 9.5 | 0.0489 | 0.49 | 91.73 % | - | - | - | - | - | - | - |
-| Qwen3.8-27B (StillDeadcode) | iq3r-s-v4 | 1 | 9.6 | 0.0216 | 0.23 | 94.92 % | - | - | - | - | - | - | - |
-| Qwen3.8-27B (StillDeadcode) | iq4r-v4 | 1 | 13.5 | 0.0046 | 0.04 | 97.82 % | - | - | - | - | - | - | - |
+| model | quant | cards | VRAM for all weights, GiB | KL against BF16: mean | p99 | same top token | KL against llama.cpp, same GGUF: mean | same top token | decode, tok/s | concurrency 1, total tok/s | concurrency 2, total tok/s | prefill at 32K, tok/s | KV tokens | system RAM for 2 x 256K, GiB | speed measured at commit |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Qwen3.8-Flash-Next (StillDeadcode) | iqr-v4 | 2 | 62.0 | 0.0224 | 0.29 | 94.93 % | - | - | - | - | - | - | - | - | - |
+| Qwen3.8-Flash-Next (StillDeadcode) | fp8-iq4r-moe | 2 | 62.3 | 0.0250 | 0.34 | 94.54 % | - | - | - | - | - | - | - | - | - |
+| Qwen3.8-Flash-Next | GSQ-RCO IQ3_S | 1 | 50.7 | - | - | - | 0.0128 | 97.37 % | 76.6 | 52.8 | 60.8 | 798 | 262,208 (i8) | 46 (48 GB machine) | [`f92870f`](https://github.com/zzpanic/gguf-on-radiance/commit/f92870f608) |
+| Qwen3.8-Flash-Next | GSQ-RCO IQ3_XXS | 1 | 43.5 | - | - | - | 0.0107 | 97.36 % | 98.9 | 72.5 | 89.0 | 1,129 | 262,208 (i8) | 39 (40 GB machine) | [`f92870f`](https://github.com/zzpanic/gguf-on-radiance/commit/f92870f608) |
+| Qwen3.8-Flash-Next | GSQ-RCO IQ2_XS | 1 | 36.2 | - | - | - | 0.0109 | 97.42 % | 127.3 | 102.6 | 139.6 | 2,068 | 262,208 (i8) | 32 (40 GB machine) | [`f92870f`](https://github.com/zzpanic/gguf-on-radiance/commit/f92870f608) |
+| Qwen3.8-Flash-Next | GSQ-RCO Q2_0 | 1 | 34.8 | - | - | - | 0.0066 | 98.06 % | 120.0 | 102.0 | 145.4 | 2,293 | 262,208 (i8) | 31 (32 GB machine) | [`f92870f`](https://github.com/zzpanic/gguf-on-radiance/commit/f92870f608) |
+| Qwen3.8-Flash-Next Coder | GSQ-RCO IQ1_M | 1 | 27.2 | - | - | - | 0.0110 | 96.75 % | 118.4 | 114.0 | 156.2 | 3,262 | 262,208 (i8) | 22 (24 GB machine) | [`f92870f`](https://github.com/zzpanic/gguf-on-radiance/commit/f92870f608) |
+| Qwen3.8-27B (StillDeadcode) | iq2r-l-v4 | 1 | 8.4 | 0.0349 | 0.39 | 93.53 % | - | - | - | - | - | - | - | - | - |
+| Qwen3.8-27B (Unsloth) | UD-Q2_K_XL (llama.cpp) | 1 | 8.5 | 0.0598 | 0.63 | 90.93 % | - | - | - | - | - | - | - | - | - |
+| Qwen3.8-27B (ByteShape) | IQ3_XS 3.01 bpw (llama.cpp) | 1 | 8.8 | 0.0842 | 0.91 | 89.63 % | - | - | - | - | - | - | - | - | - |
+| Qwen3.8-27B | GSQ-RCO IQ3_XXS (llama.cpp) | 1 | 9.0 | 0.0629 | 0.67 | 90.86 % | - | - | - | - | - | - | - | - | - |
+| Qwen3.8-27B (Unsloth) | UD-IQ3_XXS (llama.cpp) | 1 | 9.5 | 0.0489 | 0.49 | 91.73 % | - | - | - | - | - | - | - | - | - |
+| Qwen3.8-27B (StillDeadcode) | iq3r-s-v4 | 1 | 9.6 | 0.0216 | 0.23 | 94.92 % | - | - | - | - | - | - | - | - | - |
+| Qwen3.8-27B (StillDeadcode) | iq4r-v4 | 1 | 13.5 | 0.0046 | 0.04 | 97.82 % | - | - | - | - | - | - | - | - | - |
 <!-- end -->
 
 - **VRAM for all weights**: the bytes of the weights the GPU computes with, the size to compare KL by. Not in it: what the engine
   keeps out of VRAM (the token embedding and the vision tower in system RAM, the n-gram table on disk) and the draft head. For
   the 27B it is what the engine loaded. Flash-Next's experts don't all fit on one card: the rest of these bytes sit in system RAM.
-- **KL**: how far the pack's next-token predictions are from the bf16 model's, in nats; lower is better. It is the mean over
+- **KL against BF16**: what the quant lost: how far the pack's next-token predictions are from the bf16 model's, in nats; lower is better. ISTA-DASLab's five
+  builds have none, as no recording of the BF16 Flash-Next is public ([KL.md](KL.md#getting-the-reference)). It is the mean over
   the text the model wrote itself, with Radiance's own tool (`kld-ref`) on StillDeadcode's reference recording, the one
-  behind the figures on the Radiance packs' cards. KV cache bf16, no drafts. p99 is the worst 1 % of positions; top-1 is how
+  behind the figures on the Radiance packs' cards. KV cache bf16, no drafts. p99 is the worst 1 % of positions; same top token is how
   often the most likely token is the same. The tool reads documents as prompts, so the int8 expert decode kernels are not in
   it; `tests/kld.py` measures those. [KL.md](KL.md) says how to do it yourself. Each model has
   its own reference, so compare KL only between quants of one model. Flash-Next Coder is scored against the unpruned model, so its pruning counts.
+- **KL against llama.cpp, same GGUF**: how faithfully we run the file, not what the quant lost ([below](#accuracy-what-the-server-writes-against-llamacpp)). The
+  two KLs don't compare.
 - The **Qwen3.8-27B** rows are KL only, on the public set of StillDeadcode's
   [challenge](https://huggingface.co/datasets/StillDeadcode/qwen3.8-27b-quant-challenge): 1,167,650 positions. Its card gives
   iq4r-v4 0.0044 on the private set, so the two sets agree to about 5 %.
@@ -68,7 +71,7 @@ tools/results.py sizes PACK FIRST-SHARD.gguf       # for the system RAM column
 
 Our server's own text, scored by llama.cpp b12738 (Vulkan) on the same GGUF: 264 prompts, about 10,000 to 11,000 tokens a model
 ([KL.md](KL.md#what-the-score-leaves-out)). 0 would be identical. It shows how closely we match llama.cpp, **not** what the quant lost, so it doesn't compare with
-the KL column above.
+the KL against BF16 above.
 
 | model | as shipped: KL mean | median | same top token | with the plain kernels: KL mean |
 |---|---|---|---|---|

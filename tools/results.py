@@ -5,7 +5,8 @@
     results.py speed PACK OUTDIR MODEL.rad    add a BetterBench run to benchmark/results/PACK.json
     results.py sizes PACK GGUF                what the pack's first GGUF shard (a path or a URL) holds, for the system RAM column
     results.py kl PACK OUTDIR REFDIR          add a kld-ref report
-    results.py table                          benchmark/results/*.json -> docs/RESULTS.md
+    results.py decode PACK REPORT             add the `served` line of a tests/kld_decode.py report: KL against llama.cpp on the same GGUF
+    results.py table                          benchmark/results/*.json -> docs/RESULTS.md, and our own packs' rows in README.md
     results.py served PACK LOG CONFIG        the memory its shipped config took
     results.py ram                            the system RAM tables of README.md and docs/SERVE.md, from the same files"""
 import datetime
@@ -87,6 +88,11 @@ def kl(pack, out, ref):
     v = {k: dict(n=int(m.sum()), mean=float(r[m, 0].mean(dtype=np.float64)), median=float(np.median(r[m, 0])),
                  p99=float(np.percentile(r[m, 0], 99)), top1=float(r[m, 3].mean(dtype=np.float64))) for k, m in masks.items()}
     save(pack, "kl", dict(reference=man["model"], corpus=man["corpus_fnv1a64"], **v))
+
+
+def decode(pack, report):
+    m = re.search(r"(?m)^served +(\d+) steps: KL mean ([\d.]+) \+- ([\d.]+) +median ([\d.]+) +p99 ([\d.]+) +top token agrees ([\d.]+) %", open(report).read())
+    save(pack, "llamacpp", dict(steps=int(m[1]), **{k: float(m[i]) for k, i in (("mean", 2), ("error", 3), ("median", 4), ("p99", 5), ("top1", 6))}))
 
 
 def sizes(pack, src):
@@ -192,6 +198,7 @@ def table():
             cell(lambda: f"{d.get('vram_gib') or d['sizes']['experts'] + d['sizes']['dense']:.1f}"),
             cell(lambda: f"{k['written']['mean']:.4f}"), cell(lambda: f"{k['written']['p99']:.2f}"),
             cell(lambda: f"{100 * k['written']['top1']:.2f} %"),
+            cell(lambda: f"{d['llamacpp']['mean'] + 1e-9:.4f}"), cell(lambda: f"{d['llamacpp']['top1']:.2f} %"),
             cell(lambda: f"{s['decode']:.1f}"), cell(lambda: f"{s['total']['1']:.1f}"), cell(lambda: f"{s['total']['2']:.1f}"),
             cell(lambda: f"{s['prefill']['32000']:,}"),
             cell(lambda: f"{s['kv_tokens']:,} ({s['kv']})"), "-" if d.get("cards", 1) > 1 else cell(lambda: "{0:.0f} ({1} GB machine)".format(system_ram(with_margin(d)), machine(system_ram(with_margin(d))))),
@@ -200,12 +207,25 @@ def table():
     t = open(p).read()
     a, b = "<!-- table: tools/results.py -->\n", "<!-- end -->"
     i, j = t.index(a) + len(a), t.index(b)
-    head = ("| model | quant | cards | VRAM for all weights, GiB | KL mean | KL p99 | top-1 | decode, tok/s | concurrency 1, total tok/s | concurrency 2, total tok/s | "
-            "prefill at 32K, tok/s | KV tokens | system RAM for 2 x 256K, GiB | speed measured at commit |\n|" + "---|" * 14 + "\n")
+    head = ("| model | quant | cards | VRAM for all weights, GiB | KL against BF16: mean | p99 | same top token | KL against llama.cpp, same GGUF: mean | same top token | decode, tok/s | concurrency 1, total tok/s | concurrency 2, total tok/s | "
+            "prefill at 32K, tok/s | KV tokens | system RAM for 2 x 256K, GiB | speed measured at commit |\n|" + "---|" * 16 + "\n")
     open(p, "w").write(t[:i] + head + "\n".join(L) + "\n" + t[j:])
     print("docs/RESULTS.md:", len(L), "rows")
+    ours = sorted((d for d in rows if "speed" in d and "llamacpp" in d), key=lambda d: ("Coder" not in d["model"], -d["order"] if "order" in d else 0))
+    top = ["| model | GGUF quant | decode, tok/s | concurrency 1, total tok/s | concurrency 2, total tok/s | prefill at 32K, tok/s | "
+           "KL against llama.cpp, same GGUF | same top token |", "|" + "---|" * 8]
+    for d in ours:
+        s, m = d["speed"], d["llamacpp"]
+        top.append(f"| {d['model'].replace('Qwen3.8-', '')} | {d['quant'].replace('GSQ-RCO ', '')} | **{s['decode']:.1f}** | {s['total']['1']:.1f} | {s['total']['2']:.1f} | "
+                   f"{s['prefill']['32000']:,} | {m['mean'] + 1e-9:.4f} | {m['top1']:.2f} % |")
+    p = os.path.join(HERE, "README.md")
+    t = open(p).read()
+    a, b = "<!-- results-top: tools/results.py table -->\n", "<!-- end results-top -->"
+    i, j = t.index(a) + len(a), t.index(b)
+    open(p, "w").write(t[:i] + "\n".join(top) + "\n" + t[j:])
+    print("README.md:", len(ours), "rows")
 
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    {"config": config, "speed": speed, "kl": kl, "sizes": sizes, "served": served, "ram": ram, "table": table}[a[0]](*a[1:])
+    {"config": config, "speed": speed, "kl": kl, "decode": decode, "sizes": sizes, "served": served, "ram": ram, "table": table}[a[0]](*a[1:])
