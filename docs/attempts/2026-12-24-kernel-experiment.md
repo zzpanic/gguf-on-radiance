@@ -269,6 +269,28 @@ By the Coder's own list of dense launches that is 0.35 ms a step at one row and 
 
 Power was the same, 281-297 W against 288-294 W. Next: a form for three and four rows, where the pair form's cost of each further row is largest.
 
+## One long text forced on every version (24 Dec)
+
+Outcome: Int8 rounding of the dense rows is 1.16 times a harmless change on both texts and doesn't grow with length. **On ordinary text it misses the 0.002 limit by a hair (0.0021)**; the limit was set on texts where every KL is five times smaller
+
+`tests/enough.py cipher`, a grammar of token ids, `i8` KV, plain f32 dense kernels, the rounding faked (`G4R_XQ`), greedy. Limit set before: 0.002 mean KL above the harmless changes.
+
+| | Page with planted errors, 8,297 tokens | Code and prose, 8,000 tokens |
+|---|---|---|
+| own first choice is the forced token | 96.6 % | 57.8 % |
+| two harmless changes, mean KL | 0.0027, 0.0028 | 0.0131, 0.0135 |
+| int8 rounding | 0.0032 | 0.0154 |
+| above the harmless ones (95 % range) | 0.0005 (0.0001-0.0009) | **0.0021 (0.0015-0.0027)** |
+| the same as a ratio | 1.16 (1.02-1.34) | 1.16 (1.11-1.21) |
+| 5 % error, on purpose: ratio | 3.43 (3.01-3.89) | 3.62 (3.42-3.83) |
+| by block along the reply, int8, times the harmless ones | 1.12, 1.18, 1.04 | 1.16, 1.20, 1.13, 1.35 |
+| perplexity, int8 | -0.09 % +- 0.21 | +0.38 % +- 0.46 |
+
+- KL at a planted error is about twice that elsewhere, in every version.
+- The ratio is the same on two texts whose KL differs fivefold, for the good version and the bad one. The absolute difference isn't, so a limit in KL holds for one kind of text only.
+- The last block of the ordinary text, 1.35, is the highest: one block of one text, to be watched on WikiText.
+- A first try forced the words and not the tokens. Versions cut words differently, and a harmless change came out as bad as the bad one. Void.
+
 ## A long reply every version writes alike (24 Dec)
 
 Outcome: No error built up over 2,755 tokens, not even a 5 % one. As a pass or fail test it is too easy: the version made bad on purpose passed
