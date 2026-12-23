@@ -2,15 +2,22 @@
 
 Updated 23 December 2026, evening. Rewritten as things change; the history is in [worklog/](worklog/).
 
-**Goal:** Flash-Next Coder as fast as possible on one R9700.
+**Goal:** Flash-Next Coder as fast as possible on one R9700. Since 24 December this is an experiment in kernel tuning: how close to the card's limits can
+every kernel of the five models get? No release date; a release happens when there is something worth having.
 
 **Now:** v0.1.5 is released, made on 2.12.0 (it runs on 2.12.1 too). Branch `radiance-2.13-20261223` moves to Radiance 2.13.0 (plugin ABI 53). All five models are benchmarked from commit `f92870f`: Coder 118.4 tok/s and 156.2 with two requests (v0.1.4: 96.0 and 127.1),
 Q2_0 120.0, IQ2_XS 127.3, IQ3_XXS 98.9, IQ3_S 76.6 ([RESULTS.md](RESULTS.md)).
 
 ## Next
 
-1. On the 2.13.0 branch: build, the kernel tests, a boot, then the A/Bs of `G4R_WM_FORM` (prompts), `G4R_NGRAM_SCALES=1` and `G4R_GV_W16=2`, and a deeper adaptive draft.
-2. Resizable BAR: the maintainer turns on Above 4G Decoding on the host; then the Coder measured with the kernel arguments in VRAM and in host memory
+1. **2.13.0 build,** then its kernel tests and a boot.
+2. **Time what is written:** `G4R_WM_FORM` (prompts), `G4R_NGRAM_SCALES=1`, `G4R_GV_W16=2`, and a deeper adaptive draft.
+3. **A quick bench for one kernel:** build one weight type's kernel alone, both forms side by side, in a minute or two in place of a 40-minute build.
+4. **A ceiling for every kernel,** prompts included, which have none: bytes over 639 GB/s, matrix-core rate (`tests/wmma_peak.cpp`), LDS bytes a WMMA, and the
+   fixed 5-6 us a launch. One table: time, floor, most it could give back, for all five models.
+5. **Then the loop** ([OPTIMISING.md](OPTIMISING.md)), from the top of that table down. A kernel is finished within a few per cent of its floor, or after three
+   misses in a row; every try goes in [attempts/](attempts/README.md).
+6. Resizable BAR: the maintainer turns on Above 4G Decoding on the host; then the Coder measured with the kernel arguments in VRAM and in host memory
    (`RADIANCE_AQL_HOST_KARGS=1`) in one boot, and the other four estimated.
 
 ## Later
