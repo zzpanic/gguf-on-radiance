@@ -160,7 +160,7 @@ arms 0 1 1 0, 10 random experts a token, repeats within 1 %, 639.4 GB/s before a
 | Type, 1280x2560 | 1 token, us | 2 tokens | 4 tokens |
 |---|---|---|---|
 | `iq2_s` | 24.8 -> 23.0 | 42.5 -> 38.7 | 82.3 -> 72.3 |
-| `iq3_xxs` (arms 0 1 only here) | 27.6 -> 24.9 | 47.7 -> 43.5 | 92.0 -> 82.6 |
+| `iq3_xxs` | 27.6 -> 24.9 | 47.7 -> 43.5 | 92.0 -> 82.6 |
 | `iq2_xs` | 26.4 -> 21.6 | 45.5 -> 36.0 | 86.1 -> 67.9 |
 
 ## Is the card held back by power? (24 Dec)
