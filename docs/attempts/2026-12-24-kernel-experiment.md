@@ -246,6 +246,10 @@ Test build with `G4R_NOISE`, the same 132 texts, each against the exact build. T
 - For scale: every int8 expert together 1.21, `i8` KV 3.8. Int8 dense rows at about 0.55 % would cost what the int8 experts do.
 - The output layer has nothing behind it: its error is the change in the scores. It stays exact.
 - This replaces the trigger idea in "One kernel's shortcut at a time" below. A floor that flips of experts would explain, plus a steady climb, fits; flips not counted yet.
+- The reference here had int8 experts off but the bf16 pair forms of the dense and output rows on (`coder-default.env` sets them), so it isn't the "exact" of the table below. Both arms
+  of each comparison shared them, so the differences stand.
+- Limits found on 24 Dec: only 105 of 132 texts still agree at token 12 and 53 at token 47, and those left are the confident ones; half of the mean comes from 1 % of the steps; nothing
+  here says what happens over a long reply.
 - One harmless change is the yardstick for all of it; repeat with others before relying on differences under about 1.3.
 
 ## Two floors for each part of a step: time and error (24 Dec)
