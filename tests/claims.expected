@@ -1,0 +1,28 @@
+g4r_gemm_gemv | gemm_nt_ggml | gemm | 58 | M >= 1 M <= 16 N >= 1 K >= 256 K % 256 type in {q4_K iq4_xs iq2_s iq3_s iq2_xs iq1_m q3_K} dtype in {bf16}
+g4r_gemm64_gemv | gemm_nt_ggml | gemm | 58 | M >= 1 M <= 16 N >= 1 K >= 64 K % 64 type in {q2_0} dtype in {bf16}
+g4r_gemm_tiled | gemm_nt_ggml | gemm | 30 | M >= 1 N >= 1 K >= 256 K % 256 type in {q4_K iq4_xs iq2_s iq3_s iq2_xs iq1_m q3_K} dtype in {bf16}
+g4r_gemm64_tiled | gemm_nt_ggml | gemm | 30 | M >= 1 N >= 1 K >= 64 K % 64 type in {q2_0} dtype in {bf16}
+g4r_gemm32_gemv | gemm_nt_ggml | gemm | 58 | M >= 1 M <= 16 N >= 1 K >= 32 K % 32 type in {q4_0 q5_0} dtype in {bf16}
+g4r_gemm32_tiled | gemm_nt_ggml | gemm | 30 | M >= 1 N >= 1 K >= 32 K % 32 type in {q4_0 q5_0} dtype in {bf16}
+g4r_logits_gemv | logits_gemm_ggml | vocab | 58 | M >= 1 M <= 16 n_vocab >= 1 n_embd >= 256 n_embd % 256 type in {q4_K iq4_xs iq2_s iq3_s iq2_xs iq1_m q3_K} dtype in {bf16}
+g4r_logits_tiled | logits_gemm_ggml | vocab | 30 | M >= 1 n_vocab >= 1 n_embd >= 256 n_embd % 256 type in {q4_K iq4_xs iq2_s iq3_s iq2_xs iq1_m q3_K} dtype in {bf16}
+g4r_moe_gemv | moe_gemm_ggml | moe | 58 | M >= 1 M <= 16 N >= 1 K >= 256 K % 256 n_expert >= 1 n_expert <= 1024 top_k >= 1 a_order in {token sorted} type in {q4_K iq4_xs iq2_s iq3_s iq2_xs iq1_m q3_K} dtype in {bf16}
+g4r_moe64_gemv | moe_gemm_ggml | moe | 58 | M >= 1 M <= 16 N >= 1 K >= 64 K % 64 n_expert >= 1 n_expert <= 1024 top_k >= 1 a_order in {token sorted} type in {q2_0} dtype in {bf16}
+g4r_moe_tiled | moe_gemm_ggml | moe | 30 | M >= 1 N >= 1 K >= 256 K % 256 n_expert >= 1 n_expert <= 1024 top_k >= 1 a_order in {token sorted} type in {q4_K iq4_xs iq2_s iq3_s iq2_xs iq1_m q3_K} dtype in {bf16}
+g4r_moe64_tiled | moe_gemm_ggml | moe | 30 | M >= 1 N >= 1 K >= 64 K % 64 n_expert >= 1 n_expert <= 1024 top_k >= 1 a_order in {token sorted} type in {q2_0} dtype in {bf16}
+g4r_gemm_nl_tiled | gemm_nt_ggml | gemm | 31 | M >= 1 N >= 1 K >= 32 K % 32 type in {iq4_nl} dtype in {bf16}
+g4r_moe_nl_tiled | moe_gemm_ggml | moe | 31 | M >= 1 N >= 1 K >= 32 K % 32 n_expert >= 1 n_expert <= 1024 top_k >= 1 a_order in {token sorted} type in {iq4_nl} dtype in {bf16}
+g4r_moe_xxs_gemv | moe_gemm_ggml | moe | 59 | M >= 1 M <= 8 N >= 1 K >= 256 K % 256 n_expert >= 1 n_expert <= 1024 top_k >= 1 a_order in {token sorted} type in {iq3_xxs iq2_xxs} dtype in {bf16}
+g4r_embed | embed_lookup_ggml | vocab | 30 | M >= 1 n_embd >= 256 n_embd % 256 type in {q4_K iq4_xs iq2_s iq3_s iq2_xs iq1_m q3_K} dtype in {bf16}
+g4r_embed_plain_q4_K | embed_lookup | vocab | 30 | M >= 1 n_embd >= 256 n_embd % 256 dtype in {bf16}
+g4r_embed_plain_iq4_xs | embed_lookup | vocab | 30 | M >= 1 n_embd >= 256 n_embd % 256 dtype in {bf16}
+g4r_embed_plain_iq2_s | embed_lookup | vocab | 30 | M >= 1 n_embd >= 256 n_embd % 256 dtype in {bf16}
+g4r_embed_plain_iq3_s | embed_lookup | vocab | 30 | M >= 1 n_embd >= 256 n_embd % 256 dtype in {bf16}
+g4r_embed_plain_q3_K | embed_lookup | vocab | 30 | M >= 1 n_embd >= 256 n_embd % 256 dtype in {bf16}
+g4r_logit_rerank_q6_K | logit_rerank | vocab | 30 | M >= 1 R >= 1 R <= 32 n_embd >= 256 n_embd % 256 dtype in {bf16}
+g4r_logit_rerank_q8_0 | logit_rerank | vocab | 30 | M >= 1 R >= 1 R <= 32 n_embd >= 32 n_embd % 32 dtype in {bf16}
+g4r_logit_rerank_q5_K | logit_rerank | vocab | 30 | M >= 1 R >= 1 R <= 32 n_embd >= 256 n_embd % 256 dtype in {bf16}
+g4r_logit_rerank_iq4_xs | logit_rerank | vocab | 30 | M >= 1 R >= 1 R <= 32 n_embd >= 256 n_embd % 256 dtype in {bf16}
+g4r_ssm_regroup | g4r_ssm_regroup | gdn | 30 | M >= 1 dtype in {bf16}
+g4r_ple_conv | g4r_ple_conv | norm | 30 | dtype in {bf16} width >= 2 width <= 5 dilation >= 1 dilation <= 4
+rows 27

@@ -1,0 +1,313 @@
+# Outside repositories read for ideas, and what to look for when they change.
+# WRITTEN BY tools/mined.py: don't edit by hand. `tools/mined.py check` lists the ones that moved since we read them.
+
+[source."aiter"]
+url     = "https://github.com/ROCm/aiter"
+kind    = "kernels"
+why     = "AMD's own tuned kernels for ROCm: tile tables and MoE kernels, some for gfx1201"
+next    = "22 Dec: searched d899241 for bandwidth only: tuned MoE tables and a small-M bf16 kernel for gfx1201, nothing on launch cost"
+
+[source."AtomicChat/NemoChonk-Nano-95B-A7B-GGUF"]
+url     = "https://huggingface.co/AtomicChat/NemoChonk-Nano-95B-A7B-GGUF"
+kind    = "model"
+date    = "2026-12-20"
+why     = "NemoChonk-Nano GGUFs"
+next    = "new quants; whether mxfp4 tensors remain"
+
+[source."fitq"]
+url     = "https://github.com/Morrowmake/fitq"
+kind    = "quant"
+read    = "231bc88"
+date    = "2026-12-21"
+why     = "the quant format saber uses; cards ship KL vs BF16"
+took    = "KL beside a BF16 noise floor (0.006-0.023 on recurrent hyper-connection models), a8 and a16 KL, zero-scale rows decode to zeros, E8M0 255 is NaN"
+next    = "a GGUF import, or serving on ROCm (converter only at 231bc88)"
+
+[source."hipfire"]
+url     = "https://github.com/warpfront/hipfire"
+kind    = "engine"
+read    = "c1061ff"
+date    = "2026-12-21"
+why     = "engine with gfx1201 notes in .agent-memory/notes"
+took    = "one-descriptor expert loads clear spills on gfx1201; WMMA token tile padding at verify widths; draft output layer is not the lever"
+next    = ".agent-memory/notes/ tagged gfx1201"
+
+[source."inference-optimisation-skill"]
+url     = "https://github.com/sybil-solutions/inference-optimisation-skill"
+kind    = "tool"
+read    = "fda968e"
+date    = "2026-12-20"
+why     = "the speed hill-climb method our OPTIMISING.md credits"
+took    = "rules 2, 3, 4, 10"
+next    = "new levers or gotchas in references/"
+
+[source."ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-GGUF"]
+url     = "https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-GGUF"
+kind    = "model"
+date    = "2026-12-20"
+why     = "a later target model"
+next    = "sizes that fit one card + RAM"
+
+[source."ISTA-DASLab/Qwen3.8-27B-GSQ-RCO-GGUF"]
+url     = "https://huggingface.co/ISTA-DASLab/Qwen3.8-27B-GSQ-RCO-GGUF"
+kind    = "model"
+date    = "2026-12-20"
+why     = "GSQ-RCO 27B quants"
+took    = "IQ3_XXS scored (KL 0.0629 at 9.68 GB)"
+next    = "new files or sizes"
+
+[source."kernels-community"]
+url     = "https://huggingface.co/kernels-community"
+kind    = "list"
+why     = "Hugging Face's kernel collection; HIP builds of gemm, activation, conv and fp8 kernels"
+
+[source."libr4d"]
+url     = "https://codeberg.org/StillDeadcode/libr4d"
+kind    = "kernels"
+read    = "755db41"
+date    = "2026-10-06"
+why     = "Radiance's kernel library, the base of ours"
+took    = "the r4d headers we copy"
+next    = "DEPRECATED 4 Oct 2026 (README): the maintained libr4d is in Radiance; mine radiance's libr4d/ instead"
+
+[source."llama-cpp-rdna-boosts"]
+url     = "https://github.com/stew675/llama-cpp-rdna-boosts"
+kind    = "kernels"
+read    = "f31236c"
+date    = "2026-12-21"
+why     = "RDNA launch tricks for llama.cpp"
+took    = "grid pad, pre-wait L2 touch, int8 grid cap: tested, none kept (docs/attempts); 96-98 % cold matvec; unwritten slot map reads below the table; bounded spin-waits; quantiser inf below amax 3.7e-37; 0x4B400000 accumulator"
+next    = "INVARIANTS.md entries after r553; the K-split mmvq for our dense rows"
+
+[source."llama.cpp-rdna4-gfx1201"]
+url     = "https://github.com/tlee933/llama.cpp-rdna4-gfx1201"
+kind    = "engine"
+read    = "a6e76c6"
+date    = "2026-12-21"
+why     = "llama.cpp fork with a ROCm 7.11 build for gfx1201"
+took    = "nothing new: a 569 GB/s vector-add figure and 7B speeds from January"
+next    = "only if it gains kernel changes"
+
+[source."mistral5-nano-r9700-tensorfold"]
+url     = "https://github.com/jayleaton/mistral5-nano-r9700-tensorfold"
+kind    = "engine"
+read    = "0792d75"
+date    = "2026-12-20"
+why     = "NemoChonk-Nano on two R9700s"
+took    = "KL by bit width, MTP3 speeds, Pixtral fp16 overflow, MCLK 1385 MHz silent errors"
+next    = "one-card results; KL of low-bit builds"
+
+[source."mudler/apex-quants"]
+url     = "https://huggingface.co/collections/mudler/apex-quants-gguf"
+kind    = "list"
+date    = "2026-12-20"
+why     = "APEX GGUF quants"
+next    = "new models in the collection"
+
+[source."NemoArch"]
+url     = "https://github.com/Code000-211/NemoArch"
+kind    = "engine"
+primary = true
+read    = "8dadefb"
+date    = "2026-12-21"
+why     = "Code000: NemoChonk-Nano overlay for Radiance 2.10.1 (CPU reference, TP2, native spec decode)"
+took    = "NemoChonk graph checks (clamped relu2 confirmed, router, latent norm), draft head is a full MoE layer, sparse attention past 2,048, E8M0 0/255"
+next    = "NemoChonk kernels and shapes before we resume NemoChonk; its draft and DSA code when drafting goes in"
+
+[source."nib"]
+url     = "https://github.com/Chromadera/nib"
+kind    = "engine"
+read    = "55a8e29"
+date    = "2026-12-21"
+why     = "RDNA3-first engine with NVFP4; spill audit gate"
+took    = "spill audit gate on every card; little else for us (RDNA3-first, NVFP4)"
+next    = "docs/rx9070xt notes only"
+
+[source."project-maya"]
+url     = "https://github.com/mw00/project-maya"
+kind    = "engine"
+read    = "53cb580"
+date    = "2026-12-21"
+why     = "engine with AMD expert kernel notes (IQ2/IQ3 decode, tuned on gfx1100 and gfx1151)"
+took    = "IQ2/IQ3 sign arithmetic instead of tables (gfx1201 untuned there); rotate weight pools past the cache; permlanex16 butterfly"
+next    = "a gfx1201 tuning of its expert kernels (docs/AMD_EXPERT_KERNELS.md)"
+
+[source."QualityBench"]
+url     = "https://github.com/launch80/QualityBench"
+kind    = "tool"
+date    = "2026-12-20"
+why     = "the quality table we plan to use"
+next    = "read before QualityBench work starts"
+
+[source."qwen4-35b-a3b-tensorfold"]
+url     = "https://github.com/jayleaton/qwen4-35b-a3b-tensorfold"
+kind    = "engine"
+read    = "d2c71fa"
+date    = "2026-12-20"
+why     = "Qwen4 35B on R9700"
+took    = "exact output-layer screen (4-bit + 2-bit copy, Cauchy-Schwarz bound)"
+next    = "screen speed and exactness numbers"
+
+[source."R9700Training"]
+url     = "https://github.com/Code000-211/R9700Training"
+kind    = "tool"
+read    = "24b2bf8"
+date    = "2026-12-21"
+why     = "Code000: training on the R9700 with radiance's rad_core and patch sets"
+took    = "patch sets with a size ledger over a pinned Radiance; grid.y over 65,535 silently drops rows; pageable copies through an 8 MiB bounce; references that share the bug. No licence file found"
+next    = "patch-set layout if we carry Radiance patches; a licence before copying anything"
+
+[source."radiance"]
+url     = "https://codeberg.org/StillDeadcode/radiance"
+kind    = "engine"
+primary = true
+read    = "127f164"
+date    = "2026-12-20"
+why     = "the engine our plugins run in"
+took    = "ABI 52; NemoChonk files; draft-head norm fix (ngroup 1)"
+next    = "`tools/manifest.py upstream` per copied file; new op schemas; formats with stock kernels we could drop ours for"
+
+[source."Radiance"]
+url     = "https://github.com/Code000-211/Radiance"
+kind    = "engine"
+read    = "ceff2ae"
+date    = "2026-12-21"
+why     = "Code000: development fork of Radiance on cb5a69a"
+took    = "Radiance's expert prefetch (off under --deterministic); non-temporal stores move cost to later kernels; launch scratch not zeroed; host issue 19 % of a serial draft step"
+next    = "changes that feed upstream; candidates/ once run on a card"
+
+[source."radiance-gguf-pack"]
+url     = "https://github.com/ErikBAndersen/radiance-gguf-pack"
+kind    = "kernels"
+read    = "53412ee"
+date    = "2026-12-22"
+why     = "GGUF blocks as published on stock Radiance 2.10.1, same goal as ours (Apache-2.0; mirror of codeberg.org/ErikBAndersen)"
+took    = "one-row Q4_K/Q6_K GEMV: scale applied once to each sub-block's sum, bf16 rows staged with their segment sums, first loads before the chained wait (vendor/libr4d/r4d_ggml_k1.hip)"
+next    = "a form for 2+ token rows; the multi-row kernel r4d_ds41_ggml_mr.hip; Radiance 2.12 release"
+
+[source."radiance-ktq"]
+url     = "https://codeberg.org/keptn42/radiance-ktq"
+kind    = "kernels"
+primary = true
+read    = "64d264c"
+date    = "2026-12-22"
+why     = "KTQ quants as Radiance plugins"
+took    = "chain rule 2 (now in chain_check.py); release gate shape (0 spill/scratch/waterfall, ISA audit); host seqlock; non-temporal >24 MiB; flat draft-head norm is an accuracy fix"
+next    = "read to 64d264c by changelog and the ktqi commits only. The 2048-wave cliff (tested here 19 Dec: real in a bench, nothing served) (plugins/ktqi/ktqr4d_common.hip.h, ktqi_cliff_rows): a grid of (2048k-32, 2048k] waves ran 5.3x slower (27.6 against 5.2 us); our dense 10240x2560 launch is 1,280 blocks of 8 = 10,240 waves = 5 x 2048. Also: cold-cache timing of split sizes (0b5e6b9); fused router (2ef3c7d). FUTURE TASK: study tools/ (bump_radiance_version, upstream_watch, check_release_ready, auto_release_gate, audits) before our release gate"
+
+[source."radiance-rdna4-isa-suite"]
+url     = "https://github.com/Code000-211/radiance-rdna4-isa-suite"
+kind    = "tool"
+primary = true
+read    = "ec779d8"
+date    = "2026-12-21"
+why     = "radisa: static linter for gfx1201 machine code (waits, hazards, barriers, WMMA, VGPR range, spills); also radreplay, radplan. Code000's"
+took    = "rule list (docs/CHECK.md) as checklist rows; not run here yet"
+next    = "new rules in docs/CHECK.md; hwprobe evidence; run radisa check on our built q4g_kernels.so as a release gate"
+
+[source."RadianceDARTree"]
+url     = "https://github.com/Code000-211/RadianceDARTree"
+kind    = "engine"
+read    = "f10c218"
+date    = "2026-12-21"
+why     = "Code000: Radiance 2.5.0 branch tuned on Qwen4-35B (DFlash2, draft trees, Flash-Next optimisations)"
+took    = "draft exactness rule (verify must not depend on the draft's own probability); draft trees -4.4 % on Flash-Next; tile-edge costs"
+next    = "Flash-Next optimisations and draft-tree findings"
+
+[source."RadianceDeepSeek41"]
+url     = "https://github.com/Pearcenator/RadianceDeepSeek41"
+kind    = "engine"
+read    = "e220003"
+date    = "2026-12-21"
+why     = "Radiance fork for DeepSeek V4.1; runs radisa as a release gate (125 findings in foundation kernels, 36 CHAIN_MISSING_DCACHE_INV in r4d_hc_bf16.hip)"
+took    = "125 radisa findings in stock kernels, none fixed; flush then s_wait_kmcnt; last-block reduce flush; GGUF multi-row decode; IQ2_XXS WMMA LDS-bound; tile order and routing that benches get wrong; expert placement losses and settings; tests that pass on nothing"
+next    = "archived: work moved to RadianceTP4-Lab (below)"
+
+[source."RadianceTP4-Lab"]
+url     = "https://github.com/Pearcenator/RadianceTP4-Lab"
+kind    = "engine"
+read    = "bf94700"
+date    = "2026-12-22"
+why     = "Radiance fork, successor of RadianceDeepSeek41: DeepSeek V4.1 with most experts in host RAM"
+took    = "docs/branches/ds41-place-sched-wave.md only: shadow slots, turnover floor, --expert-fast-adapt, --expert-early-promote, copyless residents; CPU tail also on plain AVX2"
+next    = "core/place/early_tiering.h and the heat changes, if stock's own slot settings help at 128K on Q2_0 and the IQ3 packs"
+
+[source."RadianceErnie55"]
+url     = "https://github.com/Code000-211/RadianceErnie55"
+kind    = "engine"
+read    = "872fcba"
+date    = "2026-12-21"
+why     = "Code000: Radiance 2.9.0 fork for ERNIE-5.5-Flash; chain fusions, LDS conflicts, Ozaki bf16x3 WMMA prefill"
+took    = "block-count cliffs (65 against 81 blocks, last 32 waves before 2,048); WMMA prefill 1 ulp off decode"
+next    = "chain fusion and LDS-conflict notes; Ozaki tests if they appear"
+
+[source."RadianceHy4Flash"]
+url     = "https://github.com/Code000-211/RadianceHy4Flash"
+kind    = "engine"
+read    = "f570def"
+date    = "2026-12-21"
+why     = "Code000: Radiance fork for Hy4-Flash 220B on 2-4 R9700s"
+took    = "every block signals the chain once; 20-minute chain-fence comparison; expert misses and promotions; copy-first gains nothing; pinned pool must be mlocked"
+next    = "MoE and expert-tier findings in notes/"
+
+[source."RadianceMemory"]
+url     = "https://github.com/Code000-211/RadianceMemory"
+kind    = "engine"
+read    = "4189546"
+date    = "2026-12-21"
+why     = "Code000: window residency for sparse-attention KV, byte-identical"
+took    = "shared pinned index buffer race; WMMA prefill A from a fragment plane, unconditional prefetch; audit parser traps; KV window residency; draft-head split rule (gfx1151)"
+next    = "KV placement findings; whether 2.11.0 has window residency"
+
+[source."RadianceQwen4"]
+url     = "https://github.com/Code000-211/RadianceQwen4"
+kind    = "engine"
+read    = "7ccd5c4"
+date    = "2026-12-21"
+why     = "Code000: Radiance 2.9.0 fork for Qwen4-35B; radisa-clean (-383 stock ISA errors), Z3-checked, 0-ULP"
+took    = "weight-prefetch off when the model fits (6.9 %); last layer KV-only prefill; chained drafter; aligned dynamic LDS; in-kernel handshake flush in every wave"
+next    = "which stock kernels radisa flags (lists are in the outside radmath suite), fixes for them"
+
+[source."RadianceSwap"]
+url     = "https://github.com/Code000-211/RadianceSwap"
+kind    = "engine"
+read    = "9dfcc70"
+date    = "2026-12-21"
+why     = "Code000: multi-model serving branch of Radiance"
+took    = "VRAM remap aliasing; zero-copy GEMV 21.9-28.4 GB/s; residency 99.5 to 95.4 % cost 9 %; pinned pools push the page cache; chain wait backs off"
+next    = "KERNELS.md about line 2842: launch floor and read-size curve on an R9700, to compare with our 5-6 us a launch"
+
+[source."redgum-inference"]
+url     = "https://github.com/posidon16/redgum-inference"
+kind    = "engine"
+read    = "3314648"
+date    = "2026-12-20"
+why     = "DeepSeek V4.1 Flash on two R9700s + EPYC"
+took    = "rebuild-the-source check for native precision; page-packed table rows; CPU-computed experts"
+next    = "placement results; CPU expert timings"
+
+[source."saber-engine"]
+url     = "https://github.com/GGZ14/saber-engine"
+kind    = "engine"
+primary = true
+read    = "a95de6d"
+date    = "2026-12-21"
+why     = "single-model engine on R9700, FITQ weights"
+took    = "checklist rows (NEW-KERNELS.md); FITQ as the zero-repack format"
+next    = "kernel tricks with measured gfx1201 timings; open pull requests #16, #18, #19 if merged (read 21 Dec: draft input never written, pinned buffer reuse, MTP prefill batching)"
+
+[source."Strata"]
+url     = "https://github.com/Niko1221/Strata"
+kind    = "engine"
+read    = "dcdffb0"
+date    = "2026-12-22"
+why     = "Strata engine (we evaluated Strata in Oct); R9700 bench reports"
+took    = "R9700 report on ISTA GSQ-RCO Qwen4 (needs IQ2_XXS/XS/S down); microkernel wins didn't pick configs; draft depth: --spec 4 --spec-min-p 0.5 (a further draft only while the head is at least 50 % sure)"
+next    = "docs/bench-results/ R9700 and 9070 entries; moe_fused_iq.cu comments"
+
+[source."strata-engine/Hy4-Flash-Strata"]
+url     = "https://huggingface.co/strata-engine/Hy4-Flash-Strata"
+kind    = "model"
+date    = "2026-12-20"
+why     = "Hy4-Flash in Strata's format"
+next    = "a GGUF or Radiance build of it"

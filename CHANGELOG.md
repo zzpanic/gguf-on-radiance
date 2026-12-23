@@ -3,6 +3,28 @@
 One entry per release. Each release's notes (what is in it, what was checked, the known limits) are in
 `docs/releases/`; what was tried and dropped along the way is in [docs/attempts/README.md](docs/attempts/README.md).
 
+## v0.1.5 (23 Dec 2026)
+
+For Radiance 2.12.0 (plugin ABI 52), gfx1201. [Release notes](docs/releases/v0.1.5.md). Faster Flash-Next Coder, every tensor in its published
+type, and the settings renamed.
+
+- **Faster decode,** 96.0 to 118.4 tok/s on Flash-Next Coder in the published benchmark: dense and output layers on bf16 pairs (`G4R_GV_FACT=2`, `G4R_GV_IQ4DOT`,
+  `G4R_GV_LOGITS`, with `G4R_GV_K56`) and in kernels built for one or two token rows (`G4R_GV_TIGHT`), leaner int8 expert kernels
+  (`G4R_I8_LEAN`), independent launches side by side (`G4R_OVERLAP`), and Radiance's own hyper-connection kernels in place of ours.
+- **Long prompts no longer fill the card with the wrong experts** (`G4R_HEAT_DECODE=2`): 81 to 95 tok/s after a 128K prompt; 104 with everything above.
+- **The other Flash-Next packs' dense layers** in the same faster form (`G4R_GV_DOTX`): on Q2_0, 101 to 112 tok/s at 1K, 117 to 124 at 128K.
+- **Every tensor in its published type.** Q2_0's n-gram key projection is read as q2_0, and the n-gram convolution as f16 by a new kernel
+  (`g4r_ple_conv`). The pack script converts nothing and refuses, by name, what it can't keep. Packs made earlier hold a few of these as bf16.
+- **The pack round trip:** `tools/pack.sh` ends by rebuilding every GGUF tensor from the pack and comparing it byte for byte.
+- **Settings are named `G4R_*`.** The old `Q4G_*` names still work; the two set to different values stop the server with a message.
+- **Up to four requests at once** in the int8 expert kernels (8 token rows, 4 before).
+- Radiance's changes to the copied attention, expert and draft-head code since 2.10.1.
+- A release is packaged only from a build that passed the checks in `checks.toml`; the record is in the tarball (`CHECKS.json`).
+- KL of what the server writes, scored by llama.cpp on the original GGUF, for all five ([docs/RESULTS.md](docs/RESULTS.md#accuracy-what-the-server-writes-against-llamacpp)).
+- **The first published speeds for the four Flash-Next builds,** all five models from one commit, with the raw runs in `benchmark/runs/`.
+- Licence texts in `LICENSES/`; `sources.toml` lists every copied file and where it came from.
+- Gone: the DFlash2 drafter's converter, `tools/fetch_ple_key.py`, five test configs and the finished rounds' scripts.
+
 ## v0.1.4 (21 Dec 2026)
 
 For Radiance 2.10.1 (plugin ABI 51), gfx1201. [Release notes](docs/releases/v0.1.4.md). Adds ISTA-DASLab's other three Flash-Next
@@ -40,7 +62,7 @@ second model. The plugin code is v0.1.1's.
 - `tools/pack.sh` stops if the converter copies anything else from the donor, or if a weight of the finished pack is
   all zeros (`tools/check_pack.py`, which also checks an existing pack).
 - Flash-Next, the unpruned model, as IQ3_S: `tools/pack.sh` packs it, `tools/serve_default.sh flash-next` serves it,
-  one request at a time with up to 256K tokens on a 40 GB machine ([docs/UNPRUNED.md](docs/UNPRUNED.md)).
+  one request at a time with up to 256K tokens on a 40 GB machine ([docs/RESULTS.md](docs/RESULTS.md#flash-next-the-unpruned-model)).
 - [README](README.md#what-fits-in-your-system-ram): how many 256K contexts fit in your system RAM, for each model and KV
   format.
 - `tools/pack.sh` runs the converter in 4 GB of RAM instead of 24, and without its error report.
@@ -77,7 +99,7 @@ For Radiance 2.10.1 (plugin ABI 51), gfx1201. [Release notes](docs/releases/v0.1
   `Q4G_I8_WAVES`.
 - Test tools: `tests/gemv_so_bench.cpp`, the `fma` build variant, `tests/moe_bench_w64.sh` and
   `tests/moe_bench_w64_ab.sh`, `tools/rows/`.
-- Benchmark: `benchmark/release/` is v0.1.1's BetterBench run; earlier runs are in `benchmark/archive/`.
+- Benchmark: v0.1.1's BetterBench run and the earlier ones (`benchmark/runs/`).
 
 ## v0.1.0 (16 Dec 2026)
 

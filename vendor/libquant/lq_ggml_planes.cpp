@@ -1,4 +1,4 @@
-// MODIFIED from Radiance 2.9.0 libquant/lq_ggml_planes.cpp (Apache-2.0, see LICENSE.radiance and NOTICE.radiance). Changes: see THIRD_PARTY.md.
+// MODIFIED from Radiance 2.9.0 libquant/lq_ggml_planes.cpp (Apache-2.0, see LICENSES/Apache-2.0.txt and NOTICE.radiance). Changes: see THIRD_PARTY.md.
 /* lq_ggml_planes.cpp -- llama.cpp's block formats as affine planes (lq_ggml_planes.h).
  *
  * Each type's planes, in order. [R x C] is a TILED plane's block, {R x C} a TABLE's extents, * a

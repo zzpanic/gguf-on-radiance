@@ -1,20 +1,20 @@
 # Serving
 
 ```
-tools/serve_default.sh            # foreground; Ctrl-C or `podman stop q4g-serve` stops it
+tools/serve_default.sh            # foreground; Ctrl-C or `podman stop g4r-serve` stops it
 tools/serve_default.sh --bg       # background; returns once /health answers, log in build/serve-default.log
 tools/serve_default.sh --check    # the engine checks the config and the pack, then exits
 ```
 
 `tools/serve_default.sh flash-next` serves Flash-Next IQ3_S instead of Flash-Next Coder, with the same options; its config is
-`serve/flash-next-iq3s.yaml` ([UNPRUNED.md](UNPRUNED.md)). `flash-next-q2_0`, `flash-next-iq2_xs` and `flash-next-iq3_xxs`
+`serve/flash-next-iq3s.yaml`. `flash-next-q2_0`, `flash-next-iq2_xs` and `flash-next-iq3_xxs`
 serve the other builds, each with its config in `serve/`.
 
 The server listens on `127.0.0.1:5810` only and serves the model as `qwen3.8-flash-next-coder` (or `qwen3.8-flash-next`, for every Flash-Next build)
 through Radiance's OpenAI-compatible API. Nothing else may use the card while it runs.
 
-`MODEL=PATH` serves another pack, `Q4G_HOME=DIR` another plugin build (`tools/build.sh` makes
-`build/release/radiance_home`). `Q4G_ENV` adds `podman` flags.
+`MODEL=PATH` serves another pack, `G4R_HOME=DIR` another plugin build (`tools/build.sh` makes
+`build/release/radiance_home`). `G4R_ENV` adds `podman` flags.
 
 ## Smoke test
 
@@ -29,13 +29,18 @@ curl -s http://127.0.0.1:5810/v1/chat/completions -H 'Content-Type: application/
 Two files. `serve/coder-default.yaml` is the engine's config; `serve/coder-default.env` holds the switches,
 passed to the container with `podman --env-file`.
 
+The switches are named `G4R_*`. Before the rename to g4r they were `Q4G_*`, and the old names still work wherever a new one isn't set.
+Setting both names to different values stops the engine (or the script) with both named, and so does a row cap such as
+`G4R_I8_ROWS` set past what the build holds, or `G4R_DRAFT_RERANK=1` over a head the rerank rows don't read: nothing is
+picked, lowered or switched off quietly.
+
 | setting | key | value |
 |---|---|---|
 | two requests at once | `max-num-seqs` | 2 |
 | KV pool, elastic, shared by both | `flex: kv: min-tokens, max-tokens` | 131072, 524288 |
 | context of each request | `max-model-len` | 262144 |
 | MTP depth | `num-speculative-tokens` | 1 |
-| draft coupling | `draft-coupling` | `on`: on sampled requests the draft is coupled to the request's own sample, so more drafts are accepted and the output keeps the same distribution; greedy requests are unaffected. Needs `Q4G_DRAFT_RERANK=1`: without it the plugin declares no coupled draft and the server stops at startup (`the architecture declared no coupled MTP planes`) |
+| draft coupling | `draft-coupling` | `on`: on sampled requests the draft is coupled to the request's own sample, so more drafts are accepted and the output keeps the same distribution; greedy requests are unaffected. Needs `G4R_DRAFT_RERANK=1`: without it the plugin declares no coupled draft and the server stops at startup (`the architecture declared no coupled MTP planes`) |
 | vision tower placement | `vision-tower-placement` | `ram` |
 | KV cache | `kv-cache-dtype` | `i8` |
 | weight placement | `placement` | `expert_tiered`: experts that don't fit in VRAM live in the host pool |
@@ -44,19 +49,37 @@ passed to the container with `podman --env-file`.
 | prefix cache in host RAM | `prefix-cache-mib`, `prefix-cache-ttl` | 7168, 0: a finished conversation's KV moves to pinned host memory (527,524 tokens, two full sessions) and is kept until the memory is wanted |
 | linear-state snapshots | `checkpoint-slots` | 30, at 111 MiB each |
 | default reasoning effort | `reasoning-effort` | `medium`. The model's template takes `low`, `medium` and `xhigh`; `high` is read as `xhigh`, and unset means `xhigh`. A request's own `reasoning_effort` wins |
-| prefill beside decode | `busy-prefill-chunk`, `prefill-interleave`, `prefill-room-gate`, `preempt-wait-ms` | not set: Radiance's defaults. v0.1.1's values halved the decode rate beside a long prompt |
+| prefill beside decode | `busy-prefill-chunk`, `prefill-interleave`, `prefill-room-gate`, `preempt-wait-ms` | not set: Radiance's defaults, which are the faster choice here |
 | sampling defaults | `defaults:` | temp 1.0, top-p 0.95, top-k 20; request fields override |
 | VRAM left free | `gpu-headroom-mib` | 96 |
 
 | switch | effect |
 |---|---|
-| `Q4G_I8=1` | the int8 expert decode kernels (needs the `-DQ4G_I8` build) |
+| `G4R_I8=1` | the int8 expert decode kernels (needs the `-DG4R_I8` build) |
 | `RADIANCE_AQL_HOST_CHAIN=1` | chained launches. With a 256 MiB BAR the engine keeps kernel arguments in host memory and leaves chaining off unless this forces it on |
-| `Q4G_I8_TRI=1` | the int8 down kernels take three rows a wave (B1) |
-| `Q4G_I8_WIDE=1` | the int8 gate_up kernels issue their row loads together (B2-W) |
-| `Q4G_I8_HOLD=3` | the int8 gate_up kernels hold the activation scales and all three units' int8 activations in registers, instead of reading them from LDS for every weight row (B19.h3). Stacks on `Q4G_I8_WIDE`; ignored with the dropped `Q4G_I8_EARLY`, `Q4G_I8_PIPE` and `Q4G_NT_MOE` |
-| `Q4G_HC=2` | the plugin declares its own `hc_read` and `hc_write_read` rows for bf16 mixes at up to 8 rows, and their kernel A loads a thread's h and gain values (and y, for the write) before the norm (HC1). Larger batches and prefill stay on Radiance's rows. The serve log says `Q4G_HC=2 (HC1 preload)` once at load |
-| `Q4G_DRAFT_RERANK=1` | the MTP draft head's top 8 candidates are rescored against Flash-Next Coder's own q6_K output layer before the draft is taken (G7). Acceptance rose from 74.7 % to 85.4 % and tokens a step from 1.749 to 1.856 on the test host on 14 Dec, with identical output and no extra VRAM. Ignored, with a note in the serve log, if the output layer is not q6_K or q8_0. `Q4G_DRAFT_RERANK=0` drafts the raw top-1 again. The serve log says `Q4G_DRAFT_RERANK: the draft head's candidates are rescored against the q6_K head` once at load |
+| `G4R_I8_TRI=1` | the int8 down kernels take three rows a wave (B1) |
+| `G4R_I8_WIDE=1` | the int8 gate_up kernels issue their row loads together (B2-W) |
+| `G4R_I8_HOLD=3` | the int8 gate_up kernels hold the activation scales and all three units' int8 activations in registers, instead of reading them from LDS for every weight row (B19.h3). Stacks on `G4R_I8_WIDE`. Any other value is the form without it |
+| `G4R_HC=0` | the hyper-connection mixes run on Radiance's own kernels, which are faster than the plugin's (`2` turns those on) |
+| `G4R_DRAFT_RERANK=1` | the draft head's 8 best candidates are rescored against the model's own output layer before one is taken, so more drafts are accepted (85 % against 75 %) with the same output. The output layer must be q6_K or q8_0. Draft coupling needs it |
+| `G4R_GV_K56=1` | the plugin serves the q5_K and q6_K dense layers, for the next row's form. Slower without it |
+| `G4R_GV_FACT=2` | q4_K, q5_K and q6_K dense layers apply each eight weights' scale once, on pairs of bf16 values: about 1 ms a step faster. The weights are unchanged; the output's last bits differ, with no measurable quality loss |
+| `G4R_GV_IQ4DOT=1` | the same for iq4_xs and iq4_nl dense layers |
+| `G4R_GV_DOTX=1` | the same for q3_K, q4_0, q5_0, q2_0 and iq3_s dense layers: the other Flash-Next packs have them, the Coder none |
+| `G4R_GV_LOGITS=1` | the same for the output layer, where its type's switch above is on. The text was the same in every test |
+| `G4R_GV_TIGHT=1` | dense and output layers in kernels built for exactly one or two token rows, where that is faster. Same output |
+| `G4R_I8_LEAN=1` | int8 expert kernels with fewer waits before their first weight. Same output |
+| `G4R_OVERLAP=1` | launches that don't read each other's output run side by side: about 0.8 ms a step. Same output |
+| `G4R_HEAT_DECODE=2` | a prompt's full chunks don't count toward which experts stay on the card: 81 to 95 tok/s at 128K. `1` leaves out every prompt step. Take it out if experts are on the disk tier. Same output |
+
+The serve log names each plugin switch that is on.
+
+**Off, still being tested.** One that loses is taken out of the source.
+
+| switch | effect |
+|---|---|
+| `G4R_GV_W16=1` | dense layers in blocks of 16 waves, at two or more token rows. About 3 % faster with two requests, 1-2 % slower with one. Same output |
+| `G4R_MOE_SPLIT=1` | each expert gets an equal share of a 256-block grid, so no block waits for a second round. Same output |
 
 ### Memory
 
@@ -84,22 +107,22 @@ throughout):
 | Flash-Next Coder | IQ1_M | `i8` (default) | 1 x 256K | 2 x 256K | 3 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
 | Flash-Next Coder | IQ1_M | `i6r` | 1 x 256K | 2 x 256K | 4 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
 | Flash-Next Coder | IQ1_M | `i4r` | 1 x 256K | 3 x 256K | 4 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
-| Flash-Next | Q2_0 | `i8` (default) | - | 1 x 256K | 2 x 256K | 3 x 256K | 4 x 256K | 4 x 256K |
-| Flash-Next | Q2_0 | `i6r` | - | 1 x 256K | 2 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
-| Flash-Next | Q2_0 | `i4r` | - | 1 x 256K | 3 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
-| Flash-Next | IQ2_XS | `i8` (default) | - | - | 2 x 256K | 3 x 256K | 4 x 256K | 4 x 256K |
-| Flash-Next | IQ2_XS | `i6r` | - | 1 x 256K | 2 x 256K | 3 x 256K | 4 x 256K | 4 x 256K |
-| Flash-Next | IQ2_XS | `i4r` | - | 1 x 256K | 2 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
+| Flash-Next | Q2_0 | `i8` (default) | - | - | 2 x 256K | 3 x 256K | 4 x 256K | 4 x 256K |
+| Flash-Next | Q2_0 | `i6r` | - | 1 x 256K | 2 x 256K | 3 x 256K | 4 x 256K | 4 x 256K |
+| Flash-Next | Q2_0 | `i4r` | - | 1 x 256K | 2 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
+| Flash-Next | IQ2_XS | `i8` (default) | - | - | 1 x 256K | 3 x 256K | 4 x 256K | 4 x 256K |
+| Flash-Next | IQ2_XS | `i6r` | - | - | 2 x 256K | 3 x 256K | 4 x 256K | 4 x 256K |
+| Flash-Next | IQ2_XS | `i4r` | - | - | 2 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
 | Flash-Next | IQ3_XXS | `i8` (default) | - | - | - | 2 x 256K | 3 x 256K | 4 x 256K |
-| Flash-Next | IQ3_XXS | `i6r` | - | - | 1 x 256K | 2 x 256K | 4 x 256K | 4 x 256K |
-| Flash-Next | IQ3_XXS | `i4r` | - | - | 1 x 256K | 3 x 256K | 4 x 256K | 4 x 256K |
+| Flash-Next | IQ3_XXS | `i6r` | - | - | - | 2 x 256K | 3 x 256K | 4 x 256K |
+| Flash-Next | IQ3_XXS | `i4r` | - | - | 1 x 256K | 2 x 256K | 4 x 256K | 4 x 256K |
 | Flash-Next | IQ3_S | `i8` (default) | - | - | - | 1 x 256K | 2 x 256K | 4 x 256K |
 | Flash-Next | IQ3_S | `i6r` | - | - | - | 1 x 256K | 2 x 256K | 4 x 256K |
 | Flash-Next | IQ3_S | `i4r` | - | - | - | 1 x 256K | 3 x 256K | 4 x 256K |
 <!-- end ram-fit -->
 
-Each context comes with its GDN state and 20 GDN snapshots, and 6 GiB is left for the rest of the system. The released
-plugins' fast kernels cover two requests at once; three or four need another build to keep their speed. The 16 to 40 GB
+Each context comes with its GDN state and 20 GDN snapshots, and 6 GiB is left for the rest of the system. For three or
+four requests at once see [CONCURRENCY.md](CONCURRENCY.md). The 16 to 40 GB
 columns were checked by starting Radiance with each config for Flash-Next Coder IQ1_M and Flash-Next IQ3_S; the rest is
 worked out the same way. What to set for each machine is below.
 
@@ -111,10 +134,10 @@ System RAM for **one request with a 128K context**, by KV cache, with its 20 sna
 | model | GGUF quant | `i8` (default) | `i6r` | `i4r` |
 |---|---|---|---|---|
 | Flash-Next Coder | IQ1_M | 14.1 GiB | 13.6 GiB | 13.2 GiB |
-| Flash-Next | Q2_0 | 21.5 GiB | 21.1 GiB | 20.7 GiB |
-| Flash-Next | IQ2_XS | 23.0 GiB | 22.6 GiB | 22.2 GiB |
-| Flash-Next | IQ3_XXS | 30.3 GiB | 29.9 GiB | 29.5 GiB |
-| Flash-Next | IQ3_S | 37.5 GiB | 37.1 GiB | 36.7 GiB |
+| Flash-Next | Q2_0 | 22.7 GiB | 22.3 GiB | 21.9 GiB |
+| Flash-Next | IQ2_XS | 24.2 GiB | 23.8 GiB | 23.4 GiB |
+| Flash-Next | IQ3_XXS | 31.2 GiB | 30.8 GiB | 30.3 GiB |
+| Flash-Next | IQ3_S | 37.6 GiB | 37.2 GiB | 36.8 GiB |
 <!-- end ram-base -->
 
 Add or take away for more or fewer tokens, up to 256K a request. The card holds the KV cache, and every GiB of it pushes a GiB
@@ -132,6 +155,20 @@ Each further request adds 2.8 GiB for its state and snapshots, and then its toke
 two requests of 128K: 21.5 + 2.8 + 1.31 x 1.33 = 26 GiB.
 The formats' effect on quality hasn't been measured.
 
+### What the shipped configs take
+
+Measured on Radiance 2.12.0. The tables above allow for it:
+
+<!-- ram-took: tools/results.py ram -->
+| model | GGUF quant | shipped config | server holds, after a 217,000-token prompt |
+|---|---|---|---|
+| Flash-Next Coder | IQ1_M | 2 x 256K, 30 snapshots | 20.4 GiB |
+| Flash-Next | Q2_0 | 1 x 256K, 20 snapshots | 18.4 GiB |
+| Flash-Next | IQ2_XS | 1 x 256K, 20 snapshots | 20.0 GiB |
+| Flash-Next | IQ3_XXS | 1 x 256K, 20 snapshots | 26.9 GiB |
+| Flash-Next | IQ3_S | 1 x 256K, 20 snapshots | 33.4 GiB |
+<!-- end ram-took -->
+
 ### What it counts
 
 
@@ -144,9 +181,7 @@ is resumed.
 free beside the server and the system. The tightest cells are 1 x 256K on 16 GB and on 40 GB, with about 4-5 GiB free;
 that also has to cache the n-gram table, so don't plan on running much else there.
 
-The table stops at 4; more was never tried. The released plugins' fast kernels cover two requests at once. Three or four
-need the 16-row build to keep their speed: on Flash-Next Coder, four gave 158-160 tok/s in total against 128-142 for two
-([CONCURRENCY.md](CONCURRENCY.md#three-and-four-requests-19-dec-2026)).
+The table stops at 4; more was never tried.
 
 Every cell up to 40 GB was checked by starting Radiance with that config: it accepted the number shown and, below 4,
 refused one more (the machines under 40 GB were simulated by locking part of the test host's RAM). Flash-Next
@@ -173,7 +208,7 @@ Each further 256K context needs `max-num-seqs` one higher, `max-tokens` 262144 h
 prompts of 216K and 245K tokens on Flash-Next Coder, at about the same speed. Their effect on quality hasn't been
 measured.
 
-**If it doesn't start.** Radiance wants 4 GiB of system RAM left over and says so when there isn't
+**If it doesn't start.** IQ3_XXS needs about 30 GiB of system RAM free at that moment, and IQ3_S more. Radiance wants 4 GiB of system RAM left over and says so when there isn't
 (`host-headroom-mib`, under `memory:`). Anything else running on the machine counts against it. Spare RAM isn't
 wasted: it caches the n-gram table.
 
@@ -181,39 +216,28 @@ wasted: it caches the n-gram table.
 
 | switch | effect |
 |---|---|
-| `Q4G_I8_UNI=0` | the int8 expert kernels stop taking their wave-uniform values through scalar registers (on by default, G10) |
-| `Q4G_I8_TYPES=a,b` | the expert types that take the int8 kernel (default all five) |
-| `Q4G_NO_WMMA=1` | the matrix-core prompt rows off |
-| `Q4G_NO_CHAIN=1` | the plugin answers "no chaining" for every row |
-| `Q4G_FORCE_DECODE=1` | test only: the decode kernels on prompts too (KLD) |
-| `Q4G_HC=1` | test only: the plugin's hc rows with Radiance's kernels copied as they are (HC0); proves the rows, no gain |
-| `max-num-seqs: 2` (YAML) | two requests at once; needs the int8 cap at 4 rows (the default). Measured in [CONCURRENCY.md](CONCURRENCY.md#measured-two-slots-16-dec-2026) |
-| `Q4G_I8_ROWS=N` | the most token rows a step may have and still take the int8 expert kernels (default: the build's `-DQ4G_I8_MAXM`, 4 unless set). For S requests at once set 2 S, on a build of at least that ([CONCURRENCY.md](CONCURRENCY.md)) |
-| `Q4G_HC_ROWS=N` | the most rows the plugin's hc rows take (default 8; up to 16 on a `-DQ4G_HC_MAXM=16` build) |
-| `Q4G_MOE_CHAIN_ROWS=N` | the most token rows of an expert step that launch chained (default 4); speed only |
-| `Q4G_MOE_MIXED_SPLIT=1` | in a step that mixes one request's prompt with others' decode, give the decode rows (up to 16) a routed-expert pass of their own, so their experts take the decode kernels ([CONCURRENCY.md](CONCURRENCY.md)); off by default |
+| `G4R_I8_UNI=0` | the int8 expert kernels stop taking their wave-uniform values through scalar registers (on by default, G10) |
+| `G4R_I8_TYPES=a,b` | the expert types that take the int8 kernel (default all five) |
+| `G4R_NO_WMMA=1` | the matrix-core prompt rows off |
+| `G4R_NO_CHAIN=1` | the plugin answers "no chaining" for every row |
+| `G4R_FORCE_DECODE=1` | test only: the decode kernels on prompts too (KLD) |
+| `G4R_HC=1` | test only: the plugin's hc rows with Radiance's kernels copied as they are (HC0); proves the rows, no gain |
+| `max-num-seqs: 2` (YAML) | two requests at once; the default ([CONCURRENCY.md](CONCURRENCY.md)) |
+| `G4R_I8_ROWS=N` | the most token rows a step may have and still take the int8 expert kernels (default: the build's `-DG4R_I8_MAXM`, 8). For S requests at once set 2 S, on a build of at least that ([CONCURRENCY.md](CONCURRENCY.md)) |
+| `G4R_HC_ROWS=N` | the most rows the plugin's hc rows take (default 8; up to 16 on a `-DG4R_HC_MAXM=16` build) |
+| `G4R_MOE_CHAIN_ROWS=N` | the most token rows of an expert step that launch chained (default 8); speed only |
 | `RAD_R4D_TRACE=1` | `tools/serve.sh` passes it through: a row that refuses its operands prints the exact check (`[r4d] FILE:LINE refused`) |
 
-The switches of ideas that were tried and dropped stay in the code, off by default, and are listed in
-[attempts/README.md](attempts/README.md). Among them are the drafter round's `Q4G_DRAFT_TOPK` (the draft pass on
-fewer experts) and `Q4G_I8_QUAD` (int8 expert passes of 4 token rows, for MTP depth 2-3),
-and the 18 Dec round's `Q4G_GV_K56` (the plugin serves the q5_K and q6_K dense decode rows) and `Q4G_GV_RPW`,
-`Q4G_GV_RPW_M2`, `Q4G_GV_RPW_M3` (weight rows a wave on wide dense rows).
+A switch that isn't here was tried and taken out: `tools/attempts.py find NAME` says how it did.
 
 ## Other configs
 
-These are test configs from before the two-request default: one request at a time, a 4 GiB expert pool, a 1 GiB prefix
-cache, the vision tower in VRAM and no draft coupling. `tools/serve.sh MODEL.rad CONFIG.yaml` serves one with the exact
-build. `tools/serve.sh` passes no switches of its own: run it from the repository root with
-`Q4G_HOME=build/release/radiance_home Q4G_ENV="--env-file serve/coder-default.env"` to give a config the default's
-plugin build and switches, rescoring included.
+Each `serve/flash-next-*.yaml` is one Flash-Next pack; they differ only in the pack and the host pool. `serve/nemochonk-iq2_xs.yaml` is
+NemoChonk's, not measured yet.
 
-| file | use |
-|---|---|
-| `serve/coder-mtp.yaml` | MTP depth 1 with the vision tower in VRAM: the reference the sitting tools compare against |
-| `serve/coder.yaml`, `serve/coder-d0.yaml` | no speculation |
-| `serve/coder-kld.yaml` | no speculation, `log: trace`, for `tests/kld_run.sh` |
-| `serve/coder-dflash2-3.yaml`, `-7.yaml` | the DFlash2 drafter (dropped, see attempts) |
+`serve/coder.yaml` is the plainest one: one request, no drafts, no switches. `tools/serve.sh MODEL.rad` serves it with the exact build, and
+the correctness tests use it. To give a config the default's build and switches, run `tools/serve.sh` from the repository root with
+`G4R_HOME=build/release/radiance_home G4R_ENV="--env-file serve/coder-default.env"`.
 
 ## Limitations
 
@@ -223,6 +247,6 @@ plugin build and switches, rescoring included.
 - Decode is about a third slower near the full 262,144-token context than on a short prompt ([RESULTS.md](RESULTS.md#flash-next-coder-in-detail)). The
   longest prompts sent were about 251,000 tokens.
 - With two requests at once, or a prompt arriving beside a decode, a request's text can differ from what it gives alone.
-- Images and tool calls have not been re-tested since draft coupling was turned on (v0.1.1).
+- Images and tool calls have not been re-tested since draft coupling was turned on.
 - On long prompts (44K tokens) the greedy text at MTP depth 1 differs from depth 0 after a few hundred
   characters; short prompts match byte for byte.

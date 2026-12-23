@@ -5,7 +5,9 @@
     results.py speed PACK OUTDIR MODEL.rad    add a BetterBench run to benchmark/results/PACK.json
     results.py sizes PACK GGUF                what the pack's first GGUF shard (a path or a URL) holds, for the system RAM column
     results.py kl PACK OUTDIR REFDIR          add a kld-ref report
-    results.py table                          benchmark/results/*.json -> docs/RESULTS.md
+    results.py decode PACK REPORT             add the `served` line of a tests/kld_decode.py report: KL against llama.cpp on the same GGUF
+    results.py table                          benchmark/results/*.json -> docs/RESULTS.md, and our own packs' rows in README.md
+    results.py served PACK LOG CONFIG        the memory its shipped config took
     results.py ram                            the system RAM tables of README.md and docs/SERVE.md, from the same files"""
 import datetime
 import glob
@@ -18,6 +20,7 @@ import sys
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROWS = os.path.join(HERE, "benchmark", "results")
+REPO = "https://github.com/zzpanic/gguf-on-radiance"
 
 
 def config(kind, path):
@@ -64,7 +67,10 @@ def speed(pack, out, model):
     kv = re.search(r"grow to ([\d.]+) GiB a card -- (\d+) tokens of context.*?([\d.]+) KiB a token at kv-cache-dtype (\w+)", log)
     mem = dict(l.split()[:2] for l in open(os.path.join(out, "memory.txt")) if len(l.split()) == 2)
     ram = sum(int(mem[k]) for k in ("anon", "shmem", "kernel"))
+    ver = os.path.join(out, "betterbench.txt")
     save(pack, "speed", dict(
+        betterbench=open(ver).read().split()[-1] if os.path.exists(ver) else None,
+        commit=os.environ.get("RUN_COMMIT"), build_commit=os.environ.get("BUILD_COMMIT"),      # tools/measure.sh
         decode=round(sum(med[c] * w[c] for c in med) / sum(w[c] for c in med), 1), total=conc, prefill=pre,
         kv_tokens=int(kv[2]), kv_kib_token=float(kv[3]), kv=kv[4], ram_gib=round(ram / 2**30, 1),
         pack_gib=round(os.path.getsize(model) / 2**30, 1)))
@@ -84,6 +90,11 @@ def kl(pack, out, ref):
     save(pack, "kl", dict(reference=man["model"], corpus=man["corpus_fnv1a64"], **v))
 
 
+def decode(pack, report):
+    m = re.search(r"(?m)^served +(\d+) steps: KL mean ([\d.]+) \+- ([\d.]+) +median ([\d.]+) +p99 ([\d.]+) +top token agrees ([\d.]+) %", open(report).read())
+    save(pack, "llamacpp", dict(steps=int(m[1]), **{k: float(m[i]) for k, i in (("mean", 2), ("error", 3), ("median", 4), ("p99", 5), ("top1", 6))}))
+
+
 def sizes(pack, src):
     sys.path.insert(0, os.path.join(HERE, "tools"))
     import gguflib
@@ -97,6 +108,26 @@ def sizes(pack, src):
     save(pack, "sizes", {k: round(v / 2**30, 2) for k, v in s.items()})
 
 
+def served(pack, log, config):
+    """What the shipped CONFIG took: LOG holds the container's `peak N MiB` and its memory.stat lines."""
+    t, y = open(log, errors="replace").read(), open(config).read()
+    b = {k: int(v) for k, v in re.findall(r"\b(anon|shmem|kernel) (\d+)", t)}
+    key = lambda k, d: int(m[1]) if (m := re.search(rf"(?m)^\s+{k}:\s*(\d+)", y)) else d
+    n = key("max-num-seqs", 1)
+    save(pack, "served", dict(held_gib=round(sum(b.values()) / 2**30, 2), peak_gib=round(int(re.search(r"peak (\d+) MiB", t)[1]) / 1024, 2),
+                              contexts=n, tokens=key("max-model-len", 2**18), snapshots=key("checkpoint-slots", 20),
+                              prefix_gib=round(key("prefix-cache-mib", 1024) / 1024, 2)))
+
+
+def with_margin(d):
+    """The pack's sizes with `extra`: what its shipped config took beyond the sum below (its expert pool has more room than the least)."""
+    s, m = dict(d["sizes"]), d.get("served")
+    if m:
+        need = system_ram(s, m["contexts"], m["snapshots"] / m["contexts"], m["tokens"] * KV[0][1] / 2**20 + STATE, 0) + m["prefix_gib"] - 1
+        s["extra"] = max(0.0, m["held_gib"] - need)
+    return s
+
+
 def system_ram(z, contexts=2, snapshots=20, kv=3.69, rest=6.0):
     """GiB a machine needs for `contexts` requests of 256K (int8 KV), `snapshots` GDN snapshots each, a 1 GiB prefix cache and
     `rest` for the system, on one 32 GB card. The constants are from Radiance 2.10.1's startup logs: 29.88 GiB of the card for
@@ -105,7 +136,7 @@ def system_ram(z, contexts=2, snapshots=20, kv=3.69, rest=6.0):
     further context) and the server (1.04)."""
     on_card = 29.88 - (z["dense"] + 0.27) - 0.74 - contexts * kv
     pool = z["experts"] - on_card + z["embedding"] + 0.84 + 1.36 + 1.0 + 0.41 * (contexts - 1)
-    return pool + contexts * snapshots * 111 / 1024 + 1.0 + 1.04 + rest
+    return pool + contexts * snapshots * 111 / 1024 + 1.0 + 1.04 + z.get("extra", 0) + rest
 
 
 def machine(gib):
@@ -120,7 +151,7 @@ MACHINES = (16, 24, 32, 40, 48, 64)
 def ram():
     rows = [json.load(open(p)) for p in glob.glob(os.path.join(ROWS, "*.json"))]
     rows = [d for d in rows if d.get("cards") == 1 and "sizes" in d]
-    z = [(d["model"].replace("Qwen3.8-", ""), d["quant"].replace("GSQ-RCO ", ""), d["sizes"]) for d in rows]
+    z = [(d["model"].replace("Qwen3.8-", ""), d["quant"].replace("GSQ-RCO ", ""), with_margin(d)) for d in rows]
     z.sort(key=lambda m: system_ram(m[2], 1))
     fit = ["| model | GGUF quant | KV cache | " + " | ".join(f"{m} GB" + " system RAM" * (m == 16) for m in MACHINES) + " |", "|" + "---|" * 9]
     for name, quant, s in z:
@@ -131,6 +162,9 @@ def ram():
     base = ["| model | GGUF quant | " + " | ".join(f"`{f}`" + " (default)" * (f == "i8") for f, _ in KV) + " |", "|" + "---|" * 5]
     base += [f"| {name} | {quant} | " + " | ".join(f"{system_ram(s, 1, kv=2**17 * k / 2**20 + STATE):.1f} GiB" for _, k in KV) + " |"
              for name, quant, s in z]
+    took = ["| model | GGUF quant | shipped config | server holds, after a 217,000-token prompt |", "|---|---|---|---|"]
+    took += [f"| {d['model'].replace('Qwen3.8-', '')} | {d['quant'].replace('GSQ-RCO ', '')} | {m['contexts']} x {m['tokens'] // 1024}K, "
+             f"{m['snapshots']} snapshots | {m['held_gib']:.1f} GiB |" for d in sorted(rows, key=lambda d: d["sizes"]["experts"]) if (m := d.get("served"))]
     cost = ["| KV cache | 100,000 tokens | tokens a GiB | against `i8` |", "|---|---|---|---|"]
     cost += [f"| `{f}`{' (default)' * (f == 'i8')} | {1e5 * k / 2**20:.2f} GiB | {round(2**20 / k, -2):,.0f} | "
              + ("-" if f == "i8" else f"{KV[0][1] / k - 1:+.0%} tokens") + " |" for f, k in KV]
@@ -138,7 +172,7 @@ def ram():
     top = ["| model | GGUF quant | 1 x 128K | 1 x 256K | 2 x 256K |", "|---|---|---|---|---|"]
     top += [f"| {name} | {quant} | " + " | ".join(f"{system_ram(s, c, kv=n * i8 + STATE):.1f} GiB" for c, n in ((1, 2**17), (1, 2**18), (2, 2**18))) + " |"
             for name, quant, s in z]
-    for f, tags in (("README.md", (("ram-top", top),)), (os.path.join("docs", "SERVE.md"), (("ram-fit", fit), ("ram-base", base), ("ram-cost", cost)))):
+    for f, tags in (("README.md", (("ram-top", top),)), (os.path.join("docs", "SERVE.md"), (("ram-fit", fit), ("ram-base", base), ("ram-cost", cost), ("ram-took", took)))):
         p = os.path.join(HERE, f)
         t = open(p).read()
         for tag, L in tags:
@@ -164,19 +198,34 @@ def table():
             cell(lambda: f"{d.get('vram_gib') or d['sizes']['experts'] + d['sizes']['dense']:.1f}"),
             cell(lambda: f"{k['written']['mean']:.4f}"), cell(lambda: f"{k['written']['p99']:.2f}"),
             cell(lambda: f"{100 * k['written']['top1']:.2f} %"),
-            cell(lambda: f"{s['decode']:.1f}"), cell(lambda: f"{s['total']['2']:.1f}"),
+            cell(lambda: f"{d['llamacpp']['mean'] + 1e-9:.4f}"), cell(lambda: f"{d['llamacpp']['top1']:.2f} %"),
+            cell(lambda: f"{s['decode']:.1f}"), cell(lambda: f"{s['total']['1']:.1f}"), cell(lambda: f"{s['total']['2']:.1f}"),
             cell(lambda: f"{s['prefill']['32000']:,}"),
-            cell(lambda: f"{s['kv_tokens']:,} ({s['kv']})"), "-" if d.get("cards", 1) > 1 else cell(lambda: "{0:.0f} ({1} GB machine)".format(system_ram(d["sizes"]), machine(system_ram(d["sizes"]))))]) + " |")
+            cell(lambda: f"{s['kv_tokens']:,} ({s['kv']})"), "-" if d.get("cards", 1) > 1 else cell(lambda: "{0:.0f} ({1} GB machine)".format(system_ram(with_margin(d)), machine(system_ram(with_margin(d))))),
+            cell(lambda: f"[`{s['commit'][:7]}`]({REPO}/commit/{s['commit']})" if s["commit"] else "-")]) + " |")
     p = os.path.join(HERE, "docs", "RESULTS.md")
     t = open(p).read()
     a, b = "<!-- table: tools/results.py -->\n", "<!-- end -->"
     i, j = t.index(a) + len(a), t.index(b)
-    head = ("| model | quant | cards | VRAM for all weights, GiB | KL mean | KL p99 | top-1 | decode, tok/s | two requests, total tok/s | "
-            "prefill at 32K, tok/s | KV tokens | system RAM for 2 x 256K, GiB |\n|" + "---|" * 12 + "\n")
+    head = ("| model | quant | cards | VRAM for all weights, GiB | KL against BF16: mean | p99 | same top token | KL against llama.cpp, same GGUF: mean | same top token | decode, tok/s | concurrency 1, total tok/s | concurrency 2, total tok/s | "
+            "prefill at 32K, tok/s | KV tokens | system RAM for 2 x 256K, GiB | speed measured at commit |\n|" + "---|" * 16 + "\n")
     open(p, "w").write(t[:i] + head + "\n".join(L) + "\n" + t[j:])
     print("docs/RESULTS.md:", len(L), "rows")
+    ours = sorted((d for d in rows if "speed" in d and "llamacpp" in d), key=lambda d: ("Coder" not in d["model"], -d["order"] if "order" in d else 0))
+    top = ["| model | GGUF quant | decode, tok/s | concurrency 1, total tok/s | concurrency 2, total tok/s | prefill at 32K, tok/s | "
+           "KL against llama.cpp, same GGUF | same top token |", "|" + "---|" * 8]
+    for d in ours:
+        s, m = d["speed"], d["llamacpp"]
+        top.append(f"| {d['model'].replace('Qwen3.8-', '')} | {d['quant'].replace('GSQ-RCO ', '')} | **{s['decode']:.1f}** | {s['total']['1']:.1f} | {s['total']['2']:.1f} | "
+                   f"{s['prefill']['32000']:,} | {m['mean'] + 1e-9:.4f} | {m['top1']:.2f} % |")
+    p = os.path.join(HERE, "README.md")
+    t = open(p).read()
+    a, b = "<!-- results-top: tools/results.py table -->\n", "<!-- end results-top -->"
+    i, j = t.index(a) + len(a), t.index(b)
+    open(p, "w").write(t[:i] + "\n".join(top) + "\n" + t[j:])
+    print("README.md:", len(ours), "rows")
 
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    {"config": config, "speed": speed, "kl": kl, "sizes": sizes, "ram": ram, "table": table}[a[0]](*a[1:])
+    {"config": config, "speed": speed, "kl": kl, "decode": decode, "sizes": sizes, "served": served, "ram": ram, "table": table}[a[0]](*a[1:])

@@ -39,13 +39,9 @@ hf download ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF --include 'IQ3_S/*.gguf'
 mv MODELDIR/IQ3_S/*.gguf MODELDIR/
 ```
 
-For another build, put its name (`IQ3_XXS`, `IQ2_XS`, `Q2_0`) in place of `IQ3_S`. **Q2_0 needs one more file:** its GGUF
-holds the projection that reads the n-gram table (`ple_key`) as `q2_0`, where the other builds keep it in bf16. The pack
-takes the bf16 one, 52 MB fetched out of the IQ2_XS GGUF:
+For another build, put its name (`IQ3_XXS`, `IQ2_XS`, `Q2_0`) in place of `IQ3_S`.
 
-```
-python3 tools/fetch_ple_key.py MODELDIR
-```
+Every tensor keeps the type the GGUF gives it. Where no kernel reads a type, Radiance refuses the pack and names the tensor.
 
 The n-gram shard (28.8 GB) and the mmproj are the same files in both repositories and for every build.
 
@@ -86,13 +82,11 @@ What it does:
    matches by name, shape and encoding, and the donor is empty outside the head.
 4. Converts, and stops if anything but the head's quantised weights was copied from the donor.
 5. Lists the pack, and stops if the head is missing or any weight is all zeros (`tools/check_pack.py`).
-   `build/pack/pack.sha256` holds its hash.
+6. Rebuilds every tensor of the GGUF and the mmproj from the pack and compares it with the file, and stops on any difference
+   (`tools/pack_roundtrip.sh`, below). `build/pack/pack.sha256` holds the pack's hash.
 
-**A pack that v0.1.2's `tools/pack.sh` made from the sparse donor is broken:** some of its weights are zeros, and the
-model writes gibberish. Build it again. To check a pack, run `rad-info -v PACK.rad > PACK.list` in the runtime image
-and then `python3 tools/check_pack.py PACK.list PACK.rad`. A pack made from the whole 122 GB donor doesn't have the
-zeros (Flash-Next Coder and the donor share those weights), but its head's norm gains lack the +1, so its drafts are
-rarely accepted and it decodes slower; `check_pack.py` doesn't see that.
+**A pack made with v0.1.2 is broken** and writes gibberish: make it again. To check any pack, run `rad-info -v PACK.rad > PACK.list` in the runtime
+image, then `python3 tools/check_pack.py PACK.list PACK.rad`.
 
 `PACK_PLAN=1` stops after step 3's plan. `PACK_MBPS=20` keeps the writes to 20 MB a second, for a hard disk that a
 full-speed write would bring to a halt.
@@ -102,13 +96,29 @@ head, for the configs that don't draft. A third argument writes the pack somewhe
 
 Logs: `build/pack/plan.log`, `build/pack/convert.log`.
 
+## The round trip
+
+`tools/pack_roundtrip.sh PACK.rad MODELDIR [DONOR.rad]` proves the pack holds the published weights. It rebuilds every tensor of the GGUF and the
+mmproj from the pack and compares it byte for byte, in the file's own type: a conversion fails, even a lossless one. What doesn't come from
+those files is listed and checked: the draft head against its donor, and the few tables `tools/skeleton.py` derives by working them out again.
+Each failure names the tensor, and `tools/pack.sh` stops.
+
+The one exception is a conversion the maintainer has permitted in `rewrites.toml` for that model and tensor ([AGENTS.md](../AGENTS.md)). It is
+checked value by value and listed as CONVERTED.
+
+`tools/pack.sh` runs it last. It needs the SDK image and the plan pass's `build/pack/sources.jsonl` and `build/pack/skel/`.
+For a pack made before, write those without converting (`PACK_PLAN=1 tools/pack.sh MODELDIR DONOR.rad /tmp/unused.rad`), then
+run it. Where the SDK's headers declare Radiance's encoding functions without defining them, set `RADIANCE_SRC` to a Radiance
+checkout at the version `sources.toml` names. It reads the pack and the GGUF whole: for Flash-Next Coder, about as long as the
+disks take to read 120 GB. The report is `build/pack/roundtrip/report.jsonl`, a line a tensor and a summary last.
+
 ## Check the pack
 
 ```
 tools/serve_default.sh --check
 ```
 
-(It looks for the plugins in `build/release/radiance_home`. With the prebuilt tarball, set `Q4G_HOME` to its
+(It looks for the plugins in `build/release/radiance_home`. With the prebuilt tarball, set `G4R_HOME` to its
 `radiance_home`.)
 
 The engine reads the config and the pack and exits. Then serve it ([SERVE.md](SERVE.md)) and run the smoke test.

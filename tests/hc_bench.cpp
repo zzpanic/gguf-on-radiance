@@ -1,13 +1,16 @@
-/* hc_bench -- the q4g hc_read / hc_write_read decode forms (Q4G_HC, q4g_hc.hip) against each other and,
+/* hc_bench -- the g4r hc_read / hc_write_read decode forms (G4R_HC, g4r_hc.hip) against each other and,
  * where the SDK's libr4d can be loaded, against Radiance's own entry points, outside the server.
  *   hc_bench [N HC LOWRANK] [ITERS]          default 2560 4 320 200
- * For each M in 1 2 4 7 8 (and 9 12 16 when the plugin's rows take them: Q4G_HC_ROWS=16 in a -DQ4G_HC_MAXM=16 build),
- * each output form (no q, i8 q, i8 q + rotated q, e4m3 q) and both ops, it runs HC0 (copy), HC1 (preload) and HC2
- * (fused, also with its row limit at 8), compares every output byte (x, inj, q, scale, rq, rscale, and h for
+ * For each M in 1 2 4 7 8 (and 9 12 16 when the plugin's rows take them: G4R_HC_ROWS=16 in a -DG4R_HC_MAXM=16 build),
+ * each output form (no q, i8 q, i8 q + rotated q, e4m3 q) and both ops, it runs HC0 (copy) and HC1 (preload),
+ * compares every output byte (x, inj, q, scale, rq, rscale, and h for
  * hc_write_read) with HC0 and with libr4d, and times each form (median microseconds a launch over batches of ITERS).
  * Above 8 rows libr4d's own rows are its tiled forms, another order, so there libr4d is shown but not compared.
- * Row check (the "rows" column): for M > 1 each q4g form's M-row launch must give every row the bytes that M launches
+ * Row check (the "rows" column): for M > 1 each g4r form's M-row launch must give every row the bytes that M launches
  * of that row alone give, so a sequence's bytes do not depend on how many others share the step.
+ * UP.n: the up product on bf16 pairs, n weight rows in flight; DN: the down product on pairs; ONE: both in one launch.
+ * These and libr4d give other last bits than HC0, so bytes are compared inside a group (UP.*; DN+UP.* and ONE; HC0 and
+ * HC1), rows by the row check, and each form's x and d with f64. HC_FORMS=quick: "i8 q" alone.
  * Exit status 1 on any byte that differs. Built by tests/hc_bench.sh. */
 #include <hip/hip_runtime.h>
 #include <dlfcn.h>
@@ -21,14 +24,17 @@
 #include <string>
 #include <vector>
 #include "rad_abi.h"
-#include "q4g_rows.h"
+#include "g4r_rows.h"
 
-extern "C" int q4g_hc_read(const RadArgs*, RadStream);
-extern "C" int q4g_hc_write_read(const RadArgs*, RadStream);
-extern "C" int64_t q4g_hc_read_scratch(const RadArgs*);
-extern "C" void q4g_hc_set_level(int level, int fmax);
+extern "C" int g4r_hc_read(const RadArgs*, RadStream);
+extern "C" int g4r_hc_write_read(const RadArgs*, RadStream);
+extern "C" int64_t g4r_hc_read_scratch(const RadArgs*);
+extern "C" void g4r_hc_set_level(int level);
+extern "C" void g4r_hc_set_up2(int rows_in_flight);
+extern "C" void g4r_hc_set_dn2(int on);
+extern "C" void g4r_hc_set_one(int on);
 
-/* r4d_emit.h's dispatch log, which the plugin defines in q4g_kernels.hip. */
+/* r4d_emit.h's dispatch log, which the plugin defines in g4r_kernels.hip. */
 const void** r4d_dispatch_log = nullptr;
 int          r4d_dispatch_cap = 0;
 int          r4d_dispatch_n   = 0;
@@ -72,7 +78,7 @@ int main(int argc, char** argv) {
             ref_read = ref_wread = nullptr; ref_scr = nullptr;
         }
     }
-    if (!ref_read) std::printf("reference: libr4d not found (set LD_LIBRARY_PATH); comparing the q4g forms with HC0 only\n");
+    if (!ref_read) std::printf("reference: libr4d not found (set LD_LIBRARY_PATH); comparing the g4r forms with HC0 only\n");
 
     std::mt19937 rng(17); std::normal_distribution<float> nd(0.0f, 1.0f);
     auto fill_bf = [&](Buf& b, float sc) { auto* p = (uint16_t*)b.init.data(); for (size_t i = 0; i < b.bytes / 2; ++i) p[i] = bf(nd(rng) * sc); };
@@ -91,13 +97,16 @@ int main(int argc, char** argv) {
     const int qforms = 4;   /* 0 none, 1 i8, 2 i8 + rotated, 3 e4m3 */
     const char* qname[] = { "no q", "i8 q", "i8 q+rot", "e4m3 q" };
     int bad = 0;
-    const long cap = q4g_hc_rows_cap();
-    std::printf("plugin hc rows up to %ld (Q4G_HC_ROWS; build cap %d)\n", cap, Q4G_HC_MAXM);
-    std::printf("%-14s %-9s %2s  %9s %9s %9s %9s %9s  %-5s %s\n", "op", "q", "M", "libr4d", "HC0", "HC1", "HC2", "HC2@8", "rows", "bytes");
+    const long cap = g4r_hc_rows_cap();
+    std::printf("plugin hc rows up to %ld (G4R_HC_ROWS; build cap %d)\n", cap, G4R_HC_MAXM);
+    std::printf("%-14s %-9s %2s ", "op", "q", "M");
+    for (const char* c : { "libr4d", "HC0", "HC1", "UP.1", "UP.2", "UP.4", "UP.8", "DN", "DN+UP.1", "DN+UP.8", "ONE", "HC1b" }) std::printf(" %8s", c);
+    std::printf("  rows\n");
     for (int op = 0; op < 2; ++op)
     for (int qf = 0; qf < qforms; ++qf)
     for (long M : { 1L, 2L, 4L, 7L, 8L, 9L, 12L, 16L }) {
         if (M > cap) continue;
+        if (std::getenv("HC_FORMS") && qf != 1) continue;
         const uint32_t qdt = qf == 3 ? RAD_F8E4M3 : RAD_I8;
         auto pi = [](const char* k, long long v) { RadParam r{}; r.key = k; r.kind = RAD_P_INT; r.ival = v; return r; };
         auto ps = [](const char* k, const char* v) { RadParam r{}; r.key = k; r.kind = RAD_P_STR; r.sval = v; return r; };
@@ -129,9 +138,9 @@ int main(int argc, char** argv) {
         par1[0].ival = 1;
         RadTensor ops1[12];
         RadArgs a1 = a; a1.p = par1; a1.t = ops1;
-        const int64_t need = std::max<int64_t>(q4g_hc_read_scratch(&a), ref_scr ? ref_scr(&a) : 0);
+        const int64_t need = std::max<int64_t>(g4r_hc_read_scratch(&a), ref_scr ? ref_scr(&a) : 0);
         if (!scr.d || scr.bytes < (size_t)need) { if (scr.d) HIP(hipFree(scr.d)); scr.alloc((size_t)need); }
-        a.scratch = scr.d; a.scratch_bytes = need;
+        a.scratch = scr.d; a.scratch_bytes = need; a1.scratch = scr.d; a1.scratch_bytes = need;
 
         auto reset = [&] { for (Buf* b : { &h, &x, &inj, &q, &qs, &rq, &rqs }) b->upload(); HIP(hipMemset(scr.d, 0, scr.bytes)); };
         auto outputs = [&] {
@@ -143,17 +152,23 @@ int main(int argc, char** argv) {
             if (qf == 2) { add(rq, M * N); add(rqs, M * (N / G) * 4); }
             return o;
         };
-        LaunchFn mine = op ? q4g_hc_write_read : q4g_hc_read;
+        LaunchFn mine = op ? g4r_hc_write_read : g4r_hc_read;
         LaunchFn ref  = op ? ref_wread : ref_read;
-        struct Form { const char* name; int level, fmax; bool ref; } forms[] = {
-            { "libr4d", 0, 0, true }, { "HC0", 1, 7, false }, { "HC1", 2, 7, false }, { "HC2", 3, 7, false }, { "HC2@8", 3, 8, false } };
-        std::vector<uint8_t> base;
-        char cell[5][16]; std::string verdict, rowcheck = M > 1 ? "same" : "-";
-        for (int f = 0; f < 5; ++f) {
+        /* grp: forms of one group must give the same bytes. libr4d has a group of its own: since 2.12.0 its matrix-core
+         * forms serve hc 4, n 2560 at bf16, which are another order. */
+        struct Form { const char* name; int level; bool ref; int up2, dn2, one, grp; } forms[] = {
+            { "libr4d", 0, true, 0, 0, 0, 0 }, { "HC0", 1, false, 0, 0, 0, 1 }, { "HC1", 2, false, 0, 0, 0, 1 },
+            { "UP.1", 2, false, 1, 0, 0, 2 }, { "UP.2", 2, false, 2, 0, 0, 2 }, { "UP.4", 2, false, 4, 0, 0, 2 },
+            { "UP.8", 2, false, 8, 0, 0, 2 }, { "DN", 2, false, 0, 1, 0, 3 }, { "DN+UP.1", 2, false, 1, 1, 0, 4 },
+            { "DN+UP.8", 2, false, 8, 1, 0, 4 }, { "ONE", 2, false, 8, 1, 1, 4 }, { "HC1b", 2, false, 0, 0, 0, 1 } };
+        constexpr int NF = sizeof forms / sizeof forms[0];
+        std::vector<uint8_t> bases[5];
+        char cell[NF][16]; std::string verdict, rowcheck = M > 1 ? "same" : "-";
+        for (int f = 0; f < NF; ++f) {
             const Form& F = forms[f];
             LaunchFn fn = F.ref ? ref : mine;
             if (!fn) { std::snprintf(cell[f], 16, "-"); continue; }
-            if (!F.ref) q4g_hc_set_level(F.level, F.fmax);
+            if (!F.ref) { g4r_hc_set_level(F.level); g4r_hc_set_up2(F.up2); g4r_hc_set_dn2(F.dn2); g4r_hc_set_one(F.one); }
             reset();
             int rc = fn(&a, nullptr);
             if (rc != RAD_OK) { std::snprintf(cell[f], 16, "rc %d", rc); if (!F.ref) ++bad; continue; }
@@ -161,6 +176,34 @@ int main(int argc, char** argv) {
             const std::vector<uint8_t> o = outputs();
             /* Rows above 8: libr4d serves them with its tiled forms, so it is no reference there. */
             if (F.ref && M > 8) { std::snprintf(cell[f], 16, "tiled"); continue; }
+            if (op == 0 && qf == 1 && f != 1 && f != NF - 1) {   /* x and d against f64 products over what the form itself read */
+                const auto sb = scr.down(), xb = x.down();
+                const auto* d = (const uint16_t*)sb.data(); const auto* sc = (const float*)(sb.data() + M * LR * 2);
+                const auto* xo = (const uint16_t*)xb.data(); const auto* hp = (const uint16_t*)h.init.data();
+                const auto* wp = (const float*)w.init.data(); const auto* upw = (const uint16_t*)up.init.data();
+                auto fb = [](uint16_t v) { const uint32_t u = (uint32_t)v << 16; float r; std::memcpy(&r, &u, 4); return r; };
+                double se = 0, sr = 0, mx = 0; long cnt = 0;
+                for (long r = 0; r < M; ++r) for (long i = 0; i < N; i += 5) {
+                    double acc = 0;
+                    for (long c = 0; c < HC; ++c) {
+                        const long j = c * N + i; double a = 0;
+                        for (long k = 0; k < LR; ++k) a += (double)fb(d[r * LR + k]) * fb(upw[j * LR + k]);
+                        acc += 1.0 / (1.0 + std::exp(-a)) * ((double)fb(hp[r * HN + j]) * sc[r * 8 + c] * wp[j]);
+                    }
+                    acc /= HC; const double e = fb(xo[r * N + i]) - acc; se += e * e; sr += acc * acc; mx = std::max(mx, std::fabs(e)); ++cnt;
+                }
+                const auto* dnw = (const uint16_t*)down.init.data(); double de = 0, dr = 0;
+                std::vector<double> Nv(HN);
+                for (long r = 0; r < M; ++r) {
+                    for (long j = 0; j < HN; ++j) Nv[j] = fb(bf(fb(hp[r * HN + j]) * sc[r * 8 + j / N] * wp[j]));
+                    for (long k = 0; k < LR; k += 7) {
+                        double a = 0; for (long j = 0; j < HN; ++j) a += Nv[j] * fb(dnw[k * HN + j]);
+                        a /= HC; a = a / (1.0 + std::exp(-a)); const double e = fb(d[r * LR + k]) - a; de += e * e; dr += a * a;
+                    }
+                }
+                char eb[128]; std::snprintf(eb, 128, "\n      %-8s against f64: x rms %.3e max %.2e, d rms %.3e", F.name, std::sqrt(se / sr),
+                                            mx / std::sqrt(sr / cnt), std::sqrt(de / dr)); verdict += eb;
+            }
             if (!F.ref && M > 1) {   /* the row check: every row launched alone, one after another, from the same start */
                 reset();
                 int rc1 = RAD_OK;
@@ -169,6 +212,7 @@ int main(int argc, char** argv) {
                 if (rc1 != RAD_OK) { rowcheck = "rc"; ++bad; }
                 else if (outputs() != o) { rowcheck = std::string("DIFF:") + F.name; ++bad; }
             }
+            std::vector<uint8_t>& base = bases[F.grp];
             if (base.empty()) base = o;
             else if (o != base) {
                 size_t first = 0; while (first < o.size() && o[first] == base[first]) ++first;
@@ -190,8 +234,9 @@ int main(int argc, char** argv) {
             std::sort(t.begin(), t.end());
             std::snprintf(cell[f], 16, "%.2f", t[t.size() / 2]);
         }
-        std::printf("%-14s %-9s %2ld  %9s %9s %9s %9s %9s  %-5s %s\n", op ? "hc_write_read" : "hc_read", qname[qf], M,
-                    cell[0], cell[1], cell[2], cell[3], cell[4], rowcheck.c_str(), verdict.empty() ? "identical" : verdict.c_str());
+        std::printf("%-14s %-9s %2ld ", op ? "hc_write_read" : "hc_read", qname[qf], M);
+        for (int f = 0; f < NF; ++f) std::printf(" %8s", cell[f]);
+        std::printf("  %-5s %s\n", rowcheck.c_str(), verdict.empty() ? "same in each group" : verdict.c_str());
     }
     std::printf(bad ? "FAIL: %d\n" : "all identical\n", bad);
     return bad ? 1 : 0;

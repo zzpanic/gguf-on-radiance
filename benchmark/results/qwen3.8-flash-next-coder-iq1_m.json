@@ -5,24 +5,28 @@
  "quant": "GSQ-RCO IQ1_M",
  "cards": 1,
  "speed": {
-  "source": "benchmark/release (v0.1.1, 18 Dec 2026): two requests of 256K each, so a 512K-token pool",
-  "date": "2026-12-18",
-  "plugins": "fd5831c",
-  "decode": 96.0,
+  "betterbench": "26.12.2.2",
+  "commit": "f92870f608",
+  "build_commit": "17df1c0c3d",
+  "decode": 118.4,
   "total": {
-   "1": 93.3,
-   "2": 127.1
+   "1": 114.0,
+   "2": 156.2
   },
   "prefill": {
-   "2000": 2675,
-   "8000": 2969,
-   "16000": 3002,
-   "32000": 3124,
-   "64000": 3215
+   "2000": 3277,
+   "8000": 3285,
+   "16000": 3280,
+   "32000": 3262,
+   "64000": 3270
   },
-  "kv_tokens": 524288,
+  "kv_tokens": 262208,
+  "kv_kib_token": 13.91,
   "kv": "i8",
-  "pack_gib": 57.2
+  "ram_gib": 13.3,
+  "pack_gib": 57.2,
+  "date": "2026-12-23",
+  "plugins": "992d7bb801fb"
  },
  "sizes": {
   "experts": 23.42,
@@ -30,5 +34,25 @@
   "dense": 3.83,
   "date": "2026-12-20",
   "plugins": "60e5bacab860"
+ },
+ "served": {
+  "held_gib": 20.41,
+  "peak_gib": 26.33,
+  "contexts": 2,
+  "tokens": 262144,
+  "snapshots": 30,
+  "prefix_gib": 7.0,
+  "date": "2026-12-23",
+  "plugins": "992d7bb801fb"
+ },
+ "llamacpp": {
+  "steps": 11265,
+  "mean": 0.01095,
+  "error": 0.00187,
+  "median": 0.00032,
+  "p99": 0.1781,
+  "top1": 96.75,
+  "date": "2026-12-23",
+  "plugins": "992d7bb801fb"
  }
 }

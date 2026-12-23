@@ -7,7 +7,7 @@ request's decode tok/s, the total tok/s over the run, the drafts accepted, the s
 whether each request's text is byte-identical to its reference. The server must allow N sequences (max-num-seqs).
 --stagger S starts request i S*i seconds after the first, so later prompts prefill beside earlier requests' decode
 (the engine's mixed steps, counted as `mixed` from /metrics); without it all N start together.
-Prompts and seed follow tools/drafter/accept/accept_bench.py, so the code prompt compares with its runs."""
+Fixed prompts and seed, so runs compare."""
 import json, re, sys, threading, time, urllib.request
 BASE = "http://127.0.0.1:5810"
 MODEL = "qwen3.8-flash-next-coder"

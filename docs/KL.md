@@ -90,6 +90,10 @@ top-1 agreement as 100 %.
 
 - **The int8 expert decode kernels.** `kld-ref` reads the text as a prompt, at least 64 tokens a step, and those kernels run only
   when generating. On their own they add about 0.4 % to each expert's output (`tests/so_tests.sh wmma_check`).
+  `tests/kld_decode.py` measures generated text instead, against llama.cpp: the server writes greedy text and lists its 20 likeliest
+  tokens a step, and `tests/llama_score.cpp` has llama.cpp score the same tokens. The control is the build served today.
+  Standard texts: the 164 HumanEval prompts (openai/human-eval, MIT) and 100 paragraphs of WikiText-2 raw's test split
+  (Salesforce/wikitext, CC BY-SA), evenly spaced among those of 600 characters or more, cut at a word before 500.
 - **The served KV format.** The score uses a BF16 KV cache, as the published ones do; the shipped configs use `i8`.
 
 ## Qwen3.8-27B: any GGUF, today

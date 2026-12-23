@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""The logit_rerank rows over GGUF heads (plugins/q4g_kernels/q4g_rerank.h), checked on the host.
+"""The logit_rerank rows over GGUF heads (plugins/g4r_kernels/g4r_rerank.h), checked on the host.
 
     python3 tests/rerank_ref_test.py            (builds tests/rerank_ref_test.cpp with c++, needs numpy)
-    python3 tests/rerank_ref_test.py --gpu tests/rerank_gpu_check.sh     (on the R9700 box: every case
-        also run on the GPU, which must match the host's run of the same order bit for bit)
+    python3 tests/rerank_ref_test.py --gpu tests/rerank_so_check.sh      (SO=PLUGIN.so, and the card: every
+        case also run on the GPU, which must match the host's run of the same order bit for bit)
 
-Random q6_K, q8_0, q5_K and iq4_xs heads, decoded by tools/dflash_gguf_common.py (the numpy dequantisers
-tools/lm_head_shard.py uses), against the kernel's own order run on the host: every rescored value
+Random q6_K, q8_0, q5_K and iq4_xs heads, decoded by tests/ggml_dequant.py, against the kernel's own order run on the host: every rescored value
 within 5e-5 (relative, f32 accumulation) of the float64 dot product, the order descending, a tie broken on the lower id, an id
 outside this rank's rows (or negative) a pad at the end, and the same answer when idx_in is the
 output buffer (the MTP block reranks in place)."""
@@ -21,7 +20,7 @@ import numpy
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, "tools"))
-import dflash_gguf_common as dq  # noqa: E402
+import ggml_dequant as dq  # noqa: E402
 
 GPU = sys.argv[sys.argv.index("--gpu") + 1] if "--gpu" in sys.argv else None
 if GPU:                                       # the case files must be under the checkout the container mounts
@@ -29,7 +28,7 @@ if GPU:                                       # the case files must be under the
     subprocess.run([GPU], check=True)         # compile once, before the first case
 T = tempfile.mkdtemp(prefix="rerank-", dir=os.path.join(ROOT, "build") if GPU else None)
 EXE = os.path.join(T, "rerank_ref_test")
-subprocess.run(["c++", "-std=c++17", "-O2", "-ffp-contract=off", "-I", os.path.join(ROOT, "plugins", "q4g_kernels"),
+subprocess.run(["c++", "-std=c++17", "-O2", "-ffp-contract=off", "-I", os.path.join(ROOT, "plugins", "g4r_kernels"),
                 os.path.join(HERE, "rerank_ref_test.cpp"), "-o", EXE], check=True)
 rng = numpy.random.default_rng(7)
 fails = 0

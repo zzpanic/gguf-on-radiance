@@ -1,4 +1,4 @@
-// MODIFIED from Radiance 2.10.0 arch/common/rad_block_gdn_q.h (Apache-2.0, see LICENSE.radiance and NOTICE.radiance). Changes: see THIRD_PARTY.md.
+// MODIFIED from Radiance 2.10.0 arch/common/rad_block_gdn_q.h (Apache-2.0, see LICENSES/Apache-2.0.txt and NOTICE.radiance). Changes: see THIRD_PARTY.md.
 /* rad_block_gdn_q.h -- the gated-delta-net block over LinearQ projections.
  *
  * The architecture (A_log convention, in-kernel L2 norm of q and k, the two declared paths,
@@ -35,8 +35,8 @@
 #ifndef RAD_BLOCK_GDN_Q_H
 #define RAD_BLOCK_GDN_Q_H
 
+#include "../g4r_float_types.h"
 #include "rad_linear.h"
-#include "q4g_fold_types.h"
 
 #include <cmath>
 #include <cstdlib>
@@ -200,18 +200,12 @@ struct GdnQ {
      * attn_qkv and attn_gate separately and often to different block types: `in` then writes
      * `w.in.x` [max_tok, conv_dim] and `in_z` writes `w.z`. And ssm_out keeps the GGUF's column
      * order, since a block type's columns cannot be permuted without re-quantising: the delta
-     * net's output is permuted into that order in front of it (`q4g_ssm_regroup`, value head
+     * net's output is permuted into that order in front of it (`g4r_ssm_regroup`, value head
      * p = r * n_head_k + k read from grouped head k * R + r). bf16 activations only. */
     bool       split_halves = false;
     LinearQ    in_z{};
     rad_op     op_re = 0;
     ActQ       o_in{};   /* what `out` reads: `w.o`, or the regrouped plane */
-    /* B5 (plan item; Q4G_FOLD_REGROUP=1, read at build, off by default): at up to `out_re_rows` rows, ssm_out reads
-     * `w.o` as the delta net leaves it, through the q4g_kernels plugin's q4g_gemm_nt_ggml_regroup, which reads each
-     * value from where q4g_ssm_regroup would have taken it: one launch for the regroup and ssm_out, the same bits.
-     * Only where the plugin serves ssm_out's block type; other layers, and longer steps, keep the two launches. */
-    rad_op     op_out_re = 0;
-    int64_t    out_re_rows = 0;
     void step_in(RadCtx* c, int64_t T, int64_t r0 = 0, int64_t n = -1) const;
     void step_out(RadCtx* c, int64_t T, int64_t r0 = 0, int64_t n = -1) const;
     RadOperand z_rows(int64_t rows) const;
@@ -270,7 +264,7 @@ inline int GdnQ::declare(RadBuilder* b, Names& nm, const Geom& geom, const Confi
         RAD_ARCH_TRY(map_copy  (b, nm.f("blk.%d.ssm_dt.bias", l),       s.dt_bias));
         RAD_ARCH_TRY(map_copy  (b, nm.f("blk.%d.ssm_norm.weight", l),   s.out_norm));
         RAD_ARCH_TRY(map_copy  (b, nm.f("blk.%d.ssm_out.weight", l),    s.out));
-        w_norm = decl_w(b, nm.f("blk.%d.attn_norm.weight", l), RAD_F32, {g.n_embd},
+        w_norm = decl_wf(b, nm.f("blk.%d.attn_norm.weight", l), RAD_F32, {g.n_embd},
                         RAD_ACCESS_PER_TOKEN, RAD_SHARD_NONE, grp_layer(l));
         const LinearBF16 inl = decl_linear_bf16(b, g, nm.f("blk.%d.ssm_in.weight", l),
                                                 {in_dim, g.n_embd}, RAD_SHARD_ROW, grp_layer(l),
@@ -280,14 +274,14 @@ inline int GdnQ::declare(RadBuilder* b, Names& nm, const Geom& geom, const Confi
                                                 {v_dim, g.n_embd}, RAD_SHARD_ROW, grp_layer(l));
         in.w = inl.w; in.bf16 = true; in.N = in_dim; in.K = g.n_embd;
         w_z = zl.w;
-        w_conv     = decl_w(b, nm.f("blk.%d.ssm_conv1d.weight", l), RAD_BF16,
+        w_conv     = decl_wf(b, nm.f("blk.%d.ssm_conv1d.weight", l), RAD_BF16,
                             {conv_dim, cfg.conv_width}, RAD_ACCESS_PER_TOKEN, RAD_SHARD_ROW,
                             grp_layer(l), 0, {cfg.k_dim(), cfg.k_dim(), cfg.v_dim()});
         w_a_log    = decl_w(b, nm.f("blk.%d.ssm_a_log", l), RAD_F32, {cfg.n_head_v},
                             RAD_ACCESS_PER_TOKEN, RAD_SHARD_ROW, grp_layer(l));
-        w_dt_bias  = decl_w(b, nm.f("blk.%d.ssm_dt.bias", l), RAD_F32, {cfg.n_head_v},
+        w_dt_bias  = decl_wf(b, nm.f("blk.%d.ssm_dt.bias", l), RAD_F32, {cfg.n_head_v},
                             RAD_ACCESS_PER_TOKEN, RAD_SHARD_ROW, grp_layer(l));
-        w_out_norm = decl_w(b, nm.f("blk.%d.ssm_norm.weight", l), RAD_F32, {cfg.head_v},
+        w_out_norm = decl_wf(b, nm.f("blk.%d.ssm_norm.weight", l), RAD_F32, {cfg.head_v},
                             RAD_ACCESS_PER_TOKEN, RAD_SHARD_NONE, grp_layer(l));
         const LinearBF16 outl = decl_linear_bf16(b, g, nm.f("blk.%d.ssm_out.weight", l),
                                                  {g.n_embd, v_dim}, RAD_SHARD_COL, grp_layer(l));
@@ -357,7 +351,7 @@ inline int GdnQ::declare(RadBuilder* b, Names& nm, const Geom& geom, const Confi
         if (!w.h.x || (!g.w_bf16 && (!w.h.q || !w.h.s)) || ar_in != kArNone) return RAD_E_INVAL;
     } else {
         RAD_ARCH_TRY(map_copy(b, nm.f("blk.%d.attn_norm.weight", l), s.norm));
-        w_norm = decl_w(b, nm.f("blk.%d.attn_norm.weight", l), RAD_F32, {g.n_embd},
+        w_norm = decl_wf(b, nm.f("blk.%d.attn_norm.weight", l), RAD_F32, {g.n_embd},
                         RAD_ACCESS_PER_TOKEN, RAD_SHARD_NONE, grp_layer(l));
     }
     /* Maps before weights: weight encodings are looked up through the map. */
@@ -369,19 +363,19 @@ inline int GdnQ::declare(RadBuilder* b, Names& nm, const Geom& geom, const Confi
     /* The decay and beta projections, bf16 as in the checkpoint. Row-sharded with their value
      * heads: the two-part split gives rank r rows [r*n_head_v, (r+1)*n_head_v) of each of a and
      * b, which a contiguous slice of the concatenation would not. */
-    w_ab       = decl_w(b, nm.f("blk.%d.ssm_ab.weight", l),     RAD_BF16, {ab_dim, g.n_embd},
+    w_ab       = decl_wf(b, nm.f("blk.%d.ssm_ab.weight", l),     RAD_BF16, {ab_dim, g.n_embd},
                         RAD_ACCESS_PER_TOKEN, RAD_SHARD_ROW, grp_layer(l), 0,
                         {cfg.n_head_v, cfg.n_head_v});
     /* The depthwise convolution shards with its channels, [q|k|v] (three parts). */
-    w_conv     = decl_w(b, nm.f("blk.%d.ssm_conv1d.weight", l), RAD_BF16,
+    w_conv     = decl_wf(b, nm.f("blk.%d.ssm_conv1d.weight", l), RAD_BF16,
                         {conv_dim, cfg.conv_width},
                         RAD_ACCESS_PER_TOKEN, RAD_SHARD_ROW, grp_layer(l), 0,
                         {cfg.k_dim(), cfg.k_dim(), cfg.v_dim()});
     w_a_log    = decl_w(b, nm.f("blk.%d.ssm_a_log", l),         RAD_F32, {cfg.n_head_v},
                         RAD_ACCESS_PER_TOKEN, RAD_SHARD_ROW, grp_layer(l));
-    w_dt_bias  = decl_w(b, nm.f("blk.%d.ssm_dt.bias", l),       RAD_F32, {cfg.n_head_v},
+    w_dt_bias  = decl_wf(b, nm.f("blk.%d.ssm_dt.bias", l),       RAD_F32, {cfg.n_head_v},
                         RAD_ACCESS_PER_TOKEN, RAD_SHARD_ROW, grp_layer(l));
-    w_out_norm = decl_w(b, nm.f("blk.%d.ssm_norm.weight", l),   RAD_F32, {cfg.head_v},
+    w_out_norm = decl_wf(b, nm.f("blk.%d.ssm_norm.weight", l),   RAD_F32, {cfg.head_v},
                         RAD_ACCESS_PER_TOKEN, RAD_SHARD_NONE, grp_layer(l));
 
     /* Norm and quantise in one op (rad_linear.h: NormQuant); the qkv|z and a|b projections read
@@ -566,13 +560,13 @@ inline int GdnQ::declare(RadBuilder* b, Names& nm, const Geom& geom, const Confi
     if (split_halves) {
         o_in = ActQ{};
         o_in.x = w.o_re;
-        op_re = rw(b, RAD_OP(b, "q4g_ssm_regroup",
+        op_re = rw(b, RAD_OP(b, "g4r_ssm_regroup",
                        RAD_PARAMS(RAD_RANGE("M", 1, g.max_tok), RAD_INT("head_v", cfg.head_v),
                                   RAD_INT("n_head_v", cfg.n_head_v),
                                   RAD_INT("n_group", cfg.n_head_k), RAD_STR("dtype", g.dtype)),
                        RAD_NOWEIGHTS), {w.o.x}, {w.o_re});
         if (!op_re) {
-            fprintf(stderr, "radiance: layer %d: no kernel library serves q4g_ssm_regroup\n", l);
+            fprintf(stderr, "radiance: layer %d: no kernel library serves g4r_ssm_regroup\n", l);
             return RAD_E_UNSUPPORTED;
         }
     }
@@ -583,31 +577,6 @@ inline int GdnQ::declare(RadBuilder* b, Names& nm, const Geom& geom, const Confi
                              RAD_SHARD_COL, grp_layer(l), { s.out }, o_in, w.h.x, 0, {},
                              cfg.uneven() ? cfg.v_first * cfg.head_v : 0,
                              cfg.uneven() ? cfg.v_first * cfg.head_v + v_dim : 0));
-    {
-        const char* const fe = std::getenv("Q4G_FOLD_REGROUP");
-        const bool fold = fe && std::atoi(fe) == 1;
-        if (fold && split_halves && !out.plain_bf16_view && !out.viewed && out.w && g.world == 1 &&
-            rad_op_declared(b, "q4g_gemm_nt_ggml_regroup")) {
-            RadEncoding eo{};
-            const char* const ty = weight_enc(b, nm.f("blk.%d.ssm_out.weight", l), &eo) ? ggml_type_of(eo) : nullptr;
-            const bool served = q4g_fold_type_ok(ty);
-            if (served) {
-                const int64_t m_hi = g.max_tok < 16 ? g.max_tok : 16;
-                const rad_op o = RAD_OP_OPT(
-                    b, "q4g_gemm_nt_ggml_regroup",
-                    RAD_PARAMS(RAD_RANGE("M", 1, m_hi), RAD_INT("N", g.n_embd), RAD_INT("K", v_dim),
-                               RAD_STR("type", ty), RAD_STR("dtype", g.dtype), RAD_INT("head_v", cfg.head_v),
-                               RAD_INT("n_head_v", cfg.n_head_v), RAD_INT("n_group", cfg.n_head_k)),
-                    RAD_WEIGHTS(out.w));
-                if (o && rad_op_resolved(b, o)) {
-                    op_out_re = rw(b, o, {w.o.x}, {w.h.x});
-                    out_re_rows = m_hi;
-                }
-            }
-            fprintf(stderr, "radiance: layer %d: Q4G_FOLD_REGROUP: ssm_out %s %s\n", l, ty ? ty : "?",
-                    op_out_re ? "reads the delta net's order (one launch)" : "keeps the regroup");
-        }
-    }
 
     if (g.world > 1)
         op_ar = decl_all_reduce(b, g, w.h.x);
@@ -636,12 +605,6 @@ inline void GdnQ::step_in(RadCtx* c, int64_t T, int64_t r0, int64_t n) const {
 }
 
 inline void GdnQ::step_out(RadCtx* c, int64_t T, int64_t r0, int64_t n) const {
-    if (op_out_re && (n < 0 ? T : n) <= out_re_rows) {
-        const int64_t first = n < 0 ? 0 : r0, rows = n < 0 ? T : n;
-        RAD_ISSUE_N(c, op_out_re, rows, brow_slice(w.o.x, first, rows, cfg.v_dim()), RAD_W(out.w),
-                    brow_slice(w.h.x, first, rows, g.n_embd));
-        return;
-    }
     if (split_halves) {
         const int64_t first = n < 0 ? 0 : r0, rows = n < 0 ? T : n, v_dim = cfg.v_dim();
         RAD_ISSUE_N(c, op_re, rows, brow_slice(w.o.x, first, rows, v_dim),

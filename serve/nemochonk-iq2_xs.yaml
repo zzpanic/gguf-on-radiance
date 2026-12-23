@@ -1,0 +1,28 @@
+# NemoChonk-Nano-95B-A7B with IQ2_XS experts on one 32 GB card. First settings, not measured yet.
+server:
+  host: 0.0.0.0      # inside the container; tools/serve.sh publishes it on 127.0.0.1 only
+  port: 5810
+  download-dir: /cache
+memory:
+  gpu-headroom-mib: 96
+models:
+  nemochonk-nano:
+    model: /model/nemochonk-nano-iq2_xs.rad
+    tp: 1
+    max-model-len: 262144
+    max-num-seqs: 1
+    kv-cache-dtype: fp8              # the checkpoint's own 528-byte row
+    num-speculative-tokens: 3        # the MTP head's own depth
+    draft-coupling: on
+    reasoning-effort: high           # low, high or max
+    reasoning-effort-map: { medium: high, xhigh: max }
+    vision-tower-placement: ram
+    embedding-placement: ram
+    placement: expert_tiered
+    host-pool-mib: 14336             # pinned: the experts that do not fit on the card
+    prefix-cache-mib: 1024
+    checkpoint-slots: 16
+defaults:            # Mistral's recommended sampling
+  temp: 1.0
+  top-p: 1.0
+  min-p: 0.005

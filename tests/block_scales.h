@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <cstring>
 
-struct BlockType { const char* name; int id, qk, bb; };       /* id: q4g_dev.h's enum; -1: not one of the plugin's */
+struct BlockType { const char* name; int id, qk, bb; };       /* id: g4r_dev.h's enum; -1: not one of the plugin's */
 inline const BlockType kBlockTypes[] = {
     { "q4_K", 0, 256, 144 }, { "iq4_xs", 1, 256, 136 }, { "iq2_s", 2, 256, 82 }, { "iq3_s", 3, 256, 110 }, { "q2_0", 4, 64, 18 },
     { "iq4_nl", 5, 32, 18 }, { "iq3_xxs", 6, 256, 98 }, { "q5_K", 8, 256, 176 }, { "q6_K", 9, 256, 210 }, { "iq2_xxs", 10, 256, 66 },

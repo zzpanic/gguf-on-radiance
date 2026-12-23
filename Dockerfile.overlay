@@ -1,7 +1,12 @@
 # Stock Radiance with the prebuilt plugins baked in. Build from an unpacked release tarball:
-#   docker build -f Dockerfile.overlay -t gguf-on-radiance:2.10.1 gguf-on-radiance-*-gfx1201/
-# The ENV lines are serve/coder-default.env's switches; keep them in step.
-FROM docker.io/stilldeadcode/radiance:2.10.1
+#   docker build -f Dockerfile.overlay -t gguf-on-radiance:2.12.0 gguf-on-radiance-*-gfx1201/
+# The ENV lines are serve/coder-default.env's switches; tools/check.sh fails if they differ.
+FROM docker.io/stilldeadcode/radiance:2.12.0
 COPY radiance_home /opt/gguf-on-radiance
+COPY LICENSE NOTICE NOTICE.radiance THIRD_PARTY.md /opt/gguf-on-radiance/licenses/
+COPY LICENSES /opt/gguf-on-radiance/licenses/LICENSES
 ENV RADIANCE_HOME=/opt/gguf-on-radiance:/opt/radiance/share/radiance \
-    Q4G_I8=1 RADIANCE_AQL_HOST_CHAIN=1 Q4G_I8_TRI=1 Q4G_I8_WIDE=1 Q4G_I8_HOLD=3 Q4G_HC=2 Q4G_DRAFT_RERANK=1
+    G4R_I8=1 RADIANCE_AQL_HOST_CHAIN=1 G4R_I8_TRI=1 G4R_I8_WIDE=1 G4R_I8_HOLD=3 \
+    G4R_HC=0 G4R_DRAFT_RERANK=1 G4R_GV_K56=1 G4R_GV_FACT=2 G4R_GV_IQ4DOT=1 \
+    G4R_GV_DOTX=1 G4R_GV_LOGITS=1 G4R_GV_TIGHT=1 G4R_I8_LEAN=1 G4R_OVERLAP=1 \
+    G4R_HEAT_DECODE=2

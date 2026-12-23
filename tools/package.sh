@@ -4,23 +4,32 @@
 # The plugin sources must be committed, and the build made from the same ones (tools/source_id.sh), so the manifest's
 # commit holds the source of the binaries. Commits since then that touch only docs, configs or tests need no new build.
 # BUILT=DIR packages a build kept outside build/ (the same layout: DIR/release, DIR/cmake, DIR/stub_home).
+# It refuses a build on which a required release check (checks.toml) is missing, failed or from another build
+# (tools/checks.py gate), and warns on the others, such as a missing KL score. The gate's record goes in as CHECKS.json.
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd); cd "$here"
 ver=${1:?usage: tools/package.sh vX.Y.Z}
-rad=2.10.1; radcommit=fb0b4a3c; abi=51
+mf() { python3 -I tools/manifest.py get "$1"; }
+rad=$(mf radiance.version); radcommit=$(mf radiance.commit); abi=$(mf radiance.abi)   # sources.toml
 commit=$(git rev-parse HEAD)
 b=${BUILT:-build}
 [ -z "$(git status --porcelain)" ] || { echo "package: uncommitted changes" >&2; exit 1; }
 [ "$(cat "$b/release/SOURCES")" = "$(tools/source_id.sh)" ] || { echo "package: $b/release was built from other plugin sources; run tools/build.sh" >&2; exit 1; }
-if [ -f "$b/SHA256SUMS" ]; then (cd "$b" && sha256sum --quiet -c SHA256SUMS); fi
+[ -f "docs/releases/$ver.md" ] || { echo "package: no docs/releases/$ver.md" >&2; exit 1; }
+if grep -n '@@' "docs/releases/$ver.md" CHANGELOG.md README.md docs/RESULTS.md >&2; then echo "package: @@ marks a figure still to fill in" >&2; exit 1; fi
+# The release checks (checks.toml): each must have passed on this very build (its fingerprint), or nothing is packaged.
+python3 -I tools/checks.py gate "$b" --notes "docs/releases/$ver.md" || exit 1
 name=gguf-on-radiance-$ver-radiance-$rad-linux-x86_64-gfx1201
 rm -rf dist; t=dist/$name; mkdir -p "$t/convert/build/cmake" "$t/serve"
 cp -r "$b/release/radiance_home" "$t/"
 cp -r "$b/cmake/radiance_home" "$t/convert/build/cmake/"
+find "$t" -name "nemochonk_gguf*" -delete          # unfinished and unsupported: built, not shipped
 cp -r "$b/stub_home" "$t/convert/build/"
 cp serve/coder-default.yaml serve/flash-next-iq3s.yaml serve/flash-next-q2_0.yaml serve/flash-next-iq2_xs.yaml serve/flash-next-iq3_xxs.yaml serve/coder-default.env "$t/serve/"
-cp LICENSE LICENSE.llama-cpp NOTICE NOTICE.radiance THIRD_PARTY.md "$t/"
+cp -r LICENSES "$t/"
+cp LICENSE NOTICE NOTICE.radiance THIRD_PARTY.md "$t/"
 cp "docs/releases/$ver.md" "$t/RELEASE-NOTES.md"
+cp "$b/checks/GATE.json" "$t/CHECKS.json"
 python3 -I - "$t" "$ver" "$commit" "$rad" "$radcommit" "$abi" <<'PY'
 import hashlib, json, os, sys
 t, ver, commit, rad, radcommit, abi = sys.argv[1:]

@@ -82,6 +82,7 @@
  * The vision tower is declared through arch/common/rad_block_vit.h, only when the container
  * carries one and the deployment asked for media; rad-convert writes only declared weights.
  */
+#include "../g4r_env.h"
 #include <cstdlib>
 #include <string>
 #include <vector>
@@ -97,6 +98,7 @@
 #include "rad_block_ple.h"
 #include <arch/rad_calib_full.h>
 #include "rad_qsa.h"
+#include "g4r_float_types.h"
 #include <arch/rad_block_vit.h>
 
 namespace qwen4exp_gguf {
@@ -438,6 +440,8 @@ static int declare(RadBuilder* b, const RadModelMeta* meta, const RadBuildCtx* c
     RAD_ARCH_TRY(geom_from(m.g, meta, ctx, "bf16", RAD_BF16, /*arch_splits_ff=*/true,
                            /*attn_world_ok=*/true));
     Geom& g = m.g;
+    /* A GGUF's float tensors are declared in their own type (g4r_float_types.h), so nothing converts them. */
+    RAD_ARCH_TRY(g4r::load_float_types(meta, m.gguf ? g.n_layer : 0));
 
     /* Qwen4-Exp's norms are all `x_hat * (1 + w)` (`Qwen3NextRMSNorm.forward` is
      * `_norm(x.float()) * (1.0 + weight.float())`, weight initialised to zeros); the delta net's
@@ -660,20 +664,6 @@ static int declare(RadBuilder* b, const RadModelMeta* meta, const RadBuildCtx* c
             hc.n_expert = hc.n_expert_all = meta_int2(meta, "qwen4exp.mtp_num_experts",
                                                       "mtp_num_experts", mc.n_expert);
             hc.top_k       = mc.top_k;
-            /* Q4G_DRAFT_TOPK=N (1 <= N < top_k): the draft pass routes to its N best experts,
-             * renormalised over those N. Only the draft changes; the checked rows run the trunk's
-             * own top_k, so the output is the same and only acceptance moves (DRAFT-COST-PLAN D1). */
-            if (const char* e = std::getenv("Q4G_DRAFT_TOPK"); e && *e) {
-                const long long k = std::strtoll(e, nullptr, 10);
-                if (k >= 1 && k < mc.top_k) {
-                    hc.top_k = k;
-                    rad_note(b, "Q4G_DRAFT_TOPK: the draft pass uses %lld of %lld experts",
-                             k, (long long)mc.top_k);
-                } else {
-                    rad_note(b, "Q4G_DRAFT_TOPK=%s is ignored: it takes 1 to %lld",
-                             e, (long long)mc.top_k - 1);
-                }
-            }
             hc.n_ff_exp    = mc.n_ff_exp;
             hc.n_ff_shared = mc.n_ff_shared;
             hc.norm_topk   = 1;
@@ -1290,10 +1280,10 @@ static int declare(RadBuilder* b, const RadModelMeta* meta, const RadBuildCtx* c
     const char* const head_ty = weight_enc(b, nm.f("output.weight"), &head_enc)
                                     ? ggml_type_of(head_enc) : nullptr;
     m.w_tok = decl_w(b, nm.f("token_embd.weight"),
-                     tok_ty ? ggml_codes_dtype(tok_enc) : (uint32_t)RAD_BF16,
+                     tok_ty ? ggml_codes_dtype(tok_enc) : g4r::float_type("token_embd.weight", RAD_BF16),
                      {g.n_vocab, g.n_embd}, RAD_ACCESS_VOCAB, RAD_SHARD_ROW, grp_model());
     m.w_lm_head = decl_w(b, nm.f("output.weight"),
-                         weight_codes_dtype(b, nm.f("output.weight"), RAD_BF16),
+                         weight_codes_dtype(b, nm.f("output.weight"), g4r::float_type("output.weight", RAD_BF16)),
                          {g.n_vocab, g.n_embd}, RAD_ACCESS_VOCAB, RAD_SHARD_ROW, grp_model());
     if (!m.w_tok || !m.w_lm_head) return RAD_E_INVAL;
     /* The rank's rows, stated explicitly: a vocabulary the world does not divide (248320 at three
@@ -1856,14 +1846,14 @@ static int declare(RadBuilder* b, const RadModelMeta* meta, const RadBuildCtx* c
              * head's reranked top-8; a plain bf16 head leaves one candidate and nothing to couple
              * over. The engine checks the drafter shape (a linear serial chain). */
             /* --draft-coupling over a GGUF head (v0.1.1): the 2-bit head's candidates are reranked against it when
-             * Q4G_DRAFT_RERANK is set (rerank_ggml below, decided once the head's block type is known), which
+             * G4R_DRAFT_RERANK is set (rerank_ggml below, decided once the head's block type is known), which
              * gives the coupled proposal the same reranked top-8 the stock path couples over. Without the
              * rerank there is nothing to couple over, as before. If the head is of no type the rows read
              * the rerank stays off and MtpHcBlock::declare refuses the coupled rounds (no op_drerank). */
-            const char* rr_env = std::getenv("Q4G_DRAFT_RERANK");
+            const char* rr_env = g4r_getenv("G4R_DRAFT_RERANK");
             const bool rr_on = rr_env && *rr_env && std::strcmp(rr_env, "0");
             if (ctx->draft_coupling && m.gguf && !rr_on) {
-                rad_note(b, "--draft-coupling is off: the head is not reranked over a GGUF lm_head (Q4G_DRAFT_RERANK unset)");
+                rad_note(b, "--draft-coupling is off: the head is not reranked over a GGUF lm_head (G4R_DRAFT_RERANK unset)");
             } else if (ctx->draft_coupling) {
                 if (!m.b_mtp_didx || g.max_spec < 1 || g.max_spec > RAD_MTP_COUPLE_MAX_ROUNDS) {
                     rad_note(b, "--draft-coupling on requires the 2-bit candidate head's reranked "
@@ -1982,29 +1972,23 @@ static int declare(RadBuilder* b, const RadModelMeta* meta, const RadBuildCtx* c
             tw.mlp.ecnt   = decl_b(b, nm.f("mtp_moe_ecnt"), RAD_I32, {ne}, RAD_BUF_PERSIST);
             tw.mlp.ecnt_pitch     = 0;
             tw.mlp.report_experts = m.moecfg.n_expert_all;
-            /* Q4G_DRAFT_TOPK: a head routed to fewer experts than the trunk gets its own routing
-             * rows, top_k wide. Its k columns of the trunk's [T, top_k] rows are not contiguous,
-             * and moe_gather refuses them. */
-            if (m.mtp_moecfg.top_k != m.moecfg.top_k) {
-                tw.mlp.ids = decl_b(b, nm.f("mtp_moe_ids"), RAD_I32,     {T, m.mtp_moecfg.top_k});
-                tw.mlp.ew  = decl_b(b, nm.f("mtp_moe_ew"),  g.act_dtype, {T, m.mtp_moecfg.top_k});
-                if (!tw.mlp.ids || !tw.mlp.ew) return RAD_E_INVAL;
-            }
             ts.mlp.cfg = m.mtp_moecfg;
             ts.mlp.cfg.rows = m.moecfg.rows;
             m.mtp.tok_ggml = tok_ty;
             m.mtp.lm_ggml  = head_ty;
-            /* Q4G_DRAFT_RERANK=1: rescore the 2-bit draft head's candidates against the GGUF head
-             * (rad_block_mtp_hc.h, rerank_ggml). The rows are q4g_kernels' (q6_K, q8_0, q5_K, iq4_xs). */
-            if (const char* e = std::getenv("Q4G_DRAFT_RERANK"); e && *e && std::strcmp(e, "0")) {
+            /* G4R_DRAFT_RERANK=1: rescore the 2-bit draft head's candidates against the GGUF head
+             * (rad_block_mtp_hc.h, rerank_ggml). The rows are g4r_kernels' (q6_K, q8_0, q5_K, iq4_xs). */
+            if (const char* e = g4r_getenv("G4R_DRAFT_RERANK"); e && *e && std::strcmp(e, "0")) {
                 if (head_ty && (!std::strcmp(head_ty, "q6_K") || !std::strcmp(head_ty, "q8_0") ||
                                 !std::strcmp(head_ty, "q5_K") || !std::strcmp(head_ty, "iq4_xs"))) {
                     m.mtp.rerank_ggml = true;
-                    rad_note(b, "Q4G_DRAFT_RERANK: the draft head's candidates are rescored against the %s head",
+                    rad_note(b, "G4R_DRAFT_RERANK: the draft head's candidates are rescored against the %s head",
                              head_ty);
                 } else {
-                    rad_note(b, "Q4G_DRAFT_RERANK is ignored: the head is %s, the rerank rows read q6_K, q8_0, q5_K and iq4_xs",
+                    rad_note(b, "G4R_DRAFT_RERANK is set, but the head is %s and the rerank rows read only q6_K, q8_0, q5_K "
+                                "and iq4_xs: unset it for this model",
                              head_ty ? head_ty : "not GGUF blocks");
+                    return RAD_E_INVAL;
                 }
             }
         }

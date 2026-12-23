@@ -1,19 +1,19 @@
-/* tests/rerank_ref_test.cpp -- the logit_rerank kernel over GGUF blocks (plugins/q4g_kernels,
- * q4g_rerank_kernel) run on the host in the kernel's own order: per candidate, lane l of a group of
+/* tests/rerank_ref_test.cpp -- the logit_rerank kernel over GGUF blocks (plugins/g4r_kernels,
+ * g4r_rerank_kernel) run on the host in the kernel's own order: per candidate, lane l of a group of
  * 256 / Rp sums x[j] * w[j] for j = l, l + G, ..., then the group's sums are added as the kernel's LDS
- * tree; thread 0's padding and sort are q4g_rerank.h's own functions. tests/rerank_ref_test.py
+ * tree; thread 0's padding and sort are g4r_rerank.h's own functions. tests/rerank_ref_test.py
  * writes the cases and checks the answers against numpy.
  *
  *   rerank_ref_test CASE.bin OUT.bin
  * CASE: int64 type K V R M voff, x bf16 [M, K], w u8 [V, K / QK * BB], idx_in i32 [M, R].
  * OUT:  idx i32 [M, R], val f32 [M, R]. */
-#include "q4g_rerank.h"
+#include "g4r_rerank.h"
 
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
 
-using namespace q4g_rr;
+using namespace g4r_rr;
 
 template <int T>
 static void run(const std::vector<uint16_t>& x, const std::vector<uint8_t>& w, std::vector<int32_t>& idx,

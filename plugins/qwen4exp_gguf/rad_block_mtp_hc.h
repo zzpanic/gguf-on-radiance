@@ -1,4 +1,4 @@
-// MODIFIED from Radiance 2.10.0 arch/qwen4exp_fp8/rad_block_mtp_hc.h (Apache-2.0, see LICENSE.radiance and NOTICE.radiance). Changes: see THIRD_PARTY.md.
+// MODIFIED from Radiance 2.12.0 arch/qwen4exp_fp8/rad_block_mtp_hc.h (Apache-2.0, see LICENSES/Apache-2.0.txt and NOTICE.radiance). Changes: see THIRD_PARTY.md.
 /* rad_block_mtp_hc.h -- the multi-token-prediction head of a model whose residual stream is `hc`
  * times the model width.
  *
@@ -142,10 +142,10 @@ struct MtpHcBlock {
      * before declare. */
     const char* tok_ggml = nullptr;
     const char* lm_ggml  = nullptr;
-    /* Over a GGUF head, rescore the 2-bit head's top kDraftTopR against it (q4g_kernels' rows of the
+    /* Over a GGUF head, rescore the 2-bit head's top kDraftTopR against it (g4r_kernels' rows of the
      * stock logit_rerank over q6_K / q8_0 blocks) before the draft takes column 0, as the stock path
      * does over an int8 or bf16 head. Off, the draft is the 2-bit head's raw top-1. Set before
-     * declare (the plugin reads Q4G_DRAFT_RERANK). */
+     * declare (the plugin reads G4R_DRAFT_RERANK). */
     bool rerank_ggml = false;
     /* The 2-bit draft head's name. The plugin passes it to mtp_draft_head_q2 (which declares the
      * map) and declares the head's buffers if that returns true. */
@@ -213,8 +213,9 @@ inline int MtpHcBlock::declare(RadBuilder* b, Names& nm, const Geom& geom, int l
     g = geom; w = wire; layer = l; w_tok = tok_embd; w_lm = lm_head;
     rows = g.max_tok; depth = draft_depth;
     /* The pre-fc norm over the wide stream is grouped, one rsqrt per sub-stream, like every gated
-     * residual here. A flat norm fits the same [hc*n] gain and passes per-op checks; only the
-     * acceptance rate tells them apart (docs/OPS.md's `mtp_enter` row). */
+     * residual here. A flat norm (ngroup = 1) fits the same [hc*n] gain and passes per-op checks,
+     * but empirically degrades MTP acceptance across prompts (issue #1469: e.g. 63.6% -> 55.2%
+     * overall on qwen3.8-next-flash-iqr-v4, 61.1% -> 38.1% on JSON, -21..27% decode on 2.11.0). */
     ngroup = hc.hc;
     if (rows <= 0 || !w_tok || !w_lm || hc.hc <= 1) return RAD_E_INVAL;
     if (!w.src || !w.hin || !w.hw || !w.e || !w.hout) return RAD_E_INVAL;

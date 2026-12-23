@@ -5,17 +5,18 @@ random blocks. No GPU. `tests/host_check.py` writes build/dec/host.cpp; tests/ho
   i8    I8U<T>::dot, the int8 expert dot: against the sum of Gg<T>'s values times the same int8 activations, in double
   wm    Wq<T>, the matrix-core prompt fragments: value times scale (plus min) against Gg<T>'s value, position by position
   pack  vendor/libquant's pack_of(type) after its unpack: the same bytes back
-  rr    q4g_rerank.h's elem<T> against Gg<T>'s value
+  exact gg_row_exact (G4R_GV_TIGHT, both codebook forms) against gg_row's pair form, lane by lane: the same bits
+  rr    g4r_rerank.h's elem<T> against Gg<T>'s value
 Gg<T> itself is checked bit for bit against llama.cpp by tests/decoder_check.sh."""
 import os, re
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-K = f"{root}/plugins/q4g_kernels/"
+K = f"{root}/plugins/g4r_kernels/"
 rd = lambda p: open(p).read()
 def cut(s, a, b):
     i = s.index(a)
     return s[i:s.index(b, i)]
-dev, ker, wm = rd(K + "q4g_dev.h"), rd(K + "q4g_kernels.hip"), rd(K + "q4g_wmma.hip")
-dev = dev.replace('#include "q4g_grids.h"', rd(K + "q4g_grids.h")).replace("#pragma once", "")
+dev, ker, wm = rd(K + "g4r_dev.h"), rd(K + "g4r_kernels.hip"), rd(K + "g4r_wmma.hip")
+dev = dev.replace('#include "g4r_grids.h"', rd(K + "g4r_grids.h")).replace("#pragma once", "")
 dev = dev[:dev.index("/* Expert e's rows of the sorted order")]
 src = r'''#include <algorithm>
 #include <cmath>
@@ -28,11 +29,11 @@ src = r'''#include <algorithm>
 #include <vector>
 #include "lq_ggml_planes.h"
 #include "lq_ggml_port.h"
-#include "q4g_rerank.h"
+#include "g4r_rerank.h"
 #define __device__
 #define __forceinline__ inline
 #define __constant__ static const
-#define Q4G_I8 1
+#define G4R_I8 1
 typedef unsigned r4d_u32x4 __attribute__((ext_vector_type(4)));
 typedef const uint16_t* r4d_gu16;
 static inline uint32_t ldg_u16(const uint16_t* p) { uint16_t v; std::memcpy(&v, p, 2); return v; }
@@ -55,6 +56,21 @@ static inline int h_sudot4(bool, int a, bool, int b, int c, bool) {
     for (int i = 0; i < 4; ++i) c += (int)(int8_t)(a >> (8 * i)) * (int)(int8_t)(b >> (8 * i));
     return c;
 }
+/* v_dot2_f32_bf16 as two fused steps. Its own rounding may differ; both forms compared here go through this one. */
+typedef __bf16 h_b2 __attribute__((ext_vector_type(2)));
+static inline float h_dot2(h_b2 a, h_b2 b, float c, bool) {
+    uint32_t x, y;
+    std::memcpy(&x, &a, 4); std::memcpy(&y, &b, 4);
+    return std::fmaf(__uint_as_float(x & 0xffff0000u), __uint_as_float(y & 0xffff0000u),
+                     std::fmaf(__uint_as_float(x << 16), __uint_as_float(y << 16), c));
+}
+struct float4 { float x, y, z, w; };
+static inline float4 make_float4(float x, float y, float z, float w) { return { x, y, z, w }; }
+static inline float bf16w_lo(uint32_t w) { return __uint_as_float(w << 16); }
+static inline float bf16w_hi(uint32_t w) { return __uint_as_float(w & 0xffff0000u); }
+using std::min;
+#define __host__
+#define __builtin_amdgcn_fdot2_f32_bf16 h_dot2
 #define __builtin_amdgcn_perm h_perm
 #define __builtin_amdgcn_sudot4 h_sudot4
 namespace dev {
@@ -62,7 +78,10 @@ namespace dev {
 static inline uint32_t gg_u8(const uint8_t* p) { return *p; }
 ''' + cut(ker, "/* Q4_K: d, dmin", "/* The float logical form: 32 values") \
   + cut(ker, "__device__ __forceinline__ int gg_sd4(", "/* OPT: the forms behind") \
-  + cut(wm, "__device__ __forceinline__ float gg_wm_fin", "/* gg_wm_sgb_kernel, SGB") + r'''
+  + "static int gg_moe_tok(const int32_t*, int i, int, int, int) { return i; }\n" \
+  + cut(ker, "/* Eight bf16 activations widened", "/* CH `r4dchain`: the chained form (r4d_chain.h); no block") \
+  + cut(ker, "constexpr int kGvExactUF", "/* One row group a block") \
+  + cut(wm, "__device__ __forceinline__ float gg_wm_fin", "template <int T, int MT, bool MOE, typename OT>\n__global__") + r'''
 }
 using namespace dev;
 static std::mt19937 rng(7);
@@ -125,7 +144,7 @@ template <int T> static void i8(const char* ty) {
             const uint32_t* xp[4];
             for (int m = 0; m < 4; ++m) {
                 for (int k = 0; k < 32; ++k) { x[m][k] = (int8_t)((int)rnd(255) - 127); if (i % 8 == 0) x[m][k] = x[m][k] < 0 ? -127 : 127; isum[m] += x[m][k]; }
-                for (int c = 0; c < 8; ++c) {               /* q4g_i8_body.inc's staging order */
+                for (int c = 0; c < 8; ++c) {               /* g4r_i8_body.inc's staging order */
                     uint32_t w = 0;
                     for (int t = 0; t < 4; ++t) w |= (uint32_t)(uint8_t)x[m][I8U<T>::PERM ? (c >> 2) * 16 + 4 * t + (c & 3) : 4 * c + t] << (8 * t);
                     q[m][c] = w;
@@ -198,10 +217,46 @@ template <int T, int R> static void rr(const char* ty) {
     const auto b = blocks<T>(n);
     const auto y = values<T>(b, n);
     long wrong = 0;
-    for (long j = 0; j < (long)n * Gg<T>::QK; ++j) wrong += !(q4g_rr::row_elem<R>(b.data(), (int)j) == y[(size_t)j]);
+    for (long j = 0; j < (long)n * Gg<T>::QK; ++j) wrong += !(g4r_rr::row_elem<R>(b.data(), (int)j) == y[(size_t)j]);
     say("rr", ty, (long)n * Gg<T>::QK, wrong);
 }
+/* One weight row of K values, MR token rows, the row whole or in chunks of KC: every lane's sums. */
+template <int T, int MR> static void exact1(int K, int KC, long& cnt, long& wrong) {
+    using Q = Gg<T>;
+    const auto b = blocks<T>(K / Q::QK);
+    std::vector<uint16_t> x((size_t)MR * K + 8);
+    for (auto& v : x) v = (uint16_t)((rnd(2) << 15) | (0x3c00 + rnd(0x480)));
+    const int xr = gg_xr16(KC);
+    std::vector<uint32_t> xs((size_t)MR * xr + 8), tab(256);
+    for (threadIdx.x = 0; threadIdx.x < 256; ++threadIdx.x) gg_load_iq4_pairs((uint8_t*)tab.data());
+    const void* tb = gg_iq4_type<T>() ? (const void*)tab.data() : tab_of(T);
+    GgGemvArgs A{};
+    A.x = x.data(); A.x_ld = K; A.N = 1; A.K = K;
+    const uint8_t* wr[1] = { b.data() };
+    for (int lane = 0; lane < 32; ++lane) {
+        float p[1][kGgXM] = {}, q[1][MR] = {};
+        for (int k0 = 0; k0 < K; k0 += KC) {
+            const int k1 = min(k0 + KC, K), U0 = k0 / Q::QK * Q::UPB, U1 = k1 / Q::QK * Q::UPB;
+            for (threadIdx.x = 0; threadIdx.x < 256; ++threadIdx.x) gg_stage16<256>(A, (float*)xs.data(), 0, MR, k0, k1, xr);
+            gg_row<T, 1, kGvFact | kGvDot>(A, b.data(), (const float*)xs.data(), xr, k0, U0, U1, 0, MR, lane, tb, p);
+            uint32_t raw[kGvExactUF][1][Q::NR];
+            gg_row_exact<T, 1, MR>(wr, (const float*)xs.data(), xr, k0, U0, U1, lane, tb, raw, q);
+        }
+        for (int m = 0; m < MR; ++m) { ++cnt; wrong += std::memcmp(&p[0][m], &q[0][m], 4) != 0; }
+    }
+}
+template <int T> static void exact(const char* ty) {
+    long cnt = 0, wrong = 0;
+    for (int i = 0; i < 12; ++i)
+        for (int K : { 256, 512, 768, 2560, 6144, 10240 }) {
+            exact1<T, 1>(K, K, cnt, wrong); exact1<T, 2>(K, K, cnt, wrong);
+            if (K > 4096) exact1<T, 2>(K, 4096, cnt, wrong);
+        }
+    say("exact", ty, cnt, wrong);
+}
 int main() {
+    exact<GG_Q4_K>("q4_K"); exact<GG_Q5_K>("q5_K"); exact<GG_Q6_K>("q6_K"); exact<GG_Q3_K>("q3_K"); exact<GG_IQ3_S>("iq3_s");
+    exact<GG_Q2_0>("q2_0"); exact<GG_Q4_0>("q4_0"); exact<GG_Q5_0>("q5_0"); exact<GG_IQ4_XS>("iq4_xs"); exact<GG_IQ4_NL>("iq4_nl");
     i8<GG_IQ2_S>("iq2_s"); i8<GG_IQ3_S>("iq3_s"); i8<GG_IQ3_XXS>("iq3_xxs"); i8<GG_IQ4_NL>("iq4_nl"); i8<GG_Q2_0>("q2_0");
     i8<GG_Q2_0U>("q2_0 up"); i8<GG_IQ2_XXS>("iq2_xxs"); i8<GG_IQ2_XS>("iq2_xs"); i8<GG_IQ1_M>("iq1_m");
     wmq<GG_IQ2_S>("iq2_s"); wmq<GG_IQ3_S>("iq3_s"); wmq<GG_IQ4_NL>("iq4_nl"); wmq<GG_IQ4_XS>("iq4_xs"); wmq<GG_Q2_0>("q2_0");
@@ -209,7 +264,7 @@ int main() {
     wmq<GG_Q5_0>("q5_0");
     packs<GG_IQ2_XXS>("iq2_xxs", 16); packs<GG_IQ2_XS>("iq2_xs", 17); packs<GG_IQ1_M>("iq1_m", 29); packs<GG_Q3_K>("q3_K", 11);
     packs<GG_Q4_0>("q4_0", 2); packs<GG_Q5_0>("q5_0", 6); packs<GG_Q2_0>("q2_0", 42); packs<GG_IQ2_S>("iq2_s", 22);
-    rr<GG_Q5_K, q4g_rr::Q5_K>("q5_K"); rr<GG_IQ4_XS, q4g_rr::IQ4_XS>("iq4_xs"); rr<GG_Q6_K, q4g_rr::Q6_K>("q6_K");
+    rr<GG_Q5_K, g4r_rr::Q5_K>("q5_K"); rr<GG_IQ4_XS, g4r_rr::IQ4_XS>("iq4_xs"); rr<GG_Q6_K, g4r_rr::Q6_K>("q6_K");
     std::puts(bad ? "FAILED" : "all passed");
     return bad != 0;
 }

@@ -1,0 +1,116 @@
+# The release checks: what tools/checks.py runs and records, and what tools/package.sh refuses to package without.
+# Written by hand. Each check's result is saved beside the build it was run on (BUILD/checks/NAME.json, a failure too), with
+# the build's fingerprint (tools/checks.py fingerprint): a result from another build doesn't count.
+#
+#   command   run by `tools/checks.py run NAME`, with bash, from the checkout. {build} is the build directory, {so} and {exact_so}
+#             its served and exact g4r_kernels .so, {out} a folder of the check's own; pack checks also get {pack},
+#             {modeldir} and {donor}. Without a command, a check is recorded from a log (`tools/checks.py record`).
+#   passed    a line of the log that must match this regular expression, besides exit status 0 (omit: the exit status alone)
+#   gate      "required": packaging refuses a missing, failed or stale result; "warn": packaging warns and goes on
+#   scope     "build" (one result a build) or "pack" (one result for each pack in [release] packs, NAME@PACK)
+#   needs     what it needs, for people: the card, the SDK image, a clone
+#
+# A new check starts as "warn" until it has passed once on a release build; then it moves to "required".
+
+[release]
+# The packs made again and tested for the release (build/model/NAME.rad): each pack check is wanted for each of them.
+packs = ["qwen3.8-flash-next-coder-iq1_m", "qwen3.8-flash-next-iq3_s", "qwen3.8-flash-next-iq3_xxs",
+         "qwen3.8-flash-next-iq2_xs", "qwen3.8-flash-next-q2_0"]
+
+[checks.manifest]
+command = 'python3 -I tools/manifest.py check --radiance "$RADIANCE_SRC"'
+gate = "required"
+scope = "build"
+needs = "CPU, RADIANCE_SRC: a Radiance clone with the tags sources.toml names"
+
+[checks.chain-served]
+command = "tests/chain_check.sh {so}"
+gate = "required"
+scope = "build"
+needs = "the SDK image, no GPU"
+
+[checks.chain-exact]
+command = "tests/chain_check.sh {exact_so}"
+gate = "required"
+scope = "build"
+needs = "the SDK image, no GPU"
+
+[checks.decoders]
+command = "tests/decoder_check.sh"
+gate = "required"
+scope = "build"
+needs = "CPU, LLAMA_DIR (libggml-base.so)"
+
+[checks.host]
+command = "tests/host_check.sh"
+gate = "required"
+scope = "build"
+needs = "the SDK image, CPU"
+
+[checks.roundtrip-selftest]
+command = "tests/pack_roundtrip_test.sh"
+passed = "^all passed$"
+gate = "required"
+scope = "build"
+needs = "the SDK image, CPU"
+
+[checks.wmma]
+command = "SO={so} tests/so_tests.sh wmma_check iq2_s iq3_s iq2_xxs iq2_xs iq1_m iq4_nl q4_K iq4_xs q3_K q4_0 q5_0 q2_0"
+gate = "required"
+scope = "build"
+needs = "the card, LLAMA_CPP_DIR"
+
+[checks.rows]
+command = "SO={so} tests/rows_checks.sh {out}"
+passed = "^rows checks: passed$"
+gate = "required"
+scope = "build"
+needs = "the card"
+
+[checks.rerank]
+command = "SO={so} python3 tests/rerank_ref_test.py --gpu tests/rerank_so_check.sh"
+passed = "all passed"
+gate = "required"
+scope = "build"
+needs = "the card, the SDK image"
+
+[checks.ple-conv]
+command = "tests/ple_conv_check.sh"
+passed = "^all passed$"
+gate = "warn"
+scope = "build"
+needs = "the card, the SDK image"
+
+[checks.claims]
+command = "tests/claims_check.sh {so}"
+gate = "warn"
+scope = "build"
+needs = "the SDK image, no GPU"
+
+[checks.hc]
+command = "tests/hc_bench.sh 2560 4 320 200"
+passed = "all identical"
+gate = "required"
+scope = "build"
+needs = "the card"
+
+[checks.serve-configs]
+# Every config that ships, served from this build: short prompts, one full-context prompt, peak RAM (docs/SERVE.md).
+# Recorded by hand: tools/checks.py record serve-configs BUILD --log LOG --passed
+gate = "required"
+scope = "build"
+needs = "the card"
+
+[checks.roundtrip]
+command = "tools/pack_roundtrip.sh {pack} {modeldir} {donor}"
+passed = "^PASS: "
+gate = "required"
+scope = "pack"
+needs = "the SDK image, the plan pass's build/pack files for that pack, no GPU; tools/pack.sh runs it (record its log)"
+
+[checks.kl]
+# The KL divergence against the unquantised model (docs/KL.md). Recorded by hand: tools/checks.py record kl BUILD --pack NAME
+# --log LOG --passed. Missing is a warning, and the notes must say so (AGENTS.md).
+gate = "warn"
+scope = "pack"
+needs = "the card, a running server"

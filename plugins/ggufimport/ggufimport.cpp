@@ -1,12 +1,13 @@
 /* ggufimport -- a Radiance quantiser that imports a GGUF's blocks as affine planes, bit for bit.
  *
- *   <pattern>  ggufimport src=/path/model.gguf        (or the first shard of a split GGUF)
+ *   <pattern>  ggufimport src=/path/model.gguf        (or the first shard of a split GGUF) [blk=N]
  *
  * Nothing is requantised: the f32 rows the converter hands over (decoded from the skeleton
  * checkpoint, tools/skeleton.py) are ignored, and the planes come from `src`.
  *
  * Engine weight -> GGUF source:
  *   blk.L.ffn_gate_up_exps.E.weight   ffn_gate_exps[E] rows, then ffn_up_exps[E] rows
+ *                                     (a model without a gate half, such as NemoChonk: ffn_up_exps[E] alone)
  *   blk.L.ffn_down_exps.E.weight      ffn_down_exps[E]
  *   blk.L.ffn_gate_up_shexp.weight    ffn_gate_shexp, ffn_up_shexp   (same type only)
  *   blk.L.ssm_inz.weight              attn_qkv, attn_gate            (same type only)
@@ -21,6 +22,10 @@
  * order to the grouped order Radiance's kernels pair with key heads (whole rows, so still exact).
  * ssm_out's columns are NOT moved: its 256-value blocks span heads, so the arch permutes the
  * activation in front of it instead.
+ *
+ * blk=N reads block N of the GGUF for the weights the rule names, where the two number their layers differently.
+ * Every tensor keeps its GGUF type. One with no plane layout here yet (mxfp4) is refused by name, never converted: weights
+ * are served as published (AGENTS.md). What it needs is a layout and a kernel, stock Radiance's where it has them.
  *
  * Float tensors are declined, which leaves the skeleton's (real) data in place. A name with no
  * source is an error, never a decline: the skeleton's block tensors are zero stubs. */
@@ -75,7 +80,7 @@ struct Piece {
 
 struct Plan {
     std::vector<Piece> pieces;
-    uint32_t type = 0;
+    uint32_t type = 0;       /* the GGUF's */
     int64_t cols = 0, rows = 0;
     int64_t hk = 0, hv = 0;
 };
@@ -99,7 +104,7 @@ bool add_whole(const Source& s, const std::string& name, Plan* p) {
 
 bool add_expert(const Source& s, const std::string& name, int64_t e, Plan* p) {
     const Tensor* t = s.find(name);
-    if (!t || t->n_dims != 3 || e < 0 || e >= t->ne[2]) return false;
+    if (!t || t->n_dims < 3 || t->ne[3] != 1 || e < 0 || e >= t->ne[2]) return false;
     Piece pc;
     pc.t = t;
     pc.rows = t->ne[1];
@@ -109,13 +114,17 @@ bool add_expert(const Source& s, const std::string& name, int64_t e, Plan* p) {
 }
 
 /* RAD_OK, RAD_E_UNSUPPORTED for a float tensor (decline), or an error. */
-int make_plan(const Source& s, const RadQuantWeight* w, Plan* p) {
+int make_plan(const Source& s, const RadParam* o, int n_o, const RadQuantWeight* w, Plan* p) {
     static const std::regex experts(R"(^(blk\.\d+\.)ffn_(gate_up|down)_exps\.(\d+)\.weight$)");
     static const std::regex joined(R"(^(blk\.\d+\.)(ffn_gate_up_shexp|ssm_inz)\.weight$)");
     static const std::regex gated_q(R"(^(blk\.\d+\.)attn_qg\.weight$)");
     static const std::regex ple(R"(^blk\.\d+\.ple_ngram\.weight$)");
     static const std::regex shexp_gate(R"(^(blk\.\d+\.)ffn_(swiglu_)?gate_shexp\.weight$)");
-    const std::string name = w->name;
+    static const std::regex block(R"(^blk\.\d+\.)");
+    std::string name = w->name;
+    for (int i = 0; i < n_o; ++i)
+        if (!std::strcmp(o[i].key, "blk") && o[i].kind == RAD_P_INT && o[i].ival >= 0)
+            name = std::regex_replace(name, block, "blk." + std::to_string((long long)o[i].ival) + ".");
     std::smatch m;
     bool found = false;
     if (std::regex_match(name, m, experts)) {
@@ -123,7 +132,8 @@ int make_plan(const Source& s, const RadQuantWeight* w, Plan* p) {
         if (m[2] == "down")
             found = add_expert(s, m[1].str() + "ffn_down_exps.weight", e, p);
         else
-            found = add_expert(s, m[1].str() + "ffn_gate_exps.weight", e, p) &&
+            found = (!s.find(m[1].str() + "ffn_gate_exps.weight") ||
+                     add_expert(s, m[1].str() + "ffn_gate_exps.weight", e, p)) &&
                     add_expert(s, m[1].str() + "ffn_up_exps.weight", e, p);
     } else if (std::regex_match(name, m, joined)) {
         const bool sh = m[2] == "ffn_gate_up_shexp";
@@ -161,6 +171,12 @@ int make_plan(const Source& s, const RadQuantWeight* w, Plan* p) {
         return RAD_E_INVAL;
     }
     if (ti->block == 1) return RAD_E_UNSUPPORTED;
+    if (!lq::ggml::plane_kind(p->type)) {
+        std::fprintf(stderr, "ggufimport: '%s' is GGUF type %s, and there is no plane layout or kernel for it here yet: "
+                             "use stock Radiance's where it has one, or write one (docs/NEW-KERNELS.md, Kernels still missing). It is not "
+                             "converted to another type\n", w->name, ti->name);
+        return RAD_E_INVAL;
+    }
     if (w->rows != p->rows || w->cols != p->cols) {
         std::fprintf(stderr, "ggufimport: '%s' is declared %lld x %lld and its source is "
                              "%lld x %lld\n", w->name, (long long)w->rows, (long long)w->cols,
@@ -188,7 +204,7 @@ int q_encoding(const RadParam* o, int n_o, const RadQuantWeight* w, RadEncoding*
     const Source* s = source(o, n_o);
     if (!s) return RAD_E_INVAL;
     Plan p;
-    const int rc = make_plan(*s, w, &p);
+    const int rc = make_plan(*s, o, n_o, w, &p);
     if (rc != RAD_OK) return rc;
     *out = lq::ggml::encoding_of((lq::ggml::ggml_type)p.type);
     return RAD_OK;
@@ -201,7 +217,7 @@ int q_quantize(const RadParam* o, int n_o, const RadQuantWeight* w, float*, int6
     const Source* s = source(o, n_o);
     if (!s) return RAD_E_INVAL;
     Plan p;
-    const int rc = make_plan(*s, w, &p);
+    const int rc = make_plan(*s, o, n_o, w, &p);
     if (rc != RAD_OK) return rc;
     const TypeInfo& ti = *type_info(p.type);
     const RadEncoding e = lq::ggml::encoding_of((lq::ggml::ggml_type)p.type);
@@ -238,12 +254,13 @@ int q_quantize(const RadParam* o, int n_o, const RadQuantWeight* w, float*, int6
 
 const RadQuantOption kOptions[] = {
     { "src", RAD_P_STR, nullptr, "the GGUF to import from (first shard of a split one)" },
+    { "blk", RAD_P_INT, "-1", "the GGUF block to read, where it is not the weight's own number" },
 };
 
 const RadQuantizerInfo kQuant = {
     "ggufimport",
     "imports a GGUF's blocks as affine planes, bit for bit (no requantisation)",
-    kOptions, 1, q_encoding, q_row_block, q_quantize, nullptr,
+    kOptions, 2, q_encoding, q_row_block, q_quantize, nullptr,
 };
 
 const RadPluginInfo kInfo = {

@@ -1,0 +1,13 @@
+run: release v0.1.5, flash-next: the published speed (tools/measure.sh flash-next speed)
+date: 2026-12-23T11:31:39+1000
+radiance: 2.12.0 (docker.io/stilldeadcode/radiance:2.12.0)
+commit: f92870f608 (code and settings); the plugins were built at 17df1c0c3d from the same plugin sources (992d7bb801fb)
+config: the shipped one with two requests of 128K each and the other measuring settings of tools/results.py config (the .yaml here)
+switches: G4R_I8=1 RADIANCE_AQL_HOST_CHAIN=1 G4R_I8_TRI=1 G4R_I8_WIDE=1 G4R_I8_HOLD=3 G4R_HC=0 G4R_DRAFT_RERANK=1 G4R_GV_K56=1 G4R_GV_FACT=2 G4R_GV_IQ4DOT=1 G4R_GV_DOTX=1 G4R_GV_LOGITS=1 G4R_GV_TIGHT=1 G4R_I8_LEAN=1 G4R_OVERLAP=1 G4R_HEAT_DECODE=2
+served by: tools/serve_default.sh, nothing else on the card; a quick pass first, thrown away, to bring the prompts' n-gram rows into RAM
+betterbench: BetterBench 26.12.2.2
+options: --config benchmark/config.json (1 and 2 requests at once, 48 requests a level), 20 measured passes a category (3 warm-up),
+  prefill 8 runs a depth (2 warm-up); temperature 0.7
+exit: 0; 524 of 524 requests ok
+notes: serve-notes.txt is the server log's lines on placement, chaining, drafting, switches and warnings; memory.txt is the container's
+  memory.stat at the end; paths shortened

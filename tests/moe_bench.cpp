@@ -1,10 +1,10 @@
-/* moe_bench -- time q4g's expert decode kernel through the server's own entry point (q4g_moe_gemm_ggml),
+/* moe_bench -- time g4r's expert decode kernel through the server's own entry point (g4r_moe_gemm_ggml),
  * outside the server: random weights of the real shapes, a fresh random routing a launch (experts drawn at
  * random from 256 so no cache flatters it), median and spread of batches of launches.
  *   moe_bench TYPE N K TOKENS EXPERTS_USED [table|stacked]     e.g. iq2_s 1280 2560 1 10 table
- * TYPE: iq2_s iq3_s q2_0 (the types this plugin serves for decode). Built by tests/moe_bench.sh.
- * Q4G_IQ2S_SB2=1: iq2_s weights with K % 512 == 0 go to the card as the layout hook stores them then (q4g_sb2.h),
- * built from the same random blocks, so the checksum must equal the one without it. */
+ * TYPE: iq2_s iq3_s q2_0 (the types this plugin serves for decode). Built by tests/so_tests.sh.
+ * The last argument "i8" (int8 against exact) works only in a build of the kernels themselves. Against a finished plugin
+ * (so_tests.sh) its switch is not reached and it prints 0.0000 %: run twice, with G4R_I8=0 and 1, instead. */
 #include <hip/hip_runtime.h>
 #include <algorithm>
 #include <cstdint>
@@ -14,15 +14,19 @@
 #include <cmath>
 #include <random>
 #include <vector>
-#include "q4g_wmma.h"
+#include "g4r_wmma.h"
 #include "block_scales.h"
-#include "q4g_sb2.h"
 
-extern "C" int q4g_moe_gemm_ggml(const RadArgs* a, RadStream s);
-extern int q4g_proto_i8;      /* prototype switch (build with -DQ4G_I8) */
+extern "C" int g4r_moe_gemm_ggml(const RadArgs* a, RadStream s);
+extern int g4r_proto_i8;      /* prototype switch (build with -DG4R_I8) */
 
 #define HIP(x) do { const hipError_t e_ = (x); if (e_ != hipSuccess) { \
     std::fprintf(stderr, "%s: %s\n", #x, hipGetErrorString(e_)); std::exit(2); } } while (0)
+
+__global__ void decoy_scan(const uint4* p, size_t n, float* sink) {
+    uint32_t acc = 0; for (size_t i = blockIdx.x * 256 + threadIdx.x; i < n; i += 1024 * 256) { uint4 v = p[i]; acc += v.x ^ v.y ^ v.z ^ v.w; }
+    if (acc == 0x12345678u) sink[0] = 1.f;
+}
 
 int main(int argc, char** argv) {
     if (argc < 6) { std::fprintf(stderr, "usage: moe_bench TYPE N K TOKENS EXPERTS_USED [table|stacked]\n"); return 1; }
@@ -39,7 +43,6 @@ int main(int argc, char** argv) {
     uint64_t s = 88172645463325252ull;
     for (size_t i = 0; i < w.size(); i += 8) { s ^= s << 13; s ^= s >> 7; s ^= s << 17; std::memcpy(&w[i], &s, std::min<size_t>(8, w.size() - i)); }
     for (size_t b = 0; b + bb <= w.size(); b += (size_t)bb) { const uint16_t d = 0x2800 + (uint16_t)(b % 0x1000); set_scale(*bt, &w[b], d, 0x2000); }
-    if (q4g_sb2::applies(true, ty, K)) { q4g_sb2::pack_rows(w.data(), (long long)w.size()); std::printf("iq2_s experts as sb2 super-blocks (Q4G_IQ2S_SB2)\n"); }
     uint8_t* dw; HIP(hipMalloc(&dw, w.size())); HIP(hipMemcpy(dw, w.data(), w.size(), hipMemcpyHostToDevice));
     std::vector<const uint8_t*> tab(E); for (int e = 0; e < E; ++e) tab[e] = dw + e * es;
     const uint8_t** dt; HIP(hipMalloc(&dt, E * sizeof(void*))); HIP(hipMemcpy(dt, tab.data(), E * sizeof(void*), hipMemcpyHostToDevice));
@@ -75,14 +78,14 @@ int main(int argc, char** argv) {
             tensor(ds + (size_t)r * T, RAD_I32, { T }, { 1 }), tensor(df + (size_t)r * (E + 1), RAD_I32, { E + 1 }, { 1 }),
             tensor(dy, RAD_BF16, { T, N }, { y_ld, 1 }) };
         RadArgs ra{}; ra.t = ops; ra.n_t = 5; ra.p = par; ra.n_p = 6;
-        return q4g_moe_gemm_ggml(&ra, nullptr);
+        return g4r_moe_gemm_ggml(&ra, nullptr);
     };
     if (argc > 7 && !std::strcmp(argv[7], "i8")) {
         std::vector<uint16_t> ya((size_t)T * y_ld), yb((size_t)T * y_ld);
         double num = 0, den = 0, mx = 0;
         for (int r = 0; r < 4; ++r) {
-            q4g_proto_i8 = 0; launch(r); HIP(hipDeviceSynchronize()); HIP(hipMemcpy(ya.data(), dy, ya.size() * 2, hipMemcpyDeviceToHost));
-            q4g_proto_i8 = 1; launch(r); HIP(hipDeviceSynchronize()); HIP(hipMemcpy(yb.data(), dy, yb.size() * 2, hipMemcpyDeviceToHost));
+            g4r_proto_i8 = 0; launch(r); HIP(hipDeviceSynchronize()); HIP(hipMemcpy(ya.data(), dy, ya.size() * 2, hipMemcpyDeviceToHost));
+            g4r_proto_i8 = 1; launch(r); HIP(hipDeviceSynchronize()); HIP(hipMemcpy(yb.data(), dy, yb.size() * 2, hipMemcpyDeviceToHost));
             for (int i = 0; i < T; ++i) for (int n = 0; n < N; ++n) {
                 uint32_t ua = (uint32_t)ya[(size_t)i * y_ld + n] << 16, ub = (uint32_t)yb[(size_t)i * y_ld + n] << 16; float fa, fb;
                 std::memcpy(&fa, &ua, 4); std::memcpy(&fb, &ub, 4);
@@ -99,14 +102,40 @@ int main(int argc, char** argv) {
         }
         std::printf("checksum %016llx\n", (unsigned long long)h);
     }
-    for (int i = 0; i < 50; ++i) if (launch(i % R)) { std::fprintf(stderr, "launch refused\n"); return 1; }
+    for (int i = 0; i < 50; ++i) { const int e = launch(i % R);
+        if (e) { std::fprintf(stderr, "launch refused (routing %d): rc=%d %s\n", i % R, e, hipGetErrorString(hipGetLastError())); return 1; } }
     HIP(hipDeviceSynchronize());
     hipEvent_t a, b; HIP(hipEventCreate(&a)); HIP(hipEventCreate(&b));
+    /* EXPERT_DECOY_MB=n: stream n MB of a separate buffer (a stand-in for the KV scan) before every launch; EXPERT_FIXED=1:
+     * the same routing every launch (the weights stay warm, as consecutive decode steps do). The decoy's own time is
+     * measured alone and subtracted, so the figure is the expert kernel's. */
     const int batch = 200, reps = 21;
+    const size_t decoy_mb = std::getenv("EXPERT_DECOY_MB") ? (size_t)std::atoll(std::getenv("EXPERT_DECOY_MB")) : 0;
+    const bool fixed = std::getenv("EXPERT_FIXED") && std::atoi(std::getenv("EXPERT_FIXED")) != 0;
+    uint4* dd = nullptr; float* dsink = nullptr; const size_t dn = decoy_mb << 16;   /* uint4 count: n MB / 16 B */
+    if (decoy_mb) { HIP(hipMalloc(&dd, decoy_mb << 20)); HIP(hipMemset(dd, 1, decoy_mb << 20)); HIP(hipMalloc(&dsink, 1 << 20)); }
+    auto decoy = [&]() { if (dd) hipLaunchKernelGGL(decoy_scan, dim3(1024), dim3(256), 0, 0, dd, dn, dsink); };
+    auto timed = [&](bool with_expert, bool with_decoy) {
+        std::vector<float> v;
+        for (int rp = 0; rp < reps; ++rp) {
+            HIP(hipEventRecord(a, 0));
+            for (int i = 0; i < batch; ++i) { if (with_decoy) decoy(); if (with_expert) launch(fixed ? 0 : (rp * batch + i) % R); }
+            HIP(hipEventRecord(b, 0)); HIP(hipEventSynchronize(b));
+            float ms; HIP(hipEventElapsedTime(&ms, a, b)); v.push_back(ms * 1000.0f / batch);
+        }
+        std::sort(v.begin(), v.end()); return v[reps / 2];
+    };
+    if (decoy_mb) {
+        for (int i = 0; i < 20; ++i) decoy(); HIP(hipDeviceSynchronize());
+        const float both = timed(true, true), dec = timed(false, true), alone = timed(true, false);
+        std::printf("decoy %zu MB%s: expert alone %.1f us, decoy alone %.1f us, decoy+expert %.1f us -> expert after decoy %.1f us (%+.1f us)\n",
+                    decoy_mb, fixed ? " fixed routing" : "", alone, dec, both, both - dec, both - dec - alone);
+        return 0;
+    }
     std::vector<float> us;
     for (int rp = 0; rp < reps; ++rp) {
         HIP(hipEventRecord(a, 0));
-        for (int i = 0; i < batch; ++i) launch((rp * batch + i) % R);
+        for (int i = 0; i < batch; ++i) launch(fixed ? 0 : (rp * batch + i) % R);
         HIP(hipEventRecord(b, 0)); HIP(hipEventSynchronize(b));
         float ms; HIP(hipEventElapsedTime(&ms, a, b)); us.push_back(ms * 1000.0f / batch);
     }

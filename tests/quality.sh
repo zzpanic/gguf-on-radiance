@@ -1,7 +1,8 @@
 #!/bin/bash
 # tests/quality.sh LABEL BUILD_HOME : GSM8K 5-shot (150) + IFEval chat (60), greedy, no drafting
+. "$(dirname "$0")/../tools/g4r_env.sh"     # old Q4G_* settings still count
 here=$(cd "$(dirname "$0")/.." && pwd)
-label=$1; export Q4G_HOME=$2 Q4G_ENV="${Q4G_ENV:-}"
+label=$1; export G4R_HOME=$2 G4R_ENV="${G4R_ENV:-}"
 out=${QUALITY_OUT:-$here/build/quality-$(date +%Y%m%d)}/$label
 mkdir -p "$out"
 bash $here/tests/start_server.sh || exit 1
