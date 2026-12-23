@@ -23,8 +23,8 @@ Q2_0 120.0, IQ2_XS 127.3, IQ3_XXS 98.9, IQ3_S 76.6 ([RESULTS.md](RESULTS.md)).
 5. **Then the loop** ([OPTIMISING.md](OPTIMISING.md)), from the top of that table down. A kernel is finished within a few per cent of its floor, or after three
    misses in a row; every try goes in [attempts/](attempts/README.md).
    `G4R_I8_BITS` gained nothing on the Coder with one request. It gets one more served test, on IQ2_XS (0.23 ms expected); no gain there, and it comes out.
-   **Then int8 dense rows and int8 prompt experts:** ruled out when bits had to match, reopened by [the two floors](attempts/2026-12-24-kernel-experiment.md).
-6. **The accuracy budget by kernel** ([how](KL.md#the-accuracy-floor)): the real activations' shape, each kernel's error against the exact sum, then `G4R_NOISE` (branch `noise-test`) turned up until the text moves. It picks the next shortcut.
+6. **Int8 dense rows, the first shortcut through the [accuracy budget](KL.md#how-much-may-a-faster-kernel-cost)** (skill `accuracy-budget`): (a) what a stripped kernel could save in a served step,
+   under 0.3 ms drops it; (b) the rounding faked in today's kernel (`G4R_XQ`, branch `noise-test`), running, limit set beforehand: 0.002 mean KL more than three harmless changes give; (c) long replies, for which a test is still to be built; (d) the `q6_K` kernel. Then int8 prompt experts.
 7. **Error over a chain of kernels:** the same text through llama.cpp and here, compared layer by layer. Single kernels and the whole model have a reference
    check, what lies between has none.
 

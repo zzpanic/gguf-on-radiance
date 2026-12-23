@@ -11,7 +11,7 @@ For a new type or shape use `add-kernel`. This is its fast inner loop; what wins
 2. **What holds the kernel back?** Bench it with the served switches and compare with its bytes at 639 GB/s. Near the floor: stop. Far from it, with time
    following the number of values and not the bytes: arithmetic, so count the instructions of its inner loop, slow ones first (a 32-bit multiply costs about four).
 3. **Ask three things of the calculation:** what is it for, do the stored bits already hold most of the answer, and how wrong may it be? The first two find
-   exact tricks, which need no quality test. The third needs `score-accuracy`.
+   exact tricks, which need no quality test. The third goes through `accuracy-budget` first: it must be able to save 0.3 ms served.
 4. **Work out the most it can save** a step, for each pack: the packs mix weight types differently (`docs/OPTIMISING.md`, last table), so a form can be worth nothing on
    one and most on another. Under 0.1 ms and no other reason (power, other packs): stop.
 5. **Prove an exact trick on the CPU,** over every input where that is possible.

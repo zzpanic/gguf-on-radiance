@@ -26,7 +26,8 @@ sides, stop after three misses. The passes are its loop, split up for this repos
     in this order: `docs/attempts/`, the source comments of the kernel you want to beat, the repositories in `mined.toml` (new commits
     first), then the web. Check each claim on our own trace: a note can be true and still not be our problem. Record what was searched.
 12. **Count power as well as time.** Long prompts run at the card's 300 W limit, so less arithmetic, and fewer bytes moved, can also raise the clock. A bench on a cool card doesn't show it.
-13. **Accuracy is spent, not guarded everywhere.** Measure the model's own noise floor; what costs no more is free, and the rest has to buy speed ([KL.md](KL.md#how-much-may-a-faster-kernel-cost)).
+13. **Accuracy is a budget for the whole model,** spent where it buys speed and nowhere else ([KL.md](KL.md#how-much-may-a-faster-kernel-cost)). Weights and KV format are fixed inputs; the calculation is
+    ours to spend. A shortcut that rounds shows first that it can save 0.3 ms a step when served, then what it costs (skill `accuracy-budget`).
 
 ## Passes
 
@@ -36,13 +37,13 @@ Finish one before starting the next: each changes what the later ones should cho
 |---|---|---|---|
 | **0. Works** | Is the output right, and good enough to be worth speeding up? | Kernels against llama.cpp, text, a code found at full context, KL against the original | All right, KL known, baseline speed recorded |
 | **1. Ceiling** | Where does a step's time go, and how low could it be? | Bytes a token, PCIe reads, a floor for each kernel, one profile | A table: part, time, floor, launches, most it could save |
-| **1b. Accuracy model** | How does this model answer to error, and how much can each part stand? | Its noise floor from several harmless changes; each shortcut alone; a known error turned up in each kernel group; the KV cache by context length ([KL.md](KL.md#the-accuracy-model)) | A curve for each group: flat to where, then how steep. It says which later shortcuts are open |
+| **1b. Accuracy model** | How much can each part stand? | Its algorithm in running order; the noise floor from several harmless changes; a known error turned up in each part ([KL.md](KL.md#the-accuracy-model)) | One table: part, time and its floor, error and its floor, how much the text minds |
 | **2. Placement** | Is the right data on the card? | KV type, what leaves the card, which experts stay, at short **and** full context | No cheaper way to cut PCIe reads is left |
 | **3. Settings** | What suits this model? | Draft depth and coupling, the kernel switches, prompt batch, requests at once | Each chosen by a served test |
 | **4. Kernels** | Which kernels are furthest from their floor? | Missing fast paths first, then the largest entry in pass 1's table | What is left is near its floor, or not worth a pass |
 | **5. Between kernels** | What is lost in the gaps? | Chaining, launches, waits on the host | Gaps explained. Expect little: merging mostly lost here |
 | **6. Settle** | Did passes 4 and 5 change the best settings? | Repeat pass 1's profile and pass 3 | Nothing moves |
-| **7. Qualify** | Would we ship it? | Clean build, full context, several requests, a long run, KL again if any bits changed | Results and limits written down, losing switches removed |
+| **7. Qualify** | Would we ship it? | Clean build, full context, several requests, a long run; if any bits changed, the whole model's KL beside the same pack run exactly, and real tasks | Results and limits written down, losing switches removed |
 
 Go back when a fact changes: a different pack returns to pass 0, more context or less RAM to pass 2.
 

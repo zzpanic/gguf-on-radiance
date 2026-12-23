@@ -99,35 +99,30 @@ top-1 agreement as 100 %.
 
 ## How much may a faster kernel cost?
 
-`tools/ab/accuracy.sh` runs this. KL has no known value at which people notice, so the limit is measured on the model itself. The floor on the Coder is about
-0.003 on short texts ([results](attempts/2026-12-24-kernel-experiment.md)); what others found is in [REFERENCES.md](REFERENCES.md).
+As much as the whole model can spare, and only where it buys speed. The budget runs from the whole to the parts, and back once at the end:
 
-1. **The floor:** the KL between two runs that differ only in something harmless, such as the order a sum is added in. A shortcut that costs no more than that is free.
-2. **Above the floor** it has to buy speed: compare KL added for each ms a step saved, and take the best first.
-3. **One at a time, then all together.** The separate figures added up tend to overstate the total, so the run with everything on decides.
-4. **Then tasks.** KL counts how often the answer moves, not whether it gets worse. An error that always leans one way can do harm at a small KL.
+1. **What the model must do:** write text as close to the original's as the published pack allows.
+2. **What is ours to spend:** the calculation. The pack's weights and the `i8` KV cache are fixed inputs with accounts of their own.
+3. **What each part may take:** much where the text hardly minds and time is to be had, nothing where it minds or the kernel is already at its time floor.
+4. **Which kernel** follows from that.
+5. **The whole again:** the served setup against the original, beside the same pack run exactly. For a model with no recording of the original, against its own exact run.
+
+The skill `accuracy-budget` has the steps, speed first. What others found is in [REFERENCES.md](REFERENCES.md).
 
 ### The layers of loss
-
-Each layer is judged against the one above it, never all in one figure:
 
 | Layer | From | To | Whose |
 |---|---|---|---|
 | 1. Engine (calculation) | the algorithm in exact arithmetic, full-precision weights | the same weights in an engine's bf16 and f32 | any engine has it |
 | 2. Weights (data) | full-precision weights | the published pack, everything else the same | the pack's maker; we serve it unchanged |
 | 3. KV format (data) | bf16 KV | `i8`, `i4r` and so on | our setting; **fixed at `i8`** (maintainer, 24 Dec) |
-| 4. Kernels (calculation) | the exact kernels | the faster forms | ours |
+| 4. Kernels (calculation) | the exact kernels | the faster forms | ours, and all a kernel may spend from |
 
-Calculate each layer first, from the number formats and the order of the calculation; measure to check the calculation and to get what it can't give, how far the text moves. Layer 4 is
-the only one a kernel spends from. With the KV format fixed, kernels are scored with `i8` KV in both arms: exact kernels against fast ones. KL figures of different layers don't simply add, and compare only on the same model, pack and texts.
+**Data and calculation are separate accounts.** Layers 2 and 3 are errors in what a kernel is given, layers 1 and 4 in what it does with it (numerical analysis: *data error* and
+*computational error*). So a kernel's error is its output against the exact result from the same weights and the same cache, and a large data error is no room for a calculation
+error. Both arms of a score run `i8` KV.
 
-**Data and calculation are separate accounts.** Layers 2 and 3 are errors in what a kernel is given: the stored weights and the stored keys and values. Layers 1 and 4 are errors in what
-it does with them. Numerical analysis splits them the same way: *data error*, exact arithmetic on inexact input, and *computational error*, inexact against exact arithmetic on **the same**
-input. So:
-
-- a kernel's error is its output against the exact result from the same weights and the same cache; how inexact those are doesn't enter;
-- its budget comes from its own floor and what the text stands, never from the size of the KV or weight loss. That a large data error hides a small calculation error gives no room;
-- scoring with `i8` KV in both arms gives both the same kind of input, as served. The yardstick is still a harmless change of the calculation.
+KL figures compare only on the same model, pack, texts and method. A figure without its noise floor and number of positions can't settle a small difference, ours or anyone's.
 
 ### The accuracy floor
 
@@ -135,34 +130,42 @@ Built like a speed floor: measured inputs, a sum, then the kernel held against i
 
 | | Speed floor | Accuracy floor |
 |---|---|---|
-| The card's limit, measured | memory speed, matrix-core rate | the error of one rounding in each number format |
+| The card's limit | memory speed, matrix-core rate | the error of one rounding in each number format |
 | What the model asks | bytes and operations of each step | the shape of its real activations: one large value spoils its whole group of 32 in int8 |
-| Fixed cost we can't remove | a launch | the bf16 result the engine passes on |
-| The order of the calculation | what can overlap, what must wait | what runs side by side is blended and partly cancels; what follows one another builds up: n steps make root n, or n if they lean |
-| How parts combine | times add up, unless they overlap | errors add as the root of the sum of squares; those that lean one way add in full |
+| Fixed cost we can't remove | a launch | the bf16 result the engine passes on, 0.17 % |
+| The order of the calculation | what can overlap, what must wait | side by side is blended and partly cancels; one after another builds up: n steps make root n, or n if they lean |
 | Held against | the traced time | the kernel's output against a double-precision sum |
-| What it is worth | ms a step | how far the text moves (KL against the noise floor): a sensitivity, measured by adding a known error |
+| What it is worth | ms a step, the same everywhere | how far the text moves, different for each part |
 
-The skill `accuracy-budget` has the steps. It is the uncertainty budget of a physics experiment ([REFERENCES.md](REFERENCES.md#building-the-error-budget)). Two things follow. Independent errors add as squares, so the largest rule:
-halving a small one changes nothing. And an error counts only as far as what comes after it magnifies it, so the place to be exact is in front of a choice, such as which experts run.
-
-The last row has no match in speed: a millisecond counts the same wherever it is saved, but the same error can matter in one kernel and not in another. So a kernel's budget is its
-floor, its error now, **and** how much error the model stands there. The activations are not measured yet; figures in `attempts/` that say "made-up activations" wait for that. Radiance's
-`RADIANCE_DUMP_BUF` writes out named values, as each step leaves them.
+**What can be calculated:** the error inside a kernel. For int8 with one scale per 32 values it follows from how far the largest stands out from the typical one
+([formula](REFERENCES.md#building-the-error-budget)). **What can't:** how far the text moves. In a model with experts small errors flip which experts run, so the usual squared rule fails and
+parts don't add up. That is measured.
 
 ### The accuracy model
 
-Before spending accuracy on a model, find out which of these it follows. It decides what the budget means.
+What each part of the Coder stands, from a known error added to it ([figures and limits](attempts/2026-12-24-kernel-experiment.md)). A typical step, times a harmless change:
 
-| Kind | Sign | What to do |
-|---|---|---|
-| **Adds up** | each part's effect grows with its error, and parts together as the root of the sum of squares | spend on the kernels with the most ms for each bit of error; the largest error rules |
-| **Trigger** | any change moves the text by about the same amount, one kernel or all of them, until an error is large enough | find where the flat part ends for each kernel group; everything below it is free, and exactness there buys nothing |
-| **Builds up** | the effect grows with context or reply length | judge it at the longest use; stored values first |
-| **Leans** | the effect of a one-way error is larger than that of a random one of the same size | look for cut-offs, clamps and tie rules before size |
+| Error added | Experts | Dense layers | Output layer |
+|---|---|---|---|
+| 0.5 % | 1.1 | 1.2 | |
+| 1.5 % | 1.5 | 1.9 | 11 |
+| 5 % | 4.5 | 8.0 | 185 |
 
-A model can follow more than one: here the Coder's kernels look like a trigger on short texts, its `i8` KV cache is above the flat part and doesn't build up to 28K
-([figures](attempts/2026-12-24-kernel-experiment.md)). Nothing carries over: another model, or another pack of the same one, is measured again. About an hour of card time for a pack.
+- **There is a floor any change reaches,** then a steady climb. No flat part followed by a cliff.
+- **The order of the calculation shows in it:** ten experts are blended, so they stand most; nothing follows the output layer, so it stays exact.
+- Leaning errors did a little more harm than random ones of the same size.
+- Added noise is separate for each output; a rounded input shifts all outputs of a layer together. So noise ranks the parts, and the real rounding decides.
+
+Nothing carries over: another model, or another pack, is measured again.
+
+### What a score can and can't say
+
+- **The noise floor** is what several harmless changes give (other last bits in one kernel): about 0.003 in mean KL on the Coder's short texts.
+- **The mean** is what counts, and it is coarse: 132 texts show 0.002, and half of it comes from 1 % of the steps.
+- **The typical step** is a ratio of very small numbers. It ranks shortcuts; it doesn't pass or fail one.
+- **Only steps with the same past are compared,** so texts drop out when they part: of 132, 105 are left at token 12 and 53 at token 47, the confident ones. Short replies say nothing about
+  long ones, where the running state of the linear attention could carry an error on. A test that makes both arms follow the same long text is still missing.
+- **KL says how far the text moves, not whether it gets worse.** Before a release, real tasks.
 
 ## Qwen3.8-27B: any GGUF, today
 

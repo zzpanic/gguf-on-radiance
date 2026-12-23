@@ -20,13 +20,15 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
 
 ## Accuracy
 
-- **A harmless change moves the text too:** other last bits in one kernel give KL 0.003, and other words in 4 texts of 10. Measure that floor first; a shortcut at
-  the floor is free.
-- **What is stored matters more than how it is calculated.** A typical step moves 1.1 to 1.2 times as far as with a harmless change for the dense pair forms
-  and int8 experts, 3.8 times for the `i8` KV cache.
-- **Work out how many samples a question needs before the run.** Steps of one text aren't independent, so count texts: 132 show 0.002 in the mean KL, 0.001 takes 500 or more. "No
-  difference seen" is worth only the smallest difference the run could have shown. The typical step (a ratio on a log scale) needs far fewer.
-- **Short texts can't show an error that builds up.** A rounded cache is read again by every later token: test it at depth.
+- **Speed first:** a shortcut that can't save time when served needs no accuracy test. `G4R_I8_BITS` promised 0.16 ms on the bench and gave 0.01.
+- **Weights and KV are data, kernels are calculation.** Never add the two, or read one as room for the other.
+- **A harmless change moves the text too:** KL about 0.003, and other words in 4 texts of 10. Use several as the yardstick, not one.
+- **Follow the order of the calculation:** experts of a layer are blended and forgive most, the output layer forgives nothing.
+- **The usual squared rule fails with experts:** small errors flip which ones run, so parts don't add up. Only a run with everything on gives the whole.
+- **A switch that did nothing looks perfectly safe.** Check that an arm's scores differ from the exact one's.
+- **Work out how many samples a question needs before the run,** and count texts, not steps: 132 show 0.002 in the mean KL, 0.001 takes 500 or more. "No difference seen" is worth only the
+  smallest difference the run could have shown.
+- **Short replies can't show an error that builds up,** and texts drop out as they part. Test at the length in use.
 - Errors that lean one way do more harm than larger ones that cancel.
 
 ## Kernels
