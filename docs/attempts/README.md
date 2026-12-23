@@ -122,6 +122,7 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [Prompt experts: signs by arithmetic, and no weight prefetch: `G4R_WM_FORM` (24 Dec, bench)](2026-12-24-kernel-experiment.md#prompt-experts-signs-by-arithmetic-and-no-weight-prefetch-g4r_wm_form-24-dec-bench) | Signs without the table lost (+7 % on `iq2_s`); no prefetch won 2-4 %. Not served yet; its switch is now `G4R_WM_PREFETCH=0` |
 | [A build of one weight type: `tests/quick.sh` (24 Dec)](2026-12-24-kernel-experiment.md#a-build-of-one-weight-type-testsquicksh-24-dec) | 81 s in place of about 40 minutes, same checksums |
 | [Expert decode kernels, all types, in their served form (24 Dec, bench)](2026-12-24-kernel-experiment.md#expert-decode-kernels-all-types-in-their-served-form-24-dec-bench) | The low-bit types don't wait for memory: time follows the number of values, and types with a lookup table cost about 40 % more than `q2_0` |
+| [Which calculation loses accuracy: the plan (24 Dec)](2026-12-24-kernel-experiment.md#which-calculation-loses-accuracy-the-plan-24-dec) | Not run yet |
 
 ### [Earlier write-offs, and tests that could not measure](earlier-write-offs.md)
 

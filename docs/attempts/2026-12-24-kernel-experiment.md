@@ -107,5 +107,13 @@ Several tokens here pick no common experts, so the step from 1 to 4 tokens is th
 
 - `iq1_m` reads half of `iq3_s`'s bytes and takes 78 % of its time; `q2_0`, with no table, reads more than `iq2_xs` or `iq2_xxs` and takes 64-69 % of their time.
 - So for the gate and up types the limit is the table lookup and the dot, not VRAM. That bends a lesson: "these kernels wait for memory" holds for the dense rows.
-- If the table types reached `q2_0`'s time: about 14 us a layer at 2 tokens, 32 at 4, over the 47-48 table layers of the Coder: 0.7 and 1.5 ms a step at most.
-  That is the cost of the extra tokens a deeper draft needs.
+- Most the Coder's gate and up layers (`iq2_s` 20, `iq3_xxs` 17, `iq3_s` 10) could give back, down to the floor: 0.7 ms a step at 2 tokens, 1.1 at 4. At the
+  share of the floor `q2_0` reaches: about 0.3 and 0.8 ms. The step takes 15.6.
+
+## Which calculation loses accuracy: the plan (24 Dec)
+
+Outcome: Not run yet
+
+Reference: this model on this engine with every step at its most exact. Then one step at a time goes back to its served form, on the same fixed text, and the KL of each is
+its share. All together against the sum of the shares shows whether they add up. What can be switched: KV `bf16` or `i8`, int8 experts (`G4R_I8`; `G4R_FORCE_DECODE=1` to
+reach the decode kernels while scoring a text), the dense pair form (`G4R_GV_FACT` and the others), the linear-attention state `f32` or `f16`.
