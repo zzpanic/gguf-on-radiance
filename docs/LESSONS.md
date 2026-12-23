@@ -7,7 +7,7 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
 
 - **Check the card's memory speed first** (`tests/vram_bw.sh`). Writing `manual` back after `profile_standard` leaves it at a quarter, for days.
 - **A difference counts only beyond its own spread,** with the text the same or the change explained. Measure the spread each time.
-- **A kernel bench needs the served switches too:** without `G4R_I8=1` it times the plain expert kernels.
+- **A kernel bench needs every served switch** (`serve/coder-default.env`): without `G4R_I8=1` it times the plain expert kernels, and without `G4R_I8_LEAN=1` a slower int8 one.
 - **Read the log for the switch** before believing an arm: a switch that didn't reach the server looks like "no gain".
 - Compare times only within one build and one power level, with nothing else compiling, copying or downloading.
 - **A bench on random data can't clear a kernel that rounds.** Score the served model's own text (KL) before accepting one; scoring each
@@ -18,6 +18,7 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
 
 ## Kernels
 
+- **An idea is probably not new.** Search for it, then record who had it and what it means here in [REFERENCES.md](REFERENCES.md).
 - **Search before you build.** Someone has usually hit it and written it down; then test the note on our own trace.
 - **At every new Radiance, re-time each kernel of ours that outranks a stock one.** Stock's hyper-connections were faster for three versions.
 - The dense rows wait for memory, not arithmetic; the table-type expert rows wait for the lookup and the dot (24 Dec, bench). A launch costs 5-6 us before it moves a byte.

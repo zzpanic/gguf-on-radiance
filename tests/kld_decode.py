@@ -7,13 +7,14 @@ those tokens and says what it gives the same alternatives (tests/llama_score.cpp
 
     kld_decode.py collect OUT.json SOURCEDIR      from the server on 127.0.0.1:5810; SOURCEDIR: a Radiance checkout, for prompt text
     kld_decode.py merge SEQS.txt ARM.json...      the sequences llama_score reads (one entry for arms that wrote the same text)
+    kld_decode.py direct ARM.json...              arms against each other, no llama.cpp: the first is the reference
     kld_decode.py report SCORES.txt SEQS.txt ARM.json...   the first arm is the control
 
 KL is sum p log(p / q) over the arm's listed tokens plus one bucket for the rest, p = llama.cpp, q = the arm: a lower bound on the full
 KL, the same for every arm. The first token of each text comes from the prompt kernels and is left out. Arms are compared
 on the steps where they had written the same tokens so far; the +- is a bootstrap over whole texts.
 KLD_TEXTS (48), KLD_TOKENS (64), KLD_TOP (20) set the size. KLD_PROMPTS=FILE.jsonl takes the texts from a file instead, one
-{"prompt": ...} a line, all of them: use HumanEval and WikiText-2 (docs/KL.md) for numbers others can repeat."""
+{"prompt": ...} a line, all of them ("cut": N keeps the first N tokens): use HumanEval and WikiText-2 (docs/KL.md) for numbers others can repeat."""
 import glob
 import json
 import math
@@ -33,20 +34,23 @@ def post(path, body):
 
 def prompts(src):
     if os.environ.get("KLD_PROMPTS"):
-        yield from (json.loads(line)["prompt"] for line in open(os.environ["KLD_PROMPTS"]))
+        for r in map(json.loads, open(os.environ["KLD_PROMPTS"])):
+            yield r["prompt"], r.get("cut")
         return
     def text(pattern):
         return "".join(open(f, errors="ignore").read() for f in sorted(glob.glob(os.path.join(src, pattern))))
     code, prose = text("core/*.cpp"), text("docs/*.md")
     for i in range(TEXTS):                       # half code, half prose, about 300 to 700 tokens; its number first, so no cache hits
         t, step = (code, len(code) // (TEXTS + 1)) if i % 2 == 0 else (prose, len(prose) // (TEXTS + 1))
-        yield f"Case {i}.\n" + t[i * step:][:1200 + 25 * i]
+        yield f"Case {i}.\n" + t[i * step:][:1200 + 25 * i], None
 
 
 def collect(out, src):
     rows = []
-    for p in prompts(src):
+    for p, cut in prompts(src):
         ids = post("/tokenize", {"prompt": p})["tokens"]
+        assert not cut or len(ids) >= cut, f"a text of {len(ids)} tokens can't be cut to {cut}"
+        ids = ids[:cut]
         c = post("/v1/completions", {"prompt": ids, "max_tokens": TOKENS, "temperature": 0, "logprobs": TOP})["choices"][0]
         steps = c["logprobs"]["content"]
         assert steps and all(s["top_logprobs"] for s in steps), "no alternatives in the reply"
@@ -134,12 +138,32 @@ def report(scores, seqs, names, arms):
               f"{sum(v[3] for v in z)} -> {sum(v[4] for v in z)}; {same} of {len(a)} texts identical")
 
 
+def direct(names, arms):
+    """KL(reference || arm) on the steps where both had written the same tokens; tokens the arm didn't list join the rest."""
+    for name, a in list(zip(names, arms))[1:]:
+        per = []
+        for r0, r1 in zip(arms[0], a, strict=True):
+            assert r0["prompt"] == r1["prompt"], "the arms read different prompts"
+            n = next((i for i, (x, y) in enumerate(zip(r0["tokens"], r1["tokens"])) if x != y), min(len(r0["tokens"]), len(r1["tokens"])))
+            rows = []
+            for t0, t1 in list(zip(r0["top"], r1["top"]))[1:n + 1]:      # step n still had the same past; the first is the prompt's
+                p, both = dict(map(tuple, t0)), {i for i, _ in t0} & {i for i, _ in t1}
+                rows.append((kl([x for x in t1 if x[0] in both], p), max(t0, key=lambda x: x[1])[0] == max(t1, key=lambda x: x[1])[0]))
+            per.append(rows)
+        x = sorted(k for t in per for k, _ in t)
+        same = sum(r0["tokens"] == r1["tokens"] for r0, r1 in zip(arms[0], a))
+        print(f"{name:12s} {len(x)} steps: KL {sum(x) / len(x):.5f} +- {spread(per, lambda v: v[0]):.5f}  median {x[len(x) // 2]:.5f}  "
+              f"p99 {x[int(.99 * len(x))]:.4f}  same top token {100 * sum(g for t in per for _, g in t) / len(x):.2f} %  {same} of {len(a)} texts identical")
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
     if len(a) == 3 and a[0] == "collect":
         collect(a[1], a[2])
     elif len(a) > 2 and a[0] == "merge":
         merge(a[1], [json.load(open(x)) for x in a[2:]])
+    elif len(a) > 2 and a[0] == "direct":
+        direct([os.path.basename(x)[:-5] for x in a[1:]], [json.load(open(x)) for x in a[1:]])
     elif len(a) > 3 and a[0] == "report":
         report(a[1], a[2], [os.path.basename(x)[:-5] for x in a[3:]], [json.load(open(x)) for x in a[3:]])
     else:

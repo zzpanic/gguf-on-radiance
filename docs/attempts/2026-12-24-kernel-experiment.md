@@ -110,13 +110,28 @@ Several tokens here pick no common experts, so the step from 1 to 4 tokens is th
 - Most the Coder's gate and up layers (`iq2_s` 20, `iq3_xxs` 17, `iq3_s` 10) could give back, down to the floor: 0.7 ms a step at 2 tokens, 1.1 at 4. At the
   share of the floor `q2_0` reaches: about 0.3 and 0.8 ms. The step takes 15.6.
 
-## Which calculation loses accuracy: the plan (24 Dec)
+## Which calculation loses accuracy (24 Dec)
 
-Outcome: Not run yet
+Outcome: On short texts int8 experts and the dense pair forms are no worse than a harmless change; the `i8` KV cache costs a little, `i4r` clearly more
 
 Reference: this model on this engine with every step at its most exact. Then one step at a time goes back to its served form, on the same fixed text, and the KL of each is
 its share. All together against the sum of the shares shows whether they add up. What can be switched: KV `bf16` or `i8`, int8 experts (`G4R_I8`; `G4R_FORCE_DECODE=1` to
 reach the decode kernels while scoring a text), the dense pair form (`G4R_GV_FACT` and the others), the linear-attention state `f32` or `f16`.
+
+**Measured** on the Coder, plugins ae0140f on 2.13.0, one request, 132 standard texts (51 to 333 tokens) and 48 written tokens each, KL(exact || arm) over the 20 likeliest
+tokens on the steps with the same past (`tests/kld_decode.py direct`). Exact: `bf16` KV, `G4R_I8=0`, every `G4R_GV_*` pair form 0. The state is f32 in every arm: no switch.
+
+| One change | KL, mean | Median | Same top token | Texts identical |
+|---|---|---|---|---|
+| none, run again | 0 | 0 | 100 % | 132 |
+| **harmless: `G4R_HC=2`, other last bits** | **0.0034 +- 0.0011** | 0.00003 | 98.65 % | 77 |
+| int8 experts | 0.0026 +- 0.0009 | 0.00002 | 98.67 % | 79 |
+| dense and output pair forms | 0.0028 +- 0.0010 | 0.00003 | 98.63 % | 76 |
+| KV `i8` | 0.0051 +- 0.0014 | 0.00006 | 98.23 % | 66 |
+| everything as served | 0.0058 +- 0.0016 | 0.00008 | 98.25 % | 66 |
+| KV `i4r` | 0.0107 +- 0.0024 | 0.00021 | 96.82 % | 40 |
+
+The texts are short, so an error that builds up over a long context doesn't show here.
 
 ## How much accuracy may be spent: what is published (24 Dec, read only)
 
@@ -129,7 +144,7 @@ Outcome: No fixed limit exists; measure this model's own noise floor and judge s
   0.0001-0.0013. Ours against llama.cpp is 0.0066-0.0128. The texts and methods differ, so the floor has to be measured here.
 - **Small but one-sided can hurt:** Strata's router change (15-37 % faster, KL up) passed single tasks and lost agent tasks, 4.5 of 10 against 5.6, with repetition.
 - **Closest to this experiment:** arXiv 2610.15629 prices time and KL per weight group and picks the best set within a limit, on AMD cards. Separate KLs ranked the
-  choices well (0.93-0.98) and overstated the sum. It sets precision for weights and the KV cache, not for kernels: that part we haven't found anywhere.
+  choices well (0.93-0.98) and overstated the sum. It sets precision for weights and the KV cache, not for kernels: that part a short search didn't find.
 - KV cache: layers differ in how much they mind, the same ones whatever the text, and keys matter more than values (KVTuner, arXiv 2502.04420).
 
 Read in full text: 2606.19558 and 2610.15629, main sections only. The rest from abstracts and search summaries.

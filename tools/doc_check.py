@@ -57,5 +57,16 @@ def switches():
     image = set(re.findall(r"\b((?!RADIANCE_HOME)[A-Z][A-Z0-9_]*=\S+)", open("Dockerfile.overlay").read().split("\nENV ", 1)[1]))
     bad.extend(f"Dockerfile.overlay and serve/coder-default.env differ: {x}" for x in sorted(env ^ image))
 
-{"links": links, "switches": switches, "private": private, "pages": pages}[sys.argv[1]]()
+def papers():
+    """Every arXiv paper named in the docs has its line in docs/REFERENCES.md."""
+    import re, subprocess, sys
+    pat = re.compile(r"(?:arxiv\.org/\w+/|arXiv[: ]+)(\d{4}\.\d{5})", re.I)
+    known = set(pat.findall(open("docs/REFERENCES.md", encoding="utf-8").read()))
+    bad = [f"{f}: arXiv {i} has no line in docs/REFERENCES.md" for f in subprocess.check_output(["git", "ls-files", "*.md"], text=True).split()
+           for i in sorted(set(pat.findall(open(f, encoding="utf-8").read())) - known)]
+    print("\n".join(bad))
+    sys.exit(bool(bad))
+
+
+{"links": links, "papers": papers, "switches": switches, "private": private, "pages": pages}[sys.argv[1]]()
 print("\n".join(bad)); sys.exit(bool(bad))

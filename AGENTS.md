@@ -86,6 +86,9 @@ Not imported, because they are long:
 What we take from them is mostly comments and gotchas, and those go into the checklists with the source and commit. Before a
 speed pass or a new kernel, run `tools/mined.py check` and read what moved since. A new source: `tools/mined.py add`, then `read`.
 
+Papers, articles and prior work on an idea go in [docs/REFERENCES.md](docs/REFERENCES.md) as they are found, a line each: what it says, what it means here, how far it was read.
+Assume an idea isn't new, and search before calling it so.
+
 ## Where things stay
 
 - **Weights are served as published.** Each tensor keeps its GGUF type and bits; only their layout may change. No rounding,

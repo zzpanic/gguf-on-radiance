@@ -16,6 +16,7 @@ sys.exit(bad)'; }
 t "shell scripts parse"                shells
 t "python files parse"                 pythons
 t "links between pages resolve"        python3 -I tools/doc_check.py links
+t "papers are in the references"        python3 -I tools/doc_check.py papers
 t "nothing private in tracked files"   python3 -I tools/doc_check.py private
 t "one current page a subject"         python3 -I tools/doc_check.py pages
 t "the overlay image has the served switches" python3 -I tools/doc_check.py switches

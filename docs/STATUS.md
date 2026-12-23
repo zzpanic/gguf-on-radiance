@@ -13,8 +13,8 @@ Q2_0 120.0, IQ2_XS 127.3, IQ3_XXS 98.9, IQ3_S 76.6 ([RESULTS.md](RESULTS.md)).
 1. **2.13.0 boot** of the Coder. The build is done, and the prompt expert kernels pass against llama.cpp.
 2. **Serve what is written:** `G4R_WM_PREFETCH=0` (prompts; 2-4 % on the bench), `G4R_NGRAM_SCALES=1`, `G4R_GV_W16=2`, and a deeper adaptive draft.
 3. **Expert decode of `iq2_xs`, `iq2_xxs` and `iq1_m`,** never tuned, on the quick bench (`tests/quick.sh`).
-   First idea for all table types: the grids hold only 3 levels (8, 25, 43 = `8+17c+(c>>1)`) or 8 (4 to 62 = `4+8c+2(c==7)`), so an entry can be 2 bytes of codes in place
-   of 8 (iq2) or 4 (iq3), the values worked out in registers. The same bits, a smaller LDS read; more instructions, so it can lose.
+   `G4R_I8_BITS=1` (signs by a byte permute, the same bits) is 9-21 % faster at two token rows on the types timed. Next: serve it, then 2-byte
+   grid entries for `iq1_m`, `iq2_xs` and `iq2_xxs` (levels 8, 25, 43 from codes).
 4. **A ceiling for every kernel,** prompts included, which have none: bytes over 639 GB/s, matrix-core rate (`tests/wmma_peak.cpp`), LDS bytes a WMMA, and the
    fixed 5-6 us a launch. One table: time, floor, most it could give back, for all five models.
    First candidates, from [what others changed](attempts/2026-12-24-kernel-experiment.md): cheaper second and later token rows, one launch for dense matrices that
