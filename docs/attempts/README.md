@@ -118,6 +118,7 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 |---|---|
 | [What others changed since 20-22 December (24 Dec, read only)](2026-12-24-kernel-experiment.md#what-others-changed-since-20-22-december-24-dec-read-only) | Four leads to time here, none tested yet; pinned hot experts dropped on another project's measurement |
 | [A test setup with every Coder expert on the card (24 Dec, memory plans only)](2026-12-24-kernel-experiment.md#a-test-setup-with-every-coder-expert-on-the-card-24-dec-memory-plans-only) | Every expert fits up to 96K tokens with one request; not timed yet |
+| [Strata on this card and these packs (24 Dec, read only)](2026-12-24-kernel-experiment.md#strata-on-this-card-and-these-packs-24-dec-read-only) | Two leads: one norm a stream in the drafter, and missing experts computed by the CPU. Neither tested here |
 
 ### [Earlier write-offs, and tests that could not measure](earlier-write-offs.md)
 
