@@ -230,6 +230,24 @@ Plugins ed8cca6 on 2.13.0, the same 132 texts, each against the exact build. Typ
 Adding as squares, the five types would make about 2.3. The size of the error doesn't show either: the pair forms add almost none and int8 about 0.5 %. A trigger fits, such as a swap between
 nearly tied experts; not shown yet.
 
+## How much error each part stands: a known error turned up (24 Dec)
+
+Outcome: The output layer is by far the most sensitive, dense layers about twice the experts at 5 %; no flat part, the effect climbs from a floor
+
+Test build with `G4R_NOISE`, the same 132 texts, each against the exact build. Typical step, times one harmless change (95 % range), then mean KL:
+
+| Error added | Experts | Dense layers | Output layer |
+|---|---|---|---|
+| 0.5 % | 1.10 (1.02-1.18), 0.0033 | 1.22 (1.14-1.31), 0.0032 | not run |
+| 0.5 %, leaning | 1.26 (1.18-1.34), 0.0036 | 1.34 (1.25-1.44), 0.0029 | not run |
+| 1.5 % | 1.49 (1.39-1.59), 0.0038 | 1.94 (1.80-2.08), 0.0052 | 10.9 (8.7-13.6), 0.0062 |
+| 5 % | 4.47 (4.07-4.91), 0.0068 | 7.96 (7.22-8.78), 0.0081 | 185 (141-243), 0.063 |
+
+- For scale: every int8 expert together 1.21, `i8` KV 3.8. Int8 dense rows at about 0.55 % would cost what the int8 experts do.
+- The output layer has nothing behind it: its error is the change in the scores. It stays exact.
+- This replaces the trigger idea in "One kernel's shortcut at a time" below. A floor that flips of experts would explain, plus a steady climb, fits; flips not counted yet.
+- One harmless change is the yardstick for all of it; repeat with others before relying on differences under about 1.3.
+
 ## Two floors for each part of a step: time and error (24 Dec)
 
 Outcome: The dense layers are at their error floor and about 2 ms above their time floor, so that is where to spend: int8 dense rows, never tried
