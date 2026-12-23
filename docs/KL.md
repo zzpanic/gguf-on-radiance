@@ -164,8 +164,12 @@ Nothing carries over: another model, or another pack, is measured again.
 - **The mean** is what counts, and it is coarse: 132 texts show 0.002, and half of it comes from 1 % of the steps.
 - **The typical step** is a ratio of very small numbers. It ranks shortcuts; it doesn't pass or fail one.
 - **Only steps with the same past are compared,** so texts drop out when they part: of 132, 105 are left at token 12 and 53 at token 47, the confident ones. Short replies say nothing about
-  long ones, where the running state of the linear attention could carry an error on. A test that makes both arms follow the same long text is still missing.
-- **KL says how far the text moves, not whether it gets worse.** Before a release, real tasks.
+  long ones, where the running state of the linear attention could carry an error on.
+- **Force one text on every version** and none drops out: `tests/enough.py cipher` (a request's `grammar` can allow one sequence of tokens, and the logprobs are taken before its mask). Force
+  the tokens, not only the words. One text of 8,000 tokens gives half the spread of the 132 short ones. Keep a version made bad on purpose among them: a test that passes it is no test.
+- **KL says how far the text moves, not whether it gets worse.** On a forced text perplexity says that. Before a release, real tasks.
+- **For a figure to publish:** WikiText-2 raw's test split, eight places evenly spaced, 1,000 tokens to read and 4,000 forced (`KLD_FORCE=wiki.test.raw KLD_PARTS=8`), against the exact kernels.
+  Limits, set 24 December before the first run: 0.002 mean KL above the harmless changes, perplexity no more than 0.5 % worse.
 
 ## Qwen3.8-27B: any GGUF, today
 

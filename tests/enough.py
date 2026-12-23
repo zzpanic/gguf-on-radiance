@@ -5,7 +5,8 @@
     enough.py loop OUT.json                 the page over and over until the context is full (KLD_CTX tokens in all, 32768)
     enough.py laps REF.json ARM.json...     laps before the first wrong word, and the typical step of each lap
     enough.py cipher OUT.json               KLD_LAPS (3) laps with errors planted in the reply itself, the same for every version
-                                            KLD_FORCE=FILE: an ordinary text instead, 2,000 tokens to read and 8,000 to write
+                                            KLD_FORCE=FILE: an ordinary text instead, 2,000 tokens to read and 8,000 to write;
+                                            with KLD_PARTS=8, 1,000 and 4,000 at eight places in it (WikiText-2: docs/KL.md)
     enough.py ciphered REF.json ARM.json... how far apart the versions are, by block, and near the planted errors
     enough.py judge REF.json ARM.json...    REF: the exact kernels; prints the verdicts under letters, then opens the key
 
@@ -108,10 +109,14 @@ def cipher(out):
     """The reply is forced, token by token: a grammar allows one sequence only. The logprobs are the model's own, taken before the grammar's mask.
     Forcing the text alone isn't enough: versions cut words into other tokens, and then even a harmless change looks bad."""
     tok = lambda x: post("/tokenize", {"prompt": x, "add_special_tokens": False})["tokens"]
-    if os.environ.get("KLD_FORCE"):                              # ordinary text: the first 2,000 tokens are the prompt, the next 8,000 the reply, in blocks of 2,000
+    more = []
+    if os.environ.get("KLD_FORCE"):                              # ordinary text, in KLD_PARTS places evenly spaced: the reply is forced and scored
+        parts = int(os.environ.get("KLD_PARTS", 1)); a, b = (2000, 8000) if parts == 1 else (1000, 4000)
         ids = tok(open(os.environ["KLD_FORCE"], encoding="utf-8").read())
-        assert len(ids) >= 10000, f"{len(ids)} tokens, 10,000 needed"
-        first, reply, starts, near = ids[:2000], ids[2000:10000], [0, 2000, 4000, 6000], []
+        assert len(ids) >= parts * (a + b), f"{len(ids)} tokens, {parts * (a + b)} needed"
+        cut = [ids[i * (len(ids) - a - b) // max(1, parts - 1):][:a + b] for i in range(parts)]
+        first, reply, starts, near = cut[0][:a], cut[0][a:], [i * b // 4 for i in range(4)], []
+        more = [(x[:a], x[a:]) for x in cut[1:]]
     else:
         page = open(PAGE, encoding="utf-8").read().rstrip("\n") + " be."
         first, reply, starts, near = tok(page + "\n\n---\n\n"), [], [], []
@@ -123,15 +128,18 @@ def cipher(out):
                 piece = tok(t[at:e]); reply += piece; at = e
                 near += range(len(reply), len(reply) + 12)
             reply += tok(t[at:] + "\n\n---\n\n")
-    body = {"prompt": first, "max_tokens": len(reply), "temperature": 0, "logprobs": 20, "grammar": "root ::= " + " ".join(f"<[{i}]>" for i in reply), "model": MODEL}
-    r = urllib.request.Request(BASE + "/v1/completions", json.dumps(body).encode(), {"Content-Type": "application/json"})
-    try: c = json.load(urllib.request.urlopen(r, timeout=7200))["choices"][0]
-    except urllib.error.HTTPError as e: sys.exit(f"the server said {e.code}: {e.read()[:400]}")
-    s = c["logprobs"]["content"]
-    got = [x["id"] for x in s]
-    assert got == reply, f"the reply isn't the forced one: {len(got)} of {len(reply)} tokens, {c['finish_reason']}"
-    json.dump({"starts": starts, "near": near, "tokens": got, "lp": [x["logprob"] for x in s], "top": [[[a["id"], a["logprob"]] for a in x["top_logprobs"]] for x in s]}, open(out, "w"))
-    print(f"{out}: {len(s)} tokens forced, {len(starts)} blocks")
+    s = []
+    for n, (first, reply) in enumerate([(first, reply)] + more):
+        body = {"prompt": first, "max_tokens": len(reply), "temperature": 0, "logprobs": 20, "grammar": "root ::= " + " ".join(f"<[{i}]>" for i in reply), "model": MODEL}
+        r = urllib.request.Request(BASE + "/v1/completions", json.dumps(body).encode(), {"Content-Type": "application/json"})
+        try: c = json.load(urllib.request.urlopen(r, timeout=7200))["choices"][0]
+        except urllib.error.HTTPError as e: sys.exit(f"the server said {e.code}: {e.read()[:400]}")
+        got = c["logprobs"]["content"]
+        assert [x["id"] for x in got] == reply, f"part {n}: the reply isn't the forced one: {len(got)} of {len(reply)} tokens, {c['finish_reason']}"
+        s += got
+    json.dump({"starts": starts, "near": near, "parts": 1 + len(more), "tokens": [x["id"] for x in s], "lp": [x["logprob"] for x in s],
+               "top": [[[a["id"], a["logprob"]] for a in x["top_logprobs"]] for x in s]}, open(out, "w"))
+    print(f"{out}: {len(s)} tokens forced in {1 + len(more)} parts")
 
 
 def ciphered(names):
@@ -141,25 +149,35 @@ def ciphered(names):
     assert all(a["tokens"] == R["tokens"] for a in arms.values()), "the versions weren't forced along the same tokens"
     first = lambda t: max(t, key=lambda x: x[1])[0]
     print(f"{n} steps; {ref}'s own first choice is the forced token at {100 * sum(first(t) == i for t, i in zip(R['top'], R['tokens'])) / n:.1f} %")
-    val, cuts, rnd = {}, list(zip(R["starts"], R["starts"][1:] + [n])), random.Random(1)
+    parts = R.get("parts", 1); L = n // parts                     # blocks go by the place in the reply, all parts together
+    cuts, rnd, val = list(zip(R["starts"], R["starts"][1:] + [L])), random.Random(1), {}
+    at = lambda x, s, e: [v for p in range(parts) for v in x[p * L + s:p * L + e]]
+
+    def half(x):                                                 # half a 95 % range; neighbours aren't independent: blocks of 100
+        b = [sum(x[i:i + 100]) / len(x[i:i + 100]) for i in range(0, n, 100)]
+        m = sorted(sum(rnd.choices(b, k=len(b))) / len(b) for _ in range(1000))
+        return (m[975] - m[25]) / 2
     gm = lambda x: math.exp(sum(math.log(max(v, 1e-9)) for v in x) / len(x))
     for name in rest:
         k = []
         for t0, t1 in zip(R["top"], arms[name]["top"]):
             both = {i for i, _ in t0} & {i for i, _ in t1}
             k.append(kl([x for x in t1 if x[0] in both], dict(map(tuple, t0))))
-        k[0] = 0.0                                               # the prompt kernels' step
-        b = [sum(k[i:i + 100]) / len(k[i:i + 100]) for i in range(0, n, 100)]      # neighbours aren't independent: resample blocks of 100
-        m = sorted(sum(rnd.choices(b, k=len(b))) / len(b) for _ in range(1000))
-        val[name] = (k, (m[975] - m[25]) / 2, [gm(k[s:e]) for s, e in cuts], 100 * sum(first(x) == first(y) for x, y in zip(R["top"], arms[name]["top"])) / n)
+        for p in range(parts): k[p * L] = 0.0                     # the prompt kernels' step
+        worse = [u - v for u, v in zip(R["lp"], arms[name]["lp"])]
+        val[name] = (k, half(k), [gm(at(k, s, e)) for s, e in cuts], 100 * sum(first(x) == first(y) for x, y in zip(R["top"], arms[name]["top"])) / n, worse)
     free = [val[x] for x in rest if x.startswith("harmless")]
     base = [math.exp(sum(math.log(f[2][j]) for f in free) / len(free)) for j in range(len(cuts))]
     print("version      mean KL              " + ("by planted errors, elsewhere  " if near else "") + "same first choice   mean KL by block" + " " * 20 + "typical step by block, times the harmless arms'")
     for x in rest:
-        k, pm, g, same = val[x]
+        k, pm, g, same, _ = val[x]
         a, b = [v for i, v in enumerate(k) if i in near], [v for i, v in enumerate(k) if i not in near]
         print(f"{x:12s} {sum(k) / n:.5f} +- {pm:.5f}   " + (f"{sum(a) / len(a):.5f}, {sum(b) / len(b):.5f}            " if near else "") + f"{same:.2f} %            " +
-              " ".join(f"{sum(k[s:e]) / (e - s):.5f}" for s, e in cuts) + "     " + " ".join(f"{u / v:.2f}" for u, v in zip(g, base)))
+              " ".join(f"{sum(at(k, s, e)) / (e - s) / parts:.5f}" for s, e in cuts) + "     " + " ".join(f"{u / v:.2f}" for u, v in zip(g, base)))
+    print(f"Better or worse at the text itself (KL can't say): perplexity of {ref} {math.exp(-sum(R['lp']) / n):.4f}")
+    for x in rest:
+        w = val[x][4]
+        print(f"{x:12s} {100 * (math.exp(sum(w) / n) - 1):+.3f} % +- {100 * half(w):.3f}   (above 0: worse)")
 
 
 def steps(a, b):
