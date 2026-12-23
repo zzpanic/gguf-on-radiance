@@ -116,7 +116,7 @@ Built like a speed floor: measured inputs, a sum, then the kernel held against i
 | The card's limit, measured | memory speed, matrix-core rate | the error of one rounding in each number format |
 | What the model asks | bytes and operations of each step | the shape of its real activations: one large value spoils its whole group of 32 in int8 |
 | Fixed cost we can't remove | a launch | the bf16 result the engine passes on |
-| How often | launches a step | uses a token: n independent errors make root n, n that lean the same way make n |
+| The order of the calculation | what can overlap, what must wait | what runs side by side is blended and partly cancels; what follows one another builds up: n steps make root n, or n if they lean |
 | How parts combine | times add up, unless they overlap | errors add as the root of the sum of squares; those that lean one way add in full |
 | Held against | the traced time | the kernel's output against a double-precision sum |
 | What it is worth | ms a step | how far the text moves (KL against the noise floor): a sensitivity, measured by adding a known error |

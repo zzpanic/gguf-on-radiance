@@ -19,13 +19,18 @@ The method is the *Guide to the expression of uncertainty in measurement* (JCGM 
 | 7. Widen it to a stated confidence | 95 % ranges, over texts and over **several** harmless changes | `kld_decode.py direct` |
 | 8. Report, and say how | The table below, with build, pack, texts and token counts | `docs/attempts/` |
 
-**Count the uses.** A source used n times a token doesn't count once. Its share of the result is
+**Follow the calculation's order; don't count launches.** First draw the chain for one token, then see where each source sits in it:
 
-    sensitivity x error of one use x n^0.5     if the errors are independent
-    sensitivity x error of one use x n         if they lean the same way
+- **Side by side:** results blended into one, such as the experts picked in a layer (10 of the Coder's 256). With weights w that add to 1, independent errors shrink to
+  sqrt(sum of w^2) of one expert's; ten equal ones to about a third. A lean common to all stays as it is. Ten experts are one use, not ten.
+- **One after another:** each result feeds the next, as gate and up, then down, or layer after layer. Over n such steps independent errors grow as root n and leaning ones as n, if
+  each step passes the error on unchanged. A step can also damp it (averages, gates near 0) or magnify it (a division by something small, a choice).
+- **Multiplied together** (gate times up): the relative errors of both enter, as squares.
+- **Position:** an error in layer 1 goes through every later layer and every later choice; one in the last layer goes only to the output. The same error in the same kernel type can
+  count differently by layer, so test early, middle and late layers apart when a group matters.
+- **Kept:** the KV cache and the running state carry an error on to later tokens.
 
-So a small lean that repeats beats a larger error that doesn't. Count per token, from the pack's tensor list: matrices of that type in all layers, times ten for experts; additions to
-the running sum between layers; for the KV cache, once when stored and once for every later token that reads it.
+So the entry for a source is: the error of its whole block after blending, how many blocks follow one another (48 layers for the Coder), and what comes behind it.
 
 **Measure the sensitivity** where it can't be worked out: change one input, hold the rest, see how the result moves (clause 5.1.4). `G4R_NOISE=KIND_TYPE:PERCENT` adds a known error
 to one kernel group (test builds, branch `noise-test`); a minus sign makes it lean. Three strengths at least, over a factor of ten.
@@ -35,7 +40,7 @@ combined parts. If they disagree, as on the Coder (parts make 2.3, together 1.2)
 
 **The budget table,** one row a source:
 
-| Source | Uses a token | Error of one use, and its floor | Leans? | Flat up to | Now | Time it could buy, ms |
+| Source | Blocks in a row, and where | Error of the block after blending, and its floor | Leans? | Flat up to | Now | Time it could buy, ms |
 |---|---|---|---|---|---|---|
 
 Spend where the last column is largest and "now" is well under "flat up to". Don't spend in front of a choice (the expert pick) without a look at how close the calls are.
