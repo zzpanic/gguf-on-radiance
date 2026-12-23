@@ -24,7 +24,7 @@ Q2_0 120.0, IQ2_XS 127.3, IQ3_XXS 98.9, IQ3_S 76.6 ([RESULTS.md](RESULTS.md)).
    misses in a row; every try goes in [attempts/](attempts/README.md).
    `G4R_I8_BITS` gained nothing on the Coder with one request. It gets one more served test, on IQ2_XS (0.23 ms expected); no gain there, and it comes out.
 6. **Int8 dense rows, the first shortcut through the [accuracy budget](KL.md#how-much-may-a-faster-kernel-cost)** (skill `accuracy-budget`): the kernel is written (`G4R_GV_I8`, off): 0.5 ms a step expected
-   from the bench, no KL measurable on short texts. Next: the served A/B, where under 0.3 ms drops it; then long replies (`tests/enough.py`, running on the faked rounding). Then int8 prompt experts.
+   from the bench, no KL measurable on short texts. Next: the served A/B, where under 0.3 ms drops it; then long ordinary replies: over 2,755 copied tokens nothing built up, but that test is easy. Then int8 prompt experts.
 7. **Error over a chain of kernels:** the same text through llama.cpp and here, compared layer by layer. Single kernels and the whole model have a reference
    check, what lies between has none.
 

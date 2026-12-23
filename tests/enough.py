@@ -6,8 +6,9 @@
 
 Every version writes the same several thousand tokens, so they can be compared step by step to the end: an error that is carried along shows as a KL that grows.
 The page is the reference for the words, REF for the KL. Weakness: a model that copies is sure of itself, so this finds errors that build up or drop words, not a loss of reasoning.
-An arm named harmless* is the yardstick: name at least two (docs/KL.md)."""
-import difflib, hashlib, json, os, random, sys
+An arm named harmless* is the yardstick: name at least two (docs/KL.md). One named bad*, with a large known error, shows what the test can see: when it
+passes, a pass means only that nothing was dropped, and the typical step by quarter is what is left to read."""
+import difflib, hashlib, json, math, os, random, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kld_decode import kl, post
 
@@ -38,7 +39,7 @@ def collect(out):
         return {"text": c["text"], "tokens": [x["id"] for x in s], "top": [[[a["id"], a["logprob"]] for a in x["top_logprobs"]] for x in s]}
     r = {"page": hashlib.sha256(page.encode()).hexdigest(), "end": go(page, 8),
          "copy": go(page + " be.\n\n---\n\nThe same page again, copied word for word from its first line to its last:\n\n", n + 8),
-         "ask": [go(f"{page} be.\n\n---\n\nQuestions on this page, each with a short answer.\n\nQuestion: {q}\nAnswer:", 24, ["\n"]) for q, _ in ASK]}
+         "ask": [go(f"{page} be.\n\n---\n\nQuestions on this page, each with a short answer.\n\nQuestion: {q}\nAnswer:", 80, ["\n"]) for q, _ in ASK]}
     json.dump(r, open(out, "w"))
     print(f"{out}: {len(r['copy']['tokens'])} tokens copied, {len(ASK)} questions")
 
@@ -62,9 +63,9 @@ def judge(names):
     key = {chr(65 + i): n for i, n in enumerate(rest)}
     salt = "%032x" % random.SystemRandom().getrandbits(128)
     print("sealed key:", hashlib.sha256((salt + json.dumps(key)).encode()).hexdigest()[:16])
-    words, row = (page + " be.").split(), {}
+    words, row, ks, ok = (page + " be.").split(), {}, {}, {}
     for tag, n in key.items():
-        a, k = arms[n], steps(arms[ref]["copy"], arms[n]["copy"])
+        a, k = arms[n], steps(arms[ref]["copy"], arms[n]["copy"]); ks[tag] = k
         got = a["copy"]["text"].split()[:len(words)]
         same = sum(m.size for m in difflib.SequenceMatcher(None, words, got, False).get_matching_blocks())
         q = sum(any(x.lower() in r["text"].lower() for x in w.split("|")) for (_, w), r in zip(ASK, a["ask"]))
@@ -75,8 +76,13 @@ def judge(names):
     floor = sum(free) / len(free)
     print("arm  mean KL   first, middle, last third   steps compared  words right  questions  ending  verdict")
     for t, (m, th, n, w, q, e) in row.items():
-        ok = m <= floor + LIMIT and w > .995 and n >= .95 * len(arms[ref]["copy"]["tokens"])
-        print(f" {t}   {m:.6f}  {th[0]:.6f} {th[1]:.6f} {th[2]:.6f}  {n:7d}  {100 * w:10.2f} %  {q:4d}/{len(ASK)}  {'yes' if e else 'no':>6s}  {'pass' if ok else 'FAIL'}")
+        ok[t] = m <= floor + LIMIT and w > .995 and n >= .95 * len(arms[ref]["copy"]["tokens"])
+        print(f" {t}   {m:.6f}  {th[0]:.6f} {th[1]:.6f} {th[2]:.6f}  {n:7d}  {100 * w:10.2f} %  {q:4d}/{len(ASK)}  {'yes' if e else 'no':>6s}  {'pass' if ok[t] else 'FAIL'}")
+    print("typical step of the copy by quarter, times the harmless arms' (growing along the page: an error is carried on)")
+    typ = {t: [math.exp(sum(math.log(max(v, 1e-9)) for v in q) / len(q)) for q in (ks[t][i * len(ks[t]) // 4:(i + 1) * len(ks[t]) // 4] for i in range(4))] for t in key}
+    base = [math.exp(sum(math.log(typ[t][i]) for t, n in key.items() if n.startswith("harmless")) / len(free)) for i in range(4)]
+    for t in key: print(f" {t}   " + " ".join(f"{a / b:5.2f}" for a, b in zip(typ[t], base)))
+    if any(n.startswith("bad") and ok[t] for t, n in key.items()): print("TOO EASY: an arm with a large known error passed, so the verdicts prove nothing about smaller ones")
     print("key opened:", ", ".join(f"{t} = {n}" for t, n in key.items()), "| salt", salt)
 
 

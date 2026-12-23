@@ -28,6 +28,7 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
 - **A switch that did nothing looks perfectly safe.** Check that an arm's scores differ from the exact one's.
 - **Work out how many samples a question needs before the run,** and count texts, not steps: 132 show 0.002 in the mean KL, 0.001 takes 500 or more. "No difference seen" is worth only the
   smallest difference the run could have shown.
+- **Give a test something it must catch.** A version with a 5 % error passed our long-reply test, so its passes meant little. A limit holds only for the kind of text it was set on.
 - **Short replies can't show an error that builds up,** and texts drop out as they part. Test at the length in use.
 - Errors that lean one way do more harm than larger ones that cancel.
 

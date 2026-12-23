@@ -260,6 +260,23 @@ takes 20 bytes in two, two integer dots for four bf16 ones, and the codes used a
 By the Coder's own list of dense launches that is 0.35 ms a step at one row and 0.54 at two, with `q5_K` (not timed) counted as `q6_K`. Error against a double-precision sum, random data:
 `q4_K` 0.81 %, `q5_K` 0.73, `q6_K` 0.54; the pair form 0.16-0.17.
 
+## A long reply every version writes alike (24 Dec)
+
+Outcome: No error built up over 2,755 tokens, not even a 5 % one. As a pass or fail test it is too easy: the version made bad on purpose passed
+
+`tests/enough.py`: the model copies a page of 2,755 tokens, so all versions write the same text and can be compared to the end. `i8` KV, plain f32 dense kernels, greedy, judged under letters.
+
+| | Mean KL | Typical step by quarter, times the three harmless arms' | Words right |
+|---|---|---|---|
+| three harmless changes | 0.00005-0.00007 | 1 | all |
+| int8 rounding in all dense rows | 0.00008 | 1.2, 1.4, 1.2, 1.0 | all |
+| 5 % error in all dense rows | 0.00016 | 4.0, 3.5, 3.1, 3.5 | all |
+
+- The limit (0.002) was set for short ordinary texts, where KL is some fifty times larger: a model that copies is sure of itself. Set a limit for the kind of text it is used on.
+- The comparison by quarter does see the bad arm, and neither it nor int8 grows along the page. So the running state doesn't carry the error on, at least while copying.
+- Eleven of twelve questions were right in every arm, the bad one too. The twelfth was cut off by the script's own limit of 24 tokens, now 80.
+- Still missing: the same long **ordinary** text through every version. Radiance has no way to force a reply's words.
+
 ## Do the parts add up to the whole? (24 Dec)
 
 Outcome: Yes for errors of 1.5 % and more: 5 % in the experts and dense layers gave KL 0.0117 where adding the parts said 0.0122. With the output layer the typical step came out higher than the sum
