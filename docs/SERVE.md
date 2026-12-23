@@ -82,6 +82,7 @@ The serve log names each plugin switch that is on.
 | `G4R_GV_W16=2` | the same from three token rows on: meant to keep the gain with two requests and leave one alone. Not built or measured yet. Same output |
 | `G4R_NGRAM_SCALES=1` | the n-gram table's scales (3 GiB) are copied into system RAM, so a row that isn't there costs one read from the drive, not two. Not built or measured yet. Same output |
 | `G4R_NGRAM_LOG=1` | a line in the log for each decode step's n-gram rows, for `tools/profile/ngram_wait.py`. For measuring only |
+| `G4R_WM_FORM=1`, `2`, `3` | prompts: the iq2_s and iq3_s experts' signs worked out instead of looked up (`1`), no early reads of the weights (`2`), or both. Same output |
 | `G4R_MOE_SPLIT=1` | each expert gets an equal share of a 256-block grid, so no block waits for a second round. Same output |
 
 ### Memory

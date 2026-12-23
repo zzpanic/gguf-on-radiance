@@ -9,7 +9,7 @@ Q2_0 120.0, IQ2_XS 127.3, IQ3_XXS 98.9, IQ3_S 76.6 ([RESULTS.md](RESULTS.md)).
 
 ## Next
 
-1. On the 2.13.0 branch: build, the kernel tests, a boot, then the A/Bs of `G4R_NGRAM_SCALES=1` and `G4R_GV_W16=2`, and a deeper adaptive draft.
+1. On the 2.13.0 branch: build, the kernel tests, a boot, then the A/Bs of `G4R_WM_FORM` (prompts), `G4R_NGRAM_SCALES=1` and `G4R_GV_W16=2`, and a deeper adaptive draft.
 2. Resizable BAR: the maintainer turns on Above 4G Decoding on the host; then the Coder measured with the kernel arguments in VRAM and in host memory
    (`RADIANCE_AQL_HOST_KARGS=1`) in one boot, and the other four estimated.
 
