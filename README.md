@@ -94,6 +94,9 @@ podman run --rm --device /dev/kfd --device /dev/dri --group-add keep-groups --ul
 
 - `model-dir` holds `qwen3.8-flash-next-coder-iq1_m.rad`, which you make ([docs/PACK.md](docs/PACK.md)): clone this repository at the release's tag,
   copy the tarball's `convert/build` into it as `build`, and run `tools/pack.sh`.
+- **The 2.12.1 image** works with the same plugins (v0.1.5 was tested on it with Flash-Next Coder; the speeds here are from 2.12.0). Change the image tag and add
+  `--user 0:0` to the command. From 2.12.1 the image runs as an unprivileged user, which may not be able to read the config or write to the cache:
+  `cannot read the configuration: Permission denied`. With rootless podman, user 0 in the container is your own account.
 - For Flash-Next IQ3_S use `serve/flash-next-iq3s.yaml`, `--memory 37g` and its pack.
 - To bake the plugins into an image instead, see [docs/BUILD.md](docs/BUILD.md#an-image-with-the-plugins-in-it).
 

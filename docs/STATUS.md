@@ -1,6 +1,6 @@
 # Where the work stands
 
-Updated 23 December 2026, afternoon. Rewritten as things change; the history is in [worklog/](worklog/).
+Updated 23 December 2026, evening. Rewritten as things change; the history is in [worklog/](worklog/).
 
 **Goal:** Flash-Next Coder as fast as possible on one R9700.
 
@@ -9,8 +9,8 @@ Q2_0 120.0, IQ2_XS 127.3, IQ3_XXS 98.9, IQ3_S 76.6 ([RESULTS.md](RESULTS.md)).
 
 ## Next
 
-1. The Coder's new pack replaces the live one on the main drive, with the live server's plugins and settings (approved 22 December). The old pack
-   goes only after the live server has answered from the new one.
+1. For the next build: check our kernels that read `blockIdx.y` (`g4r_hc`, `g4r_wm_body.inc`, two in `g4r_kernels.hip`) against the 2.12.1 fix. Its note says the
+   compiler can leave out a mask when `blockIdx.z` is unused, so an interrupted kernel may read a wrong index. Its `tools/serve.sh` needs `--user 0:0` too.
 2. Resizable BAR: the maintainer turns on Above 4G Decoding on the host; then the Coder measured with the kernel arguments in VRAM and in host memory
    (`RADIANCE_AQL_HOST_KARGS=1`) in one boot, and the other four estimated.
 3. Move `NOTICE.radiance` and `THIRD_PARTY.md` to `third_party/`, with the comments and scripts that name them (it changes the sources, so with the next build).
