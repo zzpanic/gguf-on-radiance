@@ -52,3 +52,20 @@ with the ideas that turned out not to be new. Code repositories are in `mined.to
 |---|---|---|---|---|
 | [The Illusion of Power Capping in LLM Decode](https://arxiv.org/abs/2605.11999), arXiv 2605.11999 | Writing a reply is held back by memory and stays under the power limit, so a lower clock costs almost nothing there | Would mean less arithmetic buys no clock while decoding, unless the card is at its limit: ours has to be measured | lead: power during decode | search, 24 Dec |
 | [Energy-Performance Tradeoffs](https://arxiv.org/abs/2501.08219), arXiv 2501.08219 | Decode hardly minds the clock | As above; on prompts our card does sit at its limit | background | search, 24 Dec |
+
+## Classic techniques and where they show up here
+
+Older computer science with the same shape as our problems. "Not tried" = nothing in `attempts/` under those words on 24 December; the ideas are guesses until worked out.
+
+| Technique | What it does | Here | State | Read |
+|---|---|---|---|---|
+| Quake: a true division only every 16 pixels, estimates between ([on it](https://archive.gamedev.net/archive/reference/articles/article331.html)) | Spends accuracy only where the eye would notice | The noise-floor rule: exact steps where the answer needs them, cheap ones elsewhere | used | search, 24 Dec |
+| Quake: that slow division runs while the pixels are drawn (same source) | Hides a long wait behind other work | Weights loaded while the kernel before still runs: chained launches, `G4R_I8_LEAN` | used | search, 24 Dec |
+| Quake: which walls can be seen from each room, worked out beforehand | Never fetches what can't be needed | Which experts stay on the card, and expert prefetch. Asking which experts follow which: not tried | lead | well known |
+| Bit tricks on several small values in one register (Hacker's Delight, "SWAR") | One instruction does the work of four | `G4R_I8_BITS` | used | well known |
+| Tables of partial sums ("method of four Russians"); for low-bit models [T-MAC](https://arxiv.org/abs/2407.00088), arXiv 2407.00088, up to 4x on CPUs | Works out each possible small sum once, then looks it up | The iq grids repeat over thousands of rows, but every value has its own sign, which multiplies the table by 128; and here a table read costs more than a four-way dot. `q2_0` has no signs, and is already near its limit | not tried, poor odds | search, 24 Dec |
+| Dither (audio, images) | A little noise so rounding errors don't lean one way | For attention's three cut-offs, if their lean of about -0.04 % turns out to matter. They are Radiance's | lead | well known |
+| Compensated summation (Kahan) | Carries the rounding error along, so a long sum stays exact | Sums are f32 already; only where a bf16 value is added to again and again, as between layers | not tried | well known |
+| Branch prediction | Guess ahead, check, throw away wrong guesses | Draft tokens. A processor also tracks how sure it is, as an adaptive draft depth would | used; depth is next | well known |
+| Bounds that rule out most of a search | Skips work that can't win | The output-layer screen ([OPTIMISING.md](OPTIMISING.md), rule 9) | on file | our records |
+| Amdahl's law | A part's speed-up counts only by its share of the total | `iq2_xs` is 21 % faster and the Coder has none; `iq2_s` is 9 % faster and it has 20 layers | used | well known |
