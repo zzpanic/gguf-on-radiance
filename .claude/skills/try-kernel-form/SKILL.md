@@ -12,7 +12,8 @@ For a new type or shape use `add-kernel`. This is its fast inner loop; what wins
    following the number of values and not the bytes: arithmetic, so count the instructions of its inner loop, slow ones first (a 32-bit multiply costs about four).
 3. **Ask three things of the calculation:** what is it for, do the stored bits already hold most of the answer, and how wrong may it be? The first two find
    exact tricks, which need no quality test. The third needs `score-accuracy`.
-4. **Work out the most it can save** a step, over all layers that use it. Under 0.1 ms and no other reason (power, other packs): stop.
+4. **Work out the most it can save** a step, for each pack: the packs mix weight types differently (`docs/OPTIMISING.md`, last table), so a form can be worth nothing on
+   one and most on another. Under 0.1 ms and no other reason (power, other packs): stop.
 5. **Prove an exact trick on the CPU,** over every input where that is possible.
 6. **Write it behind a switch,** default off, both forms in one build, announced in the log.
 7. `tests/quick.sh TYPE,TYPE` builds only those types (1.5 to 4 minutes, no card).

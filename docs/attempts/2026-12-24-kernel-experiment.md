@@ -176,6 +176,16 @@ arms 0 1 1 0, 10 random experts a token, repeats within 1 %, 639.4 GB/s before a
 | `iq1_m` (scale only) | 21.5 -> 20.4 | 36.5 -> 34.2 | 65.8 -> 61.2 |
 | `iq3_s` | 28.9 -> 28.8 | 51.3 -> 50.1 | 99.1 -> 94.6 |
 
+**By pack** (calculated: the bench's saving times the gate and up layers of each type; the share of a step assumes 1.85 tokens a step at the published speed):
+
+| Pack | Table types, layers | ms a step, 2 tokens | 4 tokens | Share of a step, 2 tokens |
+|---|---|---|---|---|
+| Coder | `iq2_s` 20, `iq3_xxs` 17, `iq3_s` 10 | 0.16 | 0.40 | 1.0 % |
+| IQ3_S | `iq2_s` 20, `iq3_xxs` 17, `iq3_s` 10 | 0.16 | 0.40 | 0.7 % |
+| IQ3_XXS | `iq3_s` 13, `iq2_s` 10, `iq2_xs` 10, `iq2_xxs` 9, `iq3_xxs` 6 | 0.25 | 0.56 | 1.4 % |
+| IQ2_XS | `iq2_s` 34, `iq2_xxs` 11, `iq1_m` 3 | 0.23 | 0.55 | 1.6 % |
+| Q2_0 | none: `q2_0` has no table and no signs | 0.00 | 0.00 | 0.0 % |
+
 ## Is the card held back by power? (24 Dec)
 
 Outcome: On prompts yes: it sits at its 300 W limit, so less arithmetic there should also raise the clock. Decode not measured yet
