@@ -161,7 +161,7 @@ Read in full text: 2606.19558 and 2610.15629, main sections only. The rest from 
 
 ## Expert weights signed by a byte permute: `G4R_I8_BITS` (24 Dec)
 
-Outcome: **2-21 % faster at two token rows on the bench, on all six table types, the same bits**; not served yet
+Outcome: 2-21 % faster at two token rows on the bench, on all six table types, the same bits. **Served on the Coder: nothing with one request; 0.8 ms (3 %) faster with two, but the control varied by more**
 
 The served int8 kernel (`G4R_I8_LEAN`) put signs on eight grid bytes with two multiplies, one of them a full 32-bit one. With `G4R_I8_BITS=1` one subtraction makes the
 negatives of four bytes and `v_perm_b32` picks each; the f16 scale is converted by `v_cvt_f32_f16` in place of 13 instructions. Quick build of 2.13.0, both forms in one build,
@@ -176,6 +176,15 @@ arms 0 1 1 0, 10 random experts a token, repeats within 1 %, 639.4 GB/s before a
 | `iq1_m` (scale only) | 21.5 -> 20.4 | 36.5 -> 34.2 | 65.8 -> 61.2 |
 | `iq3_s` | 28.9 -> 28.8 | 51.3 -> 50.1 | 99.1 -> 94.6 |
 
+**Served,** Coder, plugins ed8cca6 on 2.13.0, 1,000 tokens of context, three interleaved boots an arm (`tools/ab/ab.sh`):
+
+| | Control, ms a step | `G4R_I8_BITS=1` | Difference |
+|---|---|---|---|
+| one request | 15.48 (15.47-15.52) | 15.49 (15.42-15.53) | none; the bench promised 0.16. Same text |
+| two requests | 22.03 (21.50-22.66) | 21.27 (21.26-21.29) | -0.76, against a spread of 1.16 in the control; best against best -0.24; the bench promised 0.40 |
+
+Why one request gains nothing isn't known. The kernel before it, or its loads, may hide the time saved (`G4R_OVERLAP`, chained launches). To see: a trace of both arms.
+
 **By pack** (calculated: the bench's saving times the gate and up layers of each type; the share of a step assumes 1.85 tokens a step at the published speed):
 
 | Pack | Table types, layers | ms a step, 2 tokens | 4 tokens | Share of a step, 2 tokens |
@@ -188,7 +197,9 @@ arms 0 1 1 0, 10 random experts a token, repeats within 1 %, 639.4 GB/s before a
 
 ## Is the card held back by power? (24 Dec)
 
-Outcome: On prompts yes: it sits at its 300 W limit, so less arithmetic there should also raise the clock. Decode not measured yet
+Outcome: On prompts yes: it sits at its 300 W limit, so less arithmetic should also raise the clock; while decoding it is close to the limit too
 
 One minute of 28,000-token prompts (Coder, 2.13.0), ten samples a second: 274-319 W over the fifths of the busy samples, against a limit of 300 W (330 at most). The clock averaged
-2.58-2.72 GHz and touched 3.19. Junction 93-96 C of 110, memory 83 of 108: the limit is power, not heat. To do: the same while only decoding, and power beside every served A/B.
+2.58-2.72 GHz and touched 3.19. Junction 93-96 C of 110, memory 83 of 108: the limit is power, not heat. 
+**Decoding too:** 291-298 W in seven of eight timed boots of the A/B above (276 in the other), the clock 3.14-3.23 GHz. So this card is at its limit while it writes as well, unlike the cards in
+the literature ([REFERENCES.md](../REFERENCES.md#power-and-heat)). `BITS` drew no less power and ran at no higher clock.

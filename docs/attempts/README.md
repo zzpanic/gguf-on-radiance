@@ -124,8 +124,8 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [Expert decode kernels, all types, in their served form (24 Dec, bench)](2026-12-24-kernel-experiment.md#expert-decode-kernels-all-types-in-their-served-form-24-dec-bench) | The types with a lookup table were held back by arithmetic, not by memory; `G4R_I8_BITS` takes back much of it |
 | [Which calculation loses accuracy (24 Dec)](2026-12-24-kernel-experiment.md#which-calculation-loses-accuracy-24-dec) | On short texts int8 experts and the dense pair forms are no worse than a harmless change; the `i8` KV cache costs a little, `i4r` clearly more |
 | [How much accuracy may be spent: what is published (24 Dec, read only)](2026-12-24-kernel-experiment.md#how-much-accuracy-may-be-spent-what-is-published-24-dec-read-only) | No fixed limit exists; measure this model's own noise floor and judge shortcuts against it ([KL.md](../KL.md#how-much-may-a-faster-kernel-cost)) |
-| [Expert weights signed by a byte permute: `G4R_I8_BITS` (24 Dec)](2026-12-24-kernel-experiment.md#expert-weights-signed-by-a-byte-permute-g4r_i8_bits-24-dec) | **2-21 % faster at two token rows on the bench, on all six table types, the same bits**; not served yet |
-| [Is the card held back by power? (24 Dec)](2026-12-24-kernel-experiment.md#is-the-card-held-back-by-power-24-dec) | On prompts yes: it sits at its 300 W limit, so less arithmetic there should also raise the clock. Decode not measured yet |
+| [Expert weights signed by a byte permute: `G4R_I8_BITS` (24 Dec)](2026-12-24-kernel-experiment.md#expert-weights-signed-by-a-byte-permute-g4r_i8_bits-24-dec) | 2-21 % faster at two token rows on the bench, on all six table types, the same bits. **Served on the Coder: nothing with one request; 0.8 ms (3 %) faster with two, but the control varied by more** |
+| [Is the card held back by power? (24 Dec)](2026-12-24-kernel-experiment.md#is-the-card-held-back-by-power-24-dec) | On prompts yes: it sits at its 300 W limit, so less arithmetic should also raise the clock; while decoding it is close to the limit too |
 
 ### [Earlier write-offs, and tests that could not measure](earlier-write-offs.md)
 

@@ -17,6 +17,9 @@ with the ideas that turned out not to be new. Code repositories are in `mined.to
 | [Accuracy is Not All You Need](https://arxiv.org/abs/2407.09141), arXiv 2407.09141 | A benchmark score can stay level while many single answers change | Count changed answers, not only the score | lead | search, 24 Dec |
 | [Fireworks on KL](https://fireworks.ai/research/llm-quantization-quality-kl-divergence.md) | Rule of thumb: below about 0.007 is high quality | One vendor's figure; not a limit | background | search, 24 Dec |
 | fitq (`mined.toml`) | Publishes KL beside a BF16 noise floor, 0.006-0.023 on models with hyper-connections | The noise floor isn't our idea, and theirs isn't zero either | used | repository, 21 Dec |
+| [ReaLM](https://arxiv.org/abs/2503.24053), arXiv 2503.24053 | Adds errors to one part of a model at a time: parts differ widely in what they stand | The same idea as `G4R_NOISE`: turn one kernel's error up until the model notices | used | search, 24 Dec |
+| [Unsloth's Flash-Next guide](https://unsloth.ai/docs/models/qwen3.8-next) | KL of their packs against BF16: `Q8_0` 0.027 and 94.1 % same top token, `UD-IQ3_XXS` 0.165, `UD-Q2_K_XL` 0.225 | Even 8 bits moves this model that much. Text and method aren't stated, so not comparable with ours | background | paper, 24 Dec |
+| [BF16 logits of Flash-Next](https://huggingface.co/datasets/jyohukuchan/qwen38-flash-next-bf16-logits) | The original's answers at 32,359 positions, with token ids, checksums and method; its own noise floor is 0.015 | Scores our packs against the original with `tools/kld_import.py`. After the split by kernel | lead | paper, 24 Dec |
 
 ## Why a harmless change alters the text
 
@@ -50,8 +53,8 @@ with the ideas that turned out not to be new. Code repositories are in `mined.to
 
 | Source | What it says | What it means here | Use | Read |
 |---|---|---|---|---|
-| [The Illusion of Power Capping in LLM Decode](https://arxiv.org/abs/2605.11999), arXiv 2605.11999 | Writing a reply is held back by memory and stays under the power limit, so a lower clock costs almost nothing there | Would mean less arithmetic buys no clock while decoding, unless the card is at its limit: ours has to be measured | lead: power during decode | search, 24 Dec |
-| [Energy-Performance Tradeoffs](https://arxiv.org/abs/2501.08219), arXiv 2501.08219 | Decode hardly minds the clock | As above; on prompts our card does sit at its limit | background | search, 24 Dec |
+| [The Illusion of Power Capping in LLM Decode](https://arxiv.org/abs/2605.11999), arXiv 2605.11999 | Writing a reply is held back by memory and stays under the power limit, so a lower clock costs almost nothing there | Would mean less arithmetic buys no clock while decoding, unless the card is at its limit. Ours is: 291-298 W of 300 while decoding | background | search, 24 Dec |
+| [Energy-Performance Tradeoffs](https://arxiv.org/abs/2501.08219), arXiv 2501.08219 | Decode hardly minds the clock | Not tested here | background | search, 24 Dec |
 
 ## Classic techniques and where they show up here
 

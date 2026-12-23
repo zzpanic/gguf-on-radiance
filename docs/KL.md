@@ -34,6 +34,7 @@ The ones we know of:
 |---|---|---|
 | Qwen3.8-27B | [StillDeadcode's challenge dataset](https://huggingface.co/datasets/StillDeadcode/qwen3.8-27b-quant-challenge), `golden/public`: 1,694,025 positions, 1,167,650 written by the model, `kld-top: 512` | yes |
 | Qwen3.8-Flash-Next (and the Coder) | StillDeadcode's, behind the table on [qwen3.8-next-flash-iqr-v4](https://huggingface.co/StillDeadcode/qwen3.8-next-flash-iqr-v4): 83,053 positions, 66,187 written by the model, full vocabulary | not that we know of |
+| Qwen3.8-Flash-Next (and the Coder) | [jyohukuchan's BF16 logits](https://huggingface.co/datasets/jyohukuchan/qwen38-flash-next-bf16-logits), recorded with exllamav3: 32,359 positions of prose, code and WikiText-2, no mask. `tools/kld_import.py` turns them into this format (32 GB read, 0.13 GB kept). Another text and engine, so its scores don't compare with the row above. Not used yet | yes |
 | Qwen4-35B-A3B | [eidonix's bundle](https://huggingface.co/datasets/eidonix/Qwen4-35B-A3B-KLD-Reference): another format and another text, so `kld-ref` can't read it and its scores don't compare with the Radiance packs' | yes |
 
 If there is none to download, ask the author of the packs you want to compare with. What to ask for:

@@ -138,6 +138,25 @@ def report(scores, seqs, names, arms):
               f"{sum(v[3] for v in z)} -> {sum(v[4] for v in z)}; {same} of {len(a)} texts identical")
 
 
+def against(floor, name, per):
+    """Is an arm further off than the harmless change? Steps of one text go together, so the texts are what counts."""
+    def mean(rows):
+        s, n = sum(k for t in rows for k, _ in t), sum(map(len, rows))
+        return s / n, math.sqrt(sum((sum(k for k, _ in t) - s / n * len(t)) ** 2 for t in rows)) / n
+    (m0, s0), (m1, s1) = mean(floor), mean(per)
+    se = math.hypot(s0, s1)
+    logs = [sum(math.log((max(b[0], 0) + 1e-7) / (max(a[0], 0) + 1e-7)) for a, b in zip(x, y)) / min(len(x), len(y))
+            for x, y in zip(floor, per) if min(len(x), len(y)) >= 4]
+    if len(logs) < 8 or not se:
+        return
+    m = sum(logs) / len(logs)
+    e = 1.96 * math.sqrt(sum((v - m) ** 2 for v in logs) / (len(logs) - 1) / len(logs))
+    seen = m1 - m0 > 1.96 * se or m - e > 0
+    print(f"{name:12s} against harmless: mean {m1 - m0:+.5f} +- {1.96 * se:.5f}, typical step x{math.exp(m):.2f} ({math.exp(m - e):.2f} to {math.exp(m + e):.2f}): "
+          f"{'further off than this harmless change' if seen else 'not told apart from it'}. Smallest difference in the mean these {len(per)} texts show 4 times in 5: {2.8 * se:.4f}; "
+          f"for 0.001 it takes {math.ceil(len(per) * (2.8 * se / .001) ** 2)} texts")
+
+
 def direct(names, arms):
     """KL(reference || arm) on the steps where both had written the same tokens; tokens the arm didn't list join the rest."""
     lengths = sorted({len(r["prompt"]) for r in arms[0]})
@@ -146,8 +165,9 @@ def direct(names, arms):
             print(f"-- {n} tokens of context")
             direct(names, [[r for r in a if len(r["prompt"]) == n] for a in arms])
         return
+    done = {}
     for name, a in list(zip(names, arms))[1:]:
-        per = []
+        per = done[name] = []
         for r0, r1 in zip(arms[0], a, strict=True):
             assert r0["prompt"] == r1["prompt"], "the arms read different prompts"
             n = next((i for i, (x, y) in enumerate(zip(r0["tokens"], r1["tokens"])) if x != y), min(len(r0["tokens"]), len(r1["tokens"])))
@@ -160,6 +180,10 @@ def direct(names, arms):
         same = sum(r0["tokens"] == r1["tokens"] for r0, r1 in zip(arms[0], a))
         print(f"{name:12s} {len(x)} steps: KL {sum(x) / len(x):.5f} +- {spread(per, lambda v: v[0]):.5f}  median {x[len(x) // 2]:.5f}  "
               f"p99 {x[int(.99 * len(x))]:.4f}  same top token {100 * sum(g for t in per for _, g in t) / len(x):.2f} %  {same} of {len(a)} texts identical")
+    floor = next((n for n in done if "harmless" in n), None)
+    for name in done:
+        if floor and name != floor:
+            against(done[floor], name, done[name])
 
 
 if __name__ == "__main__":
