@@ -2,24 +2,18 @@
 
 Updated 23 December 2026, afternoon. Rewritten as things change; the history is in [worklog/](worklog/).
 
-**Goal:** Flash-Next Coder as fast as possible on one R9700 with Radiance 2.12.0, then a release, v0.1.5, with all five models remade,
-checked and benchmarked.
+**Goal:** Flash-Next Coder as fast as possible on one R9700.
 
-**Now:** all five are done, from commit `f92870f`, and every check passed. Coder 118.4 tok/s and 156.2 with two requests (v0.1.4: 96.0 and 127.1),
-Q2_0 120.0, IQ2_XS 127.3, IQ3_XXS 98.9, IQ3_S 76.6 ([RESULTS.md](RESULTS.md)). The settings and plugin sources are final for v0.1.5: a change means a new
-build, every check and every benchmark again.
+**Now:** v0.1.5 is released, for Radiance 2.12.0. All five models are benchmarked from commit `f92870f`: Coder 118.4 tok/s and 156.2 with two requests (v0.1.4: 96.0 and 127.1),
+Q2_0 120.0, IQ2_XS 127.3, IQ3_XXS 98.9, IQ3_S 76.6 ([RESULTS.md](RESULTS.md)).
 
 ## Next
 
-1. Package, unpack somewhere new, start a server from it.
-2. Resizable BAR: the maintainer turns on Above 4G Decoding on the host; then the Coder measured with the kernel arguments in VRAM and in host memory
-   (`RADIANCE_AQL_HOST_KARGS=1`) in one boot, and the other four estimated. v0.1.5 publishes the speeds without it.
-3. The Coder's new pack replaces the live one on the main drive, with the live server's plugins and settings (approved 22 December). The old pack
+1. The Coder's new pack replaces the live one on the main drive, with the live server's plugins and settings (approved 22 December). The old pack
    goes only after the live server has answered from the new one.
-
-## Waiting for the maintainer
-
-Publishing v0.1.5: nothing is merged to `main`, tagged or released before the maintainer's word.
+2. Resizable BAR: the maintainer turns on Above 4G Decoding on the host; then the Coder measured with the kernel arguments in VRAM and in host memory
+   (`RADIANCE_AQL_HOST_KARGS=1`) in one boot, and the other four estimated.
+3. Move `NOTICE.radiance` and `THIRD_PARTY.md` to `third_party/`, with the comments and scripts that name them (it changes the sources, so with the next build).
 
 ## Later
 
@@ -42,8 +36,7 @@ In order of promise, after a pass through the sources in `mined.toml` (22 Decemb
 
 What the sources rule out is in [22 December's log](worklog/20261222-worklog.md).
 
-- **First after the release:** move `NOTICE.radiance` and `THIRD_PARTY.md` to `third_party/`, with the comments and scripts that name them (it changes the sources, so with the next build).
-- After the release: take out our hyper-connection rows and `G4R_MOE_SPLIT`; the DFlash2 code in `qwen4exp_gguf`; the expert profile on other text; the other three Flash-Next packs, tuned one at a time ([OPTIMISING.md](OPTIMISING.md)).
+- Take out our hyper-connection rows and `G4R_MOE_SPLIT`; the DFlash2 code in `qwen4exp_gguf`; the expert profile on other text; the other three Flash-Next packs, tuned one at a time ([OPTIMISING.md](OPTIMISING.md)).
 
 - NemoChonk-Nano: paused. Its plugin's files aren't ported to 2.12.0, and two of its tensors need a kernel
   ([record](attempts/2026-12-21-nemochonk-nano.md)).
