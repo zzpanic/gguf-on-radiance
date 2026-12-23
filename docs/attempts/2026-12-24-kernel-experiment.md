@@ -19,3 +19,21 @@ and Strata only the commit titles. Every figure is theirs, on their model and ma
 - **Already ours:** their IQ3_S decode gain (r583) comes from the grid in LDS and one decode for all rows.
 - `vm.compact_unevictable_allowed=0`: the kernel may move pinned host memory while it compacts, and every card waits (carried by the TP4 lab). Worth a look
   at the rare long steps when RAM is nearly full.
+
+## A test setup with every Coder expert on the card (24 Dec, memory plans only)
+
+Outcome: Every expert fits up to 96K tokens with one request; not timed yet
+
+Radiance 2.12.1 with the v0.1.5 plugins, each setup stopped before its weights loaded. All Coder experts take 24.65 GiB, 23.45 without the drafter.
+
+| Setup | Experts on the card | KV cache |
+|---|---|---|
+| served: two requests, 256K, `i8` | 17.83 GiB at the boot plan, more while the KV cache lends its room | 7.38 GiB |
+| one request, 32K or 96K, `i8` | all | 0.65 or 1.52 GiB |
+| two requests, 40K each, `i8` | all | 1.51 GiB |
+| one request, 112K, `i8` | 24.39 GiB, not all | 1.74 GiB |
+| one request, 128K, `i4r` | all | 1.14 GiB |
+| one request, 32K, `i8`, no drafter | all | 0.51 GiB; the drafter takes 1.43 GiB |
+
+Use it to time kernels without expert copies over the link. It hides placement, so a win is still served at 256K before it is accepted. Little decode gain
+is expected at short context: the served setup already has nearly every expert on the card there.
