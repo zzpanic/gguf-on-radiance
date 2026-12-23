@@ -40,7 +40,7 @@ is expected at short context: the served setup already has nearly every expert o
 
 ## Strata on this card and these packs (24 Dec, read only)
 
-Outcome: Two leads: one norm a stream in the drafter, and missing experts computed by the CPU. Neither tested here
+Outcome: One lead: missing experts computed by the CPU, not tested here. Its drafter norm is already ours
 
 Read at `112694e`: `docs/AMD_HIP.md`, `EXPERTDEC.md`, `DGX_SPARK_LINUX.md`, `r9700_q4_draft.hpp`. It runs the same GSQ-RCO packs on the R9700. Their machines have
 PCIe 4.0 and stronger processors, and their tests other prompts, so the speeds are for orientation only.
@@ -51,8 +51,8 @@ PCIe 4.0 and stronger processors, and their tests other prompts, so the speeds a
 | IQ3_S decode | 94.6 at 8K, 84.4 at 32K (0.2.7) | 76.6 |
 | Coder prompt, 16K | 2,700 tok/s (0.1.32, old) | 3,280 |
 
-- **One norm for each of the drafter's four streams, not one over all four** (`--mtp-hnorm stream`): drafts accepted 0.60 to 0.63, decode +4.3 % on IQ3_S (DGX
-  Spark). Radiance went the other way in 2.11.0, as a fix towards the reference, so this may lose. It touches drafts only: the main model still checks every one.
+- **Already ours: one norm for each of the drafter's four streams** (`--mtp-hnorm stream`, 0.60 to 0.63 accepted there). `rad_block_mtp_hc.h` does it; Radiance
+  tried one norm over all four in 2.11.0 and went back (its issue #1469).
 - **The CPU computes most of the missing experts** in place of fetching them: IQ3_S 86.1 to 94.6 tok/s at 8K, 67.2 to 84.4 at 32K. It changes bits (KL 0.0013).
   Their processors have many more cores than our four, so time one expert on ours before anything else.
 - **Already here in some form:** the table and activations staged in LDS, one weight decode for all token rows, an int8 kernel for gate and up on prompts, and the draft

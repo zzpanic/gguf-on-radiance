@@ -16,7 +16,7 @@ Q2_0 120.0, IQ2_XS 127.3, IQ3_XXS 98.9, IQ3_S 76.6 ([RESULTS.md](RESULTS.md)).
 4. **A ceiling for every kernel,** prompts included, which have none: bytes over 639 GB/s, matrix-core rate (`tests/wmma_peak.cpp`), LDS bytes a WMMA, and the
    fixed 5-6 us a launch. One table: time, floor, most it could give back, for all five models.
    First candidates, from [what others changed](attempts/2026-12-24-kernel-experiment.md): cheaper second and later token rows, one launch for dense matrices that
-   share an input, expert decode without a barrier in its loop, and one norm a stream in the drafter.
+   share an input, and expert decode without a barrier in its loop.
 5. **Then the loop** ([OPTIMISING.md](OPTIMISING.md)), from the top of that table down. A kernel is finished within a few per cent of its floor, or after three
    misses in a row; every try goes in [attempts/](attempts/README.md).
 6. Resizable BAR: the maintainer turns on Above 4G Decoding on the host; then the Coder measured with the kernel arguments in VRAM and in host memory
