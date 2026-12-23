@@ -10,6 +10,8 @@ of this repository is one or the other:
 
 **Know how wrong you may be.** Not "as little as possible": how wrong, *here*, before anyone could notice. An error is a budget. Leave it unspent and you have paid for exactness nobody asked for.
 
+The second question only makes sense after the first has been answered well: another project, [radiance-gguf-pack](https://github.com/ErikBAndersen/radiance-gguf-pack), showed how little error a kernel need add at all.
+
 The rest follows.
 
 - Ask first what the thing could save. The most elegant kernel for a step that waits on memory saves nothing.
