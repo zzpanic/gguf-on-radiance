@@ -127,6 +127,20 @@ The last row has no match in speed: a millisecond counts the same wherever it is
 floor, its error now, **and** how much error the model stands there. The activations are not measured yet; figures in `attempts/` that say "made-up activations" wait for that. Radiance's
 `RADIANCE_DUMP_BUF` writes out named values, as each step leaves them.
 
+### The accuracy model
+
+Before spending accuracy on a model, find out which of these it follows. It decides what the budget means.
+
+| Kind | Sign | What to do |
+|---|---|---|
+| **Adds up** | each part's effect grows with its error, and parts together as the root of the sum of squares | spend on the kernels with the most ms for each bit of error; the largest error rules |
+| **Trigger** | any change moves the text by about the same amount, one kernel or all of them, until an error is large enough | find where the flat part ends for each kernel group; everything below it is free, and exactness there buys nothing |
+| **Builds up** | the effect grows with context or reply length | judge it at the longest use; stored values first |
+| **Leans** | the effect of a one-way error is larger than that of a random one of the same size | look for cut-offs, clamps and tie rules before size |
+
+A model can follow more than one: here the Coder's kernels look like a trigger on short texts, its `i8` KV cache is above the flat part and doesn't build up to 28K
+([figures](attempts/2026-12-24-kernel-experiment.md)). Nothing carries over: another model, or another pack of the same one, is measured again. About an hour of card time for a pack.
+
 ## Qwen3.8-27B: any GGUF, today
 
 For the 27B everything is public: the corpus, the BF16 recording, the mask and the tools, in the

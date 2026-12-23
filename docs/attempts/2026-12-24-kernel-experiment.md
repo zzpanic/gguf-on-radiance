@@ -217,6 +217,19 @@ One minute of 28,000-token prompts (Coder, 2.13.0), ten samples a second: 274-31
 **Decoding too:** 291-298 W in seven of eight timed boots of the A/B above (276 in the other), the clock 3.14-3.23 GHz. So this card is at its limit while it writes as well, unlike the cards in
 the literature ([REFERENCES.md](../REFERENCES.md#power-and-heat)). `BITS` drew no less power and ran at no higher clock.
 
+## One kernel's shortcut at a time (24 Dec)
+
+Outcome: No kernel stands out; five int8 expert types at 0.7 to 1.1 times the harmless change make 1.2 together, so they don't add up: it looks like a trigger
+
+Plugins ed8cca6 on 2.13.0, the same 132 texts, each against the exact build. Typical step, times the harmless change:
+
+| `iq2_s` | `iq3_xxs` | `iq3_s` | `iq4_nl` | `q2_0` | all int8 experts | dense `q4_K`-`q6_K` | with output layer | dense `iq4` |
+|---|---|---|---|---|---|---|---|---|
+| 1.08 (1.01-1.16) | 1.05 (0.97-1.14) | 0.71 (0.65-0.77) | 1.12 (1.04-1.21) | 1.08 (1.01-1.16) | 1.21 (1.12-1.30) | 1.07 (0.99-1.16) | the same text | 0.99 (0.93-1.06) |
+
+Adding as squares, the five types would make about 2.3. The size of the error doesn't show either: the pair forms add almost none and int8 about 0.5 %. A trigger fits, such as a swap between
+nearly tied experts; not shown yet.
+
 ## Two floors for each part of a step: time and error (24 Dec)
 
 Outcome: The dense layers are at their error floor and about 2 ms above their time floor, so that is where to spend: int8 dense rows, never tried

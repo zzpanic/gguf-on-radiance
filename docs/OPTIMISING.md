@@ -36,6 +36,7 @@ Finish one before starting the next: each changes what the later ones should cho
 |---|---|---|---|
 | **0. Works** | Is the output right, and good enough to be worth speeding up? | Kernels against llama.cpp, text, a code found at full context, KL against the original | All right, KL known, baseline speed recorded |
 | **1. Ceiling** | Where does a step's time go, and how low could it be? | Bytes a token, PCIe reads, a floor for each kernel, one profile | A table: part, time, floor, launches, most it could save |
+| **1b. Accuracy model** | How does this model answer to error, and how much can each part stand? | Its noise floor from several harmless changes; each shortcut alone; a known error turned up in each kernel group; the KV cache by context length ([KL.md](KL.md#the-accuracy-model)) | A curve for each group: flat to where, then how steep. It says which later shortcuts are open |
 | **2. Placement** | Is the right data on the card? | KV type, what leaves the card, which experts stay, at short **and** full context | No cheaper way to cut PCIe reads is left |
 | **3. Settings** | What suits this model? | Draft depth and coupling, the kernel switches, prompt batch, requests at once | Each chosen by a served test |
 | **4. Kernels** | Which kernels are furthest from their floor? | Missing fast paths first, then the largest entry in pass 1's table | What is left is near its floor, or not worth a pass |

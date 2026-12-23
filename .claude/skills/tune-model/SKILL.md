@@ -11,6 +11,7 @@ references for ceilings and measurement; where it and this repository differ, th
 
 1. **Find the pass.** Read the model's column in that page's last table. If pass 0 isn't finished (wrong output, or no KL score and no note
    saying why), do that first.
+   Pass 1 has two halves, the time ceiling and the accuracy model (`docs/KL.md`, skill `score-accuracy`): do both before choosing kernels.
 2. **Say what this pass will answer,** and what result would change a decision, before running anything.
 3. **Queue for the card:** run everything on it through `tools/card.sh`; `tools/card.sh status` says what is there. Don't stop a server you didn't start. Record power limit, performance level, power profile and build.
 4. **Work the pass.** One change at a time, a control on each side, at least three interleaved boots for a served comparison, short and full
