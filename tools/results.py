@@ -156,9 +156,9 @@ def ram():
     base = ["| model | GGUF quant | " + " | ".join(f"`{f}`" + " (default)" * (f == "i8") for f, _ in KV) + " |", "|" + "---|" * 5]
     base += [f"| {name} | {quant} | " + " | ".join(f"{system_ram(s, 1, kv=2**17 * k / 2**20 + STATE):.1f} GiB" for _, k in KV) + " |"
              for name, quant, s in z]
-    took = ["| model | GGUF quant | shipped config | server at its peak |", "|---|---|---|---|"]
+    took = ["| model | GGUF quant | shipped config | server holds, after a 217,000-token prompt |", "|---|---|---|---|"]
     took += [f"| {d['model'].replace('Qwen3.8-', '')} | {d['quant'].replace('GSQ-RCO ', '')} | {m['contexts']} x {m['tokens'] // 1024}K, "
-             f"{m['snapshots']} snapshots | {m['peak_gib']:.1f} GiB |" for d in sorted(rows, key=lambda d: d["sizes"]["experts"]) if (m := d.get("served"))]
+             f"{m['snapshots']} snapshots | {m['held_gib']:.1f} GiB |" for d in sorted(rows, key=lambda d: d["sizes"]["experts"]) if (m := d.get("served"))]
     cost = ["| KV cache | 100,000 tokens | tokens a GiB | against `i8` |", "|---|---|---|---|"]
     cost += [f"| `{f}`{' (default)' * (f == 'i8')} | {1e5 * k / 2**20:.2f} GiB | {round(2**20 / k, -2):,.0f} | "
              + ("-" if f == "i8" else f"{KV[0][1] / k - 1:+.0%} tokens") + " |" for f, k in KV]

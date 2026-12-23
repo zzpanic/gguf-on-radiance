@@ -13,13 +13,37 @@
  },
  "pack_gib": 63.5,
  "served": {
-  "held_gib": 19.7,
-  "peak_gib": 20.08,
+  "held_gib": 19.97,
+  "peak_gib": 24.0,
   "contexts": 1,
   "tokens": 262144,
   "snapshots": 20,
   "prefix_gib": 1.0,
-  "date": "2026-12-22",
+  "date": "2026-12-23",
+  "plugins": "992d7bb801fb"
+ },
+ "speed": {
+  "betterbench": "26.12.2.2",
+  "commit": "f92870f608",
+  "build_commit": "17df1c0c3d",
+  "decode": 127.3,
+  "total": {
+   "1": 102.6,
+   "2": 139.6
+  },
+  "prefill": {
+   "2000": 1429,
+   "8000": 1886,
+   "16000": 1962,
+   "32000": 2068,
+   "64000": 2211
+  },
+  "kv_tokens": 262208,
+  "kv_kib_token": 13.91,
+  "kv": "i8",
+  "ram_gib": 19.7,
+  "pack_gib": 67.8,
+  "date": "2026-12-23",
   "plugins": "992d7bb801fb"
  }
 }

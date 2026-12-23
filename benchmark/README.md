@@ -29,7 +29,18 @@ it), and add a line below.
 
 ## The runs
 
-All Flash-Next Coder on one R9700. Builds and settings differ, so the difference between two rows is no measure of any one change.
+All on one R9700. Builds and settings differ, so the difference between two rows is no measure of any one change. To see a run's charts,
+download its `results.html` and open it in a browser.
+
+| Folder (v0.1.5, Radiance 2.12.0) | Model | Decode, tok/s | Two requests, tok/s in total | First token | Prompt, tok/s |
+|---|---|---|---|---|---|
+| [`2026-12-23-v0.1.5-coder`](runs/2026-12-23-v0.1.5-coder/) | Flash-Next Coder IQ1_M | **118.4** | 156.2 | 115 ms | 3,262-3,285 |
+| [`2026-12-23-v0.1.5-q2_0`](runs/2026-12-23-v0.1.5-q2_0/) | Flash-Next Q2_0 | 120.0 | 145.4 | 203 ms | 1,568-2,347 |
+| [`2026-12-23-v0.1.5-iq2_xs`](runs/2026-12-23-v0.1.5-iq2_xs/) | Flash-Next IQ2_XS | 127.3 | 139.6 | 200 ms | 1,429-2,211 |
+| [`2026-12-23-v0.1.5-iq3_xxs`](runs/2026-12-23-v0.1.5-iq3_xxs/) | Flash-Next IQ3_XXS | 98.9 | 89.0 | 755 ms | 816-1,236 |
+| [`2026-12-23-v0.1.5-iq3_s`](runs/2026-12-23-v0.1.5-iq3_s/) | Flash-Next IQ3_S | 76.6 | 60.8 | 1476 ms | 631-839 |
+
+Earlier ones, all Flash-Next Coder:
 
 | Folder | Radiance | Setup | Decode, tok/s | Two requests, tok/s in total | First token | Prompt, tok/s |
 |---|---|---|---|---|---|---|
@@ -42,4 +53,4 @@ All Flash-Next Coder on one R9700. Builds and settings differ, so the difference
 | `2026-12-12-direct-vision-vram` | 2.9.0 | one draft token a step; quick run | 74.9 | - | 144 ms | 2,423-3,169 |
 
 A run's folder has `results.json` (raw) and `results.html` (charts, one offline file); most also have `summary.md`, `run.txt` (commits,
-switches, options) and the config served.
+switches, options) and the config served. The v0.1.5 ones also have the server's memory at the end (`memory.txt`).

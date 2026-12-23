@@ -1,33 +1,25 @@
 # Where the work stands
 
-Updated 22 December 2026, evening. Rewritten as things change; the history is in [worklog/](worklog/).
+Updated 23 December 2026, afternoon. Rewritten as things change; the history is in [worklog/](worklog/).
 
-**Goal:** Flash-Next Coder as fast as possible on one R9700 with Radiance 2.12.0, then a release, v0.1.5, with all
-five models remade, checked and benchmarked: the Coder and Flash-Next Q2_0, IQ2_XS, IQ3_XXS and IQ3_S (maintainer, 22 December).
+**Goal:** Flash-Next Coder as fast as possible on one R9700 with Radiance 2.12.0, then a release, v0.1.5, with all five models remade,
+checked and benchmarked.
 
-**Now:** 15.6 ms a step with one request at 1K (121 tok/s), 18.4 at 128K (104), 23.7 with two requests (160 in total); v0.1.4 took 19.0, 25.3 and
-29.2. Q2_0: 17.1 at 1K (112) and 15.8 at 128K (124). The settings and plugin sources are final for v0.1.5: a change means a new build, every
-check and every benchmark again.
-
-## Running
-
-One pack at a time, from one commit: make it on the SSD, compare it with the GGUF, score it, serve it as shipped, benchmark it, copy it over the old one.
-Q2_0, IQ2_XS, IQ3_XXS, IQ3_S, then the Coder. `tools/card.sh status` shows what the card is doing.
+**Now:** all five are done, from commit `f92870f`, and every check passed. Coder 118.4 tok/s and 156.2 with two requests (v0.1.4: 96.0 and 127.1),
+Q2_0 120.0, IQ2_XS 127.3, IQ3_XXS 98.9, IQ3_S 76.6 ([RESULTS.md](RESULTS.md)). The settings and plugin sources are final for v0.1.5: a change means a new
+build, every check and every benchmark again.
 
 ## Next
 
-1. The figures into RESULTS.md, the front page, the system RAM table and the release notes: every `@@` mark.
-2. Package, unpack somewhere new, start a server from it.
+1. Package, unpack somewhere new, start a server from it.
+2. Resizable BAR: the maintainer turns on Above 4G Decoding on the host; then the Coder measured with the kernel arguments in VRAM and in host memory
+   (`RADIANCE_AQL_HOST_KARGS=1`) in one boot, and the other four estimated. v0.1.5 publishes the speeds without it.
+3. The Coder's new pack replaces the live one on the main drive, with the live server's plugins and settings (approved 22 December). The old pack
+   goes only after the live server has answered from the new one.
 
 ## Waiting for the maintainer
 
 Publishing v0.1.5: nothing is merged to `main`, tagged or released before the maintainer's word.
-
-Approved on 22 December: once the Coder's new pack has passed every check, it replaces the old one on the main drive, together with the live
-server's plugins and settings. The old pack goes only after the live server has answered from the new one.
-
-Decided on 22 December: `G4R_I8_LEAN`, `G4R_OVERLAP`, `G4R_GV_TIGHT`, `G4R_GV_LOGITS`, `G4R_GV_DOTX` and `G4R_HEAT_DECODE=2` are on by default,
-`G4R_GV_W16` off.
 
 ## Later
 
@@ -39,17 +31,16 @@ In order of promise, after a pass through the sources in `mined.toml` (22 Decemb
 2. **MTP up to depth 3 while the head is sure:** `draft-depth: adaptive`, coupled, `draft-depth-max` 3, sweeping `draft-depth-stop` (0.5, 0.7, 0.85, 0.95),
    `-lag` (0, 1) and `-stat` on sampled requests, one and two at once. Radiance multiplies the chain's confidences; Strata tests each draft alone at 0.5,
    and that lost 4.5 % on one of its own cards. The rule may only read earlier drafts, never the one it admits, or sampling goes wrong. Then KL.
-3. **The n-gram wait, 1.6 ms a step at the median, is mostly rows read from the drive** (from existing traces, 23 December): with the rows in RAM it was 0.06 ms,
-   and two servers writing the same text wait at the same steps. A row not in RAM costs two reads, its codes and its scales. Branch `rows-ngram-20261223` has a
-   switch that keeps the scales in RAM (3 GiB; 0.6-0.8 ms expected), one for wider dense launches from three token rows on, and the card runs that
-   decide both. Neither is built. First run: trace fresh text twice on today's build.
+3. **The n-gram wait is rows read from the drive:** 2.3 ms a step on a reply's first run and 0.6 on its second, 3.1 and 0.5 with two requests
+   (the v0.1.5 build, traced 23 December). A row not in RAM costs two reads, its codes and its scales. Branch `rows-ngram-20261223` has a switch that
+   keeps the scales in RAM (3 GiB; 0.6-0.8 ms expected) and one for wider dense launches from three token rows on. Neither is built; next is its run 2.
 4. **Kernel arguments in VRAM** (needs resizable BAR; the board's manual lists the BIOS option, the VM part is untried): hipfire measured 3.0-3.3 % on an
    R9700 at 512 to 32K of context. Without it, ask upstream to keep a replayed step's arguments in VRAM.
 5. **Prompts:** int8 matrix kernels reached 38-42 of about 55 TOPS on Strix Halo, held back by the scale step, not by memory (RadianceMemory). Work out
    the same two figures for ours. Bigger chunks only on the packs larger than the card: 3072 was slower on the Coder.
 6. **Images:** nothing useful in the sources. Time one, small and full size, before deciding anything.
 
-What the sources rule out is in [today's log](worklog/20261222-worklog.md).
+What the sources rule out is in [22 December's log](worklog/20261222-worklog.md).
 
 - **First after the release:** move `NOTICE.radiance` and `THIRD_PARTY.md` to `third_party/`, with the comments and scripts that name them (it changes the sources, so with the next build).
 - After the release: take out our hyper-connection rows and `G4R_MOE_SPLIT`; the DFlash2 code in `qwen4exp_gguf`; the expert profile on other text; the other three Flash-Next packs, tuned one at a time ([OPTIMISING.md](OPTIMISING.md)).

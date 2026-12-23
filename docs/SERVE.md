@@ -65,6 +65,7 @@ picked, lowered or switched off quietly.
 | `G4R_GV_K56=1` | the plugin serves the q5_K and q6_K dense layers, for the next row's form. Slower without it |
 | `G4R_GV_FACT=2` | q4_K, q5_K and q6_K dense layers apply each eight weights' scale once, on pairs of bf16 values: about 1 ms a step faster. The weights are unchanged; the output's last bits differ, with no measurable quality loss |
 | `G4R_GV_IQ4DOT=1` | the same for iq4_xs and iq4_nl dense layers |
+| `G4R_GV_DOTX=1` | the same for q3_K, q4_0, q5_0, q2_0 and iq3_s dense layers: the other Flash-Next packs have them, the Coder none |
 | `G4R_GV_LOGITS=1` | the same for the output layer, where its type's switch above is on. The text was the same in every test |
 | `G4R_GV_TIGHT=1` | dense and output layers in kernels built for exactly one or two token rows, where that is faster. Same output |
 | `G4R_I8_LEAN=1` | int8 expert kernels with fewer waits before their first weight. Same output |
@@ -78,7 +79,6 @@ The serve log names each plugin switch that is on.
 | switch | effect |
 |---|---|
 | `G4R_GV_W16=1` | dense layers in blocks of 16 waves, at two or more token rows. About 3 % faster with two requests, 1-2 % slower with one. Same output |
-| `G4R_GV_DOTX=1` | the form of `G4R_GV_FACT=2` for q3_K, q4_0, q5_0, q2_0 and iq3_s dense layers (the other Flash-Next packs) |
 | `G4R_MOE_SPLIT=1` | each expert gets an equal share of a 256-block grid, so no block waits for a second round. Same output |
 
 ### Memory
@@ -107,14 +107,14 @@ throughout):
 | Flash-Next Coder | IQ1_M | `i8` (default) | 1 x 256K | 2 x 256K | 3 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
 | Flash-Next Coder | IQ1_M | `i6r` | 1 x 256K | 2 x 256K | 4 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
 | Flash-Next Coder | IQ1_M | `i4r` | 1 x 256K | 3 x 256K | 4 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
-| Flash-Next | Q2_0 | `i8` (default) | - | 1 x 256K | 2 x 256K | 3 x 256K | 4 x 256K | 4 x 256K |
-| Flash-Next | Q2_0 | `i6r` | - | 1 x 256K | 2 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
-| Flash-Next | Q2_0 | `i4r` | - | 1 x 256K | 3 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
-| Flash-Next | IQ2_XS | `i8` (default) | - | - | 2 x 256K | 3 x 256K | 4 x 256K | 4 x 256K |
+| Flash-Next | Q2_0 | `i8` (default) | - | - | 2 x 256K | 3 x 256K | 4 x 256K | 4 x 256K |
+| Flash-Next | Q2_0 | `i6r` | - | 1 x 256K | 2 x 256K | 3 x 256K | 4 x 256K | 4 x 256K |
+| Flash-Next | Q2_0 | `i4r` | - | 1 x 256K | 2 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
+| Flash-Next | IQ2_XS | `i8` (default) | - | - | 1 x 256K | 3 x 256K | 4 x 256K | 4 x 256K |
 | Flash-Next | IQ2_XS | `i6r` | - | - | 2 x 256K | 3 x 256K | 4 x 256K | 4 x 256K |
 | Flash-Next | IQ2_XS | `i4r` | - | - | 2 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
 | Flash-Next | IQ3_XXS | `i8` (default) | - | - | - | 2 x 256K | 3 x 256K | 4 x 256K |
-| Flash-Next | IQ3_XXS | `i6r` | - | - | 1 x 256K | 2 x 256K | 3 x 256K | 4 x 256K |
+| Flash-Next | IQ3_XXS | `i6r` | - | - | - | 2 x 256K | 3 x 256K | 4 x 256K |
 | Flash-Next | IQ3_XXS | `i4r` | - | - | 1 x 256K | 2 x 256K | 4 x 256K | 4 x 256K |
 | Flash-Next | IQ3_S | `i8` (default) | - | - | - | 1 x 256K | 2 x 256K | 4 x 256K |
 | Flash-Next | IQ3_S | `i6r` | - | - | - | 1 x 256K | 2 x 256K | 4 x 256K |
@@ -134,10 +134,10 @@ System RAM for **one request with a 128K context**, by KV cache, with its 20 sna
 | model | GGUF quant | `i8` (default) | `i6r` | `i4r` |
 |---|---|---|---|---|
 | Flash-Next Coder | IQ1_M | 14.1 GiB | 13.6 GiB | 13.2 GiB |
-| Flash-Next | Q2_0 | 21.5 GiB | 21.1 GiB | 20.7 GiB |
-| Flash-Next | IQ2_XS | 24.0 GiB | 23.6 GiB | 23.1 GiB |
-| Flash-Next | IQ3_XXS | 30.9 GiB | 30.5 GiB | 30.1 GiB |
-| Flash-Next | IQ3_S | 37.5 GiB | 37.1 GiB | 36.7 GiB |
+| Flash-Next | Q2_0 | 22.7 GiB | 22.3 GiB | 21.9 GiB |
+| Flash-Next | IQ2_XS | 24.2 GiB | 23.8 GiB | 23.4 GiB |
+| Flash-Next | IQ3_XXS | 31.2 GiB | 30.8 GiB | 30.3 GiB |
+| Flash-Next | IQ3_S | 37.6 GiB | 37.2 GiB | 36.8 GiB |
 <!-- end ram-base -->
 
 Add or take away for more or fewer tokens, up to 256K a request. The card holds the KV cache, and every GiB of it pushes a GiB
@@ -160,11 +160,13 @@ The formats' effect on quality hasn't been measured.
 Measured on Radiance 2.12.0. The tables above allow for it:
 
 <!-- ram-took: tools/results.py ram -->
-| model | GGUF quant | shipped config | server at its peak |
+| model | GGUF quant | shipped config | server holds, after a 217,000-token prompt |
 |---|---|---|---|
-| Flash-Next | IQ2_XS | 1 x 256K, 20 snapshots | 20.1 GiB |
-| Flash-Next | IQ3_XXS | 1 x 256K, 20 snapshots | 26.8 GiB |
-| Flash-Next | IQ3_S | 1 x 256K, 20 snapshots | 33.5 GiB |
+| Flash-Next Coder | IQ1_M | 2 x 256K, 30 snapshots | 20.4 GiB |
+| Flash-Next | Q2_0 | 1 x 256K, 20 snapshots | 18.4 GiB |
+| Flash-Next | IQ2_XS | 1 x 256K, 20 snapshots | 20.0 GiB |
+| Flash-Next | IQ3_XXS | 1 x 256K, 20 snapshots | 26.9 GiB |
+| Flash-Next | IQ3_S | 1 x 256K, 20 snapshots | 33.4 GiB |
 <!-- end ram-took -->
 
 ### What it counts

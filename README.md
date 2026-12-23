@@ -3,7 +3,7 @@
 Runs ISTA-DASLab's **Qwen3.8-Flash-Next** and **Flash-Next Coder** GGUFs on a single 32 GB **Radeon AI PRO R9700**, with up to 256K
 tokens of context. It is a set of plugins for the **Radiance 2.12.0** inference server. Text, tool calls and images work.
 
-**About 121 tokens a second** for Flash-Next Coder, 104 after a 128K-token prompt, and 160 in total with two requests, in our own speed test.<!-- @@ published figures -->
+**About 118 tokens a second** for Flash-Next Coder, and 156 in total with two requests at once ([all five models](docs/RESULTS.md)).
 The weights are served exactly as published, and Radiance is not patched.
 
 [What you need](#what-you-need) · [Quick start](#quick-start) · [Prebuilt plugins](#install-the-prebuilt-plugins) · [Results](docs/RESULTS.md) ·
@@ -35,10 +35,10 @@ System RAM the machine needs in all, by requests at once x context of each:
 | model | GGUF quant | 1 x 128K | 1 x 256K | 2 x 256K |
 |---|---|---|---|---|
 | Flash-Next Coder | IQ1_M | 14.1 GiB | 15.8 GiB | 22.1 GiB |
-| Flash-Next | Q2_0 | 21.5 GiB | 23.2 GiB | 29.5 GiB |
-| Flash-Next | IQ2_XS | 24.0 GiB | 25.7 GiB | 32.0 GiB |
-| Flash-Next | IQ3_XXS | 30.9 GiB | 32.7 GiB | 38.9 GiB |
-| Flash-Next | IQ3_S | 37.5 GiB | 39.3 GiB | 45.5 GiB |
+| Flash-Next | Q2_0 | 22.7 GiB | 24.4 GiB | 30.7 GiB |
+| Flash-Next | IQ2_XS | 24.2 GiB | 26.0 GiB | 32.2 GiB |
+| Flash-Next | IQ3_XXS | 31.2 GiB | 32.9 GiB | 39.2 GiB |
+| Flash-Next | IQ3_S | 37.6 GiB | 39.4 GiB | 45.6 GiB |
 <!-- end ram-top -->
 
 This includes 6 GiB for the rest of the system. Other cache formats and what to set: [docs/SERVE.md](docs/SERVE.md#how-much-system-ram).
