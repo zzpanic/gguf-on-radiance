@@ -85,3 +85,27 @@ Outcome: 81 s in place of about 40 minutes, same checksums
 `-DG4R_ONLY=GG_IQ2_S` leaves the kernels of every other type without a body, and `gg_type()` refuses their launches. Against the full build, `iq2_s`: same checksums on
 a prompt and a decode shape, prompt time 2,057 against 2,055 us, `wmma_check` passed with and without the prefetch, `iq3_s` refused. Compare the two forms of a change
 inside one quick build, never across builds.
+
+## Expert decode kernels, all types, in their served form (24 Dec, bench)
+
+Outcome: The low-bit types don't wait for memory: time follows the number of values, and types with a lookup table cost about 40 % more than `q2_0`
+
+Full 2.13.0 build, `G4R_I8=1` with the served switches, 10 experts a token drawn at random, batches of 200, 639 GB/s before and after. Floor: the bytes at 639 GB/s.
+Several tokens here pick no common experts, so the step from 1 to 4 tokens is the worst case.
+
+| Type, shape | 1 token, us | 2 tokens | 4 tokens | Floor at 4 | Share of the memory's speed at 4 |
+|---|---|---|---|---|---|
+| `iq2_s` 1280x2560 | 31.2 | 49.8 | 95.2 | 65.7 | 69 % |
+| `iq3_s` 1280x2560 | 34.3 | 55.6 | 106.6 | 88.1 | 83 % |
+| `iq3_xxs` 1280x2560 | 32.3 | 51.8 | 99.5 | 78.5 | 79 % |
+| `iq2_xs` 1280x2560 | 32.5 | 52.3 | 98.9 | 59.3 | 60 % |
+| `iq2_xxs` 1280x2560 | 30.5 | 49.0 | 91.1 | 52.9 | 58 % |
+| `iq1_m` 1280x2560 | 29.0 | 47.5 | 82.8 | 44.9 | 54 % |
+| `q2_0` 1280x2560 | 23.2 | 35.7 | 62.9 | 57.7 | 92 % |
+| `iq4_nl` 2560x640 | 20.5 | 34.4 | 61.1 | 57.7 | 94 % |
+| `q2_0` 2560x640 | 15.3 | 24.9 | 41.8 | 28.8 | 69 % |
+
+- `iq1_m` reads half of `iq3_s`'s bytes and takes 78 % of its time; `q2_0`, with no table, reads more than `iq2_xs` or `iq2_xxs` and takes 64-69 % of their time.
+- So for the gate and up types the limit is the table lookup and the dot, not VRAM. That bends a lesson: "these kernels wait for memory" holds for the dense rows.
+- If the table types reached `q2_0`'s time: about 14 us a layer at 2 tokens, 32 at 4, over the 47-48 table layers of the Coder: 0.7 and 1.5 ms a step at most.
+  That is the cost of the extra tokens a deeper draft needs.

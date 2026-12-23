@@ -20,7 +20,7 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
 
 - **Search before you build.** Someone has usually hit it and written it down; then test the note on our own trace.
 - **At every new Radiance, re-time each kernel of ours that outranks a stock one.** Stock's hyper-connections were faster for three versions.
-- These kernels wait for memory, not arithmetic. A launch costs 5-6 us before it moves a byte.
+- The dense rows wait for memory, not arithmetic; the table-type expert rows wait for the lookup and the dot (24 Dec, bench). A launch costs 5-6 us before it moves a byte.
 - A trick that won in another kernel of the same card is a guess here: signs by arithmetic won in stock's `iq2_xxs`, lost 7 % in our `iq2_s`.
 - A form that needs more registers usually loses, unless it halves the memory reads.
 - A new type needs all five places: `kGgTypes`, `gg_tab_bytes`, the dispatch switches, its row in `g4r_plugin.cpp`, and the tests'
