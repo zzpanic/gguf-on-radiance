@@ -167,7 +167,7 @@ Outcome: No fixed limit exists; measure this model's own noise floor and judge s
   0.0001-0.0013. Ours against llama.cpp is 0.0066-0.0128. The texts and methods differ, so the floor has to be measured here.
 - **Small but one-sided can hurt:** Strata's router change (15-37 % faster, KL up) passed single tasks and lost agent tasks, 4.5 of 10 against 5.6, with repetition.
 - **Closest to this experiment:** arXiv 2610.15629 prices time and KL per weight group and picks the best set within a limit, on AMD cards. Separate KLs ranked the
-  choices well (0.93-0.98) and overstated the sum. It sets precision for weights and the KV cache, not for kernels: that part a short search didn't find.
+  choices well (0.93-0.98) and overstated the sum. It sets precision for weights and the KV cache. Precision inside the arithmetic has been studied too (LAMP, [REFERENCES.md](../REFERENCES.md#building-the-error-budget)), in simulation.
 - KV cache: layers differ in how much they mind, the same ones whatever the text, and keys matter more than values (KVTuner, arXiv 2502.04420).
 
 Read in full text: 2606.19558 and 2610.15629, main sections only. The rest from abstracts and search summaries.

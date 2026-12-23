@@ -21,6 +21,15 @@ with the ideas that turned out not to be new. Code repositories are in `mined.to
 | [Unsloth's Flash-Next guide](https://unsloth.ai/docs/models/qwen3.8-next) | KL of their packs against BF16: `Q8_0` 0.027 and 94.1 % same top token, `UD-IQ3_XXS` 0.165, `UD-Q2_K_XL` 0.225 | Even 8 bits moves this model that much. Text and method aren't stated, so not comparable with ours | background | paper, 24 Dec |
 | [BF16 logits of Flash-Next](https://huggingface.co/datasets/jyohukuchan/qwen38-flash-next-bf16-logits) | The original's answers at 32,359 positions, with token ids, checksums and method; its own noise floor is 0.015 | Scores our packs against the original with `tools/kld_import.py`. After the split by kernel | lead | paper, 24 Dec |
 
+## Building the error budget
+
+| Source | What it says | What it means here | Use | Read |
+|---|---|---|---|---|
+| Uncertainty budgets in measurement: the GUM, and [NIST's handbook](https://itl.nist.gov/div898/handbook/mpc/section5/mpc56.htm) | List every source with its size, its sensitivity (how far the result moves for each unit of it) and how many observations stand behind it; add independent ones as the root of the sum of squares, correlated ones directly | The frame for our accuracy budget, from the maintainer's physics training. We lack sensitivities (`G4R_NOISE` measures them) and observations (one harmless change is one) | used: [KL.md](KL.md#the-accuracy-floor) | search, 24 Dec |
+| [LAMP](https://arxiv.org/abs/2601.21623), arXiv 2601.21623 | An error matters only where the next operation magnifies it. Finds those few results and recomputes them more exactly: with 16-bit (bf16) sums, redoing 8.3 % gave the error of a format with 3 more bits. GPT-2, attention's products, simulated, no speeds | Precision chosen inside a calculation has been done. For us: compute cheaply, redo only the doubtful ones. First place to look is the expert choice, where the 10th and 11th nearly tie | lead | paper, 24 Dec |
+| [Accumulation guided by error analysis](https://arxiv.org/abs/2503.15568), El Arar and others, arXiv 2503.15568 | The theory behind it: give each result precision in proportion to how much its error is magnified, found from a cheap first pass | As above | background | abstract, 24 Dec |
+| [Rounding errors of neural networks](https://tmary.perso.lip6.fr/doc/BEA_NN.pdf), Beuzeville and others | Errors that average zero grow with the root of the number of steps, not the number | Why leaning errors matter more than large ones | background | search, 24 Dec |
+
 ## Why a harmless change alters the text
 
 | Source | What it says | What it means here | Use | Read |

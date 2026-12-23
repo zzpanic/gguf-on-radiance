@@ -120,6 +120,9 @@ Built like a speed floor: measured inputs, a sum, then the kernel held against i
 | Held against | the traced time | the kernel's output against a double-precision sum |
 | What it is worth | ms a step | how far the text moves (KL against the noise floor): a sensitivity, measured by adding a known error |
 
+It is the uncertainty budget of a physics experiment ([REFERENCES.md](REFERENCES.md#building-the-error-budget)). Two things follow. Independent errors add as squares, so the largest rule:
+halving a small one changes nothing. And an error counts only as far as what comes after it magnifies it, so the place to be exact is in front of a choice, such as which experts run.
+
 The last row has no match in speed: a millisecond counts the same wherever it is saved, but the same error can matter in one kernel and not in another. So a kernel's budget is its
 floor, its error now, **and** how much error the model stands there. The activations are not measured yet; figures in `attempts/` that say "made-up activations" wait for that. Radiance's
 `RADIANCE_DUMP_BUF` writes out named values, as each step leaves them.
