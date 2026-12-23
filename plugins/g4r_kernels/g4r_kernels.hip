@@ -964,12 +964,14 @@ __device__ __forceinline__ void gg_row(const GgGemvArgs& A, const uint8_t* wb, c
  *               G4R_GV_LOGITS=1: also in the output layer (f32 outputs), for the types whose dense rows have it on. */
 template <int T, int RPW, bool MOE, typename OT, class CH = R4dUnchained, int PF = 0>
 __global__ __launch_bounds__((PF & kGvW16) ? 2 * kGgThreads : kGgThreads) void gg_gemv_kernel(GgGemvArgs A) {
+    if constexpr (g4r_built(T)) {
     static_assert(PF == 0 || (!MOE && (PF & ~(kGvW16 | kGvFact | kGvDot)) == 0), "PF: dense-row forms only");
     static_assert(!(PF & (kGvFact | kGvDot)) ||
                       ((PF & kGvFact) && (gg_fs_type<T>() || (gg_dot_type<T>() && (PF & kGvDot)))),
                   "the factored form: q4_K, q5_K, q6_K, and the other dense types on bf16 pairs");
     constexpr int GW = (PF & kGvW16) ? 2 * kGgWaves : kGgWaves;   /* waves a block */
 #include "g4r_gemv_body.inc"
+    }
 }
 
 /* ================================================================== gemv for an exact number of token rows (G4R_GV_TIGHT)
@@ -1109,6 +1111,7 @@ __device__ __forceinline__ void gg_scalar_flush() {
 /* One row group a block (the launch's grid is nrg, rgpi 1); A.M == MR. PF: kGvW16 or 0. */
 template <int T, int RPW, int MR, typename OT, class CH, int PF>
 __global__ __launch_bounds__((PF & kGvW16) ? 2 * kGgThreads : kGgThreads) void gg_gemv_exact_kernel(GgGemvArgs A) {
+    if constexpr (g4r_built(T)) {
     static_assert(gg_dot_type<T>() && (PF & ~kGvW16) == 0 && MR <= kGgXM, "the pair form's types, 8- or 16-wave blocks");
     constexpr int GW = (PF & kGvW16) ? 2 * kGgWaves : kGgWaves;
     using Q = Gg<T>;
@@ -1146,6 +1149,7 @@ __global__ __launch_bounds__((PF & kGvW16) ? 2 * kGgThreads : kGgThreads) void g
         }
     }
     if (CH::on) r4d_chain_done();
+    }
 }
 
 /* The review's dense-row forms (docs/attempts/history/REVIEW-2026-12-21-coder.md, docs/attempts/history/WORKLIST-2026-12-21-coder.md),
@@ -1513,7 +1517,9 @@ constexpr int kI8K4 = 1 << 16;
 /* CH `r4dchain`: the chained form (r4d_chain.h); every block reaches the add. */
 template <int TY, class CH = R4dUnchained, int OPT = 0>
 __global__ __launch_bounds__(kGgThreads) void gg_i8_kernel(GgGemvArgs A) {
+    if constexpr (g4r_built(TY)) {
 #include "g4r_i8_body.inc"
+    }
 }
 #include "g4r_i8_lean.inc"
 #endif
@@ -1527,6 +1533,7 @@ constexpr int kTN = 128, kTP = 132;   /* tile columns (weight rows), LDS row flo
  * the bits do not depend on BM. */
 template <int T, int BM, bool MOE, typename OT>
 __global__ __launch_bounds__(kGgThreads) void gg_tiled_kernel(GgTiledArgs A) {
+    if constexpr (g4r_built(T)) {
     using Q = Gg<T>;
     static_assert(BM == 32 || BM == 128, "a tile is 32 or 128 rows");
     constexpr int TM = BM == 128 ? 8 : 4, TN = BM == 128 ? 8 : 4;
@@ -1679,6 +1686,7 @@ __global__ __launch_bounds__(kGgThreads) void gg_tiled_kernel(GgTiledArgs A) {
             if (n < A.N) gg_put(yr + n, live_row ? acc[i][j] : 0.0f);
         }
     }
+    }
 }
 
 /* ================================================================== embed_lookup */
@@ -1687,6 +1695,7 @@ __global__ __launch_bounds__(kGgThreads) void gg_embed_kernel(const int32_t* tok
                                                               long long w_ld, uint16_t* x,
                                                               long long x_ld, int M, int E, int V,
                                                               long long voff, float mult) {
+    if constexpr (g4r_built(T)) {
     using Q = Gg<T>;
     if (CH::on) r4d_chain_wait();
     extern __shared__ __attribute__((aligned(16))) uint8_t gg_smem[];
@@ -1717,6 +1726,7 @@ __global__ __launch_bounds__(kGgThreads) void gg_embed_kernel(const int32_t* tok
         }
     }
     if (CH::on) r4d_chain_done();
+    }
 }
 
 /* ================================================================== host side */
@@ -1739,7 +1749,7 @@ constexpr GgType kGgTypes[] = {
 const GgType* gg_type(const char* s) {
     if (!s) return nullptr;
     for (const GgType& t : kGgTypes)
-        if (!std::strcmp(t.name, s)) return &t;
+        if (!std::strcmp(t.name, s)) return g4r_built(t.t) ? &t : nullptr;
     return nullptr;
 }
 int gg_tab_bytes(int t) {
@@ -1987,6 +1997,7 @@ int gg_weight2(const RadTensor* w, const GgType* gt, long long N, long long K, i
     if (w->dtype == RAD_F32) {
         if (w->shape[1] != K || !gg_inner1(w) || ((uintptr_t)w->data & 3u)) return R4D_NO(RAD_E_SHAPE);
         *ty = GG_F32;
+        if (!g4r_built(*ty)) return R4D_NO(RAD_E_DTYPE);
         *ld = (long long)w->stride[0] * 4;
         return RAD_OK;
     }
@@ -2131,6 +2142,7 @@ int gg_moe(const RadArgs* a, RadStream s, bool gemv) {
     } else if (W->dtype == RAD_F32) {
         if (W->shape[2] != K || W->stride[2] != 1) return R4D_NO(RAD_E_SHAPE);
         ty = GG_F32;
+        if (!g4r_built(ty)) return R4D_NO(RAD_E_DTYPE);
         w_ld = (long long)W->stride[1] * 4;
         w_es = (long long)W->stride[0] * 4;
     } else {
@@ -2392,6 +2404,7 @@ extern "C" int g4r_embed_lookup_ggml(const RadArgs* a, RadStream s) {
     } else if (w->dtype == RAD_F32) {
         if (w->shape[1] != E || !gg_inner1(w)) return R4D_NO(RAD_E_SHAPE);
         ty = GG_F32;
+        if (!g4r_built(ty)) return R4D_NO(RAD_E_DTYPE);
         w_ld = (long long)w->stride[0] * 4;
     } else {
         return R4D_NO(RAD_E_DTYPE);

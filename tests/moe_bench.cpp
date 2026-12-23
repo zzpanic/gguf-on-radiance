@@ -98,7 +98,8 @@ int main(int argc, char** argv) {
     {   /* a checksum of the outputs of four routings: two builds of the kernel must print the same one */
         std::vector<uint16_t> yc((size_t)T * y_ld); uint64_t h = 1469598103934665603ull;
         for (int r = 0; r < 4; ++r) {
-            launch(r); HIP(hipDeviceSynchronize()); HIP(hipMemcpy(yc.data(), dy, yc.size() * 2, hipMemcpyDeviceToHost));
+            if (const int e = launch(r)) { std::fprintf(stderr, "launch refused (routing %d): rc=%d\n", r, e); return 1; }
+            HIP(hipDeviceSynchronize()); HIP(hipMemcpy(yc.data(), dy, yc.size() * 2, hipMemcpyDeviceToHost));
             for (int i = 0; i < T; ++i) for (int n = 0; n < N; ++n) { h ^= yc[(size_t)i * y_ld + n]; h *= 1099511628211ull; }
         }
         std::printf("checksum %016llx\n", (unsigned long long)h);
@@ -142,6 +143,6 @@ int main(int argc, char** argv) {
     }
     std::sort(us.begin(), us.end());
     std::printf("%-6s N=%-5d K=%-5d tokens=%d experts=%-2d %s  median %6.1f us  min %6.1f  max %6.1f  (%.0f MB read, %.0f GB/s at median)\n", ty, N, K, M, used,
-                table ? "table  " : "stacked", us[reps / 2], us[0], us[reps - 1], (double)used * es / 1e6, (double)used * es / (us[reps / 2] * 1e3));
+                table ? "table  " : "stacked", us[reps / 2], us[0], us[reps - 1], (double)std::min(used, T) * es / 1e6, (double)std::min(used, T) * es / (us[reps / 2] * 1e3));
     return 0;
 }

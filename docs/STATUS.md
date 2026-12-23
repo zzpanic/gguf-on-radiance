@@ -1,6 +1,6 @@
 # Where the work stands
 
-Updated 23 December 2026, evening. Rewritten as things change; the history is in [worklog/](worklog/).
+Updated 24 December 2026. Rewritten as things change; the history is in [worklog/](worklog/).
 
 **Goal:** Flash-Next Coder as fast as possible on one R9700. Since 24 December this is an experiment in kernel tuning: how close to the card's limits can
 every kernel of the five models get? No release date; a release happens when there is something worth having.
@@ -10,17 +10,17 @@ Q2_0 120.0, IQ2_XS 127.3, IQ3_XXS 98.9, IQ3_S 76.6 ([RESULTS.md](RESULTS.md)).
 
 ## Next
 
-1. **2.13.0 build,** then its kernel tests and a boot.
-2. **Time what is written:** `G4R_WM_FORM` (prompts), `G4R_NGRAM_SCALES=1`, `G4R_GV_W16=2`, and a deeper adaptive draft.
-3. **A quick bench for one kernel:** build one weight type's kernel alone, both forms side by side, in a minute or two in place of a 40-minute build.
+1. **2.13.0 boot** of the Coder. The build is done, and the prompt expert kernels pass against llama.cpp.
+2. **Serve what is written:** `G4R_WM_PREFETCH=0` (prompts; 2-4 % on the bench), `G4R_NGRAM_SCALES=1`, `G4R_GV_W16=2`, and a deeper adaptive draft.
+3. **Expert decode of `iq2_xs`, `iq2_xxs` and `iq1_m`,** never tuned, on the quick bench (`tests/quick.sh`).
 4. **A ceiling for every kernel,** prompts included, which have none: bytes over 639 GB/s, matrix-core rate (`tests/wmma_peak.cpp`), LDS bytes a WMMA, and the
    fixed 5-6 us a launch. One table: time, floor, most it could give back, for all five models.
    First candidates, from [what others changed](attempts/2026-12-24-kernel-experiment.md): cheaper second and later token rows, one launch for dense matrices that
    share an input, and expert decode without a barrier in its loop.
 5. **Then the loop** ([OPTIMISING.md](OPTIMISING.md)), from the top of that table down. A kernel is finished within a few per cent of its floor, or after three
    misses in a row; every try goes in [attempts/](attempts/README.md).
-6. Resizable BAR: the maintainer turns on Above 4G Decoding on the host; then the Coder measured with the kernel arguments in VRAM and in host memory
-   (`RADIANCE_AQL_HOST_KARGS=1`) in one boot, and the other four estimated.
+6. **Error over a chain of kernels:** the same text through llama.cpp and here, compared layer by layer. Single kernels and the whole model have a reference
+   check, what lies between has none.
 
 ## Later
 
@@ -35,7 +35,7 @@ In order of promise, after a pass through the sources in `mined.toml` (22 Decemb
 3. **The n-gram wait is rows read from the drive:** 2.3 ms a step on a reply's first run and 0.6 on its second, 3.1 and 0.5 with two requests
    (the v0.1.5 build, traced 23 December). A row not in RAM costs two reads, its codes and its scales. Branch `rows-ngram-20261223` has a switch that
    keeps the scales in RAM (3 GiB; 0.6-0.8 ms expected) and one for wider dense launches from three token rows on. Neither is built; next is its run 2.
-4. **Kernel arguments in VRAM** (needs resizable BAR; the board's manual lists the BIOS option, the VM part is untried): hipfire measured 3.0-3.3 % on an
+4. **Kernel arguments in VRAM** (needs resizable BAR: the host has the room, the card's window is 256 MB; left off for now by the maintainer, a known fixed cost): hipfire measured 3.0-3.3 % on an
    R9700 at 512 to 32K of context. Without it, ask upstream to keep a replayed step's arguments in VRAM.
 5. **Prompts:** int8 matrix kernels reached 38-42 of about 55 TOPS on Strix Halo, held back by the scale step, not by memory (RadianceMemory). Work out
    the same two figures for ours. Bigger chunks only on the packs larger than the card: 3072 was slower on the Coder.

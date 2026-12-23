@@ -7,6 +7,7 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
 
 - **Check the card's memory speed first** (`tests/vram_bw.sh`). Writing `manual` back after `profile_standard` leaves it at a quarter, for days.
 - **A difference counts only beyond its own spread,** with the text the same or the change explained. Measure the spread each time.
+- **A kernel bench needs the served switches too:** without `G4R_I8=1` it times the plain expert kernels.
 - **Read the log for the switch** before believing an arm: a switch that didn't reach the server looks like "no gain".
 - Compare times only within one build and one power level, with nothing else compiling, copying or downloading.
 - **A bench on random data can't clear a kernel that rounds.** Score the served model's own text (KL) before accepting one; scoring each
@@ -20,6 +21,7 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
 - **Search before you build.** Someone has usually hit it and written it down; then test the note on our own trace.
 - **At every new Radiance, re-time each kernel of ours that outranks a stock one.** Stock's hyper-connections were faster for three versions.
 - These kernels wait for memory, not arithmetic. A launch costs 5-6 us before it moves a byte.
+- A trick that won in another kernel of the same card is a guess here: signs by arithmetic won in stock's `iq2_xxs`, lost 7 % in our `iq2_s`.
 - A form that needs more registers usually loses, unless it halves the memory reads.
 - A new type needs all five places: `kGgTypes`, `gg_tab_bytes`, the dispatch switches, its row in `g4r_plugin.cpp`, and the tests'
   `block_scales.h`. One missing fails quietly.

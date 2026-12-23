@@ -380,6 +380,19 @@ __constant__ __attribute__((aligned(16))) uint32_t kQgIq3xxsGrid[256] = {
 enum : int { GG_Q4_K = 0, GG_IQ4_XS, GG_IQ2_S, GG_IQ3_S, GG_Q2_0, GG_IQ4_NL, GG_IQ3_XXS, GG_F32, GG_IQ2_S2, GG_Q5_K, GG_Q6_K,
                GG_IQ2_XXS, GG_IQ2_XS, GG_IQ1_M, GG_Q3_K, GG_Q4_0, GG_Q5_0, GG_Q2_0U, GG_NTYPES };
 
+/* A quick build for one kernel's bench (tests/quick.sh): -DG4R_ONLY=GG_IQ2_S or a list compiles the kernels of those types only.
+ * The others' bodies are left out and gg_type() refuses their launches. Never set in a build that ships: every type is in. */
+constexpr bool g4r_built([[maybe_unused]] int t) {
+#ifdef G4R_ONLY
+    const int only[] = { G4R_ONLY };
+    for (int o : only)
+        if (t == o || (o == GG_Q2_0 && t == GG_Q2_0U)) return true;
+    return false;
+#else
+    return true;
+#endif
+}
+
 typedef __attribute__((address_space(1))) const uint32_t* gg_gu32;
 typedef __attribute__((address_space(1))) const r4d_u32x4* gg_gu128;
 /* Wider words at a 2-byte-aligned address, one load each: the device runs with unaligned access

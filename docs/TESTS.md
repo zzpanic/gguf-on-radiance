@@ -46,6 +46,9 @@ anything timed: a profiling level that isn't undone properly leaves the card at 
 
 ## Is it faster?
 
+**Trying a form of one kernel:** `tests/quick.sh iq2_s` builds a plugin with that type's kernels only, in about a minute and a half, without the card. Then
+`SO=build/quick/iq2_s.so G4R_I8=1 tests/so_tests.sh moe_bench ...`; without `G4R_I8=1` it times the plain expert kernels, not the served ones. It serves no model.
+
 **A served A/B decides:** `tools/ab/ab.sh STEP ARMSFILE`. It boots each version in turn, three times over after a warm-up, and prints
 medians, spreads and whether the text changed. It needs `MODEL` and `G4R_CORPUS`, a folder of text files that never changes. The rest only
 says where to look:

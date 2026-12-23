@@ -129,6 +129,7 @@ __device__ __forceinline__ void gg_i8_lean_pass(const GgGemvArgs& A, const uint8
 
 template <int TY, class CH>
 __global__ __launch_bounds__(kGgThreads) void gg_i8_lean_kernel(GgGemvArgs A) {
+    if constexpr (g4r_built(TY)) {
     static_assert(gg_i8_lean_type(TY), "a type with an int8 dot and a hold shape");
     constexpr int RM = 2;                                            /* token rows a pass */
     extern __shared__ __attribute__((aligned(16))) uint8_t gg_smem[];
@@ -236,4 +237,5 @@ __global__ __launch_bounds__(kGgThreads) void gg_i8_lean_kernel(GgGemvArgs A) {
         }
     }
     if (CH::on) r4d_chain_done();
+    }
 }

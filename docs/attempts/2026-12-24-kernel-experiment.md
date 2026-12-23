@@ -61,7 +61,7 @@ PCIe 4.0 and stronger processors, and their tests other prompts, so the speeds a
 
 ## Prompt experts: signs by arithmetic, and no weight prefetch: `G4R_WM_FORM` (24 Dec, bench)
 
-Outcome: Signs without the table lost (+7 % on `iq2_s`); no prefetch won 2-4 %. Not served yet, default still 0
+Outcome: Signs without the table lost (+7 % on `iq2_s`); no prefetch won 2-4 %. Not served yet; its switch is now `G4R_WM_PREFETCH=0`
 
 One build (Radiance 2.13.0), all four forms, `wmma_check` against llama.cpp: every case passed for `iq2_s`, `iq3_s` and `iq2_xs`. `moe_bench`, N 1280, K 2560, 2,048 tokens,
 256 experts, batches of 20, run in the order 0 1 2 3 0 3 2 1 0. Memory 639 GB/s before. Times are the mean of each form's medians, us; the control drifted up
@@ -76,4 +76,12 @@ One build (Radiance 2.13.0), all four forms, `wmma_check` against llama.cpp: eve
 
 - The idea came from stock's faster `iq2_xxs` prompt kernel, which does both. The sign table wasn't what these kernels wait for: the LDS explanation doesn't carry over.
 - They read weights at 110-160 GB/s, far under the card's 639, so memory isn't the limit either. The matrix-core ceiling is still to be worked out.
-- Worth at most about 0.5 % of a long Coder prompt: these kernels are about 5 of its 37 seconds. Next: take form 1 out, serve form 2 once with the other changes.
+- Worth at most about 0.5 % of a long Coder prompt: these kernels are about 5 of its 37 seconds. Forms 1 and 3 are out of the source (they are in `92714a7`). Next: serve form 2.
+
+## A build of one weight type: `tests/quick.sh` (24 Dec)
+
+Outcome: 81 s in place of about 40 minutes, same checksums
+
+`-DG4R_ONLY=GG_IQ2_S` leaves the kernels of every other type without a body, and `gg_type()` refuses their launches. Against the full build, `iq2_s`: same checksums on
+a prompt and a decode shape, prompt time 2,057 against 2,055 us, `wmma_check` passed with and without the prefetch, `iq3_s` refused. Compare the two forms of a change
+inside one quick build, never across builds.

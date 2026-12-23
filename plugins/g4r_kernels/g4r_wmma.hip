@@ -681,80 +681,14 @@ template <> struct Wq<GG_Q5_0> : WqBase {
     __device__ static __forceinline__ void table(uint8_t*) {}
 };
 
-/* ------------------------------------------------------------------ G4R_WM_FORM: other forms of a type, the same bits
- *
- * A bit each. kWmSig: IQ2_S' and IQ3_S' eight stored sign bits go straight into bits 15 and 31 of the bf16 pairs, as in
- * Radiance 2.13.0's iq2_xxs, in place of a table of 256 masks: one LDS read a fragment fewer of the two (iq2_s) or three
- * (iq3_s) beside the activations', and 4 KiB less LDS a block. Every grid value's own sign bit is clear, so an OR sets it.
- * kWmNoPf: without the s_prefetch_data walk over the weight rows. */
-constexpr int kWmSig = 1, kWmNoPf = 2;
-/* Eight sign bits spread so that sg << (15 - 2 p) has value 2 p's at bit 15 and 2 p + 1's at bit 31. */
-__device__ __forceinline__ uint32_t gg_wm_sq8(uint32_t sg) { return sg | (sg << 15); }
+/* PF: the s_prefetch_data walk over the weight rows. Without it (G4R_WM_PREFETCH=0) the bits are the same. */
+template <int T, bool P> struct WqForm : Wq<T> { static constexpr bool PF = P; };
 
-template <int T> struct WqSig : Wq<T> {};
-template <> struct WqSig<GG_IQ2_S> : Wq<GG_IQ2_S> {
-    using B = Wq<GG_IQ2_S>;
-    static constexpr int TB = 1024 * 8;
-    struct Pf { gg_u32x2 g; uint32_t sq; };
-    template <int J>
-    __device__ static __forceinline__ void pre(const uint32_t* r, int h, const uint8_t* tab, Pf& f) {
-        constexpr int SB = J >> 1;
-        const int G = 2 * (J & 1) + h;
-        const uint32_t qh = gg_byte(r[9], SB);
-        const uint32_t gi = gg_byte(r[1 + 2 * SB], G) | (((qh >> (2 * G)) & 3u) << 8);
-        f.g = *(const gg_u32x2*)(const void*)(tab + 8 * gi);
-        f.sq = gg_wm_sq8(gg_byte(r[2 + 2 * SB], G));
-    }
-    template <int J>
-    __device__ static __forceinline__ r4d_u32x4 bfrag(const uint32_t*, int, const Pf& f, int) {
-        constexpr uint32_t M = 0x80008000u;
-        r4d_u32x4 b;
-#pragma unroll
-        for (int w = 0; w < 2; ++w) {
-            const uint32_t gw = w ? f.g.y : f.g.x;
-            const uint32_t lo = __builtin_amdgcn_perm(B::LO, B::LO, gw), hi = __builtin_amdgcn_perm(B::HI, B::HI, gw);
-            b[2 * w] = __builtin_amdgcn_perm(hi, lo, 0x05010400u) | (M & (f.sq << (15 - 4 * w)));
-            b[2 * w + 1] = __builtin_amdgcn_perm(hi, lo, 0x07030602u) | (M & (f.sq << (13 - 4 * w)));
-        }
-        return b;
-    }
-    __device__ static __forceinline__ void table(uint8_t* lds) { B::grid(lds); }
-};
-template <> struct WqSig<GG_IQ3_S> : Wq<GG_IQ3_S> {
-    using B = Wq<GG_IQ3_S>;
-    static constexpr int TB = 512 * 8;
-    struct Pf { gg_u32x2 g0, g1; uint32_t sq; };
-    template <int J>
-    __device__ static __forceinline__ void pre(const uint32_t* r, int h, const uint8_t* tab, Pf& f) {
-        constexpr int SB = J >> 1;
-        const int G = 2 * (J & 1) + h;
-        const uint32_t cw = G < 2 ? r[2 + 3 * SB] : r[3 + 3 * SB];
-        const uint32_t qh = gg_byte(r[1], SB);
-        const uint32_t gi0 = gg_byte(cw, 2 * (G & 1)) | (((qh >> (2 * G)) & 1u) << 8);
-        const uint32_t gi1 = gg_byte(cw, 2 * (G & 1) + 1) | (((qh >> (2 * G + 1)) & 1u) << 8);
-        f.g0 = *(const gg_u32x2*)(const void*)(tab + 8 * gi0);
-        f.g1 = *(const gg_u32x2*)(const void*)(tab + 8 * gi1);
-        f.sq = gg_wm_sq8(gg_byte(r[4 + 3 * SB], G));
-    }
-    template <int J>
-    __device__ static __forceinline__ r4d_u32x4 bfrag(const uint32_t*, int, const Pf& f, int) {
-        constexpr uint32_t M = 0x80008000u;
-        r4d_u32x4 b;
-        b[0] = f.g0.x | (M & (f.sq << 15));
-        b[1] = f.g0.y | (M & (f.sq << 13));
-        b[2] = f.g1.x | (M & (f.sq << 11));
-        b[3] = f.g1.y | (M & (f.sq << 9));
-        return b;
-    }
-    __device__ static __forceinline__ void table(uint8_t* lds) { B::grid(lds); }
-};
-template <int T, int V> struct WqForm : std::conditional_t<(V & kWmSig) != 0, WqSig<T>, Wq<T>> {
-    static constexpr int PF = (V & kWmNoPf) ? 0 : 1;
-};
-
-template <int T, int MT, bool MOE, typename OT, int V = 0>
+template <int T, int MT, bool MOE, typename OT, bool PF = true>
 __global__ __launch_bounds__(256) void gg_wm_kernel(GgTiledArgs A) {
+    if constexpr (g4r_built(T)) {
 #include "g4r_wm_body.inc"
+    }
 }
 
 constexpr int kWmMT = 3;                 /* 16-row tiles a block */
@@ -768,12 +702,12 @@ int gg_launch_wm_t(RadStream s, bool moe, bool f32out, const GgTiledArgs& A, dim
     if (f32out) return R4D_EMIT(s, (gg_wm_kernel<T, kWmMT, false, float>), grid, dim3(256), lds, A);
     return R4D_EMIT(s, (gg_wm_kernel<T, kWmMT, false, uint16_t>), grid, dim3(256), lds, A);
 }
-/* A form V > 0: the expert and dense kernels (the output layer keeps the first form). */
-template <int T, int V>
-int gg_launch_wm_form(RadStream s, bool moe, const GgTiledArgs& A, dim3 grid) {
-    const unsigned lds = (unsigned)(WqForm<T, V>::TB + 2 * 16 * kWmMT * kWmXP * 2);
-    if (moe) return R4D_EMIT(s, (gg_wm_kernel<T, kWmMT, true, uint16_t, V>), grid, dim3(256), lds, A);
-    return R4D_EMIT(s, (gg_wm_kernel<T, kWmMT, false, uint16_t, V>), grid, dim3(256), lds, A);
+/* Without the prefetch: the expert and dense kernels (the output layer keeps it). */
+template <int T>
+int gg_launch_wm_nopf(RadStream s, bool moe, const GgTiledArgs& A, dim3 grid) {
+    const unsigned lds = (unsigned)(Wq<T>::TB + 2 * 16 * kWmMT * kWmXP * 2);
+    if (moe) return R4D_EMIT(s, (gg_wm_kernel<T, kWmMT, true, uint16_t, false>), grid, dim3(256), lds, A);
+    return R4D_EMIT(s, (gg_wm_kernel<T, kWmMT, false, uint16_t, false>), grid, dim3(256), lds, A);
 }
 
 }  /* namespace */
@@ -789,12 +723,11 @@ static bool wm_off(int ty) {
     return !std::strcmp(e, "1") || std::strstr(e, name) != nullptr;
 }
 
-/* G4R_WM_FORM=0..3 (kWmSig 1, kWmNoPf 2): iq2_s and iq3_s take both bits, iq2_xs (whose signs are in place already) the second. */
-static const int g4r_wm_form = [] {
-    const int v = g4r_env_rows("G4R_WM_FORM", 0, 0, 3);
-    if (v) std::fprintf(stderr, "g4r: G4R_WM_FORM=%d: iq2_s, iq3_s and iq2_xs prompt kernels%s%s (the same bits)\n", v,
-                        v & kWmSig ? ", signs without a table" : "", v & kWmNoPf ? ", no weight prefetch" : "");
-    return v;
+/* G4R_WM_PREFETCH=0: iq2_s, iq3_s and iq2_xs prompt kernels without the walk over the weight rows. */
+static const bool g4r_wm_prefetch = [] {
+    const bool on = g4r_env_rows("G4R_WM_PREFETCH", 1, 0, 1) != 0;
+    if (!on) std::fprintf(stderr, "g4r: G4R_WM_PREFETCH=0: iq2_s, iq3_s and iq2_xs prompt kernels without a weight prefetch (the same bits)\n");
+    return on;
 }();
 
 bool g4r_wm_ok(int ty, int K) {
@@ -820,14 +753,10 @@ int g4r_launch_wm(RadStream s, int ty, bool moe, bool f32out, const GgTiledArgs&
     /* At most one partial block an expert. */
     const dim3 grid((unsigned)((A.M + BM - 1) / BM + (moe ? A.n_expert : 0)), (unsigned)((A.N + kWmBN - 1) / kWmBN));
     if (grid.y > 65535u) return R4D_NO(RAD_E_SHAPE);
-    if (const int v = f32out ? 0 : ty == GG_IQ2_XS ? g4r_wm_form & kWmNoPf : g4r_wm_form) {
-        if (ty == GG_IQ2_S)
-            return v == 1 ? gg_launch_wm_form<GG_IQ2_S, 1>(s, moe, A, grid) : v == 2 ? gg_launch_wm_form<GG_IQ2_S, 2>(s, moe, A, grid)
-                 : gg_launch_wm_form<GG_IQ2_S, 3>(s, moe, A, grid);
-        if (ty == GG_IQ3_S)
-            return v == 1 ? gg_launch_wm_form<GG_IQ3_S, 1>(s, moe, A, grid) : v == 2 ? gg_launch_wm_form<GG_IQ3_S, 2>(s, moe, A, grid)
-                 : gg_launch_wm_form<GG_IQ3_S, 3>(s, moe, A, grid);
-        if (ty == GG_IQ2_XS) return gg_launch_wm_form<GG_IQ2_XS, 2>(s, moe, A, grid);
+    if (!g4r_wm_prefetch && !f32out) {
+        if (ty == GG_IQ2_S) return gg_launch_wm_nopf<GG_IQ2_S>(s, moe, A, grid);
+        if (ty == GG_IQ3_S) return gg_launch_wm_nopf<GG_IQ3_S>(s, moe, A, grid);
+        if (ty == GG_IQ2_XS) return gg_launch_wm_nopf<GG_IQ2_XS>(s, moe, A, grid);
     }
     switch (ty) {
     case GG_IQ2_S: return gg_launch_wm_t<GG_IQ2_S>(s, moe, f32out, A, grid);
