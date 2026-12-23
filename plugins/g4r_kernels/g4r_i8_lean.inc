@@ -33,7 +33,7 @@ __device__ __forceinline__ void gg_load_table_once(uint8_t* lds) {
 }
 
 /* One pass of MC token rows over the item's row groups. up: one weight row a wave, three units a lane. Else: three rows, one unit. */
-template <int TY, int MC>
+template <int TY, int MC, int BT>
 __device__ __forceinline__ void gg_i8_lean_pass(const GgGemvArgs& A, const uint8_t* wb, int rg0, int rg1, int p0, uint32_t livem,
                                                 int lane, int wave, const uint8_t* smem) {
     using Q = Gg<TY>;
@@ -107,7 +107,7 @@ __device__ __forceinline__ void gg_i8_lean_pass(const GgGemvArgs& A, const uint8
                 float part[MC];
 #pragma unroll
                 for (int m = 0; m < MC; ++m) part[m] = 0.0f;
-                I8U<TY>::template dot<MC>(raw[j][F], Vc % Q::UPB, grid, xp, hsq[F], MC, part);
+                I8U<TY>::template dot<MC, BT>(raw[j][F], Vc % Q::UPB, grid, xp, hsq[F], MC, part);
 #pragma unroll
                 for (int m = 0; m < MC; ++m) {
                     const float t = acc[j][m] + hsx[F][m] * part[m];
@@ -127,7 +127,7 @@ __device__ __forceinline__ void gg_i8_lean_pass(const GgGemvArgs& A, const uint8
     }
 }
 
-template <int TY, class CH>
+template <int TY, class CH, int BT = 0>   /* BT: G4R_I8_BITS */
 __global__ __launch_bounds__(kGgThreads) void gg_i8_lean_kernel(GgGemvArgs A) {
     if constexpr (g4r_built(TY)) {
     static_assert(gg_i8_lean_type(TY), "a type with an int8 dot and a hold shape");
@@ -232,8 +232,8 @@ __global__ __launch_bounds__(kGgThreads) void gg_i8_lean_kernel(GgGemvArgs A) {
                 dst[1] = d[1];
             }
             lds_barrier();
-            if (mc == 2) gg_i8_lean_pass<TY, 2>(A, wb, rg0, rg1, p0, livem, lane, wave, gg_smem);
-            else gg_i8_lean_pass<TY, 1>(A, wb, rg0, rg1, p0, livem, lane, wave, gg_smem);
+            if (mc == 2) gg_i8_lean_pass<TY, 2, BT>(A, wb, rg0, rg1, p0, livem, lane, wave, gg_smem);
+            else gg_i8_lean_pass<TY, 1, BT>(A, wb, rg0, rg1, p0, livem, lane, wave, gg_smem);
         }
     }
     if (CH::on) r4d_chain_done();

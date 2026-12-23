@@ -1214,7 +1214,12 @@ static int gg_gv_pf(int ty, long long M, bool logits) {
  * activations, quantised per 32 values (symmetric, amax / 127, round to nearest) when staged; one f32 scale a
  * sub-block half. The activations are the only approximation. */
 }  /* namespace */
-int g4r_proto_i8 = g4r_getenv("G4R_I8") ? std::atoi(g4r_getenv("G4R_I8")) : 0;
+int g4r_proto_i8 = [] {
+    const char* e = g4r_getenv("G4R_I8");
+    const int v = e ? std::atoi(e) : 0;
+    if (v) std::fprintf(stderr, "g4r: G4R_I8=%d: expert decode rows on int8 activations\n", v);
+    return v;
+}();
 /* G4R_FORCE_DECODE=1 (test only): iq2_s experts take the decode band at any token count, so a prompt goes through
  * the same kernel as decoding (the exact one, or the int8 one with G4R_I8=1), for the output test. */
 /* G4R_I8_TYPES=iq2_s,iq4_nl,iq3_s,q2_0,iq3_xxs,iq2_xxs,iq2_xs,iq1_m (default all): which types take the int8 kernel when G4R_I8=1. */
@@ -1273,6 +1278,8 @@ int g4r_i8_uni = g4r_env_uni();
 /* G4R_I8_LEAN=1: the int8 kernel with fewer waits before its weights and none on the token rows (g4r_i8_lean.inc), in place of
  * whichever form WIDE, TRI, HOLD and UNI ask for. The same bits. Not static, so a test can set it. */
 int g4r_i8_lean = g4r_env1_note("G4R_I8_LEAN", "int8 expert kernel with fewer waits before its weights (the same bits)");
+/* G4R_I8_BITS=1: that kernel's weights signed by a byte permute and their f16 scales converted by the instruction. */
+int g4r_i8_bits = g4r_env1_note("G4R_I8_BITS", "int8 expert weights signed by a byte permute (the same bits)");
 namespace {
 __device__ __forceinline__ int gg_sd4(uint32_t a, uint32_t b, int c) {
     return __builtin_amdgcn_sudot4(true, (int)a, true, (int)b, c, false);
@@ -1282,6 +1289,36 @@ __device__ __forceinline__ int gg_sd4(uint32_t a, uint32_t b, int c) {
 __device__ __forceinline__ uint32_t gg_signw(uint32_t g, uint32_t s4) {
     const uint32_t b1 = (s4 * 0x00204081u) & 0x01010101u;
     return (g ^ (b1 * 0xFFu)) + b1;
+}
+/* The forms of G4R_I8_BITS (BT = 1). gg_signw multiplies twice, one of them a full 32-bit multiply; these pick each byte from g or -g.
+ * A constant in a scalar register: an instruction takes one literal only. */
+__device__ __forceinline__ uint32_t gg_sconst(uint32_t c) {
+#if defined(__HIP_DEVICE_COMPILE__) && __HIP_DEVICE_COMPILE__
+    __asm__("" : "+s"(c));
+#endif
+    return c;
+}
+/* sel4: the sign of byte t at bit 8 t + 2. Every magnitude is at least 1, so 0x01010100 - g is -g in each byte. */
+__device__ __forceinline__ uint32_t gg_signp(uint32_t g, uint32_t sel4) {
+    return __builtin_amdgcn_perm(0x01010100u - g, g, (sel4 & gg_sconst(0x04040404u)) | 0x03020100u);
+}
+template <int BT> __device__ __forceinline__ float gg_i8_h2f(uint32_t h) {
+    if constexpr (BT == 0) return gg_h2f(h);
+    else return gg_h2f_hw(h);
+}
+/* Eight grid bytes with a stored sign byte (iq2_s, iq3_s). */
+template <int BT> __device__ __forceinline__ void gg_sign8(uint32_t g0, uint32_t g1, uint32_t sg, uint32_t& wl, uint32_t& wh) {
+    if constexpr (BT == 0) { wl = gg_signw(g0, sg & 0xFu); wh = gg_signw(g1, sg >> 4); }
+    else { wl = gg_signp(g0, (sg & 0xFu) * 0x00810204u); wh = gg_signp(g1, (sg >> 4) * 0x00810204u); }
+}
+/* Seven stored signs, the eighth their parity (iq2_xxs, iq2_xs, iq3_xxs). In p, bits 8 t + 2 sign values 0-3 and 8 t + 6 values 4-7. */
+template <int BT> __device__ __forceinline__ void gg_sign7(uint32_t g0, uint32_t g1, uint32_t sx, uint32_t& wl, uint32_t& wh) {
+    if constexpr (BT == 0) gg_sign8<0>(g0, g1, sx | ((__builtin_popcount(sx) & 1u) << 7), wl, wh);
+    else {
+        const uint32_t p = (sx * 0x00810204u) | ((uint32_t)__builtin_popcount(sx) << 30);
+        wl = gg_signp(g0, p);
+        wh = gg_signp(g1, p >> 4);
+    }
 }
 /* One 32-value unit of a weight row against up to two quantised activation rows: out[m] = the unit's dot product in
  * f32 with the weight's own scales folded in (the activation scale is applied by the caller). */
@@ -1293,9 +1330,9 @@ constexpr bool gg_i8_up(int ty) {
 }
 template <> struct I8U<GG_IQ2_S> {
     static constexpr bool PERM = false;
-    template <int RM = 2>
+    template <int RM = 2, int BT = 0>
     __device__ static __forceinline__ void dot(const uint32_t* r, int, const uint32_t* grid, const uint32_t* const* xp, const int*, int mc, float* out) {
-        const float d = gg_h2f(r[0]);
+        const float d = gg_i8_h2f<BT>(r[0]);
         const uint32_t qh = r[3] & 0xffu, sc = r[3] >> 8;
         const float db0 = d * (0.5f + (float)(sc & 0xFu)) * 0.25f, db1 = d * (0.5f + (float)(sc >> 4)) * 0.25f;
         int i01[RM] = {}, i23[RM] = {};
@@ -1303,7 +1340,8 @@ template <> struct I8U<GG_IQ2_S> {
         for (int G = 0; G < 4; ++G) {
             const uint32_t gi = gg_byte(r[1], G) | (((qh >> (2 * G)) & 3u) << 8);
             const uint32_t sg = gg_byte(r[2], G);
-            const uint32_t wl = gg_signw(grid[2 * gi], sg & 0xFu), wh = gg_signw(grid[2 * gi + 1], sg >> 4);
+            uint32_t wl, wh;
+            gg_sign8<BT>(grid[2 * gi], grid[2 * gi + 1], sg, wl, wh);
 #pragma unroll
             for (int m = 0; m < RM; ++m) {
                 if (m < mc) {
@@ -1327,9 +1365,9 @@ template <> struct I8U<GG_IQ4_NL> {
         const uint32_t m = ((idx4 >> 3) & 0x01010101u) * 0xFFu;
         return (b & m) | (a & ~m);
     }
-    template <int RM = 2>
+    template <int RM = 2, int BT = 0>
     __device__ static __forceinline__ void dot(const uint32_t* r, int, const uint32_t*, const uint32_t* const* xp, const int*, int mc, float* out) {
-        const float d = gg_h2f(r[0]);
+        const float d = gg_i8_h2f<BT>(r[0]);
         int acc[RM] = {};
 #pragma unroll
         for (int i = 0; i < 4; ++i) {
@@ -1345,11 +1383,11 @@ template <> struct I8U<GG_IQ4_NL> {
 };
 template <> struct I8U<GG_IQ3_S> {
     static constexpr bool PERM = false;
-    template <int RM = 2>
+    template <int RM = 2, int BT = 0>
     __device__ static __forceinline__ void dot(const uint32_t* r, int u, const uint32_t* grid, const uint32_t* const* xp, const int*, int mc, float* out) {
         const uint32_t qh = (r[0] >> 16) & 0xffu;
         const uint32_t n = ((r[0] >> 24) >> (4 * (u & 1))) & 0xFu;
-        const float db = gg_h2f(r[0] & 0xffffu) * (float)(int)(1 + 2 * n);
+        const float db = gg_i8_h2f<BT>(r[0] & 0xffffu) * (float)(int)(1 + 2 * n);
         const uint32_t sgw = r[3];
         int acc[RM] = {};
 #pragma unroll
@@ -1358,7 +1396,8 @@ template <> struct I8U<GG_IQ3_S> {
             const uint32_t g0 = grid[gg_byte(cw, 2 * (G & 1)) | (((qh >> (2 * G)) & 1u) << 8)];
             const uint32_t g1 = grid[gg_byte(cw, 2 * (G & 1) + 1) | (((qh >> (2 * G + 1)) & 1u) << 8)];
             const uint32_t sg = gg_byte(sgw, G);
-            const uint32_t wl = gg_signw(g0, sg & 0xFu), wh = gg_signw(g1, sg >> 4);
+            uint32_t wl, wh;
+            gg_sign8<BT>(g0, g1, sg, wl, wh);
 #pragma unroll
             for (int m = 0; m < RM; ++m)
                 if (m < mc) acc[m] = gg_sd4(wh, xp[m][2 * G + 1], gg_sd4(wl, xp[m][2 * G], acc[m]));
@@ -1372,9 +1411,9 @@ template <> struct I8U<GG_IQ3_S> {
  * the activation's sum, taken once at staging. */
 template <> struct I8U<GG_Q2_0> {
     static constexpr bool PERM = true;
-    template <int RM = 2>
+    template <int RM = 2, int BT = 0>
     __device__ static __forceinline__ void dot(const uint32_t* r, int, const uint32_t*, const uint32_t* const* xp, const int* isum, int mc, float* out) {
-        const float d = gg_h2f(r[0]);
+        const float d = gg_i8_h2f<BT>(r[0]);
         int acc[RM] = {};
 #pragma unroll
         for (int h = 0; h < 2; ++h)
@@ -1392,18 +1431,18 @@ template <> struct I8U<GG_Q2_0> {
 #ifdef G4R_I8
 template <> struct I8U<GG_IQ3_XXS> {
     static constexpr bool PERM = false;
-    template <int RM = 2>
+    template <int RM = 2, int BT = 0>
     __device__ static __forceinline__ void dot(const uint32_t* r, int, const uint32_t* grid, const uint32_t* const* xp, const int*, int mc, float* out) {
         const uint32_t aux = r[3];
-        const float db = gg_h2f(r[0]) * (0.5f + (float)(aux >> 28)) * 0.5f;
+        const float db = gg_i8_h2f<BT>(r[0]) * (0.5f + (float)(aux >> 28)) * 0.5f;
         int acc[RM] = {};
 #pragma unroll
         for (int G = 0; G < 4; ++G) {
             const uint32_t cw = r[1 + (G >> 1)];
             const uint32_t g0 = grid[gg_byte(cw, 2 * (G & 1))], g1 = grid[gg_byte(cw, 2 * (G & 1) + 1)];
             const uint32_t sx = (aux >> (7 * G)) & 127u;
-            const uint32_t sg = sx | ((__builtin_popcount(sx) & 1u) << 7);
-            const uint32_t wl = gg_signw(g0, sg & 0xFu), wh = gg_signw(g1, sg >> 4);
+            uint32_t wl, wh;
+            gg_sign7<BT>(g0, g1, sx, wl, wh);
 #pragma unroll
             for (int m = 0; m < RM; ++m)
                 if (m < mc) acc[m] = gg_sd4(wh, xp[m][2 * G + 1], gg_sd4(wl, xp[m][2 * G], acc[m]));
@@ -1416,15 +1455,15 @@ template <> struct I8U<GG_IQ3_XXS> {
 /* iq2_xxs: one scale a sub-block, the signs and their parity as iq3_xxs', iq2's grid bytes (8, 25, 43). */
 template <> struct I8U<GG_IQ2_XXS> {
     static constexpr bool PERM = false;
-    template <int RM = 2>
+    template <int RM = 2, int BT = 0>
     __device__ static __forceinline__ void dot(const uint32_t* r, int, const uint32_t* grid, const uint32_t* const* xp, const int*, int mc, float* out) {
-        const float db = gg_h2f(r[0]) * (0.5f + (float)(r[2] >> 28)) * 0.25f;
+        const float db = gg_i8_h2f<BT>(r[0]) * (0.5f + (float)(r[2] >> 28)) * 0.25f;
         int acc[RM] = {};
 #pragma unroll
         for (int G = 0; G < 4; ++G) {
             const uint32_t gi = gg_byte(r[1], G), sx = (r[2] >> (7 * G)) & 127u;
-            const uint32_t sg = sx | ((__builtin_popcount(sx) & 1u) << 7);
-            const uint32_t wl = gg_signw(grid[2 * gi], sg & 0xFu), wh = gg_signw(grid[2 * gi + 1], sg >> 4);
+            uint32_t wl, wh;
+            gg_sign7<BT>(grid[2 * gi], grid[2 * gi + 1], sx, wl, wh);
 #pragma unroll
             for (int m = 0; m < RM; ++m)
                 if (m < mc) acc[m] = gg_sd4(wh, xp[m][2 * G + 1], gg_sd4(wl, xp[m][2 * G], acc[m]));
@@ -1436,16 +1475,16 @@ template <> struct I8U<GG_IQ2_XXS> {
 /* iq2_xs: iq2_s' two scales a sub-block. */
 template <> struct I8U<GG_IQ2_XS> {
     static constexpr bool PERM = false;
-    template <int RM = 2>
+    template <int RM = 2, int BT = 0>
     __device__ static __forceinline__ void dot(const uint32_t* r, int, const uint32_t* grid, const uint32_t* const* xp, const int*, int mc, float* out) {
-        const float d = gg_h2f(r[0] & 0xffffu);
+        const float d = gg_i8_h2f<BT>(r[0] & 0xffffu);
         const float db0 = d * (0.5f + (float)((r[0] >> 16) & 0xFu)) * 0.25f, db1 = d * (0.5f + (float)((r[0] >> 20) & 0xFu)) * 0.25f;
         int i01[RM] = {}, i23[RM] = {};
 #pragma unroll
         for (int G = 0; G < 4; ++G) {
             const uint32_t q = (r[1 + (G >> 1)] >> (16 * (G & 1))) & 0xffffu, gi = q & 511u, sx = q >> 9;
-            const uint32_t sg = sx | ((__builtin_popcount(sx) & 1u) << 7);
-            const uint32_t wl = gg_signw(grid[2 * gi], sg & 0xFu), wh = gg_signw(grid[2 * gi + 1], sg >> 4);
+            uint32_t wl, wh;
+            gg_sign7<BT>(grid[2 * gi], grid[2 * gi + 1], sx, wl, wh);
 #pragma unroll
             for (int m = 0; m < RM; ++m) {
                 if (m < mc) {
@@ -1463,10 +1502,10 @@ template <> struct I8U<GG_IQ2_XS> {
  * seven bits and flipping the top one is that sum with no carry between bytes (8 b + 0x79 <= 0x89). */
 template <> struct I8U<GG_IQ1_M> {
     static constexpr bool PERM = false;
-    template <int RM = 2>
+    template <int RM = 2, int BT = 0>
     __device__ static __forceinline__ void dot(const uint32_t* r, int u, const uint32_t* grid, const uint32_t* const* xp, const int*, int mc, float* out) {
         using Q = Gg<GG_IQ1_M>;
-        const float d = gg_h2f(Q::d16(r[0], r[1])) * 0.125f;
+        const float d = gg_i8_h2f<BT>(Q::d16(r[0], r[1])) * 0.125f;
         const uint32_t s6 = Q::sc6(r, u);
         const float dl0 = d * (float)(int)(2 * (s6 & 7u) + 1), dl1 = d * (float)(int)(2 * (s6 >> 3) + 1);
         int i01[RM] = {}, i23[RM] = {};
@@ -2205,8 +2244,9 @@ int gg_moe(const RadArgs* a, RadStream s, bool gemv) {
             const long long items8 = L * ipe;
             const dim3 g8((unsigned)(items8 < 256 ? items8 : 256));
             if (g4r_i8_lean && A.x_al && K <= ((ty == GG_Q2_0 && !g4r_i8_upq2) || ty == GG_IQ4_NL ? 1024 : 3072)) {
-#define GG_I8_LEAN(T) { if (chain) return R4D_EMIT(s, (gg_i8_lean_kernel<T, r4dchain>), g8, dim3(kGgThreads), (unsigned)lds8, A); \
-                        return R4D_EMIT(s, (gg_i8_lean_kernel<T, R4dUnchained>), g8, dim3(kGgThreads), (unsigned)lds8, A); }
+#define GG_I8_LEAN_B(T, BT) { if (chain) return R4D_EMIT(s, (gg_i8_lean_kernel<T, r4dchain, BT>), g8, dim3(kGgThreads), (unsigned)lds8, A); \
+                                return R4D_EMIT(s, (gg_i8_lean_kernel<T, R4dUnchained, BT>), g8, dim3(kGgThreads), (unsigned)lds8, A); }
+#define GG_I8_LEAN(T) { if (g4r_i8_bits) GG_I8_LEAN_B(T, 1) GG_I8_LEAN_B(T, 0) }
                 if (ty == GG_IQ2_S) GG_I8_LEAN(GG_IQ2_S)
                 if (ty == GG_IQ3_XXS) GG_I8_LEAN(GG_IQ3_XXS)
                 if (ty == GG_IQ3_S) GG_I8_LEAN(GG_IQ3_S)
@@ -2217,6 +2257,7 @@ int gg_moe(const RadArgs* a, RadStream s, bool gemv) {
                 if (ty == GG_Q2_0) GG_I8_LEAN(GG_Q2_0)
                 GG_I8_LEAN(GG_IQ4_NL)
 #undef GG_I8_LEAN
+#undef GG_I8_LEAN_B
             }
 #define GG_I8_EMIT_O(T, O) { if (chain) return gg_i8_emit<T, r4dchain, O>(s, g8, (unsigned)lds8, A); \
                                 return gg_i8_emit<T, R4dUnchained, O>(s, g8, (unsigned)lds8, A); }
