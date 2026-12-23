@@ -119,6 +119,7 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [What others changed since 20-22 December (24 Dec, read only)](2026-12-24-kernel-experiment.md#what-others-changed-since-20-22-december-24-dec-read-only) | Four leads to time here, none tested yet; pinned hot experts dropped on another project's measurement |
 | [A test setup with every Coder expert on the card (24 Dec, memory plans only)](2026-12-24-kernel-experiment.md#a-test-setup-with-every-coder-expert-on-the-card-24-dec-memory-plans-only) | Every expert fits up to 96K tokens with one request; not timed yet |
 | [Strata on this card and these packs (24 Dec, read only)](2026-12-24-kernel-experiment.md#strata-on-this-card-and-these-packs-24-dec-read-only) | One lead: missing experts computed by the CPU, not tested here. Its drafter norm is already ours |
+| [Prompt experts: signs by arithmetic, and no weight prefetch: `G4R_WM_FORM` (24 Dec, bench)](2026-12-24-kernel-experiment.md#prompt-experts-signs-by-arithmetic-and-no-weight-prefetch-g4r_wm_form-24-dec-bench) | Signs without the table lost (+7 % on `iq2_s`); no prefetch won 2-4 %. Not served yet, default still 0 |
 
 ### [Earlier write-offs, and tests that could not measure](earlier-write-offs.md)
 

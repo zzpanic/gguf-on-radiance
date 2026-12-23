@@ -58,3 +58,22 @@ PCIe 4.0 and stronger processors, and their tests other prompts, so the speeds a
 - **Already here in some form:** the table and activations staged in LDS, one weight decode for all token rows, an int8 kernel for gate and up on prompts, and the draft
   stop at 0.5 (STATUS). Their empty-block pad was tested on 19 December: no gain.
 - `r9700_q4_draft.hpp` has step times for 1-32 token rows, only 0.6-1.5 ms a row. It doesn't name the model, so they are not a target for us.
+
+## Prompt experts: signs by arithmetic, and no weight prefetch: `G4R_WM_FORM` (24 Dec, bench)
+
+Outcome: Signs without the table lost (+7 % on `iq2_s`); no prefetch won 2-4 %. Not served yet, default still 0
+
+One build (Radiance 2.13.0), all four forms, `wmma_check` against llama.cpp: every case passed for `iq2_s`, `iq3_s` and `iq2_xs`. `moe_bench`, N 1280, K 2560, 2,048 tokens,
+256 experts, batches of 20, run in the order 0 1 2 3 0 3 2 1 0. Memory 639 GB/s before. Times are the mean of each form's medians, us; the control drifted up
+1.5-1.7 % over the run, evenly, and the order cancels that.
+
+| Form | `iq2_s` | `iq3_s` | `iq2_xs` |
+|---|---|---|---|
+| 0, as served | 2,075 | 2,302 | 2,190 |
+| 1, signs by arithmetic | 2,213 (+6.6 %) | 2,311 (+0.4 %) | not used by this type |
+| 2, no weight prefetch | 2,024 (-2.5 %) | 2,205 (-4.2 %) | 2,143 (-2.1 %) |
+| 3, both | 2,165 (+4.3 %) | 2,207 (-4.1 %) | same as 2 |
+
+- The idea came from stock's faster `iq2_xxs` prompt kernel, which does both. The sign table wasn't what these kernels wait for: the LDS explanation doesn't carry over.
+- They read weights at 110-160 GB/s, far under the card's 639, so memory isn't the limit either. The matrix-core ceiling is still to be worked out.
+- Worth at most about 0.5 % of a long Coder prompt: these kernels are about 5 of its 37 seconds. Next: take form 1 out, serve form 2 once with the other changes.
