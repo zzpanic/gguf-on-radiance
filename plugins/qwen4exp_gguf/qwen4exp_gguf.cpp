@@ -915,6 +915,13 @@ static int declare(RadBuilder* b, const RadModelMeta* meta, const RadBuildCtx* c
         RadKVGroupDecl sd{};
         sd.kind         = RAD_KV_LINEAR;
         sd.dtype        = RAD_F32;   /* f16 trades draft acceptance for a sliver of step time */
+        /* G4R_GDN_F16=1: the linear attention's state in f16. Lossy, and of the kind that costs most for its size: kept and read again
+         * by every later token. Off by default; a candidate of the kernel push (docs/attempts/2026-12-24-kernel-push.md), served only on
+         * its own A/B (Radiance's note above says it can cost draft acceptance) and then its KL. */
+        if (const char* e = g4r_getenv("G4R_GDN_F16"); e && !std::strcmp(e, "1")) {
+            sd.dtype = RAD_F16;
+            std::fprintf(stderr, "g4r: G4R_GDN_F16=1: the linear attention's state in f16 (rounds)\n");
+        }
         sd.n_head_kv    = m.gcfg.n_head_v;
         sd.state_dim[0] = m.gcfg.head_v;
         sd.state_dim[1] = m.gcfg.head_k;

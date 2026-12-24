@@ -1339,13 +1339,14 @@ static const int g4r_gv_logits = g4r_env1_note("G4R_GV_LOGITS", "output layer de
 /* G4R_GV_TIGHT: where the pair forms above are on, steps of one or two token rows take the kernel built for that count
  * (gg_gemv_exact_kernel). The pair form's bits. */
 static const int g4r_gv_tight = g4r_env1_note("G4R_GV_TIGHT", "bf16-pair decode rows built for one or two token rows (the same bits)");
-/* G4R_GV_HOLD=R (2 or 4): where the bf16-pair forms serve one or two token rows of q4_K, q5_K, q6_K, iq4_xs or iq4_nl at K up to 3072, a
+/* G4R_GV_HOLD=R (2 or 4; 1 is 2): where the bf16-pair forms serve one or two token rows of q4_K, q5_K, q6_K, iq4_xs or iq4_nl at K up to 3072, a
  * wave keeps its token values in registers and runs R weight rows (gg_gemv_hold_kernel): no LDS for the token rows, no barrier. The same
  * bits. Off (0) by default: a candidate of the kernel push (docs/attempts/2026-12-24-kernel-push.md). */
 static const int g4r_gv_hold = [] {
     const char* e = g4r_getenv("G4R_GV_HOLD");
-    const int v = e && *e ? std::atoi(e) : 0;
-    if (v != 0 && v != 2 && v != 4) { std::fprintf(stderr, "g4r: G4R_GV_HOLD=%s ignored: 2 or 4 rows a wave, or 0\n", e); return 0; }
+    int v = e && *e ? std::atoi(e) : 0;
+    if (v == 1) v = 2;                                           /* 1 (as tests/form_bench.sh sets a switch): two rows a wave */
+    if (v != 0 && v != 2 && v != 4) { std::fprintf(stderr, "g4r: G4R_GV_HOLD=%s ignored: 2 or 4 rows a wave (1 is 2), or 0\n", e); return 0; }
     if (v) std::fprintf(stderr, "g4r: G4R_GV_HOLD=%d: dense decode rows at one or two token rows with the token values in registers, %d rows a wave (the same bits)\n", v, v);
     return v;
 }();
