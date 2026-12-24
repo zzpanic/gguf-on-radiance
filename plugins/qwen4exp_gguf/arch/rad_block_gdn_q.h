@@ -36,6 +36,7 @@
 #define RAD_BLOCK_GDN_Q_H
 
 #include "../g4r_float_types.h"
+#include "../../g4r_env.h"
 #include "rad_linear.h"
 
 #include <cmath>
@@ -136,6 +137,9 @@ struct GdnQ {
      * convolution in the recurrent update's prologue. The pair is declared either way; cr_rows is
      * the widest decode window the fold serves. */
     rad_op  op_cr = 0;
+    /* G4R_GDN_RG=1 (g4r): the same fold writing its heads in the GGUF's order (g4r_gdn_conv_recurrent_update with `regroup`),
+     * so a pure decode step runs no g4r_ssm_regroup. Same bits. */
+    rad_op  op_cr_rg = 0;
     /* Whether op_cr writes the out projection's codes; otherwise q_o follows it. */
     bool    cr_codes = false;
     int64_t cr_rows = 0;
@@ -207,7 +211,7 @@ struct GdnQ {
     rad_op     op_re = 0;
     ActQ       o_in{};   /* what `out` reads: `w.o`, or the regrouped plane */
     void step_in(RadCtx* c, int64_t T, int64_t r0 = 0, int64_t n = -1) const;
-    void step_out(RadCtx* c, int64_t T, int64_t r0 = 0, int64_t n = -1) const;
+    void step_out(RadCtx* c, int64_t T, int64_t r0 = 0, int64_t n = -1, bool skip_re = false) const;
     RadOperand z_rows(int64_t rows) const;
     RadOperand z_at(int64_t r0, int64_t n) const;
     rad_weight w_z = 0;
@@ -569,6 +573,27 @@ inline int GdnQ::declare(RadBuilder* b, Names& nm, const Geom& geom, const Confi
             fprintf(stderr, "radiance: layer %d: no kernel library serves g4r_ssm_regroup\n", l);
             return RAD_E_UNSUPPORTED;
         }
+        /* G4R_GDN_RG=1: the decode fold over the bf16 rows (no codes), its output straight into o_re. Read once. */
+        static const bool rg_on = [] {
+            const char* e = g4r_getenv("G4R_GDN_RG");
+            const bool on = e && !std::strcmp(e, "1");
+            if (on) std::fprintf(stderr, "g4r: G4R_GDN_RG=1: the linear attention's decode update writes the GGUF's head order\n");
+            return on;
+        }();
+        if (rg_on && op_cr && !cr_codes && !w.o.cq() && rad_op_declared(b, "g4r_gdn_conv_recurrent_update")) {
+            const int64_t hi = g.max_tok < 8 ? g.max_tok : 8;
+            const RadParam rp[] = { RAD_RANGE("q_len", 1, hi), RAD_INT("head_k", cfg.head_k),
+                                    RAD_INT("head_v", cfg.head_v),
+                                    RAD_INT("conv_width", cfg.conv_width),
+                                    RAD_INT("n_head_v", cfg.n_head_v), RAD_F64("scale", q_scale),
+                                    RAD_F64("eps", g.eps), RAD_STR("act", cfg.act),
+                                    RAD_STR("state_form", g.max_spec > 0 ? "anchor" : "per_candidate"),
+                                    RAD_INT("regroup", cfg.n_head_k) };
+            const rad_weight rwts[] = { w_conv, w_a_log, w_dt_bias, w_out_norm };
+            op_cr_rg = rw(b, rad_decl_op(b, "g4r_gdn_conv_recurrent_update", rp, (int)(sizeof rp / sizeof *rp), rwts, 4),
+                          {w.in.x, w.ab}, {w.o_re});
+            if (op_cr_rg) RAD_ARCH_TRY(rad_op_reads(b, op_cr_rg, &w.z, 1));
+        }
     }
     /* linear_attn.out_proj is a LoRA module kind, carried on its own i8a8h GEMM (see the gated
      * attention block). */
@@ -603,8 +628,8 @@ inline void GdnQ::step_in(RadCtx* c, int64_t T, int64_t r0, int64_t n) const {
     }
 }
 
-inline void GdnQ::step_out(RadCtx* c, int64_t T, int64_t r0, int64_t n) const {
-    if (split_halves) {
+inline void GdnQ::step_out(RadCtx* c, int64_t T, int64_t r0, int64_t n, bool skip_re) const {
+    if (split_halves && !skip_re) {
         const int64_t first = n < 0 ? 0 : r0, rows = n < 0 ? T : n, v_dim = cfg.v_dim();
         RAD_ISSUE_N(c, op_re, rows, brow_slice(w.o.x, first, rows, v_dim),
                     brow_slice(w.o_re, first, rows, v_dim));
@@ -791,6 +816,7 @@ inline void GdnQ::step(RadCtx* c, const RadBatch* batch, bool own_ar,
      * directly and has no num_accepted, so drafts verified there could not be rolled back. */
     int64_t D = 0, DT = 0;
     batch_split(batch, &D, &DT);
+    bool rg_done = false;     /* G4R_GDN_RG: the decode fold wrote o_re itself */
     /* The decode half's band. In a mixed step max_q_len is the prefill chunk's; in a pure decode
      * step it is already right, so a batch leaving max_q_len_decode zero still works there. */
     const int32_t qd = batch->phase == RAD_PHASE_MIXED ? batch->max_q_len_decode : batch->max_q_len;
@@ -828,14 +854,16 @@ inline void GdnQ::step(RadCtx* c, const RadBatch* batch, bool own_ar,
                     praw(batch->spec_parent, RAD_I32, DT));
         if (w.o.cq() && !cr_codes) q_o.step(c, T, 0, DT);
     } else if (D > 0 && op_cr && qd <= cr_rows) {
-        RAD_ISSUE_N(c, op_cr, qd,
+        /* G4R_GDN_RG: a pure decode step's rows go straight to o_re in the GGUF's order; step_out then skips the regroup. */
+        rg_done = op_cr_rg && P == 0;
+        RAD_ISSUE_N(c, rg_done ? op_cr_rg : op_cr, qd,
                     bcol(w.in.x, 0, conv_dim, DT), RAD_W(w_conv), RAD_NONE, kv_cache(kv_conv, layer),
                     praw(cv_idx, RAD_I32, D),
                     bcol(w.ab, 0, H, DT), bcol(w.ab, H, H, DT),
                     RAD_W(w_a_log), RAD_W(w_dt_bias), kv_cache(kv_state, layer),
                     praw2(st_idx, RAD_I32, D, st_w), praw(batch->num_accepted, RAD_I32, D),
                     praw(batch->cu_seqlens, RAD_I32, D + 1),
-                    z_rows(DT), RAD_W(w_out_norm), brows(w.o.x, DT),
+                    z_rows(DT), RAD_W(w_out_norm), brows(rg_done ? w.o_re : w.o.x, DT),
                     cr_codes ? brows(w.o.cq(), DT) : RAD_NONE,
                     cr_codes ? brows(w.o.cs(), DT) : RAD_NONE);
         if (w.o.cq() && !cr_codes) q_o.step(c, T, 0, DT);
@@ -943,7 +971,7 @@ inline void GdnQ::step(RadCtx* c, const RadBatch* batch, bool own_ar,
         q_o.step(c, T, DT, PT);
     }
 
-    step_out(c, T);
+    step_out(c, T, 0, -1, rg_done);
     if (own_ar && op_ar && !ar_taken(g, T, ar_out, ar_out_take))
         RAD_ISSUE_N(c, op_ar, T * g.n_embd, brows(w.h.x, T), RAD_NONE);
     if (op_add) RAD_ISSUE(c, op_add, brows(w.x, T), brows(w.h.x, T), brows(w.x, T));
