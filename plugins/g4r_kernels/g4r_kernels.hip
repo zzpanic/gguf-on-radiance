@@ -16,6 +16,7 @@
 #include "r4d_chain.h"
 #include "g4r_grid.h"
 #include "r4d_common.h"
+#include "g4r_wave.h"
 #include "r4d_emit.h"
 #include "r4d_plugin.h"
 #include "g4r_wmma.h"
@@ -1208,7 +1209,7 @@ __global__ __launch_bounds__((PF & kGvW16) ? 2 * kGgThreads : kGgThreads) void g
         if (n0 + r >= A.N) continue;
 #pragma unroll
         for (int m = 0; m < MR; ++m) {
-            const float v = r4d_wave_sum(acc[r][m]);
+            const float v = g4r_wave_sum(acc[r][m]);
             if (lane == 0) gg_put((OT*)A.y + (long long)m * A.y_ld + n0 + r, v);
         }
     }

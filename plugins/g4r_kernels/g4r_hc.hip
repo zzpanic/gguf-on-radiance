@@ -34,6 +34,7 @@
 #include "r4d_chain.h"
 #include "g4r_grid.h"
 #include "r4d_common.h"
+#include "g4r_wave.h"
 #include "r4d_emit.h"
 #include "r4d_q8.h"
 #include "g4r_rows.h"
@@ -107,7 +108,7 @@ __device__ __forceinline__ uint32_t bfw(const unsigned short* p) { return *(hc_g
 __device__ __forceinline__ float    bfw_f(uint32_t w)            { return __uint_as_float(w << 16); }
 
 /* On the VALU, not the LDS crossbar (r4d_common.h). Bit-identical: same lanes, same order. */
-__device__ __forceinline__ float wave_sum(float v) { return r4d_wave_sum(v); }
+__device__ __forceinline__ float wave_sum(float v) { return g4r_wave_sum(v); }   /* pinned: g4r_wave.h */
 
 /* A barrier that orders LDS only (global loads stay in flight across it). */
 __device__ __forceinline__ void hc_lds_barrier() {

@@ -98,7 +98,7 @@
 #pragma unroll
                     for (int m = 0; m < kGgXM; ++m) {
                         if (m >= mc) continue;
-                        const float v = r4d_wave_sum(acc[r][m]);
+                        const float v = g4r_wave_sum(acc[r][m]);
                         if (lane == 0)
                             gg_put((OT*)A.y + (long long)(p0 + m) * A.y_ld + n, ((livem >> m) & 1u) ? v : 0.0f);
                     }
