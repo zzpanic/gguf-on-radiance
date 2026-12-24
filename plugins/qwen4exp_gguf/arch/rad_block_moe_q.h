@@ -70,6 +70,7 @@
 #include "rad_linear.h"
 #include "rad_block_glm_router.h"
 #include "rad_device.h"
+#include "../g4r_inj_site.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -523,6 +524,8 @@ struct MoeQ {
      * `router_fused_rows` tokens, plus the shared expert's gate (`op_sgate`) when
      * `router_fused_gate`. Otherwise, or for larger passes, the separate ops run. */
     rad_op  op_router_fused = 0;
+    /* G4R_INJ (g4r_inj_site.h): the router's scores before the choice, and the block's output; 0 unless a rule names them. */
+    rad_op  op_inj_router = 0, op_inj_block = 0;
     int64_t router_fused_rows = 0;
     bool    router_fused_gate = false;
     /* `router_sigmoid[_group]_topk_scatter` (Config::router_fuse), up to `sigmoid_scatter_rows`
@@ -1518,7 +1521,9 @@ inline int MoeQ::declare(RadBuilder* b, Names& nm, const Geom& geom, int l,
                                RAD_STR("dtype", g.dtype)),
                     RAD_NOWEIGHTS),
                 {w.logits}, {w.ids, w.ew});
+    op_inj_router = g4r_inj_site::declare(b, g4r_inj::S_ROUTER, l, w.logits, c.n_expert_all, c.rows, g.dtype);
     }
+    op_inj_block = g4r_inj_site::declare(b, g4r_inj::S_MOE_BLOCK, l, w.h.x, g.n_embd, c.rows, g.dtype);
     /* Protected experts are sorted last (`protect`); layers without them declare no protect
      * list, so it is the last parameter and cut off. */
     const int n_prot = prot_list ? 1 : 0;
@@ -2909,7 +2914,8 @@ inline void MoeQ::pass(RadCtx* c_, int64_t T, int64_t r0, int64_t rows, bool own
                                              : brows(w.ecnt, ne);
     /* The fused router when it resolved and the pass fits: router, topk + scatter and (with
      * `router_fused_gate`) the shared gate in one launch. Otherwise the separate ops. */
-    const bool rfused = op_router_fused && rows <= router_fused_rows;
+    /* G4R_INJ on the scores needs them written apart from the choice: the fused router is left out while a rule names them. */
+    const bool rfused = op_router_fused && rows <= router_fused_rows && !op_inj_router;
     const bool sgfused = op_sigmoid_gemm_scatter && rows <= sigmoid_gemm_scatter_rows;
     const bool sfused = !sgfused && op_sigmoid_scatter && rows <= sigmoid_scatter_rows;
     if (sgfused) {
@@ -2948,6 +2954,8 @@ inline void MoeQ::pass(RadCtx* c_, int64_t T, int64_t r0, int64_t rows, bool own
     else
         RAD_ISSUE_N(c_, op_router, rows, brow_slice(w.h.x, r0, rows, g.n_embd), RAD_W(w_router),
                     brow_slice(w.logits, r0, rows, ne_all));
+    if (op_inj_router && !sgfused && !sfused && !c.sigmoid_router && !c.ext_router)
+        RAD_ISSUE_N(c_, op_inj_router, rows, brow_slice(w.logits, r0, rows, ne_all));
     /* topk + scatter fused, or the pair. In the fused op `w.ids` is an output. */
     if (rfused || sfused || sgfused) {
         /* the fused router wrote all five */
@@ -3224,6 +3232,14 @@ inline void MoeQ::pass(RadCtx* c_, int64_t T, int64_t r0, int64_t rows, bool own
                     brow_slice(w.sout, r0, rows, g.n_embd),
                     brow_slice(w.h.x, r0, rows, g.n_embd));
 
+    /* G4R_INJ on the block's output, where the gather (and the shared expert's combine) left it. A gather that the write takes
+     * leaves nothing here yet. */
+    if (op_inj_block) {
+        if (op_combine || !gather_taken(g, T, gather_out_rows, gather_out_rows6))
+            RAD_ISSUE_N(c_, op_inj_block, rows, brow_slice(w.h.x, r0, rows, g.n_embd));
+        else
+            g4r_inj_site::unreachable(g4r_inj::S_MOE_BLOCK, layer, "the gather is fused into the next write at these rows");
+    }
     /* A write that takes the all-reduce does it once for the whole step, deciding on T, so this
      * pass must ask with T, not its own rows. */
     if (own_ar && issues_ar(T, rows)) issue_ar(c_, r0, rows, false);
