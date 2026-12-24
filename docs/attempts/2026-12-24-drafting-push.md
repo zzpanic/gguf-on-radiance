@@ -16,7 +16,7 @@ each part against its floor and what could take it back:
 | Part of one more row | ms a row | Floor | Exact fix | Most it can save | Status |
 |---|---|---|---|---|---|
 | Experts' own bytes | 1.2 | 1.2-1.5 (0.96 GB more at most) | none: the bytes are new | 0 | |
-| Dense layers: arithmetic, no new bytes | 1.3 | 0.3-0.5 (each weight times one more row, at the dot rate) | kernels built for three and four rows; two weight rows a wave; 16-wave blocks from three rows | 0.2-0.6 a row (calculated) | written: `G4R_GV_TIGHT=2`, `G4R_GV_TIGHT_RPW=2`, `G4R_GV_W16=2` |
+| Dense layers: arithmetic, no new bytes | 1.3 | 0.3-0.5 (each weight times one more row, at the dot rate) | kernels built for three and four rows; two weight rows a wave; 16-wave blocks from three rows | 0.2-0.6 a row (calculated) | written: `G4R_GV_TIGHT=2`, `G4R_GV_TIGHT_RPW=1`, `G4R_GV_W16=2` |
 | N-gram rows read from the drive (the unexplained 0.9) | 0.9 | 0 | the table's scales in RAM: one read a cold row, not two | about half: 0.45 a row | written: `G4R_NGRAM_SCALES=1` (23 Dec) |
 | Linear attention | 0.3 | | Radiance's own kernel | 0 here | |
 | Output layer and hyper-connections | 0.1 | | the output layer is in the tight forms above | under 0.05 | |
@@ -66,14 +66,14 @@ change ([KL.md](../KL.md)), in run 6. Every fix below is bit-identical (zero los
 Finding which Radiance kernel changes with the query rows is an issue upstream, with the forced texts as the reproduction; if it were fixed,
 depth 2 and 3 would be zero loss too.
 
-## Dense rows built for three and four token rows: `G4R_GV_TIGHT=2`, `G4R_GV_TIGHT_RPW=2` (24 Dec)
+## Dense rows built for three and four token rows: `G4R_GV_TIGHT=2`, `G4R_GV_TIGHT_RPW=1` (24 Dec)
 
 Outcome: Written, the same bits on the CPU for every dense type, catches a planted error; not built, not timed
 
 - **`G4R_GV_TIGHT=2`:** `G4R_GV_TIGHT=1`, and `gg_gemv_exact_kernel` built for exactly three and four token rows, for the dense and output layers'
   pair forms. No test or branch on the rows, every load unconditional, three units a lane in flight, as at two rows. 16-wave blocks where
   the staged rows pass 16 KB, as at two rows (all of the Coder's large rows at three and four).
-- **`G4R_GV_TIGHT_RPW=2`:** with it, two weight rows a wave in 8-wave blocks at three and four rows on wide weights (N / 16 >= 128, as the general
+- **`G4R_GV_TIGHT_RPW=1`:** with it, two weight rows a wave in 8-wave blocks at three and four rows on wide weights (N / 16 >= 128, as the general
   kernel's own rule). A unit's token values are read from LDS once for both rows, so half the LDS reads a weight row: the "activations held across
   weight rows" line of the shortcut inventory, in a form that keeps the bits. Needed as a pair with the first: the general kernel already takes two
   rows a wave at three rows and more, and one row a wave was 3-35 % slower there (18 Dec), so `G4R_GV_TIGHT=2` alone may lose to it.
@@ -173,9 +173,9 @@ texts). Every script waits its turn on the card. Expected figures are calculated
    ```text
    d1        HOME docker.io/stilldeadcode/radiance:2.13.0
    d2        HOME docker.io/stilldeadcode/radiance:2.13.0 yaml:num-speculative-tokens=2
-   d2-fix    HOME docker.io/stilldeadcode/radiance:2.13.0 yaml:num-speculative-tokens=2 G4R_GV_TIGHT=2 G4R_GV_TIGHT_RPW=2 G4R_NGRAM_SCALES=1
-   d3-fix    HOME docker.io/stilldeadcode/radiance:2.13.0 yaml:num-speculative-tokens=3 G4R_GV_TIGHT=2 G4R_GV_TIGHT_RPW=2 G4R_NGRAM_SCALES=1
-   d1-fix    HOME docker.io/stilldeadcode/radiance:2.13.0 G4R_GV_TIGHT=2 G4R_GV_TIGHT_RPW=2 G4R_NGRAM_SCALES=1
+   d2-fix    HOME docker.io/stilldeadcode/radiance:2.13.0 yaml:num-speculative-tokens=2 G4R_GV_TIGHT=2 G4R_GV_TIGHT_RPW=1 G4R_NGRAM_SCALES=1
+   d3-fix    HOME docker.io/stilldeadcode/radiance:2.13.0 yaml:num-speculative-tokens=3 G4R_GV_TIGHT=2 G4R_GV_TIGHT_RPW=1 G4R_NGRAM_SCALES=1
+   d1-fix    HOME docker.io/stilldeadcode/radiance:2.13.0 G4R_GV_TIGHT=2 G4R_GV_TIGHT_RPW=1 G4R_NGRAM_SCALES=1
    ```
    ```bash
    DEPTHS="500 1000 1049" tools/ab/ab.sh drafting-1 arms.txt
@@ -200,7 +200,7 @@ texts). Every script waits its turn on the card. Expected figures are calculated
    Only above 2.55: the same arms with the fixes from run 4, and `depth_table.py` on them.
 6. **What the deeper draft does to the text** (only if run 4 or 5 kept something; times don't matter, a build may run beside it):
    ```bash
-   printf 'depth2 %s docker.io/stilldeadcode/radiance:2.13.0 yaml:num-speculative-tokens=2 G4R_GV_TIGHT=2 G4R_GV_TIGHT_RPW=2\n' "$PWD/build/cmake-i8next/radiance_home" > more.txt
+   printf 'depth2 %s docker.io/stilldeadcode/radiance:2.13.0 yaml:num-speculative-tokens=2 G4R_GV_TIGHT=2 G4R_GV_TIGHT_RPW=1\n' "$PWD/build/cmake-i8next/radiance_home" > more.txt
    ARMS=more.txt tools/ab/accuracy.sh drafting-kl build/cmake-i8next/radiance_home short
    ```
    Expected: depth 2's KL against the exact arm within the spread of `harmless` (about 0.003). That is its price against the budget: lossy, since its

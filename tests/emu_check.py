@@ -230,7 +230,7 @@ template <int T> static void dense(const char* ty) {
         dense1<T, 2, 16>(37, K, n, wrong, unset);
     }
     say("dense", ty, n, wrong, unset);
-    n = wrong = unset = 0;                                         /* G4R_GV_TIGHT=2 and G4R_GV_TIGHT_RPW=2 */
+    n = wrong = unset = 0;                                         /* G4R_GV_TIGHT=2 and G4R_GV_TIGHT_RPW=1 */
     for (int K : { 256, 2560, 10240 }) {
         dense1<T, 3, 8, 1, 2>(37, K, n, wrong, unset);
         dense1<T, 4, 8, 1, 2>(37, K, n, wrong, unset);

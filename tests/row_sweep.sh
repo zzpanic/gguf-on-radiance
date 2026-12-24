@@ -2,7 +2,7 @@
 # tests/row_sweep.sh: the Coder's dense decode rows at 1 to 8 token rows, in each form, on the card. Finds row counts that cost more than the
 # next one up (a missing form: hipfire #1327, #1347) and what a deeper draft's extra rows cost in each form.
 #   SO=build/cmake-NAME/radiance_home/kernels/g4r_kernels.so tests/row_sweep.sh [OUT]
-# Forms, each on top of serve/coder-default.env: served (G4R_GV_TIGHT=1), tight3 (G4R_GV_TIGHT=2), tight3rpw (=2 and G4R_GV_TIGHT_RPW=2),
+# Forms, each on top of serve/coder-default.env: served (G4R_GV_TIGHT=1), tight3 (G4R_GV_TIGHT=2), tight3rpw (=2 and G4R_GV_TIGHT_RPW=1),
 # w16 (G4R_GV_W16=2, TIGHT=1). Each launch also checks that every token row gives the bits it gives alone (BENCH_ROWS=1).
 # Takes SHAPES="TYPE N K;..." (default the Coder's large dense rows), ROWS="1 2 3 4 5 6 8". About 15 minutes.
 # Writes OUT/row-sweep.txt (default build/rows/sweep-DATE); exit 1 if a form changes the bits, or a row differs from itself alone.
@@ -18,10 +18,10 @@ SHAPES=${SHAPES:-"q6_K 2560 6144;q6_K 10240 2560;q5_K 10240 2560;q4_K 10240 2560
 tests/vram_bw.sh | tail -1 | tee "$R"; [ "${PIPESTATUS[0]}" = 0 ] || exit 1
 IFS=';' read -ra shp <<< "$SHAPES"
 for rep in 1 2; do for c in "${shp[@]}"; do for m in ${ROWS:-1 2 3 4 5 6 8}; do
-  for f in served:G4R_GV_TIGHT=1 tight3:G4R_GV_TIGHT=2 tight3rpw:G4R_GV_TIGHT=2,G4R_GV_TIGHT_RPW=2 w16:G4R_GV_TIGHT=1,G4R_GV_W16=2; do
+  for f in served:G4R_GV_TIGHT=1 tight3:G4R_GV_TIGHT=2 tight3rpw:G4R_GV_TIGHT=2,G4R_GV_TIGHT_RPW=1 w16:G4R_GV_TIGHT=1,G4R_GV_W16=2; do
     name=${f%%:*}; vars=${f#*:}
     r=$(env ${vars//,/ } tests/so_tests.sh gemv_bench $c "$m" 2>&1)
-    echo "$name $c $m $(grep -oE 'median +[0-9.]+' <<< "$r" | awk '{print $2}') $(grep -oE 'checksum [0-9a-f]+' <<< "$r" | awk '{print $2}') $(grep -oE 'rows alone: [0-9]+' <<< "$r" | awk '{print $3}')" >> "$O/raw.txt"
+    echo "$name $c $m $(grep -oE 'median +[0-9.]+' <<< "$r" | awk '{print $2}') $(grep -oE 'checksum [0-9a-f]+' <<< "$r" | awk '{print $2}') $(grep -oE 'rows alone: [0-9]+' <<< "$r" | awk '{print $3} END {if (!NR) print (M == 1 ? 0 : "")}' M="$m" -)" >> "$O/raw.txt"
   done
 done; done; done
 python3 -I - "$O/raw.txt" <<'P' | tee -a "$R"
