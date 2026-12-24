@@ -13,7 +13,7 @@ namespace g4r_inj_site {
  * when no kernel library serves the op says so: the run would otherwise look like a change with no effect. */
 inline rad_op declare(RadBuilder* b, int site, int layer, rad_buf buf, int64_t n, int64_t max_rows, const char* dtype) {
     if (!g4r_inj::model_wants(site, layer)) return 0;
-    const rad_op op = rw(b, RAD_OP(b, "g4r_inject",
+    const rad_op op = rad::arch::rw(b, RAD_OP(b, "g4r_inject",
                                    RAD_PARAMS(RAD_RANGE("M", 1, max_rows), RAD_INT("n", n), RAD_INT("site", site),
                                               RAD_INT("layer", layer), RAD_STR("dtype", dtype)),
                                    RAD_NOWEIGHTS),
