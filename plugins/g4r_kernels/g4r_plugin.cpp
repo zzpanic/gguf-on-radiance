@@ -247,6 +247,16 @@ const RadKernelInfo kHc[] = {
     HC_ROW("g4r_hc_write_read", "hc_write_read", g4r_hc_write_read),
 };
 constexpr int kNH = N_OF(kHc);
+/* G4R_HC=4 (HCG) and 5 (HCG0): Radiance 2.13.0's decode form G for hc_write_read, at the one shape it is built for (hc 4, n 2560,
+ * lowrank 320, 1..8 rows); at 4 with the write folded into it, one launch fewer a connection (g4r_hc.hip). hc_read stays stock's. */
+const RadConstraint cHcG[] = { RAD_CGE("M", 1), RAD_CLE("M", 8), RAD_CEQ("n", 2560), RAD_CEQ("hc", 4), RAD_CEQ("lowrank", 320),
+                               RAD_CLE("group", 128), RAD_CEQ("inject", 1), RAD_CIN("dtype", "bf16"), RAD_CIN("mix", "bf16") };
+const RadKernelInfo kHcG[] = {
+    { .name = "g4r_hcg_write_read", .op = "hc_write_read", .family = "norm",
+      .computes = "Radiance 2.13.0's hc decode form G, the write folded in at G4R_HC=4", .shape = "M 1..8, hc 4, n 2560, lowrank 320",
+      .dtypes = "bf16", .domain = RAD_DOMAIN_DEVICE, .priority = 50, .constraints = cHcG, .n_constraints = N_OF(cHcG),
+      .launch = g4r_hc_write_read, .scratch = g4r_hc_read_scratch },
+};
 /* K56 (G4R_GV_K56=1; off by default, read once at load): stock's q5_K and q6_K dense decode rows
  * (gemm_nt_ggml_qk256_gemv, priority 58) taken here at the same band, M 1..16, one priority above, as v0.1.4's
  * Q4G_GV_K56 row did. With it unset the plugin claims no q5_K or q6_K row, and serves what v0.1.4 serves by default:
@@ -287,9 +297,10 @@ extern "C" int rad_kernel_chain(int i) {
 /* The hc rows are there only when G4R_HC asks for them, so with it unset the plugin's tables are
  * exactly what they were. Read once. */
 static int nh() {
-    static const int v = g4r_hc_level() >= 1 ? kNH : 0;
+    static const int v = g4r_hc_level() >= 4 ? 1 : g4r_hc_level() >= 1 ? kNH : 0;
     return v;
 }
+static const RadKernelInfo* hc_row(int j) { return g4r_hc_level() >= 4 ? &kHcG[j] : &kHc[j]; }
 static int nk() {
     static const int v = [] {
         const char* e = g4r_getenv("G4R_GV_K56");
@@ -333,7 +344,7 @@ extern "C" const RadKernelInfo* rad_kernel_at(int i) {
     if (i == ngram_at()) return &g4r_ngram::kRow;
     if (i >= kN + kNO + nh() + nk()) return inj_row(&kL56[i - kN - kNO - nh() - nk()]);
     if (i >= kN + kNO + nh()) return inj_row(&kK56[i - kN - kNO - nh()]);
-    return i < kN ? inj_row(&kStandard[i]) : i < kN + kNO ? &kOwn[i - kN] : &kHc[i - kN - kNO];
+    return i < kN ? inj_row(&kStandard[i]) : i < kN + kNO ? &kOwn[i - kN] : hc_row(i - kN - kNO);
 }
 /* The gather asks for its own pages (RadKernelFetchesRowsFn), so the engine leaves them alone. */
 extern "C" int rad_kernel_fetches_rows(int i) { return i >= 0 && i == ngram_at(); }
@@ -359,7 +370,8 @@ static const RadKernelSchemaSubset& subset() {
     return s;
 }
 static const RadKernelSchemaSubset& hc_subset() {
-    static const RadKernelSchemaSubset s = rad_build_kernel_schema_subset(kHc, kNH);
+    static const RadKernelSchemaSubset s = g4r_hc_level() >= 4 ? rad_build_kernel_schema_subset(kHcG, N_OF(kHcG))
+                                                                : rad_build_kernel_schema_subset(kHc, kNH);
     return s;
 }
 static int nhs() { return nh() ? hc_subset().count : 0; }
