@@ -173,8 +173,8 @@ G4R_INJ_HD bool wants_rms(int mode) { return mode == RMS; }
 
 }  // namespace g4r_inj
 
-#if !defined(__HIP_DEVICE_COMPILE__)
-/* ---- the rules, on the host: parsed once from G4R_INJ by both libraries (the kernels' and the model's). */
+/* ---- the rules, on the host: parsed once from G4R_INJ by both libraries (the kernels' and the model's). Not hidden from the card's
+ * compile pass: that pass reads the host functions of g4r_inject.hip too. */
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -360,4 +360,3 @@ inline bool model_wants(int site, int layer) {
 }
 
 }  // namespace g4r_inj
-#endif
