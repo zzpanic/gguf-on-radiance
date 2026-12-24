@@ -145,6 +145,19 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [Two floors for each part of a step: time and error (24 Dec)](2026-12-24-kernel-experiment.md#two-floors-for-each-part-of-a-step-time-and-error-24-dec) | The dense layers are at their error floor and about 2 ms above their time floor, so that is where to spend: int8 dense rows, never tried |
 | [IQ3_S's speed bracketed, and the first shortcuts for it written (24 Dec, CPU only)](2026-12-24-kernel-experiment.md#iq3_ss-speed-bracketed-and-the-first-shortcuts-for-it-written-24-dec-cpu-only) | IQ3_S's own kernels are the Coder's; its extra 8.5 ms a step is experts copied from RAM, more than every kernel shortcut can give. `G4R_TOPK`, `G4R_ROUTE_LOG` and `G4R_I8_NLP` written, not built |
 
+### [24 December 2026: the kernel push, every candidate ranked, the zero-loss ones written](2026-12-24-kernel-push.md)
+
+| Section | Outcome |
+|---|---|
+| [The ranked list (24 Dec, calculated)](2026-12-24-kernel-push.md#the-ranked-list-24-dec-calculated) | Realistic zero-loss gain 1-2.5 ms a step with one request (118 to about 130-140 tok/s); lossy adds about 1 ms more, most of it from two places; the budget is not what binds |
+| [Where to spend the loss (24 Dec, calculated)](2026-12-24-kernel-push.md#where-to-spend-the-loss-24-dec-calculated) | Order-only and exact forms cost nothing above the floor; int8 dense inputs buy 2.9 ms a step per 0.001 KL, fewer experts 0.13-0.21: the router is the dearest place to spend |
+| [The wave-sum guard (aiter #9613) (24 Dec, written)](2026-12-24-kernel-push.md#the-wave-sum-guard-aiter-9613-24-dec-written) | Every sum of ours pinned before its one-lane store, the same bits; today's compiler sinks only the last plain add, so nothing is wrong today, and now nothing can be |
+| [SWMMAC at 1 to 8 token rows (24 Dec, bench written)](2026-12-24-kernel-push.md#swmmac-at-1-to-8-token-rows-24-dec-bench-written) | It can't give today's dense bits: bf16 SWMMAC is another order (lossy, priced as the pair forms); int8 SWMMAC is exact against an int8 form. By instruction count it pays only from about 8 rows |
+| [The compiled instructions, read in the cloud (24 Dec, static)](2026-12-24-kernel-push.md#the-compiled-instructions-read-in-the-cloud-24-dec-static) | The ideas that needed only a listing are answered: loads and waits in the served kernels are already clean; the slow multiplies are in the forms `BITS` replaces; `gg_gemv_kernel`'s wave number was not uniform |
+| [Dense rows with the token values in registers (`G4R_GV_HOLD`) (24 Dec, written)](2026-12-24-kernel-push.md#dense-rows-with-the-token-values-in-registers-g4r_gv_hold-24-dec-written) | Written, compiled, the same bits by construction; untimed |
+| [The n-gram row cache, measured first (24 Dec, written)](2026-12-24-kernel-push.md#the-n-gram-row-cache-measured-first-24-dec-written) | `G4R_NGRAM_LOG=2` and `tools/profile/ngram_cache_sim.py` written; no cache until a served log says what it would hit |
+| [The PC run plan (24 Dec, planned)](2026-12-24-kernel-push.md#the-pc-run-plan-24-dec-planned) | Planned, not run: seven steps, the expected result of each written before it runs |
+
 ### [Earlier write-offs, and tests that could not measure](earlier-write-offs.md)
 
 | Section | Outcome |

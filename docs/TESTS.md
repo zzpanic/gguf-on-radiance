@@ -37,6 +37,8 @@ anything timed: a profiling level that isn't undone properly leaves the card at 
 | `tools/pack_roundtrip.sh PACK MODELDIR` | SDK image | every tensor of the GGUF rebuilt from the pack, byte for byte ([PACK.md](PACK.md#the-round-trip)) |
 | `tests/manifest_test.sh`, `tests/pack_roundtrip_test.sh` | CPU; SDK image | those tools' own cases |
 | `tests/shortcut_check.cpp` (one `clang++` line at its top), `tests/shortcut_count.sh` | CPU; any clang for gfx1201 | the exact shortcuts of [SHORTCUTS.md](SHORTCUTS.md) against the forms they replace, every input; the byte permute's emulator against the compiler's own folding; instruction counts |
+| `tests/wave_sum_sink.sh` | the cloud compiler (`tools/devcc.sh`) | the wave sums of our kernels' shapes keep every lane exchange outside a narrowed exec (aiter #9613), with a control it must catch |
+| `tools/devcc.sh FILE.hip`, `tools/profile/isa_rules.py` | no card, no SDK (clang 20 and Ubuntu's HIP headers) | the plugin's device code compiled for gfx1201 and its instructions read: lane exchanges under a narrowed exec, quarter-rate multiplies and full load waits in each inner loop. A first look: the SDK's compiler has the last word |
 
 **How good is it?** [KL.md](KL.md) has the method.
 
@@ -62,6 +64,7 @@ says where to look:
 
 | Run | Needs | Measures |
 |---|---|---|
+| `tests/swmmac_bench.cpp` (its `hipcc` line at the top) | card, standalone | the sparse matrix core for dense rows at 1-8 token rows: its layout, whether its bits match the dot path's (bf16: no; int8: must), and its time ([attempts](attempts/2026-12-24-kernel-push.md)) |
 | `SO=PLUGIN.so tests/so_tests.sh gemv_bench TYPE N K ROWS` | card | a dense or output-layer kernel. `BENCH_REF=1` adds the error, `BENCH_ROWS=1` each row alone |
 | `SO=PLUGIN.so tests/so_tests.sh moe_bench ...` | card | an expert kernel |
 | `tests/conc_bench.py ref OUT`, then `conc N OUT REF` | a server | N requests at once against each alone |
