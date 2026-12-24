@@ -112,6 +112,19 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [Written, not built: 16-wave dense blocks from three token rows, `G4R_GV_W16=2` (23 Dec)](2026-12-23-rows-and-ngram.md#written-not-built-16-wave-dense-blocks-from-three-token-rows-g4r_gv_w162-23-dec) | Expected 0.67 ms a step with two requests (23.65 to 22.98) and no change with one. Not built, not run |
 | [The runs, in order (23 Dec)](2026-12-23-rows-and-ngram.md#the-runs-in-order-23-dec) | Five steps; the first needs no build and can end the n-gram idea by itself |
 
+### [24 December 2026: drafting two and three tokens a step](2026-12-24-drafting-push.md)
+
+| Section | Outcome |
+|---|---|
+| [Where a deeper draft's extra rows go, and what can make them cheaper (24 Dec)](2026-12-24-drafting-push.md#where-a-deeper-drafts-extra-rows-go-and-what-can-make-them-cheaper-24-dec) | An extra verify row costs about 4.0 ms; exact fixes can take back about 0.6-1.3 ms of it, so depth 2 would gain 3-6 % over depth 1, not 30 % |
+| [Depth 2 and 3 have never written depth 1's text (24 Dec, from records)](2026-12-24-drafting-push.md#depth-2-and-3-have-never-written-depth-1s-text-24-dec-from-records) | Greedy text at depth 2-3 differs from depth 1 in Radiance's attention, not in our kernels: a lossy change, priced by KL |
+| [Dense rows built for three and four token rows: `G4R_GV_TIGHT=2`, `G4R_GV_TIGHT_RPW=2` (24 Dec)](2026-12-24-drafting-push.md#dense-rows-built-for-three-and-four-token-rows-g4r_gv_tight2-g4r_gv_tight_rpw2-24-dec) | Written, the same bits on the CPU for every dense type, catches a planted error; not built, not timed |
+| [DFlash2 with the drafter's own tap: `RADIANCE_DF2_TAP=mean` (24 Dec)](2026-12-24-drafting-push.md#dflash2-with-the-drafters-own-tap-radiance_df2_tapmean-24-dec) | The tap fix is in the plugin and the converter is back; nothing built. DFlash2 pays only from about 2.75 tokens a step |
+| [Wave sums pinned against a compiler that sinks them: aiter #9613 (24 Dec)](2026-12-24-drafting-push.md#wave-sums-pinned-against-a-compiler-that-sinks-them-aiter-9613-24-dec) | Written, zero loss (the same bits and instructions); a disassembly check for the pattern; not built |
+| [Which depth pays: `tools/profile/depth_table.py` (24 Dec)](2026-12-24-drafting-push.md#which-depth-pays-toolsprofiledepth_tablepy-24-dec) | A tool that turns served depths, or a row-cost table and acceptance, into tokens a ms a depth and the step time each depth must reach |
+| [Ideas for the extra rows not written (24 Dec)](2026-12-24-drafting-push.md#ideas-for-the-extra-rows-not-written-24-dec) | SWMMAC, launch counting, a shared prologue, several wave sums at once and passes of four were left out, each for a reason |
+| [The runs, in order (24 Dec)](2026-12-24-drafting-push.md#the-runs-in-order-24-dec) | Seven steps for the PC, each with its expected figure and the result that stops it, written before any run |
+
 ### [24 December 2026: pricing each kernel's error by injection](2026-12-24-injection.md)
 
 | Section | Outcome |

@@ -14,7 +14,8 @@ Q2_0 120.0, IQ2_XS 127.3, IQ3_XXS 98.9, IQ3_S 76.6 ([RESULTS.md](RESULTS.md)).
    switches, the lossy ones ranked by ms saved per 0.001 KL. Its run plan is the order of work on the PC; it starts with the wave-sum guard and the SWMMAC bench.
 2. **Price each kernel type's error by injection** ([INJECTION.md](INJECTION.md)): `tests/inject_gpu_check.sh`, then [the run plan](attempts/2026-12-24-injection.md)'s stages in order.
 3. **2.13.0 boot** of the Coder. The build is done, and the prompt expert kernels pass against llama.cpp.
-4. **Serve what is written:** `G4R_WM_PREFETCH=0` (prompts; 2-4 % on the bench), `G4R_NGRAM_SCALES=1`, `G4R_GV_W16=2`, and a deeper adaptive draft.
+4. **Serve what is written:** `G4R_WM_PREFETCH=0` (prompts; 2-4 % on the bench), `G4R_NGRAM_SCALES=1`, `G4R_GV_W16=2`, and a deeper draft:
+   the [drafting push](attempts/2026-12-24-drafting-push.md) has its runs in order (3- and 4-row dense kernels, the DFlash2 tap, a depth cost table).
 5. **IQ3_S's speed is experts copied from RAM, not its kernels** ([SHORTCUTS.md](SHORTCUTS.md)): about 8.5 ms of its 24.2 a step, more than all kernel gaps together (5.8).
    Written, not built: `G4R_ROUTE_LOG` for `tools/route_study.py`, then `G4R_TOPK=8`, `6` served on IQ3_S and scored; `G4R_I8_NLP` (exact).
 6. **Expert decode of `iq2_xs`, `iq2_xxs` and `iq1_m`,** never tuned, on the quick bench (`tests/quick.sh`). `G4R_I8_BITS=1` (same bits) is 2-21 % faster at two
@@ -28,7 +29,7 @@ Q2_0 120.0, IQ2_XS 127.3, IQ3_XXS 98.9, IQ3_S 76.6 ([RESULTS.md](RESULTS.md)).
 
 In order of promise, after a pass through the sources in `mined.toml` (22 December). Look in `attempts/` first: half of an idea has often been tried.
 
-1. **Make the second and later token rows cheaper; then draft deeper.** A row costs us about 4.0 ms (8.0 for two more, 15.6 for the step), against 1.16 in
+1. **Make the second and later token rows cheaper; then draft deeper** (now Next 2). A row costs us about 4.0 ms (8.0 for two more, 15.6 for the step), against 1.16 in
    RadianceDARTree's notes for Flash-Next on two cards. At 639 GB/s its extra experts need at most 1.6. Trace steps of 2 and 4 rows side by side: where
    do the other 2.4 go? Other engines run this model best at depth 3 (39, 44.5, 49.8, 48.4 tok/s at 1-4 on Strix Halo), where the step itself is slower.
 2. **MTP up to depth 3 while the head is sure:** `draft-depth: adaptive`, coupled, `draft-depth-max` 3, sweeping `draft-depth-stop` (0.5, 0.7, 0.85, 0.95),

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""tests/profile_test.py: tools/profile's ngram_wait.py and row_cost.py on a made-up trace whose answers are known. CPU only, a second;
+"""tests/profile_test.py: tools/profile's ngram_wait.py, row_cost.py, depth_table.py and sunk_sums.py on a made-up trace and A/B whose answers are known. CPU only, a second;
 it must end `all passed`."""
-import csv, os, subprocess, sys, tempfile
+import csv, json, os, subprocess, sys, tempfile
 P = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + "/tools/profile/"; bad = 0
 def case(name, ok, why=""):
     global bad; bad += not ok; print(("ok   " if ok else "FAIL ") + name + ("" if ok else f": {why}"))
@@ -30,4 +30,30 @@ case("a log without the lines: says so", "G4R_NGRAM_LOG=1" in run(P + "ngram_wai
 o = run(P + "row_cost.py", T + "/t.csv"); d = {x[:20].strip(): x[20:].split() for x in o.splitlines()}
 case("steps sorted by token rows, experts 2 and 4 ms", d.get("experts") == ["2000", "4000"] and d.get("dense layers") == ["2000", "2000"], o)
 case("the n-gram cache simulator on its own case", "self-test passed" in run(P + "ngram_cache_sim.py", "--self-test"))
+o = run(P + "depth_table.py", "--rows", "2:10,3:12", "--draft", "0", "--accept", "0.5,0.5")      # 1.5 / 10 against 1.75 / 12
+l = {x.split()[0]: x.split() for x in o.splitlines() if x.split() and x.split()[0].isdigit()}
+case("depth table: depth 1 pays, depth 2 ties at 11.67 ms", "best" in " ".join(l.get("1", [])) and l.get("2", [""] * 6)[4] == "11.67", o)
+A = T + "/ab"; os.makedirs(A)
+open(A + "/arms.txt", "w").write("# control first\nd1 H I G4R_X=1\nd2 H I yaml:num-speculative-tokens=2\nd0 H I yaml:num-speculative-tokens=0\n")
+for arm, ms, tok, txt in (("d1", 15.0, 1.8, "a"), ("d2", 18.0, 2.4, "b"), ("d0", 13.0, 1.0, "a")):
+    for b in (1, 2):
+        open(f"{A}/ctx-{arm}-{b}.txt", "w").write(json.dumps(dict(depth_target=1000, ms_step=ms + b / 100, tok_step=tok, text=[txt])) + "\n")
+open(A + "/ctx-w-d1-1.txt", "w").write(json.dumps(dict(depth_target=1000, ms_step=99, tok_step=1, text=["w"])) + "\n")
+o = run(P + "depth_table.py", A)
+case("depth table from an A/B: a2 = 0.6 / 0.8, warm-up boots left out", "a1 0.800, a2 0.750" in o and "99" not in o, o)
+case("depth table: says which depth's text differs from depth 0", "depth 1: text the same" in o and "depth 2: text DIFFERS" in o, o)
+open(T + "/k.dis", "w").write("""<good>:
+\tv_permlanex16_b32 v1, v0, -1, -1
+\tv_add_f32_dpp v1, v1, v1 row_xmask:8 row_mask:0xf bank_mask:0xf
+\tv_cmpx_eq_u32 0, v2
+\tglobal_store_b16 v3, v1, s[0:1]
+\ts_or_b32 exec_lo, exec_lo, s4
+<bad>:
+\tv_add_f32_dpp v1, v1, v1 row_xmask:8 row_mask:0xf bank_mask:0xf
+\ts_and_saveexec_b32 s4, vcc_lo
+\tv_permlanex16_b32 v5, v1, -1, -1
+\tglobal_store_b16 v3, v5, s[0:1]
+""")
+o = run(P + "sunk_sums.py", T + "/k.dis")
+case("sunk sums: the exchange after s_and_saveexec is found, the stored sum after v_cmpx isn't", "bad: 'v_permlanex16" in o and "good" not in o and o.count("after s_and_saveexec") == 1, o)
 print("all passed" if not bad else f"{bad} FAILED"); sys.exit(bool(bad))

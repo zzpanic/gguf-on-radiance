@@ -1337,8 +1337,20 @@ static const int g4r_gv_iq4dot = g4r_env1_note("G4R_GV_IQ4DOT", "dense iq4_xs an
 static const int g4r_gv_dotx = g4r_env1_note("G4R_GV_DOTX", "dense q3_K, q4_0, q5_0, q2_0 and iq3_s decode rows on bf16 pairs (other last bits)");
 static const int g4r_gv_logits = g4r_env1_note("G4R_GV_LOGITS", "output layer decode rows on bf16 pairs where the type's dense rows are (other last bits)");
 /* G4R_GV_TIGHT: where the pair forms above are on, steps of one or two token rows take the kernel built for that count
- * (gg_gemv_exact_kernel). The pair form's bits. */
-static const int g4r_gv_tight = g4r_env1_note("G4R_GV_TIGHT", "bf16-pair decode rows built for one or two token rows (the same bits)");
+ * (gg_gemv_exact_kernel). The pair form's bits. 2 also takes steps of three and four rows (MTP depth 2 and 3, or two
+ * requests at depth 1), which otherwise run gg_gemv_kernel built for up to kGgXM = 8 rows and testing each at run time.
+ * The returned value is the most token rows it takes. */
+static const int g4r_gv_tight = [] {
+    const char* e = g4r_getenv("G4R_GV_TIGHT");
+    const int v = e ? std::atoi(e) : 0;
+    if (v != 1 && v != 2) return 0;
+    std::fprintf(stderr, "g4r: G4R_GV_TIGHT=%d: bf16-pair decode rows built for 1 to %d token rows (the same bits)\n", v, v == 1 ? 2 : 4);
+    return v == 1 ? 2 : 4;
+}();
+/* G4R_GV_TIGHT_RPW=2: with G4R_GV_TIGHT=2, steps of three or four rows on wide weights (N / 16 >= 128, as gg_gemv_kernel's
+ * rule) give each wave two weight rows in 8-wave blocks, so a unit's token values, read from LDS once, serve both rows: half
+ * the LDS reads a weight row. Each row's sum is the same as with one row a wave: the same bits. */
+static const int g4r_gv_tight_rpw = g4r_env1_note("G4R_GV_TIGHT_RPW", "two weight rows a wave in the 3- and 4-row tight decode rows (the same bits)") ? 2 : 1;
 /* G4R_GV_HOLD=R (2 or 4; 1 is 2): where the bf16-pair forms serve one or two token rows of q4_K, q5_K, q6_K, iq4_xs or iq4_nl at K up to 3072, a
  * wave keeps its token values in registers and runs R weight rows (gg_gemv_hold_kernel): no LDS for the token rows, no barrier. The same
  * bits. Off (0) by default: a candidate of the kernel push (docs/attempts/2026-12-24-kernel-push.md). */
@@ -2122,31 +2134,36 @@ int gg_launch_gemv_pf(RadStream s, int ty, int rpw, bool f32out, const GgGemvArg
 #undef GG_CALL_GEMV_PF
 }
 
-/* gg_gemv_exact_kernel for M = 1 or 2 token rows (G4R_GV_TIGHT); 16-wave blocks only at two. */
+/* gg_gemv_exact_kernel for M = 1 to 4 token rows (G4R_GV_TIGHT, or G4R_GV_I8=4 at three and four); 16-wave blocks from two.
+ * rpw 2 (G4R_GV_TIGHT_RPW, three and four rows, 8-wave blocks only): two weight rows a wave; the grid is sized for it. */
 template <int T, class CH, typename OT, int I8 = 0>
-int gg_launch_exact_t(RadStream s, const GgGemvArgs& A, unsigned grid, unsigned lds, bool w16) {
-    if constexpr (I8 != 0) {                                     /* three and four token rows: G4R_GV_I8=4 */
+int gg_launch_exact_t(RadStream s, const GgGemvArgs& A, unsigned grid, unsigned lds, bool w16, int rpw) {
+    if (A.M == 3 || A.M == 4) {                                  /* G4R_GV_I8=4, or G4R_GV_TIGHT=2 */
+        if constexpr (I8 == 0)
+            if (rpw == 2 && !w16)
+                return A.M == 3 ? R4D_EMIT(s, (gg_gemv_exact_kernel<T, 2, 3, OT, CH, 0>), dim3(grid), dim3(kGgThreads), lds, A)
+                                : R4D_EMIT(s, (gg_gemv_exact_kernel<T, 2, 4, OT, CH, 0>), dim3(grid), dim3(kGgThreads), lds, A);
         if (A.M == 3) return w16 ? R4D_EMIT(s, (gg_gemv_exact_kernel<T, 1, 3, OT, CH, kGvW16 | I8>), dim3(grid), dim3(2 * kGgThreads), lds, A)
                                  : R4D_EMIT(s, (gg_gemv_exact_kernel<T, 1, 3, OT, CH, I8>), dim3(grid), dim3(kGgThreads), lds, A);
-        if (A.M == 4) return w16 ? R4D_EMIT(s, (gg_gemv_exact_kernel<T, 1, 4, OT, CH, kGvW16 | I8>), dim3(grid), dim3(2 * kGgThreads), lds, A)
-                                 : R4D_EMIT(s, (gg_gemv_exact_kernel<T, 1, 4, OT, CH, I8>), dim3(grid), dim3(kGgThreads), lds, A);
+        return w16 ? R4D_EMIT(s, (gg_gemv_exact_kernel<T, 1, 4, OT, CH, kGvW16 | I8>), dim3(grid), dim3(2 * kGgThreads), lds, A)
+                   : R4D_EMIT(s, (gg_gemv_exact_kernel<T, 1, 4, OT, CH, I8>), dim3(grid), dim3(kGgThreads), lds, A);
     }
     if (A.M == 1) return R4D_EMIT(s, (gg_gemv_exact_kernel<T, 1, 1, OT, CH, I8>), dim3(grid), dim3(kGgThreads), lds, A);
     if (w16) return R4D_EMIT(s, (gg_gemv_exact_kernel<T, 1, 2, OT, CH, kGvW16 | I8>), dim3(grid), dim3(2 * kGgThreads), lds, A);
     return R4D_EMIT(s, (gg_gemv_exact_kernel<T, 1, 2, OT, CH, I8>), dim3(grid), dim3(kGgThreads), lds, A);
 }
 template <int T, class CH>
-int gg_launch_exact_c(RadStream s, bool f32out, const GgGemvArgs& A, unsigned grid, unsigned lds, bool w16, bool i8) {
+int gg_launch_exact_c(RadStream s, bool f32out, const GgGemvArgs& A, unsigned grid, unsigned lds, bool w16, bool i8, int rpw) {
     if constexpr (gg_gvi8_type<T>())
-        if (i8) return gg_launch_exact_t<T, CH, uint16_t, kGvI8>(s, A, grid, lds, w16);
+        if (i8) return gg_launch_exact_t<T, CH, uint16_t, kGvI8>(s, A, grid, lds, w16, 1);
     if constexpr (gg_fs_type<T>() || T == GG_IQ4_XS)             /* the output layer's types (gg_gv_pf) */
-        if (f32out) return gg_launch_exact_t<T, CH, float>(s, A, grid, lds, w16);
-    return gg_launch_exact_t<T, CH, uint16_t>(s, A, grid, lds, w16);
+        if (f32out) return gg_launch_exact_t<T, CH, float>(s, A, grid, lds, w16, rpw);
+    return gg_launch_exact_t<T, CH, uint16_t>(s, A, grid, lds, w16, rpw);
 }
 int gg_launch_exact(RadStream s, int ty, bool f32out, const GgGemvArgs& A, unsigned grid, unsigned lds, bool chain, bool w16,
-                    bool i8 = false) {
-#define GG_CALL_EXACT(T) case T: return chain ? gg_launch_exact_c<T, r4dchain>(s, f32out, A, grid, lds, w16, i8) \
-                                              : gg_launch_exact_c<T, R4dUnchained>(s, f32out, A, grid, lds, w16, i8);
+                    bool i8 = false, int rpw = 1) {
+#define GG_CALL_EXACT(T) case T: return chain ? gg_launch_exact_c<T, r4dchain>(s, f32out, A, grid, lds, w16, i8, rpw) \
+                                              : gg_launch_exact_c<T, R4dUnchained>(s, f32out, A, grid, lds, w16, i8, rpw);
     switch (ty) {
     GG_CALL_EXACT(GG_Q4_K) GG_CALL_EXACT(GG_Q5_K) GG_CALL_EXACT(GG_Q6_K) GG_CALL_EXACT(GG_IQ4_XS) GG_CALL_EXACT(GG_IQ4_NL)
     GG_CALL_EXACT(GG_Q3_K) GG_CALL_EXACT(GG_Q4_0) GG_CALL_EXACT(GG_Q5_0) GG_CALL_EXACT(GG_Q2_0) GG_CALL_EXACT(GG_IQ3_S)
@@ -2335,12 +2352,17 @@ int gg_gemm(const RadArgs* a, RadStream s, const char* nN, const char* nK, bool 
         }
         /* Two weight rows a wave at 3 or more token rows on wide weights; one otherwise. Other rules were tried and
          * lost (docs/attempts, 18 Dec: RPW1, RPW_M2 / M3, B14, B18). */
-        const int rpw = (!gvi8 && M >= 3 && ty != GG_F32 && (N + 15) / 16 >= 128) ? 2 : 1;
-        /* At two token rows the K-quants' rows of 2560 values lose 0-10 % to it; every other type and shape gains (docs/attempts). */
-        const bool tight = gvi8 || (g4r_gv_tight && (pf & kGvDot) && (M == 1 || (M == 2 && (K > 2560 || (ty != GG_Q4_K && ty != GG_Q5_K && ty != GG_Q6_K)))));
-        /* Tight rows at two token rows: a pair of CUs has 128 KB of LDS and room for 64 waves, so past 16 KB of staged rows 8-wave
-         * blocks can't fill it (K 6144: 30 KB, half the waves); 16-wave blocks can. */
-        const bool w16 = (pf & kGvW16) || (tight && M >= 2 && xbuf * 4 > 16384);
+        const bool wide = ty != GG_F32 && (N + 15) / 16 >= 128;
+        /* At two token rows the K-quants' rows of 2560 values lose 0-10 % to it; every other type and shape gains (docs/attempts).
+         * Three and four rows only with G4R_GV_TIGHT=2 (not yet timed). */
+        const bool tight = gvi8 || (g4r_gv_tight && (pf & kGvDot) && (M == 1 || (M == 2 && (K > 2560 || (ty != GG_Q4_K && ty != GG_Q5_K && ty != GG_Q6_K)))
+                                                                     || (M <= g4r_gv_tight && M >= 3)));
+        int rpw = (!gvi8 && M >= 3 && wide) ? 2 : 1;
+        /* Tight rows: one weight row a wave, or two with G4R_GV_TIGHT_RPW=2 at three and four rows (8-wave blocks). */
+        if (tight) rpw = !gvi8 && M >= 3 && wide && g4r_gv_tight_rpw == 2 && !(pf & kGvW16) ? 2 : 1;
+        /* Tight rows from two token rows: a pair of CUs has 128 KB of LDS and room for 64 waves, so past 16 KB of staged rows 8-wave
+         * blocks can't fill it (K 6144: 30 KB, half the waves); 16-wave blocks can. Two rows a wave keep 8-wave blocks. */
+        const bool w16 = (pf & kGvW16) || (tight && M >= 2 && rpw == 1 && xbuf * 4 > 16384);
         const int gw = w16 ? 2 * kGgWaves : kGgWaves;
         const long long nrg = (N + gw * rpw - 1) / (gw * rpw);
         A.rgpi = 1; A.ipe = (int)nrg;
@@ -2354,7 +2376,7 @@ int gg_gemm(const RadArgs* a, RadStream s, const char* nN, const char* nK, bool 
         if (g4r_gv_hold && !gvi8 && (pf & kGvDot) && (M == 1 || M == 2) && K <= 3072 && gg_hold_type(ty) &&
             (!logits || ty != GG_IQ4_NL))
             return gg_launch_hold(s, ty, logits, A, (unsigned)tbd, chain, g4r_gv_hold);
-        if (tight) return gg_launch_exact(s, ty, logits, A, grid, (unsigned)lds, chain, w16, gvi8);
+        if (tight) return gg_launch_exact(s, ty, logits, A, grid, (unsigned)lds, chain, w16, gvi8, rpw);
         if (pf) return gg_launch_gemv_pf(s, ty, rpw, logits, A, grid, (unsigned)lds, chain, pf);
         return gg_launch_gemv(s, ty, rpw, false, logits, A, grid, (unsigned)lds, chain);
     }
