@@ -95,6 +95,9 @@ place = "dense_in"
 sigma = [0.54, 0.65, 0.81]
 bias = [0.0, 0.0, 0.0]
 served = false
+gain_ms = [0.40, 0.47, 0.55]          # one request, served A/B (attempts 24 Dec); 1.2 with two requests
+gain_ms2 = [1.0, 1.2, 1.4]
+excludes = ["SWMMAC bf16 dense rows at 3-8 token rows (other order, candidate)"]   # the same dense rows: one kernel or the other
 measured_r = [0.10, 0.18, 0.28]
 [[shortcut]]
 name = "KV cache i8 (fixed input, its own account)"
@@ -116,12 +119,14 @@ place = "expert_in"
 sigma = [0.50, 0.70, 0.90]
 bias = [0.0, 0.0, 0.0]
 served = false
+gain_ms = [0.0, 0.0, 0.0]             # decode: none; prompts +16-20 % (Strata, IQ3 packs, an R9700: others' figure)
 [[shortcut]]
 name = "f16 linear-attention state (candidate)"
 place = "gdn_kept"
 sigma = [0.04, 0.10, 0.18]
 bias = [0.0, 0.0, 0.0]
 served = false
+gain_ms = [-0.2, 0.1, 0.2]            # half the state's bytes; Radiance's own note says it costs draft acceptance, so it may lose
 [[shortcut]]
 name = "expert decode with no barrier (same sums, candidate)"
 place = "expert_out"
@@ -129,12 +134,62 @@ sigma = [0.0, 0.0, 0.0]
 bias = [0.0, 0.0, 0.0]
 exact = true
 served = false
+gain_ms = [0.0, 0.1, 0.3]             # the untuned iq2_xs, iq2_xxs and iq1_m: little of the Coder (iq2_s is its 2-bit type)
 [[shortcut]]
 name = "one launch for dense matrices sharing an input (candidate)"
 place = "dense_out"
 sigma = [0.0, 0.0, 0.0001]
 bias = [0.0, 0.0, 0.0]
 served = false
+gain_ms = [0.0, 0.1, 0.45]            # 16 shared-expert gate and up pairs, 12 qkv: launches and one staging each (inventory)
+
+[[shortcut]]
+name = "SWMMAC bf16 dense rows at 3-8 token rows (other order, candidate)"
+place = "dense_out"
+sigma = [0.00005, 0.0001, 0.0003]     # another order of the same exact products: as the pair forms
+bias = [0.0, 0.0, 0.0]
+served = false
+gain_ms = [0.0, 0.0, 0.1]             # one request is 2 rows, where the bench's instruction count says no gain (tests/swmmac_bench.cpp)
+gain_ms2 = [0.3, 1.0, 2.0]            # 4 rows: an extra row's 0.97 ms of dense arithmetic, mostly flat in the matrix core (calculated)
+[[shortcut]]
+name = "SWMMAC int8 dense rows (G4R_GV_I8's rounding, other order, candidate)"
+place = "dense_in"
+sigma = [0.54, 0.65, 0.81]            # the int8 rounding is G4R_GV_I8's; the order adds nothing measurable
+bias = [0.0, 0.0, 0.0]
+served = false
+gain_ms = [0.40, 0.50, 0.60]          # G4R_GV_I8's, and a little less arithmetic at 2 rows
+gain_ms2 = [1.3, 1.8, 2.6]
+excludes = ["int8 dense rows (G4R_GV_I8)", "SWMMAC bf16 dense rows at 3-8 token rows (other order, candidate)"]
+[[shortcut]]
+name = "shared expert inside the routed launch, at its own type (other order, candidate)"
+place = "dense_out"
+sigma = [0.00005, 0.0001, 0.0003]
+bias = [0.0, 0.0, 0.0]
+served = false
+gain_ms = [0.1, 0.3, 0.5]             # two launches a layer fewer; ExLlamaV3 #627: +6 % one request, three R9700s, Flash-Next (theirs)
+[[shortcut]]
+name = "dense activations held in registers, LDS partial sums (other order, candidate)"
+place = "dense_out"
+sigma = [0.00005, 0.0001, 0.0003]
+bias = [0.0, 0.0, 0.0]
+served = false
+gain_ms = [0.1, 0.3, 0.6]             # the inventory's 0.3-0.6, half of an extra row's 0.97 ms being LDS re-reads
+gain_ms2 = [0.3, 0.6, 1.0]
+[[shortcut]]
+name = "fewer experts, top 8 of 10 (G4R_TOPK=8)"
+place = "expert_out"
+sigma = [5.0, 8.0, 12.0]              # the weight dropped and renormalised away, as a share of the block's output: a guess until route_study.py
+bias = [0.0, 0.0, 0.0]
+served = false
+gain_ms = [0.5, 0.7, 0.9]             # the Coder: two ranks' expert bytes (SHORTCUTS.md); IQ3_S also its copies, 2.4-3.7 ms
+[[shortcut]]
+name = "fewer experts, top 9 of 10 (G4R_TOPK=9)"
+place = "expert_out"
+sigma = [2.5, 4.0, 6.0]
+bias = [0.0, 0.0, 0.0]
+served = false
+gain_ms = [0.25, 0.35, 0.45]
+excludes = ["fewer experts, top 8 of 10 (G4R_TOPK=8)"]
 
 # How the parts of a set combine, in r. additive: independent errors add as variances (KL is quadratic in the error), so r adds.
 # amplitude: errors that lean together add as sizes, r = (sum sqrt r)^2. saturate: additive times s < 1 (the literature's

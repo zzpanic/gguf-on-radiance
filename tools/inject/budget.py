@@ -7,6 +7,10 @@
                                        every uncertain input moved over its range, one at a time, then all together: which verdicts
                                        hold, which inputs they hang on, and what to measure next
     budget.py combine                  the combining rules against the sets measured together
+    budget.py allocate [--kl K,K] [--two]
+                                       the candidates ranked by ms saved a step per 0.001 KL, then filled greedily into each KL
+                                       budget: the first above today's served build, the second counted from zero (what the served
+                                       shortcuts spend already taken off). --two uses the gains with two requests. Calculated only
     budget.py [--model FILE] ...       another model file (default: model.toml beside this script)
 
 r is how much further a typical step moves than with a harmless change, less 1 (docs/INJECTION.md). A verdict:
@@ -265,18 +269,88 @@ def cmd_sensitivity(m, budget, n):
         print("\nEvery verdict holds over the whole of every range: nothing more needs measuring for this budget.")
 
 
+def cmd_allocate(m, budgets, two, step_ms, toks):
+    """Gain over price: ms saved a step (gain_ms, best value) per 0.001 of mean KL (r times k_kl_per_r). Exact and order-only forms
+    cost nothing above the floor, which is paid once, so they come first whatever their gain. Then each budget filled greedily."""
+    I = Inputs(m)
+    v = I.best()
+    k = v["measurement.k_kl_per_r"]
+    sc = m["shortcut"]
+    served = combine([shortcut_r(v, m, i) for i, s in enumerate(sc) if s.get("served") and not s.get("data")], m, v) * k
+    rows = []
+    for i, s in enumerate(sc):
+        g = s.get("gain_ms2" if two else "gain_ms") or (s.get("gain_ms") if two else None)
+        if s.get("served") or s.get("data") or not g:
+            continue
+        r = 0.0 if s.get("exact") else max(0.0, shortcut_r(v, m, i))
+        lo = 0.0 if s.get("exact") else max(0.0, min(shortcut_r(I.at(x, w), m, i) for x in I.varies() for w in ("low", "high")))
+        hi = 0.0 if s.get("exact") else max(shortcut_r(I.at(x, w), m, i) for x in I.varies() for w in ("low", "high"))
+        kl = r * k
+        cls = "zero" if s.get("exact") else "order" if kl < 1e-6 else "lossy"
+        rows.append(dict(name=s["name"], cls=cls, gain=g, r=r, kl=kl, klr=(lo * I.ranges["measurement.k_kl_per_r"][0],
+                         hi * I.ranges["measurement.k_kl_per_r"][2]), ratio=g[1] / (kl / 0.001) if kl > 0 else math.inf,
+                         excl=set(s.get("excludes", []))))
+    rows.sort(key=lambda x: (-x["ratio"], -x["gain"][1]))
+    print(f"Calculated, not measured: gains are each candidate's best estimate {'with two requests' if two else 'with one request'}, KL is the error model's"
+          f" (r x {k:g}). zero = the same bits; order = only the order of exact sums changes (paid in the floor, once).\n")
+    print("| Candidate | Class | ms saved a step (range) | r | mean KL | KL range | ms per 0.001 KL |")
+    print("|---|---|---|---|---|---|---|")
+    for x in rows:
+        ra = "free" if x["ratio"] == math.inf else f"{x['ratio']:.2g}"
+        print(f"| {x['name']} | {x['cls']} | {x['gain'][1]:g} ({x['gain'][0]:g}-{x['gain'][2]:g}) | {fmt(x['r'])} | {fmt(x['kl'])} | "
+              f"{fmt(x['klr'][0])}-{fmt(x['klr'][1])} | {ra} |")
+    for label, budget, spent in ((f"{budgets[0]:g} above today's build", budgets[0], 0.0),
+                                 (f"{budgets[1]:g} from zero (the served shortcuts' {fmt(served)} taken off)", budgets[1], served)):
+        used, gain, lo, hi, chosen, names = spent, 0.0, 0.0, 0.0, [], set()
+        for x in rows:
+            if x["gain"][1] <= 0 or x["excl"] & names or any(x["name"] in y["excl"] for y in chosen):
+                continue
+            if used + x["kl"] > budget:
+                continue
+            chosen.append(x); names.add(x["name"]); used += x["kl"]; gain += x["gain"][1]; lo += x["gain"][0]; hi += x["gain"][2]
+        # Alternatives (one excludes another): swap a chosen one for a bigger-gain rival when the budget allows it.
+        clash = lambda a, b: a["name"] in b["excl"] or b["name"] in a["excl"]
+        for _ in range(len(rows)):
+            best = None
+            for x in chosen:
+                for y in rows:
+                    if y in chosen or y["gain"][1] <= x["gain"][1] or not clash(x, y):
+                        continue
+                    rest = [z for z in chosen if z is not x]
+                    if any(clash(y, z) for z in rest) or used - x["kl"] + y["kl"] > budget:
+                        continue
+                    if best is None or y["gain"][1] - x["gain"][1] > best[2]:
+                        best = (x, y, y["gain"][1] - x["gain"][1])
+            if not best:
+                break
+            x, y, _ = best
+            chosen[chosen.index(x)] = y
+            used += y["kl"] - x["kl"]
+        gain = sum(x["gain"][1] for x in chosen); lo = sum(x["gain"][0] for x in chosen); hi = sum(x["gain"][2] for x in chosen)
+        t = step_ms - gain
+        print(f"\n**Budget {label}:** {len(chosen)} candidates, {gain:.2f} ms a step ({lo:.2f}-{hi:.2f}), KL {fmt(used - spent)} of it new"
+              f" (total {fmt(used)}); a {step_ms:g} ms step becomes {t:.2f}: {toks * step_ms / t:.0f} tok/s from {toks:g}, if acceptance holds.")
+        for x in chosen:
+            print(f"- {x['name']}: {x['gain'][1]:g} ms, KL {fmt(x['kl'])}")
+
+
 def main():
     ap = argparse.ArgumentParser(add_help=False)
     ap.add_argument("cmd", nargs="?")
     ap.add_argument("--model", default=os.path.join(HERE, "model.toml"))
     ap.add_argument("--budget", type=float, default=0.0)
     ap.add_argument("--n", type=int, default=4000)
+    ap.add_argument("--kl", default="0.004,0.015")
+    ap.add_argument("--two", action="store_true")
+    ap.add_argument("--step", type=float, default=15.53, help="ms a step now (the Coder, 23 Dec trace)")
+    ap.add_argument("--toks", type=float, default=118.4, help="tok/s now")
     a = ap.parse_args()
-    if a.cmd not in ("brackets", "predict", "sensitivity", "combine"):
+    if a.cmd not in ("brackets", "predict", "sensitivity", "combine", "allocate"):
         sys.exit(__doc__)
     m = load(a.model)
     {"brackets": lambda: cmd_brackets(m), "predict": lambda: cmd_predict(m, a.budget), "combine": lambda: cmd_combine(m),
-     "sensitivity": lambda: cmd_sensitivity(m, a.budget, a.n)}[a.cmd]()
+     "sensitivity": lambda: cmd_sensitivity(m, a.budget, a.n),
+     "allocate": lambda: cmd_allocate(m, [float(x) for x in a.kl.split(",")], a.two, a.step, a.toks)}[a.cmd]()
 
 
 if __name__ == "__main__":
