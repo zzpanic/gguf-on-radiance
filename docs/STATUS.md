@@ -3,15 +3,17 @@
 Updated 24 December 2026. Rewritten as things change; the history is in [worklog/](worklog/).
 
 **Goal:** Flash-Next Coder as fast as possible on one R9700. Since 24 December this is an experiment in kernel tuning: how close to the card's limits can
-every kernel of the five models get? No release date; a release happens when there is something worth having.
+every kernel of the five models get, within an accuracy budget that may be zero? No release date; a release happens when there is something worth having.
 
 **Now:** v0.1.5 is released, made on 2.12.0 (it runs on 2.12.1 too). Branch `radiance-2.13-20261223` moves to Radiance 2.13.0 (plugin ABI 53). All five models are benchmarked from commit `f92870f`: Coder 118.4 tok/s and 156.2 with two requests (v0.1.4: 96.0 and 127.1),
 Q2_0 120.0, IQ2_XS 127.3, IQ3_XXS 98.9, IQ3_S 76.6 ([RESULTS.md](RESULTS.md)).
 
 ## Next
 
-1. **2.13.0 boot** of the Coder. The build is done, and the prompt expert kernels pass against llama.cpp.
-2. **Serve what is written:** `G4R_WM_PREFETCH=0` (prompts; 2-4 % on the bench), `G4R_NGRAM_SCALES=1`, `G4R_GV_W16=2`, and a deeper adaptive draft.
+1. **Price each kernel type's error by injection** ([INJECTION.md](INJECTION.md)): build branch `claude/project-thread-q8ysus`, run `tests/inject_gpu_check.sh`,
+   then the stages of [the run plan](attempts/2026-12-24-injection.md) in order. Each arm's expected result is written there before it runs.
+2. **2.13.0 boot** of the Coder. The build is done, and the prompt expert kernels pass against llama.cpp.
+3. **Serve what is written:** `G4R_WM_PREFETCH=0` (prompts; 2-4 % on the bench), `G4R_NGRAM_SCALES=1`, `G4R_GV_W16=2`, and a deeper adaptive draft.
 3. **IQ3_S's speed is experts copied from RAM, not its kernels** ([SHORTCUTS.md](SHORTCUTS.md)): about 8.5 ms of its 24.2 a step, more than all kernel gaps together (5.8).
    Written, not built: `G4R_ROUTE_LOG` (a routing log, untimed) for `tools/route_study.py`, then `G4R_TOPK=8`, `6` served on IQ3_S and scored; `G4R_I8_NLP` (exact). Test list in the shared folder.
 4. **Expert decode of `iq2_xs`, `iq2_xxs` and `iq1_m`,** never tuned, on the quick bench (`tests/quick.sh`).

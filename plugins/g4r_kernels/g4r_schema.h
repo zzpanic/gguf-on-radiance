@@ -1,5 +1,6 @@
 /* The ops core's vocabulary does not have, declared identically by every library that has a row for them:
- * g4r_ssm_regroup, and g4r_ple_conv (ple_conv with an f16 weight). (G3's folded forms, B5, B4, B3 and B13, lost and are gone: docs/attempts.) */
+ * g4r_ssm_regroup, and g4r_ple_conv (ple_conv with an f16 weight).
+ * And g4r_inject, G4R_INJ's test op (at the end). (G3's folded forms, B5, B4, B3 and B13, lost and are gone: docs/attempts.) */
 #pragma once
 #include "rad_abi.h"
 
@@ -25,4 +26,15 @@ static const RadOperandSpec kG4rPleConvO[] = {
 };
 static const RadOpSchema kG4rPleConvSchema = {
     "g4r_ple_conv", kG4rPleConvP, 5, kG4rPleConvO, 9, "Radiance's ple_conv, operand for operand, with `w` in f16",
+};
+/* G4R_INJ's op (g4r_inject.hip): x [M, n] changed in place by the rule G4R_INJ gives for (site, layer). Only issued when a rule
+ * names the site, so a model plugin without rules declares none. */
+static const RadParamSpec kG4rInjectP[] = {
+    { "M", RAD_P_INT, RAD_REQUIRED, 0 },    { "n", RAD_P_INT, RAD_REQUIRED, 0 },
+    { "site", RAD_P_INT, RAD_REQUIRED, 0 }, { "layer", RAD_P_INT, RAD_REQUIRED, 0 },
+    { "dtype", RAD_P_STR, RAD_REQUIRED, 0 },
+};
+static const RadOperandSpec kG4rInjectO[] = { { "x", RAD_OPD_INOUT, 0 } };
+static const RadOpSchema kG4rInjectSchema = {
+    "g4r_inject", kG4rInjectP, 5, kG4rInjectO, 1, "x[M, n] in place: a known error by the rule for (site, layer), for accuracy tests",
 };

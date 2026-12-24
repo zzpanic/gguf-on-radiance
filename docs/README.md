@@ -24,6 +24,7 @@
 | the same without the figures, as a short monologue | [RULES-OF-THUMB.md](RULES-OF-THUMB.md) |
 | what others have published, and what it means here | [REFERENCES.md](REFERENCES.md) |
 | to make a model faster | [OPTIMISING.md](OPTIMISING.md) |
+| to price a kernel's error, or add a known one to the calculation | [INJECTION.md](INJECTION.md) |
 | to write a kernel, and which are missing | [NEW-KERNELS.md](NEW-KERNELS.md) |
 | every kernel's floor and every shortcut for it, tried or not | [SHORTCUTS.md](SHORTCUTS.md) |
 | to test or benchmark | [TESTS.md](TESTS.md), [benchmark/](../benchmark/README.md) |

@@ -99,6 +99,7 @@
 #include <arch/rad_calib_full.h>
 #include "rad_qsa.h"
 #include "g4r_float_types.h"
+#include "g4r_inj_site.h"
 #include <arch/rad_block_vit.h>
 
 namespace qwen4exp_gguf {
@@ -292,6 +293,9 @@ struct Model {
     rad_weight w_tok = 0, w_lm_head = 0;
     rad_op op_embed = 0, op_embed_ar = 0, op_rope_cs = 0;
     rad_op op_gather_h = 0, op_gather = 0, op_logits = 0;
+    /* G4R_INJ (g4r_inj_site.h): the residual stream after each write and the normed input after each read, two a layer
+     * (attention 2l, experts 2l+1); empty unless a rule names them. */
+    std::vector<rad_op> inj_stream, inj_read;
     /* The indexer's within-step buffers store_keys touches are excluded from sharing (declare),
      * so a layer's keys may be issued behind its attention's launches (step_serial, QsaSide). */
     bool   qsa_defer = false;
@@ -1701,6 +1705,16 @@ static int declare(RadBuilder* b, const RadModelMeta* meta, const RadBuildCtx* c
         }
     }
 
+    /* G4R_INJ's places on the stream (step_serial issues them). */
+    if (g4r_inj::any_model_rule()) {
+        m.inj_stream.assign(2 * m.layers.size(), 0);
+        m.inj_read.assign(2 * m.layers.size(), 0);
+        for (int k = 0; k < (int)(2 * m.layers.size()); ++k) {
+            m.inj_stream[(size_t)k] = g4r_inj_site::declare(b, g4r_inj::S_STREAM, k, m.b_h, m.hccfg.hc * g.n_embd, g.max_tok, g.dtype);
+            m.inj_read[(size_t)k] = g4r_inj_site::declare(b, g4r_inj::S_READ, k, m.a_x.x, g.n_embd, g.max_tok, g.dtype);
+        }
+    }
+
     /* Each routed layer predicts the next one's experts at its router input (MoeQ::xp_next). */
     for (size_t l = 0; l + 1 < m.layers.size(); ++l) m.layers[l].mlp.xp_next = &m.layers[l + 1].mlp;
 
@@ -2129,6 +2143,7 @@ static bool pipelined(const Model& m, int64_t T) {
     const int64_t R = m.piece_rows;
     if (!m.pipe_on || R <= 0 || T <= R) return false;
     if (m.moecfg.calib || m.calib.on || dbg_resid_on() || !m.op_embed_ar) return false;
+    if (g4r_inj::any_model_rule()) return false;       /* G4R_INJ's places are issued by step_serial */
     for (const Layer& l : m.layers) {
         if (!(l.full ? l.attn.issues_ar(T) : l.gdn.issues_ar(T))) return false;
         if (!l.mlp.issues_ar(T, R)) return false;
@@ -2345,7 +2360,12 @@ static void step_serial(RadCtx* c, const RadBatch* batch, Model& m, const int32_
     bool qsa_first = true;
     /* A write held back to ride the next connection's read (hc_write_read); issued on its own
      * wherever anything between would read the stream. */
-    const bool wfuse = !m.calib.on && !m.moecfg.calib && !dbg_resid_on();
+    /* G4R_INJ's places on the stream need each write to land before the next read: no write rides on a read while a rule asks. */
+    const bool inj = !m.inj_stream.empty();
+    const bool wfuse = !m.calib.on && !m.moecfg.calib && !dbg_resid_on() && !inj;
+    auto inj_at = [&](const std::vector<rad_op>& v, int64_t k, rad_buf buf) {
+        if (inj && v[(size_t)k]) RAD_ISSUE_N(c, v[(size_t)k], T, brows(buf, T));
+    };
     const HyperConn* pend = nullptr;
     auto wflush = [&] { if (pend) { pend->write(c, T, 0, T); pend = nullptr; } };
     auto wdefer = [&](const HyperConn& hcn) {
@@ -2364,6 +2384,7 @@ static void step_serial(RadCtx* c, const RadBatch* batch, Model& m, const int32_
         if (li == m.ple_layer) { wflush(); m.ple.step(c, batch); }
         /* A checkpoint inside the step (RadBatch::ckpt_cut) cuts the reads' pieces there. */
         rd(l.hc_mix);
+        inj_at(m.inj_read, 2 * li, m.a_x.x);
         if (li > 0) issue_taps(c, m, li - 1, T);
         /* The calibration taps read the codes the mixer's GEMMs read: its input before it runs,
          * its output projection's input before the feed-forward's connection reuses the pair. */
@@ -2398,10 +2419,13 @@ static void step_serial(RadCtx* c, const RadBatch* batch, Model& m, const int32_
                                                                     : l.op_pf_router,
                             l.mlp.w_router, T);
         wdefer(l.hc_mix);
+        inj_at(m.inj_stream, 2 * li, m.b_h);
         if (!wfuse) dbg_resid(c, (int)li, "mix", g.n_embd, m.b_h, m.a_x.x);
         rd(l.hc_ffn);
+        inj_at(m.inj_read, 2 * li + 1, m.a_x.x);
         l.mlp.step(c, batch);
         wdefer(l.hc_ffn);
+        inj_at(m.inj_stream, 2 * li + 1, m.b_h);
         /* The request's control vector, on the stream the write just finished. */
         if (l.proj.steered()) wflush();
         l.proj.step(c, batch, 0, T);
