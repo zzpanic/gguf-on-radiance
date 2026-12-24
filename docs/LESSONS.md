@@ -15,6 +15,7 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
 - Two requests at once share different steps each boot, so only a single request's text is a gate.
 - GPU counters read 0 at the `manual` level and work at `profile_*`. Use them on a bench: a served model hangs under them.
 - **Try an idea in one weight type first:** `tests/quick.sh` and `tests/form_bench.sh` answer in minutes what a full build answers in 40.
+- **Bracket a pack before its kernels:** a pack larger than the card is slow for its copies, not its kernels (IQ3_S: 8.5 ms of copies a step against 5.8 ms of every kernel gap).
 - **A figure above the possible maximum means the maximum is wrong,** and so are its neighbours: repeated or cached reads make a bench look better than the card.
 - A median hides rare waits. Look at how the steps differ, too.
 

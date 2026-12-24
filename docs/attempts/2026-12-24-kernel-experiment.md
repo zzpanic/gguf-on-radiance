@@ -459,3 +459,27 @@ Against it: `iq4_xs` experts in int8 leaned and read KL 0.055, so each type is s
 
 **Prompts:** int8 matrix instructions run at twice the bf16 rate on this card (353 against 176 T/s). Strata's int8 prompt experts gave +16 to +20 % on an R9700 with the IQ3 packs, and first-token KL no
 different (its docs, read 24 Dec). Ours use bf16, for the same old reason.
+
+## IQ3_S's speed bracketed, and the first shortcuts for it written (24 Dec, CPU only)
+
+Outcome: IQ3_S's own kernels are the Coder's; its extra 8.5 ms a step is experts copied from RAM, more than every kernel shortcut can give. `G4R_TOPK`, `G4R_ROUTE_LOG` and `G4R_I8_NLP` written, not built
+
+Worked out with no card, from RESULTS.md, the v0.1.5 trace and the bench tables above. The full inventory, each kernel with its floor and every candidate, is [SHORTCUTS.md](../SHORTCUTS.md).
+
+- **The bracket.** IQ3_S has the Coder's type in every layer and the same 979 MiB of experts for a token row. At about 1.85 tokens a step, 76.6 tok/s is 24.2 ms against the Coder's 15.6. Its 512
+  experts a layer take 47 GiB against about 18 GiB of room on the card, and a copy over PCIe 3.0 costs 0.18 ms: about 40 copies a two-row step (94.75 % on the card, RDNA boosts' figure)
+  make 7.3 ms, within 15 % of the 8.5 left over. **All the Coder's kernel gaps together are 5.8 ms**, and reaching IQ3_XXS's speed needs 5.5: kernels alone can't keep IQ3_S from being dropped.
+- **The arithmetic floor of each expert type** (one 32-weight unit a lane): at one token row, every type's instructions take half its memory time or less (iq3_s 4.3 and 3.1 clocks with
+  `BITS` against 8.8). So an exact expert shortcut can close at most the gap between the bench's share of memory speed and 100 %: 5-9 % for the IQ3_S types, about 0.2 ms a step.
+- **Searched first:** `tools/attempts.py` for top_k, draft experts, in place, prefetch, pinned; the inference-optimisation notes of 22-24 Dec; two papers (REFERENCES.md: 2610.28369 on static against
+  dynamic expert counts, 2412.00099 on routing that prefers cached experts). The draft head with fewer experts was tried on 14 Dec (no gain on the Coder, and a head narrower than the routing
+  buffers broke `moe_gather`), so `G4R_TOPK` sets one width for the trunk and the head. Misses are copied, not read in place (21 Dec), so only the routing can avoid them.
+
+| Switch | Class | What it does | CPU check | Expected |
+|---|---|---|---|---|
+| `G4R_TOPK=N` | lossy | N experts a token (trunk and draft head) in place of 10, weights renormalised as before | none possible: it changes the calculation | IQ3_S, one request: 85-90 tok/s at N = 8, 94-105 at 6, if drafts are accepted as often; the Coder 0.7 ms at 8 (bytes only). KL unknown: well above the harmless floor is likely |
+| `G4R_ROUTE_LOG=FILE` | measuring | every decode step's routing (chosen experts, weights, the 32 best scores) to a file | `tools/route_study.py --self-test` | how much weight ranks 9 and 10 carry, how many experts two rows share (the largest unknown in the step's floor), and what Cache-Prior would save |
+| `G4R_I8_NLP=1` | exact | `iq4_nl` int8 values looked up by two permutes and an AND, no 32-bit multiply | every one of 65,536 inputs the same bits; the permute emulator matches the gfx1201 compiler's folding for all 256 selectors (`tests/shortcut_check.cpp`, `tests/shortcut_count.sh`) | 48 issue clocks a 32 values for 72; the down rows already run at memory speed, so 0 served |
+
+None was compiled here: the cloud has no Radiance headers. `tests/quick.sh iq4_nl` compiles the kernel change in about 80 s; the other two are in the model plugin and need the full build.
+The test list is in the shared folder (`shortcuts/test-list.md`).

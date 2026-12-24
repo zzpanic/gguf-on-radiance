@@ -326,6 +326,15 @@ struct Model {
 
 /* hc_write_read's rows: decode and verify steps (several sequences at depth 3 included). */
 constexpr int64_t kHcWreadRows = 16;
+/* G4R_TOPK (declare): a whole number from 1 to below the pack's top_k, or 0 for off. */
+static int g4r_topk_env(const char* name, int64_t top_k) {
+    const char* e = g4r_getenv(name);
+    if (!e || !*e) return 0;
+    const int n = std::atoi(e);
+    if (n >= 1 && n < top_k) return n;
+    if (n != 0 && n != top_k) std::fprintf(stderr, "g4r: %s=%s ignored: a whole number from 1 to %lld is wanted\n", name, e, (long long)(top_k - 1));
+    return 0;
+}
 static bool hc_wread_on() {
     const char* e = getenv("RADIANCE_HC_WRITE_READ");
     return !(e && e[0] == '0');
@@ -605,6 +614,14 @@ static int declare(RadBuilder* b, const RadModelMeta* meta, const RadBuildCtx* c
                      (long long)(mc.n_ff_shared / RAD_SCALE_GROUP), (long long)nb);
         }
         mc.norm_topk   = 1;
+        /* G4R_TOPK=N: each token runs its N likeliest experts in place of the pack's top_k, their weights renormalised to one as
+         * before; the draft head too, so every routing buffer is N wide (a head narrower than the buffers broke moe_gather on
+         * 14 Dec, docs/attempts). Fewer expert bytes a token and fewer experts fetched from system RAM, at a cost in accuracy
+         * (other text: score it, docs/KL.md). Off (the pack's top_k) unless set to 1 .. top_k - 1. */
+        if (const int n = g4r_topk_env("G4R_TOPK", mc.top_k); n > 0) {
+            rad_note(b, "G4R_TOPK=%d: %d routed experts a token in place of %lld (rounds: score it)", n, n, (long long)mc.top_k);
+            mc.top_k = n;
+        }
         /* GPTQ calibration run, enabled by the same setting that names the output directory (a
          * calibration with nowhere to write would be a 1.34 GB allocation and two launches per
          * layer for nothing). A separate run from serving; see MoeQ::Config::calib. */

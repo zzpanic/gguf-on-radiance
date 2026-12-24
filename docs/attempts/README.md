@@ -136,6 +136,7 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [Do the parts add up to the whole? (24 Dec)](2026-12-24-kernel-experiment.md#do-the-parts-add-up-to-the-whole-24-dec) | Yes for errors of 1.5 % and more: 5 % in the experts and dense layers gave KL 0.0117 where adding the parts said 0.0122. With the output layer the typical step came out higher than the sum |
 | [How much error each part stands: a known error turned up (24 Dec)](2026-12-24-kernel-experiment.md#how-much-error-each-part-stands-a-known-error-turned-up-24-dec) | The output layer is by far the most sensitive, dense layers about twice the experts at 5 %; no flat part, the effect climbs from a floor |
 | [Two floors for each part of a step: time and error (24 Dec)](2026-12-24-kernel-experiment.md#two-floors-for-each-part-of-a-step-time-and-error-24-dec) | The dense layers are at their error floor and about 2 ms above their time floor, so that is where to spend: int8 dense rows, never tried |
+| [IQ3_S's speed bracketed, and the first shortcuts for it written (24 Dec, CPU only)](2026-12-24-kernel-experiment.md#iq3_ss-speed-bracketed-and-the-first-shortcuts-for-it-written-24-dec-cpu-only) | IQ3_S's own kernels are the Coder's; its extra 8.5 ms a step is experts copied from RAM, more than every kernel shortcut can give. `G4R_TOPK`, `G4R_ROUTE_LOG` and `G4R_I8_NLP` written, not built |
 
 ### [Earlier write-offs, and tests that could not measure](earlier-write-offs.md)
 

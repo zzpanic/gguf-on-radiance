@@ -84,6 +84,9 @@ The serve log names each plugin switch that is on.
 | `G4R_NGRAM_LOG=1` | a line in the log for each decode step's n-gram rows, for `tools/profile/ngram_wait.py`. For measuring only |
 | `G4R_WM_PREFETCH=0` | prompts: the iq2_s, iq3_s and iq2_xs experts without early reads of their weights. Same output; 2-4 % faster on a bench, not served yet |
 | `G4R_MOE_SPLIT=1` | each expert gets an equal share of a 256-block grid, so no block waits for a second round. Same output |
+| `G4R_I8_NLP=1` | the int8 `iq4_nl` expert rows look up their values with two byte permutes and no multiply. Same output; not built or measured yet, little expected (those rows already run at memory speed) |
+| `G4R_TOPK=N` | each token runs its N likeliest experts (1 to 9) in place of the pack's 10, the draft head too. Fewer experts copied from system RAM on the packs larger than the card (IQ3_S, IQ3_XXS). **Other text:** a shortcut through the accuracy budget, to be scored ([SHORTCUTS.md](SHORTCUTS.md)). Not built or measured yet |
+| `G4R_ROUTE_LOG=FILE` | every decode step's routing is appended to FILE, for `tools/route_study.py`. The stream waits after each layer: for measuring only, never timed |
 
 ### Memory
 
