@@ -11,3 +11,5 @@ typedef int (*RadInitFn)(void*);
 #define RAD_CHAIN_MAGIC 0x52434831u
 #define RAD_CHAIN_KARG_OFF 0
 #define RAD_CHAIN_CHECK 0
+/* Dtype names the hc rows' host checks use; the numbers mean nothing here. */
+enum { RAD_I8 = 201, RAD_F8E4M3 = 202 };
