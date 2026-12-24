@@ -233,6 +233,8 @@ wasted: it caches the n-gram table.
 | `G4R_NO_CHAIN=1` | the plugin answers "no chaining" for every row |
 | `G4R_FORCE_DECODE=1` | test only: the decode kernels on prompts too (KLD) |
 | `G4R_HC=1` | test only: the plugin's hc rows with Radiance's kernels copied as they are (HC0); proves the rows, no gain |
+| `G4R_HC=4` | not yet served: Radiance 2.13.0's hyper-connection decode form G with the write folded in, one launch fewer a connection (about 100 a step); same bits as Radiance's. `5` is the copy without the fold, for its byte check |
+| `G4R_GDN_RG=1` | not yet served: the linear attention's decode update stores its heads in the GGUF's order, so the 36 regroup launches a step go; same bits |
 | `max-num-seqs: 2` (YAML) | two requests at once; the default ([CONCURRENCY.md](CONCURRENCY.md)) |
 | `G4R_I8_ROWS=N` | the most token rows a step may have and still take the int8 expert kernels (default: the build's `-DG4R_I8_MAXM`, 8). For S requests at once set 2 S, on a build of at least that ([CONCURRENCY.md](CONCURRENCY.md)) |
 | `G4R_HC_ROWS=N` | the most rows the plugin's hc rows take (default 8; up to 16 on a `-DG4R_HC_MAXM=16` build) |

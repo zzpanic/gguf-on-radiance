@@ -22,7 +22,10 @@ Q2_0 120.0, IQ2_XS 127.3, IQ3_XXS 98.9, IQ3_S 76.6 ([RESULTS.md](RESULTS.md)).
    token rows on the bench and gained nothing served on the Coder; one more served test on IQ2_XS (0.23 ms expected), or it comes out.
 7. **The card queue of 24 December** (maintainer: go): the Coder scored against the original's public recording; then the cloud's kernel push, injection tests, shortcut
    switches and drafting push, each by its own plan. Int8 dense rows (`G4R_GV_I8=4`) are on by default on this branch since the maintainer's yes; the published speeds are from before it.
-8. **Error over a chain of kernels:** the same text through llama.cpp and here, compared layer by layer. Single kernels and the whole model have a reference
+8. **Our own kernels for stock's parts** ([record](attempts/2026-12-24-stock-kernels.md)): `G4R_HC=4` (2.13.0's hc form G with the write folded in, about 100 launches fewer
+   a step) and `G4R_GDN_RG=1` (the linear attention's update writes the GGUF's head order, 36 regroups fewer), both the same bits, 0.3-0.6 ms expected together. Its run
+   plan joins the queue's shortlist; hyper-connections are already at their byte floor, and the small bf16 rows have no same-bits fold.
+9. **Error over a chain of kernels:** the same text through llama.cpp and here, compared layer by layer. Single kernels and the whole model have a reference
    check, what lies between has none.
 
 ## Later

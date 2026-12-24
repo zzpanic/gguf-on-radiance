@@ -13,3 +13,5 @@ typedef int (*RadInitFn)(void*);
 #define RAD_CHAIN_CHECK 0
 /* Dtype names the hc rows' host checks use; the numbers mean nothing here. */
 enum { RAD_I8 = 201, RAD_F8E4M3 = 202 };
+/* g4r_gdn_ru.hip's counter block refusal. */
+enum { RAD_E_NOMEM = -60 };
