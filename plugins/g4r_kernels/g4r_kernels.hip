@@ -1,3 +1,4 @@
+// MODIFIED from Radiance 2.9.0 libr4d/r4d_ds41_ggml.hip (Apache-2.0, see third_party/NOTICE.radiance). Changes: see third_party/THIRD_PARTY.md.
 /* g4r_kernels.hip -- gemm_nt_ggml, moe_gemm_ggml and embed_lookup_ggml over the GGUF block types
  * Radiance (2.9.0 to 2.11.0) has no kernel for: q4_K, iq4_xs, iq2_s, iq3_s, iq2_xs, iq1_m, q3_K, q4_0, q5_0 and Q2_0;
  * and logits_gemm_ggml over them.
@@ -1352,6 +1353,8 @@ int g4r_i8_uni = g4r_env_uni();
 int g4r_i8_lean = g4r_env1_note("G4R_I8_LEAN", "int8 expert kernel with fewer waits before its weights (the same bits)");
 /* G4R_I8_BITS=1: that kernel's weights signed by a byte permute and their f16 scales converted by the instruction. */
 int g4r_i8_bits = g4r_env1_note("G4R_I8_BITS", "int8 expert weights signed by a byte permute (the same bits)");
+/* G4R_I8_NLP=1: that kernel's iq4_nl values looked up by two byte permutes and an AND, with no 32-bit multiply (I8U<GG_IQ4_NL>::cvp). */
+int g4r_i8_nlp = g4r_env1_note("G4R_I8_NLP", "int8 iq4_nl expert values looked up with no multiply (the same bits)");
 namespace {
 __device__ __forceinline__ int gg_sd4(uint32_t a, uint32_t b, int c) {
     return __builtin_amdgcn_sudot4(true, (int)a, true, (int)b, c, false);
@@ -1374,18 +1377,19 @@ __device__ __forceinline__ uint32_t gg_sconst(uint32_t c) {
 __device__ __forceinline__ uint32_t gg_signp(uint32_t g, uint32_t sel4) {
     return __builtin_amdgcn_perm(0x01010100u - g, g, (sel4 & gg_sconst(0x04040404u)) | 0x03020100u);
 }
+/* BT bit 0 is G4R_I8_BITS, bit 1 G4R_I8_NLP (iq4_nl only). */
 template <int BT> __device__ __forceinline__ float gg_i8_h2f(uint32_t h) {
-    if constexpr (BT == 0) return gg_h2f(h);
+    if constexpr ((BT & 1) == 0) return gg_h2f(h);
     else return gg_h2f_hw(h);
 }
 /* Eight grid bytes with a stored sign byte (iq2_s, iq3_s). */
 template <int BT> __device__ __forceinline__ void gg_sign8(uint32_t g0, uint32_t g1, uint32_t sg, uint32_t& wl, uint32_t& wh) {
-    if constexpr (BT == 0) { wl = gg_signw(g0, sg & 0xFu); wh = gg_signw(g1, sg >> 4); }
+    if constexpr ((BT & 1) == 0) { wl = gg_signw(g0, sg & 0xFu); wh = gg_signw(g1, sg >> 4); }
     else { wl = gg_signp(g0, (sg & 0xFu) * 0x00810204u); wh = gg_signp(g1, (sg >> 4) * 0x00810204u); }
 }
 /* Seven stored signs, the eighth their parity (iq2_xxs, iq2_xs, iq3_xxs). In p, bits 8 t + 2 sign values 0-3 and 8 t + 6 values 4-7. */
 template <int BT> __device__ __forceinline__ void gg_sign7(uint32_t g0, uint32_t g1, uint32_t sx, uint32_t& wl, uint32_t& wh) {
-    if constexpr (BT == 0) gg_sign8<0>(g0, g1, sx | ((__builtin_popcount(sx) & 1u) << 7), wl, wh);
+    if constexpr ((BT & 1) == 0) gg_sign8<0>(g0, g1, sx | ((__builtin_popcount(sx) & 1u) << 7), wl, wh);
     else {
         const uint32_t p = (sx * 0x00810204u) | ((uint32_t)__builtin_popcount(sx) << 30);
         wl = gg_signp(g0, p);
@@ -1437,6 +1441,17 @@ template <> struct I8U<GG_IQ4_NL> {
         const uint32_t m = ((idx4 >> 3) & 0x01010101u) * 0xFFu;
         return (b & m) | (a & ~m);
     }
+    /* G4R_I8_NLP=1: the same bytes with no multiply. v_perm_b32 gives 0xFF for a selector byte of 13 or more, so index n < 8 picks
+     * byte n of T0 and FF of T1, n >= 8 FF of T0 and byte n - 8 of T1, and an AND keeps the one wanted. Every input checked:
+     * tests/shortcut_check.cpp. */
+    __device__ static __forceinline__ uint32_t cvp(uint32_t idx4) {
+        const uint32_t s0 = idx4 + (idx4 & 0x08080808u);                         /* n, or n + 8 = 16..23 */
+        return __builtin_amdgcn_perm(T0H, T0L, s0) & __builtin_amdgcn_perm(T1H, T1L, s0 ^ 0x10101010u);
+    }
+    template <int BT> __device__ static __forceinline__ uint32_t cvb(uint32_t idx4) {
+        if constexpr ((BT & 2) != 0) return cvp(idx4);
+        else return cv(idx4);
+    }
     template <int RM = 2, int BT = 0>
     __device__ static __forceinline__ void dot(const uint32_t* r, int, const uint32_t*, const uint32_t* const* xp, const int*, int mc, float* out) {
         const float d = gg_i8_h2f<BT>(r[0]);
@@ -1444,7 +1459,7 @@ template <> struct I8U<GG_IQ4_NL> {
 #pragma unroll
         for (int i = 0; i < 4; ++i) {
             const uint32_t w = r[1 + i];
-            const uint32_t wl = cv(w & 0x0F0F0F0Fu), wh = cv((w >> 4) & 0x0F0F0F0Fu);
+            const uint32_t wl = cvb<BT>(w & 0x0F0F0F0Fu), wh = cvb<BT>((w >> 4) & 0x0F0F0F0Fu);
 #pragma unroll
             for (int m = 0; m < RM; ++m)
                 if (m < mc) acc[m] = gg_sd4(wh, xp[m][4 + i], gg_sd4(wl, xp[m][i], acc[m]));
@@ -2343,6 +2358,7 @@ int gg_moe(const RadArgs* a, RadStream s, bool gemv) {
                 if (ty == GG_IQ1_M) GG_I8_LEAN(GG_IQ1_M)
                 if (ty == GG_Q2_0 && K > 1024) GG_I8_LEAN(GG_Q2_0U)
                 if (ty == GG_Q2_0) GG_I8_LEAN(GG_Q2_0)
+                if (g4r_i8_nlp) { if (g4r_i8_bits) GG_I8_LEAN_B(GG_IQ4_NL, 3) GG_I8_LEAN_B(GG_IQ4_NL, 2) }
                 GG_I8_LEAN(GG_IQ4_NL)
 #undef GG_I8_LEAN
 #undef GG_I8_LEAN_B
