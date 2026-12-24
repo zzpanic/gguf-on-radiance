@@ -25,6 +25,7 @@
 | what others have published, and what it means here | [REFERENCES.md](REFERENCES.md) |
 | to make a model faster | [OPTIMISING.md](OPTIMISING.md) |
 | to write a kernel, and which are missing | [NEW-KERNELS.md](NEW-KERNELS.md) |
+| every kernel's floor and every shortcut for it, tried or not | [SHORTCUTS.md](SHORTCUTS.md) |
 | to test or benchmark | [TESTS.md](TESTS.md), [benchmark/](../benchmark/README.md) |
 | to move to a new Radiance | [ABI-REBASE.md](ABI-REBASE.md) |
 

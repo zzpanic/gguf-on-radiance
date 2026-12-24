@@ -12,20 +12,22 @@ Q2_0 120.0, IQ2_XS 127.3, IQ3_XXS 98.9, IQ3_S 76.6 ([RESULTS.md](RESULTS.md)).
 
 1. **2.13.0 boot** of the Coder. The build is done, and the prompt expert kernels pass against llama.cpp.
 2. **Serve what is written:** `G4R_WM_PREFETCH=0` (prompts; 2-4 % on the bench), `G4R_NGRAM_SCALES=1`, `G4R_GV_W16=2`, and a deeper adaptive draft.
-3. **Expert decode of `iq2_xs`, `iq2_xxs` and `iq1_m`,** never tuned, on the quick bench (`tests/quick.sh`).
+3. **IQ3_S's speed is experts copied from RAM, not its kernels** ([SHORTCUTS.md](SHORTCUTS.md)): about 8.5 ms of its 24.2 a step, more than all kernel gaps together (5.8).
+   Written, not built: `G4R_ROUTE_LOG` (a routing log, untimed) for `tools/route_study.py`, then `G4R_TOPK=8`, `6` served on IQ3_S and scored; `G4R_I8_NLP` (exact). Test list in the shared folder.
+4. **Expert decode of `iq2_xs`, `iq2_xxs` and `iq1_m`,** never tuned, on the quick bench (`tests/quick.sh`).
    `G4R_I8_BITS=1` (signs by a byte permute, the same bits) is 2-21 % faster at two token rows on all six table types. Next: serve it, then 2-byte
    grid entries for `iq1_m`, `iq2_xs` and `iq2_xxs` (levels 8, 25, 43 from codes).
    Log power with each served test: prompts run at the 300 W limit, so a kernel with less arithmetic may also raise the clock.
-4. **A ceiling for every kernel,** prompts included, which have none: bytes over 639 GB/s, matrix-core rate (`tests/wmma_peak.cpp`), LDS bytes a WMMA, and the
+5. **A ceiling for every kernel,** prompts included, which have none: bytes over 639 GB/s, matrix-core rate (`tests/wmma_peak.cpp`), LDS bytes a WMMA, and the
    fixed 5-6 us a launch. One table: time, floor, most it could give back, for all five models.
    First candidates, from [what others changed](attempts/2026-12-24-kernel-experiment.md): cheaper second and later token rows, one launch for dense matrices that
    share an input, and expert decode without a barrier in its loop.
-5. **Then the loop** ([OPTIMISING.md](OPTIMISING.md)), from the top of that table down. A kernel is finished within a few per cent of its floor, or after three
+6. **Then the loop** ([OPTIMISING.md](OPTIMISING.md)), from the top of that table down. A kernel is finished within a few per cent of its floor, or after three
    misses in a row; every try goes in [attempts/](attempts/README.md).
    `G4R_I8_BITS` gained nothing on the Coder with one request. It gets one more served test, on IQ2_XS (0.23 ms expected); no gain there, and it comes out.
-6. **Int8 dense rows, the first shortcut through the [accuracy budget](KL.md#how-much-may-a-faster-kernel-cost)** (skill `accuracy-budget`): the kernel (`G4R_GV_I8`, off) saves 0.47 ms a step with one request and 1.2 with two (`=4`),
+7. **Int8 dense rows, the first shortcut through the [accuracy budget](KL.md#how-much-may-a-faster-kernel-cost)** (skill `accuracy-budget`): the kernel (`G4R_GV_I8`, off) saves 0.47 ms a step with one request and 1.2 with two (`=4`),
    with no KL measurable on short texts. Before it goes on: long ordinary replies, forced on every version with a one-text `grammar`: over 2,755 copied tokens nothing built up, but that test is easy. Then int8 prompt experts.
-7. **Error over a chain of kernels:** the same text through llama.cpp and here, compared layer by layer. Single kernels and the whole model have a reference
+8. **Error over a chain of kernels:** the same text through llama.cpp and here, compared layer by layer. Single kernels and the whole model have a reference
    check, what lies between has none.
 
 ## Later

@@ -35,6 +35,7 @@ anything timed: a profiling level that isn't undone properly leaves the card at 
 | `tests/rerank_ref_test.py`, with `--gpu tests/rerank_so_check.sh` | CPU, card | draft rescoring against a double-precision sum, then the card against the CPU |
 | `tools/pack_roundtrip.sh PACK MODELDIR` | SDK image | every tensor of the GGUF rebuilt from the pack, byte for byte ([PACK.md](PACK.md#the-round-trip)) |
 | `tests/manifest_test.sh`, `tests/pack_roundtrip_test.sh` | CPU; SDK image | those tools' own cases |
+| `tests/shortcut_check.cpp` (one `clang++` line at its top), `tests/shortcut_count.sh` | CPU; any clang for gfx1201 | the exact shortcuts of [SHORTCUTS.md](SHORTCUTS.md) against the forms they replace, every input; the byte permute's emulator against the compiler's own folding; instruction counts |
 
 **How good is it?** [KL.md](KL.md) has the method.
 
@@ -44,6 +45,7 @@ anything timed: a profiling level that isn't undone properly leaves the card at 
 | `tests/kld_decode.py`, `tests/llama_score.cpp` | KL of what a build **writes**, scored by llama.cpp on the original GGUF. The only one that runs the decode kernels |
 | `tests/kld_run.sh`, `kld.py` | KL between two builds |
 | `tests/quality.sh` | GSM8K and IFEval (`LM_EVAL_DIR`, `NLTK_DATA`) |
+| `tools/route_study.py LOG` (from a run with `G4R_ROUTE_LOG=FILE`) | how much routing weight fewer experts a token would drop, and how many copies from system RAM they would save; `--self-test` without a log |
 
 ## Is it faster?
 
