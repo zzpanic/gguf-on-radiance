@@ -193,12 +193,18 @@ __device__ __forceinline__ float r4d_dpp_xor_add(float v) {
         __builtin_amdgcn_update_dpp(0, __builtin_bit_cast(int, v), CTRL, 0xF, 0xF, true));
 }
 
+// The sum is pinned where it is computed (an empty asm that emits nothing): every caller then stores it from
+// `if (lane == 0)`, and ROCm 7.1's compiler for gfx1201 was seen sinking the last DPP step and the v_permlanex16
+// of such a reduction into the branch, where only lane 0 runs, so the sum came out wrong (aiter #9613, 16 Dec).
+// Our checksums pass on today's compiler; this keeps it so on the next. The same bits, the same instructions.
+// tools/profile/sunk_sums.py looks for the pattern in a build's disassembly.
 __device__ __forceinline__ float r4d_wave_sum(float v) {
     v += swap16(v);                        /* xor 16 -- crosses the two rows of sixteen */
     v = r4d_dpp_xor_add<0x168>(v);         /* xor  8 -- row_xmask from here down */
     v = r4d_dpp_xor_add<0x164>(v);         /* xor  4 */
     v = r4d_dpp_xor_add<0x162>(v);         /* xor  2 */
     v = r4d_dpp_xor_add<0x161>(v);         /* xor  1 */
+    asm volatile("" : "+v"(v));
     return v;
 }
 
@@ -222,7 +228,9 @@ __device__ __forceinline__ float red16(float (&a)[16], uint32_t lane) {
 #pragma unroll
     for (uint32_t j = 0; j < 2; ++j) d[j] = r4d_dpp_xor_add<0x168>(r4d_pick(l4, c[2 + j], c[j]));
     const float v = r4d_pick(l8, d[1], d[0]);
-    return v + swap16(v);
+    float r = v + swap16(v);
+    asm volatile("" : "+v"(r));            /* pinned, as r4d_wave_sum's */
+    return r;
 }
 __device__ __forceinline__ uint32_t red16_row(uint32_t lane) {
     return (lane & 1u) << 3 | (lane & 2u) << 1 | (lane & 4u) >> 1 | (lane & 8u) >> 3;
