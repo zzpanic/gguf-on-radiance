@@ -278,6 +278,28 @@ rows 0.70, 0.64 and 0.59 % for `q4_K`, `q5_K`, `q6_K`; a row's bits don't depend
 
 A first run is void: disk searches and a download ran beside it, and boots of one arm lay 1.5-2.6 ms apart instead of 0.1.
 
+## WikiText-2 on the real kernels (24 Dec)
+
+Outcome: Served kernels 0.0004 KL above harmless changes, with int8 dense rows 0.0012; perplexity the same for both. An error made on purpose shows in both
+
+Coder, full build of 8652eb0 on 2.13.0, `i8` KV in every version, drafts off, one request. WikiText-2 raw, test split: eight places, 1,000 tokens read and 4,000 forced at each, 32,000 steps
+(`KLD_FORCE`, `KLD_PARTS=8`; the first place moved to token 6,777, past characters cut across two tokens). Against the exact kernels, whose perplexity is 5.356:
+
+| Version | Mean KL | Above the harmless two | Typical step, times harmless | Same first choice | Perplexity |
+|---|---|---|---|---|---|
+| harmless: `G4R_HC=2` | 0.0067 | | 1.00 | 96.25 % | -0.13 +- 0.18 % |
+| harmless: `G4R_GV_FACT=1` | 0.0067 | | 1.00 | 96.23 % | +0.04 +- 0.17 % |
+| **as served** | 0.0071 | 0.0004 +- 0.0002 | 1.07 | 96.07 % | +0.10 +- 0.18 % |
+| **served, `G4R_GV_I8=4`** | 0.0079 | 0.0012 +- 0.0002 | 1.21 | 95.88 % | -0.06 +- 0.18 % |
+| bad on purpose: 5 % noise in the dense rows | 0.0328 | 0.0267 +- 0.0013 | 6.4 | 91.31 % | **+1.05 +- 0.37 %** |
+
+- **Int8 dense rows alone add 0.0008 +- 0.0003 KL to what is served.** That is real, found at all eight places, and small. Perplexity against the served version: -0.16 +- 0.19 %, no difference seen; the test
+  would have shown about 0.2 %.
+- No build-up over 4,000 tokens: the ratio is 1.20, 1.21, 1.21, 1.22 by quarter.
+- The faked rounding had said 1.16, so faking it first was a fair guide.
+- Not covered: prompts (the first step of each place is left out), two requests, drafts, contexts over 5,000 tokens, tasks.
+- KL here is from the exact kernels, not from the original model.
+
 ## The 27B's KV formats against the original's recording (24 Dec)
 
 Outcome: `i8` KV costs nothing that shows, `i6r` very little, `i4r` about half as much again as the pack itself; the kernel control was void
@@ -319,6 +341,9 @@ characters, the first 16 of 48 layers in 25 minutes. The figure is the **worst**
 | expert choice, scatter, gather, sums | Radiance | 0 | 0, choice 0.31 % |
 
 - Not covered: `iq4_nl` and `iq3_xxs` experts (the check can't undo their layout). The log names a step's first kernel, not the one its size took.
+- **With int8 dense rows,** short prompt, all steps but the experts: `q4_K` dense rows go from a median of 0.005 to 0.40 % (largest 0.85), the rest stays as it was. Radiance's own steps, untouched by us, stand
+  at 0.44 (attention), 0.44 and 0.29 (linear attention) and 0.26 % (hyper-connections).
+- **To look into:** Radiance's attention decode with `i8` KV misses its own reference by 9 % of the largest value in one launch, the same one in both runs, and by 2-3 % in one or two others.
 - The expert steps are the slow ones, since all 256 experts are unpacked: check the rest with a list of names, and a few expert steps with `RADIANCE_OP_ORACLE_MAX`.
 - **A forced text can't hold a character cut across two tokens** (Radiance 2.13.0, with drafts on or off): after the first half its grammar admits only tokens that finish the character by
   character rules (`core/sample/gbnf_mask.cpp`, `plan_fill`), never one named by number, `<[id]>`. The request ends with "no admissible token under its grammar". With drafts on the log blames a

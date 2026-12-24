@@ -101,7 +101,8 @@ top-1 agreement as 100 %.
 
 As much as the whole model can spare, and only where it buys speed. The budget runs from the whole to the parts, and back once at the end:
 
-1. **What the model must do:** write text as close to the original's as the published pack allows.
+1. **What the model must do:** write text as close to the original's as the published pack allows. These packs are compressed to fit at all, so the measure of "minor" is the pack's own distance from its
+   original: a further loss that is small beside it should change the text only slightly (maintainer, 24 Dec). Speed is the usual problem, because of the experts needed on the card.
 2. **What is ours to spend:** the calculation. The pack's weights and the `i8` KV cache are fixed inputs with accounts of their own.
 3. **What each part may take:** much where the text hardly minds and time is to be had, nothing where it minds or the kernel is already at its time floor.
 4. **Which kernel** follows from that.
@@ -123,6 +124,24 @@ The skill `accuracy-budget` has the steps, speed first. What others found is in 
 error. Both arms of a score run `i8` KV.
 
 KL figures compare only on the same model, pack, texts and method. A figure without its noise floor and number of positions can't settle a small difference, ours or anyone's.
+
+### Where accuracy has gone already
+
+The Coder on 2.13.0. "Moves the text" is a typical step against a harmless change; the first three rows come from
+132 short texts, the two with a KL from WikiText-2, so 1.2 and 1.07 don't compare directly ([figures](attempts/2026-12-24-kernel-experiment.md)).
+
+| Change | Kind | Account | Moves the text | Buys | State |
+|---|---|---|---|---|---|
+| `i8` KV | fewer bits | data | 3.8 | context | on, fixed |
+| Int8 inputs to the experts | fewer bits | kernels | 1.2 | speed | on |
+| Pair forms of the dense and output rows | order of sums | kernels | 1.07, about noise | speed | on |
+| **All of our kernels as served** | | kernels | **1.07; KL +0.0004** | | on |
+| Int8 dense rows, `G4R_GV_I8=4` | fewer bits | kernels | 1.21 with the above; KL +0.0008 more | 0.5-1.2 ms a step | off |
+| Prompt experts on the matrix unit | order of sums | kernels | not scored | speed | on |
+| Prompts through linear attention in blocks of 64, inverse in bf16 | another algorithm | engine (Radiance) | not scored; 0.3-0.6 % a step | speed | on |
+| Every result between steps in bf16 | fewer bits | engine (Radiance) | not scored; about 1.15 % over all layers, calculated | speed, memory | on |
+
+Perplexity on WikiText-2 is the same with all of our kernels, int8 dense rows included, to about 0.2 %. Missing: the pack's own distance from its original with the same method, which is what these are to be held against.
 
 ### The accuracy floor
 
