@@ -102,7 +102,7 @@ Sorted by gap. "Most" is the part's gap or the share a candidate can reach, whic
 | Group scales applied once, on bf16 pairs (`G4R_GV_FACT=2`, `IQ4DOT`, `DOTX`, `LOGITS`, `TIGHT`) | near-exact | **served** | | about 1 ms a step |
 | Int8 activations (`G4R_GV_I8`, `q4_K`-`q6_K`) | lossy | **won** (0.47 ms, 1.2 with two requests); off until its limit is settled | | KL 1.16 times a harmless change |
 | Int8 activations for `iq4_xs`, `iq4_nl` dense rows | lossy | open | 203 MiB of 1,814 on IQ3_S: about 0.05 ms | below rule 10's noise |
-| **Activations held in registers across weight rows** (each wave holds its share of the inputs for every token row, LDS carries partial sums) | near-exact | open | 0.3-0.6 ms, 1 with two requests | the largest kernel-side gap: more than half of an extra row's 0.97 ms is the same activations re-read from LDS. `HOLD=3` did this for experts (+5 %) |
+| **Activations held in registers across weight rows** (`G4R_GV_HOLD=2`, `4`: a wave reads its lanes' token values once and runs 2 or 4 rows, no LDS, no barrier) | exact | **written** (kernel push): same bits by construction, 199-202 VGPRs at two rows against 75-89, so it may lose waves | 0.3-0.6 ms, 1 with two requests | the largest kernel-side gap: more than half of an extra row's 0.97 ms is the same activations re-read from LDS. `HOLD=3` did this for experts (+5 %) |
 | 16-wave blocks from two or three token rows (`G4R_GV_W16`) | exact | written (`=2` not built) | 0.67 ms with two requests | |
 | One launch for matrices that share an input | exact | open (13 Dec's pair lost, but tested with a fold, on 8 of 48 layers) | 0.45 at most, 0.1 likely | the same-type pairs (16 shared experts, 12 `qkv`) can be joined with no new kernel |
 | f16 scales by the conversion instruction in the dense decoders | exact | open | about 0 | these rows wait on memory |
@@ -134,7 +134,7 @@ Sorted by gap. "Most" is the part's gap or the share a candidate can reach, whic
 | | kernel arguments in VRAM (needs resizable BAR) | exact | open, off by the maintainer's choice | hipfire: 3.0-3.3 % |
 | | router scores kept in f32 before the choice (10th and 11th tie in bf16 8-14 % of the time) | more exact | open | accuracy only |
 | | float compares as integers in the top-k | exact | rejected: the same cost here | |
-| Linear attention (stock) | the state in f16 | lossy | open; needs a build (a constant in our plugin) | 0.1-0.2 ms a request |
+| Linear attention (stock) | the state in f16 (`G4R_GDN_F16=1`) | lossy | **written** (kernel push); kept and re-read, and Radiance's note says it can cost draft acceptance | 0.1-0.2 ms a request, or a loss |
 | | the regroup folded into `ssm_out` (B5) | exact | lost | |
 | Output layer (ours) | anything that rounds | lossy | rejected: nothing after it softens an error (185 times a harmless change at 5 %) | 0.02 ms gap: finished |
 | Draft head | its 2-bit head rescored (`G4R_DRAFT_RERANK`) | text-exact | **served** | finished |
@@ -190,3 +190,43 @@ The steps for a test are in the skills `accuracy-budget` and `score-accuracy`; t
   standard texts and on a forced long text, and the drafts' acceptance, since a smaller expert set can change it.
 - **Together:** everything on at once against the sum of the parts, added directly and as squares. With experts they don't add up near the noise floor; only the run with everything on says
   what the whole costs.
+
+## From others' pull requests
+
+From the pull-request pass over the mined sources and the main engines (full list, sources and their figures in
+`pr-mining/ideas.md`). Only ideas not already in the tables above and not tried here. Every figure is the other project's, on its own machine.
+"Cheap" = a trace, an ISA listing or a sysfs read, no build.
+
+| Candidate | Part | Class | Status | Their figure | Source |
+|---|---|---|---|---|---|
+| SWMMAC: up to 8 token rows fill one 16-row sparse matrix-core tile, no padding | dense rows at 2-8 rows | bf16: lossy (another order, priced as the pair forms); int8: exact against an int8 form of the same order | **bench written** (`tests/swmmac_bench.cpp`): layout probe, bits, speed. By instruction count it pays only from about 4 rows | 19-20 us flat for 1-8 rows against 37-78 for a plain GEMV, gfx1201 | vLLM #45559, #67341 |
+| Matrix cores for dense rows from 3 token rows, dot paths for 1-2 | dense rows | lossy (int8) or near-exact (bf16 WMMA with exact codes) | open | boosts: 8-token verify 47.9 to 43.5 ms, R9700 | Hy4Flash K-31; Code000 Radiance #52; llama.cpp #32224; boosts #317 |
+| Count launches a step at 1, 2 and 4 token rows | extra rows (2.4 ms unexplained) | exact | open, cheap | 2,171 against 1,485 kernels a pass; card idle 13.8 % | boosts #63, #64, #100 |
+| Sweep step time over 1-8 rows for a row count dearer than the next | extra rows | exact | open, cheap | a missing 2-row form: 15.6 against 38.1 us | hipfire #1327, #1347 |
+| Pin the wave sum's result (empty `asm`) so the compiler can't sink it into `if (lane == 0)` | every kernel using `r4d_wave_sum` | exact (a correctness guard) | **written**, no switch (`g4r_wave.h`; `tests/wave_sum_sink.sh`). Today's compiler sinks only the last plain add | wrong sums on gfx1201 with ROCm 7.1 | aiter #9613 |
+| Unconditional clamped loads and a `readfirstlane` wave index, so no loop waits for all loads | expert, dense, WMMA loops | exact | counted (`tools/profile/isa_rules.py`): the exact and lean kernels already do both; `gg_gemv_kernel` doesn't, **written** as `G4R_GV_UNI` (q6_K at two rows a wave: 1,131 instructions and 25 regions to 270 and none) | MoE decode 116 to 108 us at 1 row, gfx1201 | vLLM #67341 |
+| `v_mul_lo_u32` (quarter rate) replaced by `__mul24` or f32 where operands are small | `iq2_xxs`, `iq2_xs`, `iq3_xxs` expert decode | exact | counted: 24 a loop with `G4R_I8_BITS` off, 0 with it on. A 24-bit form lost on paper to `BITS` (more instructions and registers): **rejected**, `BITS` is the form | 64 of 574 instructions in one Q4_K loop, R9700 | boosts #57; ik_llama.cpp #2876; Strata 7353 |
+| Check for a second hardware compute queue and a spinning profiler thread while serving (`ROCPROFILER_REGISTER_ENABLED=0`) | whole step, host | exact | open, cheap | 37.8 to 56-60 it/s, 3 x R9700, Flash-Next | ExLlamaV3 #626, `95de0ad` |
+| A bounded RAM cache of whole hot n-gram rows; sorted, deduplicated parallel reads at queue depth | the card waits (n-gram) | exact | measuring first: `G4R_NGRAM_LOG=2` and `tools/profile/ngram_cache_sim.py` **written** | cold prompts 2.0-3.1x, GB10 | llama.cpp #28136, #33976; ExLlamaV3 #660 |
+| Draft depth chosen from a measured cost table for 2, 3, 4 rows | draft | exact (depth only) | open | +7.1 %, R9700 | hipfire #1327; Strata 2529; maya `3ac98ae` |
+| Draft cut on calibrated acceptance (score mapped to observed acceptance) | draft | exact | open | none stated | ExLlamaV3 #641 |
+| Shared expert folded into the routed expert launches at its own type (not int8) | router and glue, dense small | near-exact | open | +6 % one request, 3 x R9700, Flash-Next | ExLlamaV3 #627 |
+| `MADV_NOHUGEPAGE` after locking the pinned pool; `vm.compact_unevictable_allowed=0` (host setting, the maintainer's call) | rare long steps | exact | open, cheap (look for 0.1 s outliers first) | "0.1 s+ all-card stalls" | upstream Radiance #1673, #1681 |
+| hc site in one launch with the up loads issued before the wait and an epoch counter; tile-0 fold 68 to 64 workgroups | hyper-connections (stock) | exact, `dot2` near-exact | open; check stock 2.13.0 first | 17.1/17.4/20.5 us at 1/2/4 rows against 22.6/26.7/30.7, R9700 | aiter #9307; RadianceQwen4 `pr/2` |
+| Few-row kernels give the one-row kernel's bits | `IQ4DOT`, output layer, expert rows | exact (a check) | open | text restored, same speed | maya #1344; hipfire changelog |
+| Decode attention reads quantised K once per KV head | attention at 128K+ (stock) | near-exact | open; trace, then upstream | R9700: 32.1 to 71.7 tok/s at 64K | llama.cpp #30801, #32813 |
+| Block order: waves running together stream along rows; no 2^k row pitches | bf16 and f32 buffers | exact | open, cheap (pitch list) | 138 against 584-597 GB/s, gfx1201 | aiter #8924; SGLang #46327 |
+| In-block K split with an LDS reduce where a grid gives under 2 waves a CU | narrow dense shapes | near-exact | open | 1.44x, R9700; N=96 22.4 to 12.9 us | hipfire #1349; vLLM #67341 |
+| Several wave sums at once in the butterfly's order (`TSUM`) for 2-4 row tails | dense and expert tails | exact | **rejected**: our sums are DPP already; it saves about 4 instructions of a row's 300 or more, below rule 10 | +1.9 % decode, R9700, Flash-Next IQ3_S | Strata `s26_tsum.cuh` |
+| One float multiply per sub-block's integer dots in `G4R_GV_I8` | dense rows at 2+ rows | near-exact | open | none stated | llama.cpp #30517 |
+| Per-block prologue shared over 2-4 column groups (L2 bytes against weight bytes) | extra rows | exact | open, cheap (counters) | MTP verify -2.8 %, R9700 | ExLlamaV3 #797 |
+| Bandwidth over 256 MiB, 1 GiB and 4 GiB spans (L2 TLB reach near 600 MiB) | experts on the card | measurement | open, cheap | 539 against 625 GB/s, R9700 | ExLlamaV3 #813 |
+| One fence and one atomic a block, not a tile, in epilogues with a counter | `g4r_hc.hip`, stock kernels | exact | open | +2.0-3.1 % decode, 3 x R9700, Flash-Next | ExLlamaV3 #755 |
+| Router matvec, top-k and residency plan in one launch | router and glue | exact | open | -0.19 ms a verify window | Strata 10818 |
+| Expert cache replayed offline from a logged routing trace; frequency-aware eviction | experts copied from RAM | exact | open (no build; upstream for a policy) | none stated | llama.cpp `moe-cache-tune.py`, #31233 |
+| Missing experts split between CPU and link per layer by a fitted cost (the form to test the CPU lead in) | experts copied from RAM | lossy (CPU bits) | open | lost on an R9700 with a fast link (51.4 to 35.6 tok/s) | Strata `PCIE_BALANCE`; hipfire #858 |
+| Context-dependent cumulative-probability draft cut (0 below 16K, 0.22-0.3 by 48K) | draft | exact | open | +1.5 % sampled | Strata 4856 |
+| Exact int8 WMMA prompt experts, activations quantised once a token | prompt experts | exact against llama.cpp's MMQ | open (template for int8 prompt experts) | IQ3_S prompt +24.7 % at 512-token batches, 2 x R9700 | boosts #499 |
+| Routed down: two column tiles a block, reusing the staged activations | prompt experts | exact | open | down -4.5 % on a 70K prompt | Hy4Flash K-54 |
+| Server's power level: `high` pins the R9700 at 2,350 MHz | whole step | exact | open, cheap (read the level) | 14-17 % slower decode | hipfire `3f882195f` |
+| Host-device batch copies running as blit kernels on the CUs (HIP 7.16+) | expert copies | exact | open, cheap (trace) | none stated | vLLM #65559 |

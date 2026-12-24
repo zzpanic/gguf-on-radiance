@@ -149,16 +149,16 @@ place = "dense_out"
 sigma = [0.00005, 0.0001, 0.0003]     # another order of the same exact products: as the pair forms
 bias = [0.0, 0.0, 0.0]
 served = false
-gain_ms = [0.0, 0.0, 0.1]             # one request is 2 rows, where the bench's instruction count says no gain (tests/swmmac_bench.cpp)
-gain_ms2 = [0.3, 1.0, 2.0]            # 4 rows: an extra row's 0.97 ms of dense arithmetic, mostly flat in the matrix core (calculated)
+gain_ms = [0.0, 0.0, 0.1]             # one request is 2 rows: the bench kernels' loops take 1.19 times dot's instructions (tests/swmmac_bench.cpp)
+gain_ms2 = [0.0, 0.2, 1.0]            # 4 rows: 0.90 times; it pays from about 8 rows (0.42), depth 3 with two requests
 [[shortcut]]
 name = "SWMMAC int8 dense rows (G4R_GV_I8's rounding, other order, candidate)"
 place = "dense_in"
 sigma = [0.54, 0.65, 0.81]            # the int8 rounding is G4R_GV_I8's; the order adds nothing measurable
 bias = [0.0, 0.0, 0.0]
 served = false
-gain_ms = [0.40, 0.50, 0.60]          # G4R_GV_I8's, and a little less arithmetic at 2 rows
-gain_ms2 = [1.3, 1.8, 2.6]
+gain_ms = [0.35, 0.47, 0.55]          # G4R_GV_I8's: at 2 and 4 rows the iu8 tile takes about dot4's instructions (bench kernels)
+gain_ms2 = [1.0, 1.25, 1.6]
 excludes = ["int8 dense rows (G4R_GV_I8)", "SWMMAC bf16 dense rows at 3-8 token rows (other order, candidate)"]
 [[shortcut]]
 name = "shared expert inside the routed launch, at its own type (other order, candidate)"
@@ -168,13 +168,13 @@ bias = [0.0, 0.0, 0.0]
 served = false
 gain_ms = [0.1, 0.3, 0.5]             # two launches a layer fewer; ExLlamaV3 #627: +6 % one request, three R9700s, Flash-Next (theirs)
 [[shortcut]]
-name = "dense activations held in registers, LDS partial sums (other order, candidate)"
+name = "dense token values held in registers (G4R_GV_HOLD, same bits)"
 place = "dense_out"
-sigma = [0.00005, 0.0001, 0.0003]
+sigma = [0.0, 0.0, 0.0]
 bias = [0.0, 0.0, 0.0]
+exact = true
 served = false
-gain_ms = [0.1, 0.3, 0.6]             # the inventory's 0.3-0.6, half of an extra row's 0.97 ms being LDS re-reads
-gain_ms2 = [0.3, 0.6, 1.0]
+gain_ms = [-0.1, 0.2, 0.5]            # LDS re-reads are half an extra row's 0.97 ms; 200 VGPRs may lose waves (a loss is possible)
 [[shortcut]]
 name = "fewer experts, top 8 of 10 (G4R_TOPK=8)"
 place = "expert_out"
@@ -190,6 +190,49 @@ bias = [0.0, 0.0, 0.0]
 served = false
 gain_ms = [0.25, 0.35, 0.45]
 excludes = ["fewer experts, top 8 of 10 (G4R_TOPK=8)"]
+
+[[shortcut]]
+name = "n-gram rows: scales in RAM and a row cache (G4R_NGRAM_SCALES, then G4R_NGRAM_CACHE if the simulator says so)"
+place = "dense_out"
+sigma = [0.0, 0.0, 0.0]
+bias = [0.0, 0.0, 0.0]
+exact = true                          # host-side reads: the table's own bytes
+served = false
+gain_ms = [0.1, 0.4, 0.8]             # of the 0.81 ms wait a step (2.5 on new text); the cache's share is unknown until ngram_cache_sim.py
+[[shortcut]]
+name = "hyper-connections in one launch with the up loads before the wait (aiter #9307)"
+place = "dense_out"
+sigma = [0.0, 0.0, 0.0]
+bias = [0.0, 0.0, 0.0]
+exact = true                          # the order and early loads; its dot2 form would be order-only
+served = false
+gain_ms = [0.0, 0.4, 0.9]             # 96 sites, 9.3 us each at two rows on their R9700; 0 if stock 2.13.0 already has it
+[[shortcut]]
+name = "router, top-k and plan in one launch (Strata 10818)"
+place = "dense_out"
+sigma = [0.0, 0.0, 0.0]
+bias = [0.0, 0.0, 0.0]
+exact = true
+served = false
+gain_ms = [0.0, 0.1, 0.2]
+[[shortcut]]
+name = "16-wave dense blocks from two token rows (G4R_GV_W16=2)"
+place = "dense_out"
+sigma = [0.0, 0.0, 0.0]
+bias = [0.0, 0.0, 0.0]
+exact = true
+served = false
+gain_ms = [0.0, 0.1, 0.3]
+gain_ms2 = [0.4, 0.67, 0.8]
+[[shortcut]]
+name = "uniform wave number in the dense pair rows (G4R_GV_UNI)"
+place = "dense_out"
+sigma = [0.0, 0.0, 0.0]
+bias = [0.0, 0.0, 0.0]
+exact = true
+served = false
+gain_ms = [0.0, 0.0, 0.05]            # one weight row a wave at two token rows: the same loop
+gain_ms2 = [0.0, 0.2, 0.5]            # two rows a wave from three token rows: q6_K's loop 1,131 to 270 instructions
 
 # How the parts of a set combine, in r. additive: independent errors add as variances (KL is quadratic in the error), so r adds.
 # amplitude: errors that lean together add as sizes, r = (sum sqrt r)^2. saturate: additive times s < 1 (the literature's
