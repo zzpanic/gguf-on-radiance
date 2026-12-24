@@ -53,6 +53,10 @@
 #include <type_traits>
 #include <utility>
 
+/* g4r: libr4d's own answer to the sizes its gated-delta-net kernels are compiled for, which r4d_gdn_args.h asks; this file's are the same
+ * (RU_K, RU_V, and the chunk of 64 that only prefill uses). */
+void r4d_gdn_dims(int* head_k, int* head_v, int* chunk) { *head_k = 128; *head_v = 128; *chunk = 64; }
+
 #define RU_K   128              // head_k
 #define RU_V   128              // head_v
 #define RU_HK   64              // k elements per thread (RU_K / 2)
