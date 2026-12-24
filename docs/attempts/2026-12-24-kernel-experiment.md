@@ -343,7 +343,17 @@ characters, the first 16 of 48 layers in 25 minutes. The figure is the **worst**
 - Not covered: `iq4_nl` and `iq3_xxs` experts (the check can't undo their layout). The log names a step's first kernel, not the one its size took.
 - **With int8 dense rows,** short prompt, all steps but the experts: `q4_K` dense rows go from a median of 0.005 to 0.40 % (largest 0.85), the rest stays as it was. Radiance's own steps, untouched by us, stand
   at 0.44 (attention), 0.44 and 0.29 (linear attention) and 0.26 % (hyper-connections).
-- **To look into:** Radiance's attention decode with `i8` KV misses its own reference by 9 % of the largest value in one launch, the same one in both runs, and by 2-3 % in one or two others.
+- **The expert decode kernels,** 14 launches from the first layers, the worst element as above. Int8 inputs make it 3 to 6 times the exact kernels':
+
+  | | Exact, median (most) | As served, int8 inputs | Launches |
+  |---|---|---|---|
+  | `iq2_s` | 0.15 % (0.19) | 0.50 % (0.68) | 10 |
+  | `q2_0` | 0.13 % (0.31) | 0.75 % (0.92) | 4 |
+
+  So the experts' int8 costs about as much inside a kernel as the dense rows' (0.40 %), and on the text the experts forgive more.
+- **Radiance's attention misses its reference by up to 9.5 % in one place, the drafter's own layer** (the launch after `mtp_enter`): 1.7, 9.2, 2.9, 1.5 % by step as served, 1.8, 5.0, 4.7, 3.7, 2.0 % with
+  the exact kernels. The twelve layers of the main model stay at 0.7 % or less in all three runs. A wrong draft is rejected, so this can cost accepted drafts and never a word of the reply. Its queries reach 90,
+  where the other layers' stay under 15; likely (not shown) the scores are so large that one step of bf16 in a score moves the result by per cents. Not a reason to report it.
 - The expert steps are the slow ones, since all 256 experts are unpacked: check the rest with a list of names, and a few expert steps with `RADIANCE_OP_ORACLE_MAX`.
 - **A forced text can't hold a character cut across two tokens** (Radiance 2.13.0, with drafts on or off): after the first half its grammar admits only tokens that finish the character by
   character rules (`core/sample/gbnf_mask.cpp`, `plan_fill`), never one named by number, `<[id]>`. The request ends with "no admissible token under its grammar". With drafts on the log blames a

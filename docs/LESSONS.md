@@ -25,11 +25,12 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
 - **A harmless change moves the text too:** KL about 0.003, and other words in 4 texts of 10. Use several as the yardstick, not one.
 - **Follow the order of the calculation:** experts of a layer are blended and forgive most, the output layer forgives nothing.
 - **Parts add up well above the noise floor, not near it:** 5 % errors in two parts came to 0.0117 for 0.0122 expected, but five tiny ones to half their sum. The run with everything on decides.
-- **A switch that did nothing looks perfectly safe.** Check that an arm's scores differ from the exact one's.
+- **A switch that did nothing looks perfectly safe,** and so does a control that did nothing. Check that an arm's scores differ from the exact one's.
 - **Work out how many samples a question needs before the run,** and count texts, not steps: 132 show 0.002 in the mean KL, 0.001 takes 500 or more. "No difference seen" is worth only the
   smallest difference the run could have shown.
 - **Give a test something it must catch.** A version with a 5 % error passed our long-reply test, so its passes meant little. A limit holds only for the kind of text it was set on.
 - **Short replies can't show an error that builds up,** and texts drop out as they part. Test at the length in use.
+- **Ask which part of the step an error is in** before chasing it: the largest one found, 9 %, was in the drafter, where it can't reach the text.
 - Errors that lean one way do more harm than larger ones that cancel.
 
 ## Kernels

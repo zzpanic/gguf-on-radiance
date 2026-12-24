@@ -43,6 +43,8 @@ anything timed: a profiling level that isn't undone properly leaves the card at 
 | `tools/ab/accuracy.sh` | what each shortcut does to the text against the most exact build, one at a time, beside a harmless change; short texts or by context length |
 | `tests/kld_decode.py`, `tests/llama_score.cpp` | KL of what a build **writes**, scored by llama.cpp on the original GGUF. The only one that runs the decode kernels |
 | `tests/kld_run.sh`, `kld.py` | KL between two builds |
+| `tests/enough.py cipher`, `KLD_FORCE=FILE` | KL and perplexity with one text forced on every version, so none drops out. Steps over characters cut across two tokens |
+| `RADIANCE_OP_ORACLE=NAMES` in the server's environment | each launch again on Radiance's reference kernels: the worst element's error, step by step. Very slow for experts (limit with `RADIANCE_OP_ORACLE_MAX`), none for `iq4_nl` and `iq3_xxs` |
 | `tests/quality.sh` | GSM8K and IFEval (`LM_EVAL_DIR`, `NLTK_DATA`) |
 
 ## Is it faster?
