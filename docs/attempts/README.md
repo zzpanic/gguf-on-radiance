@@ -112,6 +112,13 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [Written, not built: 16-wave dense blocks from three token rows, `G4R_GV_W16=2` (23 Dec)](2026-12-23-rows-and-ngram.md#written-not-built-16-wave-dense-blocks-from-three-token-rows-g4r_gv_w162-23-dec) | Expected 0.67 ms a step with two requests (23.65 to 22.98) and no change with one. Not built, not run |
 | [The runs, in order (23 Dec)](2026-12-23-rows-and-ngram.md#the-runs-in-order-23-dec) | Five steps; the first needs no build and can end the n-gram idea by itself |
 
+### [24 December 2026: pricing each kernel's error by injection](2026-12-24-injection.md)
+
+| Section | Outcome |
+|---|---|
+| [The four sets measured together, added again as excesses (24 Dec, recalculated)](2026-12-24-injection.md#the-four-sets-measured-together-added-again-as-excesses-24-dec-recalculated) | Adding each part's excess over the floor fits all four sets within 1.7 standard errors, the five int8 expert types too: "they don't add up" came from adding ratios that each carry the floor |
+| [The injection runs, planned with their expected results (24 Dec, planned)](2026-12-24-injection.md#the-injection-runs-planned-with-their-expected-results-24-dec-planned) | Planned, not run: eight stages, about 90 arms of 4 minutes; every arm's expected r is below, from tools/inject/model.toml as it stood |
+
 ### [24 December 2026: the kernel experiment](2026-12-24-kernel-experiment.md)
 
 | Section | Outcome |

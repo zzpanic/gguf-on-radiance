@@ -17,6 +17,7 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
 - **Try an idea in one weight type first:** `tests/quick.sh` and `tests/form_bench.sh` answer in minutes what a full build answers in 40.
 - **A figure above the possible maximum means the maximum is wrong,** and so are its neighbours: repeated or cached reads make a bench look better than the card.
 - A median hides rare waits. Look at how the steps differ, too.
+- **Work out the rough answer by hand first** (`tools/inject/budget.py brackets`). A model's figure or a measurement outside it is a warning to look into, not a result.
 
 ## Accuracy
 
@@ -31,6 +32,8 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
 - **Give a test something it must catch.** A version with a 5 % error passed our long-reply test, so its passes meant little. A limit holds only for the kind of text it was set on.
 - **Short replies can't show an error that builds up,** and texts drop out as they part. Test at the length in use.
 - Errors that lean one way do more harm than larger ones that cancel.
+- **Add excesses, never ratios:** a typical step "times the harmless change" carries the floor's 1. Five int8 types at 0.7-1.1 times seemed not to add up to 1.2; their excesses add to 0.04 +- 0.18.
+- **Only the same bits cost nothing.** Any other change pays the floor; at a budget of 0, say how small a cost the run could have seen, not that there was none.
 
 ## Kernels
 

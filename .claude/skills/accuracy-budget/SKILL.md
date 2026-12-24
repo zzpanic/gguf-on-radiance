@@ -18,8 +18,8 @@ uncertainty (GUM, JCGM 100:2008, clause 8): write the function down, list each s
    - *in front of a choice*, as the expert pick: a tiny error can change what runs;
    - *kept*, as the running state: carried to later tokens;
    - *last*, as the output layer: nothing softens it.
-3. **One table:** part | time now, floor | error now, floor | how much the text minds. The last column comes from a known error turned up (`G4R_NOISE`, test builds on branch
-   `noise-test`), three strengths over a factor of ten. It ranks the parts, no more.
+3. **One table:** part | time now, floor | error now, floor | how much the text minds. The last column comes from a known error turned up (`G4R_INJ`,
+   [INJECTION.md](../../../docs/INJECTION.md)), three strengths over a factor of ten. Work out the rough bracket by hand first (`tools/inject/budget.py brackets`).
 
 ## For each shortcut, in this order; stop at the first no
 
@@ -28,7 +28,7 @@ uncertainty (GUM, JCGM 100:2008, clause 8): write the function down, list each s
    Count the cost of converting between formats.
 2. **Say now what the score will be read against,** before any score: several harmless changes, each checked to change the output's bytes. A pass limit needs a basis, such as the pack run exactly
    scoring the same against the original. A round number has none: without a basis, report a measurement.
-3. **Fake the rounding** in today's kernel, with the model's real numbers (`G4R_XQ`, same branch), and score it (`score-accuracy`). Check in the scores that the arm differs from the exact one: a
+3. **Fake the rounding** in today's kernel, with the model's real numbers (`G4R_INJ` mode `qgrp` or `mant` on the kernel's input), and score it (`score-accuracy`). Check in the scores that the arm differs from the exact one: a
    switch that does nothing looks perfectly safe. Fails: try early, middle and late layers apart, or drop it.
 4. **Long replies:** the same on replies as long as those in use, both arms following the same text.
 5. **Write the kernel** (`try-kernel-form`, `add-kernel`), then a served A/B. No gain there: take it out.
@@ -36,5 +36,7 @@ uncertainty (GUM, JCGM 100:2008, clause 8): write the function down, list each s
 ## At the end
 
 Everything on, once: against the original beside the same pack run exactly. The parts don't add up, so only this run says what the whole costs. Then real tasks.
+
+Then `tools/inject/budget.py sensitivity`: a verdict counts only once it holds over every input's range; otherwise measure the input it names.
 
 Results go in `docs/attempts/`, with build, pack, texts, positions and noise floor. This method stays as it is until one shortcut has been through all the steps.
