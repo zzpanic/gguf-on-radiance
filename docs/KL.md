@@ -171,7 +171,7 @@ Nothing carries over: another model, or another pack, is measured again.
 - **For a figure to publish:** WikiText-2 raw's test split, eight places evenly spaced, 1,000 tokens to read and 4,000 forced (`KLD_FORCE=wiki.test.raw KLD_PARTS=8`), against the exact kernels.
   Report it as a measurement, not a pass or a fail: no limit here has a basis yet. One would have to come from the original, such as the pack with fast kernels scoring the same against it as
   the pack run exactly.
-- **Leave-one-out for the mean:** say so when one text carries it. One chat of 197 gave more than half of what 4-bit KV added on the 27B.
+- **Look for one text that carries the mean,** and say so. One chat of 197 gave more than half of what 4-bit KV added on the 27B.
 - **Check that a control changed something.** Kernels in another order can pick the same kernels: compare the outputs' bytes, and the same bytes mean no control.
 
 ## Qwen3.8-27B: any GGUF, today

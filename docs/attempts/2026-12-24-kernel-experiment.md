@@ -320,8 +320,9 @@ characters, the first 16 of 48 layers in 25 minutes. The figure is the **worst**
 
 - Not covered: `iq4_nl` and `iq3_xxs` experts (the check can't undo their layout). The log names a step's first kernel, not the one its size took.
 - The expert steps are the slow ones, since all 256 experts are unpacked: check the rest with a list of names, and a few expert steps with `RADIANCE_OP_ORACLE_MAX`.
-- **A forced text with drafts on can fail:** the engine accepted a drafted token its grammar forbids ("a defect", says its log) and ended the request. Forced texts run with
-  `num-speculative-tokens: 0`. Whether our draft rerank has a part in it isn't known.
+- **A forced text can't hold a character cut across two tokens** (Radiance 2.13.0, with drafts on or off): after the first half its grammar admits only tokens that finish the character by
+  character rules (`core/sample/gbnf_mask.cpp`, `plan_fill`), never one named by number, `<[id]>`. The request ends with "no admissible token under its grammar". With drafts on the log blames a
+  drafted token instead, which misled us first. 114 of WikiText-2's 297,053 test tokens are such halves; `enough.py` moves a place past them. Not reported upstream.
 
 ## One long text forced on every version (24 Dec)
 
