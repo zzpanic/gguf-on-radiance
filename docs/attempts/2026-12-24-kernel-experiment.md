@@ -232,7 +232,7 @@ nearly tied experts; not shown yet.
 
 ## Int8 dense rows: `G4R_GV_I8` (24 Dec)
 
-Outcome: **Won when served: 0.46 ms a step (3 %) with one request,** 0.54 expected; nothing with two requests, whose steps it doesn't take yet. No measurable KL on short texts, long ordinary replies not tested, so still off
+Outcome: **Won when served: 0.47 ms a step (3 %) with one request, 1.2 ms (6 %) with two.** KL 1.16 times a harmless change on two long texts. Off until its limit is settled and WikiText is scored
 
 **Limits set first:** at least 0.3 ms a step; at most 0.002 mean KL more than harmless changes give.
 
@@ -267,7 +267,38 @@ By the Coder's own list of dense launches that is 0.35 ms a step at one row and 
 | one request | 15.51 (15.47-15.57), 122.1 tok/s | 15.05 (15.05-15.13), 126.3 tok/s | -0.46; drafts accepted as before (237 of 263, 235 of 264) |
 | two requests | 21.49 (21.46-21.51) | 21.54 (21.48-21.73) | none: with a draft each they make steps of four token rows, and the kernel takes one or two |
 
-Power was the same, 281-297 W against 288-294 W. Next: a form for three and four rows, where the pair form's cost of each further row is largest.
+Power was the same, 281-297 W against 288-294 W. 
+**Three and four token rows** (`G4R_GV_I8=4`, 8652eb0), bench, three shapes and `N` 640: 20-35 % faster at three rows, 7-29 % at four (least on `q6_K`). Error against an exact sum at four
+rows 0.70, 0.64 and 0.59 % for `q4_K`, `q5_K`, `q6_K`; a row's bits don't depend on its neighbours. **Served,** the full build of 8652eb0, three interleaved boots an arm:
+
+| | Control | `G4R_GV_I8=4` | Difference |
+|---|---|---|---|
+| one request | 15.51 (15.46-15.51), 122.1 tok/s | 15.04 (14.97-15.07), 126.4 tok/s | -0.47 |
+| two requests | 21.50 (21.47-23.25), 175.5 tok/s | 20.27 (20.22-20.28), 184.8 tok/s | **-1.23**; one control boot was disturbed, against the other two -1.2 |
+
+A first run is void: disk searches and a download ran beside it, and boots of one arm lay 1.5-2.6 ms apart instead of 0.1.
+
+## The live kernels against Radiance's reference (24 Dec)
+
+Outcome: On a prompt the largest calculation error is in Radiance's linear attention (0.6-0.9 %), the prompt form that solves 64 tokens at a time; our kernels are within about one step of bf16
+
+`RADIANCE_OP_ORACLE=*` (Radiance's `core/runtime/oracle.cpp`) runs every launch again on the reference library with the same bytes. Coder, 2.13.0, served settings, a prompt of 900
+characters, the first 16 of 48 layers in 25 minutes. The figure is the **worst** element's difference over the largest element, not a typical error; one step of bf16 is about 0.4 %.
+
+| Step | Kernel | Median of the layers | Most |
+|---|---|---|---|
+| linear attention, chunk scan and solve | Radiance | 0.61, 0.59 % | 0.90, 0.73 % |
+| attention, `i8` KV | Radiance | 0.39 % | 0.60 % |
+| dense `iq4_xs`, `q4_K` | ours | 0.26, 0.16 % | 0.50, 0.45 % |
+| experts `iq2_s`, `q2_0` | ours | 0.23, 0.13 % | 0.28, 0.15 % |
+| hyper-connections, read and write | Radiance | 0.19, 0.03 % | 0.40, 0.74 % |
+| norms, rotation, router's matrix | Radiance | 0.09-0.20 % | 0.39 % |
+| expert choice, scatter, gather, sums | Radiance | 0 | 0, choice 0.31 % |
+
+- Not covered: `iq4_nl` and `iq3_xxs` experts (the check can't undo their layout). The log names a step's first kernel, not the one its size took.
+- The expert steps are the slow ones, since all 256 experts are unpacked: check the rest with a list of names, and a few expert steps with `RADIANCE_OP_ORACLE_MAX`.
+- **A forced text with drafts on can fail:** the engine accepted a drafted token its grammar forbids ("a defect", says its log) and ended the request. Forced texts run with
+  `num-speculative-tokens: 0`. Whether our draft rerank has a part in it isn't known.
 
 ## One long text forced on every version (24 Dec)
 

@@ -23,8 +23,8 @@ Q2_0 120.0, IQ2_XS 127.3, IQ3_XXS 98.9, IQ3_S 76.6 ([RESULTS.md](RESULTS.md)).
 5. **Then the loop** ([OPTIMISING.md](OPTIMISING.md)), from the top of that table down. A kernel is finished within a few per cent of its floor, or after three
    misses in a row; every try goes in [attempts/](attempts/README.md).
    `G4R_I8_BITS` gained nothing on the Coder with one request. It gets one more served test, on IQ2_XS (0.23 ms expected); no gain there, and it comes out.
-6. **Int8 dense rows, the first shortcut through the [accuracy budget](KL.md#how-much-may-a-faster-kernel-cost)** (skill `accuracy-budget`): the kernel (`G4R_GV_I8`, off) saves 0.46 ms a step when served, 3 %,
-   with no KL measurable on short texts. Next: a form for the four rows of two requests; and, before it goes on, long ordinary replies, forced on every version with a one-text `grammar`: over 2,755 copied tokens nothing built up, but that test is easy. Then int8 prompt experts.
+6. **Int8 dense rows, the first shortcut through the [accuracy budget](KL.md#how-much-may-a-faster-kernel-cost)** (skill `accuracy-budget`): the kernel (`G4R_GV_I8`, off) saves 0.47 ms a step with one request and 1.2 with two (`=4`),
+   with no KL measurable on short texts. Before it goes on: long ordinary replies, forced on every version with a one-text `grammar`: over 2,755 copied tokens nothing built up, but that test is easy. Then int8 prompt experts.
 7. **Error over a chain of kernels:** the same text through llama.cpp and here, compared layer by layer. Single kernels and the whole model have a reference
    check, what lies between has none.
 
