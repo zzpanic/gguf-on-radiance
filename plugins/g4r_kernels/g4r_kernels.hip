@@ -910,7 +910,7 @@ __device__ __forceinline__ void gg_unit_dot(const uint32_t (&raw)[RPW][Gg<T>::NR
 }
 
 /* gg_gemv_kernel's PF bits (see there), needed by gg_row. */
-constexpr int kGvW16 = 2, kGvFact = 4, kGvDot = 8, kGvI8 = 16;
+constexpr int kGvW16 = 2, kGvFact = 4, kGvDot = 8, kGvI8 = 16, kGvUni = 32;
 
 /* Units [U0, U1) of rows n0.. into the sums: lane = unit mod 32 (U0 a multiple of 32), UF units
  * a lane in flight (eight for the three-word I-quant units, two for the K-quants' and q8_0's). A
@@ -967,7 +967,7 @@ __device__ __forceinline__ void gg_row(const GgGemvArgs& A, const uint8_t* wb, c
 template <int T, int RPW, bool MOE, typename OT, class CH = R4dUnchained, int PF = 0>
 __global__ __launch_bounds__((PF & kGvW16) ? 2 * kGgThreads : kGgThreads) void gg_gemv_kernel(GgGemvArgs A) {
     if constexpr (g4r_built(T)) {
-    static_assert(PF == 0 || (!MOE && (PF & ~(kGvW16 | kGvFact | kGvDot)) == 0), "PF: dense-row forms only");
+    static_assert(PF == 0 || (!MOE && (PF & ~(kGvW16 | kGvFact | kGvDot | kGvUni)) == 0), "PF: dense-row forms only");
     static_assert(!(PF & (kGvFact | kGvDot)) ||
                       ((PF & kGvFact) && (gg_fs_type<T>() || (gg_dot_type<T>() && (PF & kGvDot)))),
                   "the factored form: q4_K, q5_K, q6_K, and the other dense types on bf16 pairs");
@@ -1364,6 +1364,12 @@ static const int g4r_moe_split = g4r_env1_note("G4R_MOE_SPLIT", "expert decode g
 static bool gg_gv_pf_type(int ty) { return ty == GG_Q4_K || ty == GG_IQ4_XS || ty == GG_IQ4_NL || ty == GG_IQ2_S
                                            || ty == GG_Q5_K || ty == GG_Q6_K; }
 /* The PF form for a dense decode launch of type ty at M token rows: 0 is the served kernel. */
+/* G4R_GV_UNI=1: the bf16-pair dense rows of gg_gemv_kernel (kGvDot) with the wave's number made uniform (readfirstlane). As `tid >> 5`
+ * it sits in a vector register, so every test on it (`n0 < A.N`, a row past N) is compiled as an exec-mask region with its own branch,
+ * and the compiler waits for every load before one (vLLM #67341, gfx1201): 13 such regions in q4_K's and q5_K's inner loop at two token
+ * rows, 25 in q6_K's (tools/devcc.sh with isa_rules.py), against none in the exact kernel, which already does this. The same values, so
+ * the same bits. Off by default (kGvUni). */
+static const int g4r_gv_uni = g4r_env1_note("G4R_GV_UNI", "dense pair-form decode rows with a uniform wave number (the same bits)");
 static int gg_gv_pf(int ty, long long M, bool logits) {
     if (logits) {
         const bool on = g4r_gv_logits && ((g4r_gv_fact == 2 && (ty == GG_Q4_K || ty == GG_Q5_K || ty == GG_Q6_K)) || (g4r_gv_iq4dot && ty == GG_IQ4_XS));
@@ -1376,6 +1382,7 @@ static int gg_gv_pf(int ty, long long M, bool logits) {
     if (g4r_gv_w16 && M >= g4r_gv_w16) pf |= kGvW16;
     if (g4r_gv_fact && (ty == GG_Q4_K || ty == GG_Q5_K || ty == GG_Q6_K)) pf |= g4r_gv_fact == 2 ? kGvFact | kGvDot : kGvFact;
     if (g4r_gv_iq4dot && (ty == GG_IQ4_XS || ty == GG_IQ4_NL)) pf |= kGvFact | kGvDot;
+    if (g4r_gv_uni && (pf & kGvDot)) pf |= kGvUni;
     return pf;
 }
 
@@ -2058,6 +2065,8 @@ int gg_launch_gemv_pf_c(RadStream s, int rpw, const GgGemvArgs& A, unsigned grid
     if constexpr (gg_iq4_type<T>() || gg_dotx_type<T>()) switch (pf) {
     case kGvFact | kGvDot: return gg_launch_gemv_pf_t<T, CH, kGvFact | kGvDot>(s, rpw, A, grid, lds);
     case kGvFact | kGvDot | kGvW16: return gg_launch_gemv_pf_t<T, CH, kGvFact | kGvDot | kGvW16>(s, rpw, A, grid, lds);
+    case kGvFact | kGvDot | kGvUni: return gg_launch_gemv_pf_t<T, CH, kGvFact | kGvDot | kGvUni>(s, rpw, A, grid, lds);
+    case kGvFact | kGvDot | kGvW16 | kGvUni: return gg_launch_gemv_pf_t<T, CH, kGvFact | kGvDot | kGvW16 | kGvUni>(s, rpw, A, grid, lds);
     default: break;
     }
     if constexpr (gg_fs_type<T>()) switch (pf) {
@@ -2065,6 +2074,8 @@ int gg_launch_gemv_pf_c(RadStream s, int rpw, const GgGemvArgs& A, unsigned grid
     case kGvFact | kGvW16: return gg_launch_gemv_pf_t<T, CH, kGvFact | kGvW16>(s, rpw, A, grid, lds);
     case kGvFact | kGvDot: return gg_launch_gemv_pf_t<T, CH, kGvFact | kGvDot>(s, rpw, A, grid, lds);
     case kGvFact | kGvDot | kGvW16: return gg_launch_gemv_pf_t<T, CH, kGvFact | kGvDot | kGvW16>(s, rpw, A, grid, lds);
+    case kGvFact | kGvDot | kGvUni: return gg_launch_gemv_pf_t<T, CH, kGvFact | kGvDot | kGvUni>(s, rpw, A, grid, lds);
+    case kGvFact | kGvDot | kGvW16 | kGvUni: return gg_launch_gemv_pf_t<T, CH, kGvFact | kGvDot | kGvW16 | kGvUni>(s, rpw, A, grid, lds);
     default: break;
     }
     switch (pf) {

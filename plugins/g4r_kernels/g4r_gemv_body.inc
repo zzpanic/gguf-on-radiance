@@ -5,7 +5,8 @@
     if (CH::on) r4d_chain_wait();
     extern __shared__ __attribute__((aligned(16))) uint8_t gg_smem[];
     __shared__ int s_nlive;
-    const int tid = (int)threadIdx.x, lane = tid & 31, wave = tid >> 5;
+    const int tid = (int)threadIdx.x, lane = tid & 31;
+    const int wave = (PF & kGvUni) ? __builtin_amdgcn_readfirstlane(tid >> 5) : tid >> 5;   /* G4R_GV_UNI: uniform, the same value */
     if constexpr ((PF & kGvDot) && gg_iq4_type<T>()) gg_load_iq4_pairs(gg_smem);
     else gg_load_table<T>(gg_smem);
     const void* tab = gg_smem;
