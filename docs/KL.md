@@ -169,7 +169,10 @@ Nothing carries over: another model, or another pack, is measured again.
   the tokens, not only the words. One text of 8,000 tokens gives half the spread of the 132 short ones. Keep a version made bad on purpose among them: a test that passes it is no test.
 - **KL says how far the text moves, not whether it gets worse.** On a forced text perplexity says that. Before a release, real tasks.
 - **For a figure to publish:** WikiText-2 raw's test split, eight places evenly spaced, 1,000 tokens to read and 4,000 forced (`KLD_FORCE=wiki.test.raw KLD_PARTS=8`), against the exact kernels.
-  Limits, set 24 December before the first run: 0.002 mean KL above the harmless changes, perplexity no more than 0.5 % worse.
+  Report it as a measurement, not a pass or a fail: no limit here has a basis yet. One would have to come from the original, such as the pack with fast kernels scoring the same against it as
+  the pack run exactly.
+- **Leave-one-out for the mean:** say so when one text carries it. One chat of 197 gave more than half of what 4-bit KV added on the 27B.
+- **Check that a control changed something.** Kernels in another order can pick the same kernels: compare the outputs' bytes, and the same bytes mean no control.
 
 ## Qwen3.8-27B: any GGUF, today
 

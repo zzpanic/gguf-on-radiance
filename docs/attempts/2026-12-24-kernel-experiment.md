@@ -278,6 +278,29 @@ rows 0.70, 0.64 and 0.59 % for `q4_K`, `q5_K`, `q6_K`; a row's bits don't depend
 
 A first run is void: disk searches and a download ran beside it, and boots of one arm lay 1.5-2.6 ms apart instead of 0.1.
 
+## The 27B's KV formats against the original's recording (24 Dec)
+
+Outcome: `i8` KV costs nothing that shows, `i6r` very little, `i4r` about half as much again as the pack itself; the kernel control was void
+
+Qwen3.8-27B, StillDeadcode's IQ4R-V4 pack, Radiance 2.13.0, no plugins, drafts off, `deterministic: true`, scored against StillDeadcode's public BF16 recording. Every third document,
+276,256 positions the model wrote, and the first 160,000 tokens of one coding session, 70,909 positions. Mean KL from the original; "added" is above `bf16` KV, with its 95 % range.
+
+| KV | 196 documents | Added | Coding session | Added |
+|---|---|---|---|---|
+| `bf16` | 0.00337 | | 0.00248 | |
+| `i8` | 0.00338 | 0.00000 (-0.00003 to +0.00003) | 0.00251 | 0.00004 (0.00000 to 0.00008) |
+| `i6r` | 0.00347 | 0.00009 (0.00006 to 0.00012) | 0.00262 | 0.00014 (0.00011 to 0.00017) |
+| `i4r` | 0.00516 | 0.00178 (0.00158 to 0.00200) | 0.00514 | 0.00266 (0.00243 to 0.00287) |
+
+- **One chat of the 197 documents is left out above.** It alone scores 0.18 and gives 56 % of what `i4r` adds. With it: 0.00785, 0.00780, 0.00797, 0.01176. Left out after seeing the scores;
+  the order of the formats is the same either way.
+- No build-up along the coding session: every format's KL is as flat over 160,000 tokens as `bf16`'s.
+- **The control is void.** A second `bf16` run with the kernel libraries in another order picked the same kernels and gave the same bytes. So this says nothing on what Radiance's own
+  rounding costs, only that a repeat is exact.
+- Not comparable with the card's 0.00444 for this pack: that is the challenge's private split, this a part of the public one.
+- The Coder's `i8` KV moved its text 3.8 times as far as a harmless change. That is a distance between two versions of one pack, on short texts, not a distance from the original, so the two
+  figures don't contradict each other, and the 27B's doesn't carry over to a model with experts.
+
 ## The live kernels against Radiance's reference (24 Dec)
 
 Outcome: On a prompt the largest calculation error is in Radiance's linear attention (0.6-0.9 %), the prompt form that solves 64 tokens at a time; our kernels are within about one step of bf16

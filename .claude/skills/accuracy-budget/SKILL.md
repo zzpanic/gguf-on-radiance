@@ -26,7 +26,8 @@ uncertainty (GUM, JCGM 100:2008, clause 8): write the function down, list each s
 1. **What could it save, served?** The part's time over its floor, for each pack, then what a stripped kernel saves in a served step (it may write wrong numbers: only the time counts).
    Bench gains often vanish when served. **Under 0.3 ms a step, 2 %: drop it.** An exact trick may be smaller; rounding has to pay.
    Count the cost of converting between formats.
-2. **Set the limit now,** before any score: what mean KL added, against several harmless changes, would stop it (`plan-a-test`).
+2. **Say now what the score will be read against,** before any score: several harmless changes, each checked to change the output's bytes. A pass limit needs a basis, such as the pack run exactly
+   scoring the same against the original. A round number has none: without a basis, report a measurement.
 3. **Fake the rounding** in today's kernel, with the model's real numbers (`G4R_XQ`, same branch), and score it (`score-accuracy`). Check in the scores that the arm differs from the exact one: a
    switch that does nothing looks perfectly safe. Fails: try early, middle and late layers apart, or drop it.
 4. **Long replies:** the same on replies as long as those in use, both arms following the same text.

@@ -16,7 +16,7 @@ Never add its loss to a kernel's or read it as room for one (`docs/KL.md`, data 
 3. **Run it:** `tools/ab/accuracy.sh STEP PLUGINS` for short texts, `... depth` for 1K, 8K and 28K tokens. A new shortcut is one more line in `ARMS=FILE`.
    Its script says what else it needs. Timing doesn't matter here, so a build can run beside it.
 4. **Check before believing:** `again` must score 0 with every text identical, and each switch must show in its server's log.
-5. **Read it against the harmless changes,** with the limit set before the run. The *mean KL* decides, and 132 texts show 0.002 of it. The *typical step* ranks shortcuts and doesn't pass or
+5. **Read it against the harmless changes,** checked to have changed the output's bytes. Report a measurement; a pass limit needs a basis (`docs/KL.md`). The *mean KL* decides, and 132 texts show 0.002 of it. The *typical step* ranks shortcuts and doesn't pass or
    fail one. Don't call two arms equal because the mean didn't tell them apart: the tool prints the smallest difference it could have seen. Separate scores don't add up, so a run with
    everything on (`served`) decides for the whole. Texts drop out when they part, so this says nothing about long replies (`docs/KL.md`, What a score can and can't say).
 6. **KL says how far the text moves, not whether it gets worse.** Before a default changes on a score above the floor, run tasks too.
