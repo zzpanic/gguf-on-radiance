@@ -1,3 +1,4 @@
+// MODIFIED from Radiance 2.9.0 libr4d/r4d_ds41_ggml.hip (Apache-2.0, see third_party/NOTICE.radiance). Changes: see third_party/THIRD_PARTY.md.
 /* g4r_kernels.hip -- gemm_nt_ggml, moe_gemm_ggml and embed_lookup_ggml over the GGUF block types
  * Radiance (2.9.0 to 2.11.0) has no kernel for: q4_K, iq4_xs, iq2_s, iq3_s, iq2_xs, iq1_m, q3_K, q4_0, q5_0 and Q2_0;
  * and logits_gemm_ggml over them.
@@ -15,6 +16,7 @@
 #include "r4d_chain.h"
 #include "g4r_grid.h"
 #include "r4d_common.h"
+#include "g4r_wave.h"
 #include "r4d_emit.h"
 #include "r4d_plugin.h"
 #include "g4r_wmma.h"
@@ -908,7 +910,7 @@ __device__ __forceinline__ void gg_unit_dot(const uint32_t (&raw)[RPW][Gg<T>::NR
 }
 
 /* gg_gemv_kernel's PF bits (see there), needed by gg_row. */
-constexpr int kGvW16 = 2, kGvFact = 4, kGvDot = 8, kGvI8 = 16;
+constexpr int kGvW16 = 2, kGvFact = 4, kGvDot = 8, kGvI8 = 16, kGvUni = 32;
 
 /* Units [U0, U1) of rows n0.. into the sums: lane = unit mod 32 (U0 a multiple of 32), UF units
  * a lane in flight (eight for the three-word I-quant units, two for the K-quants' and q8_0's). A
@@ -965,7 +967,7 @@ __device__ __forceinline__ void gg_row(const GgGemvArgs& A, const uint8_t* wb, c
 template <int T, int RPW, bool MOE, typename OT, class CH = R4dUnchained, int PF = 0>
 __global__ __launch_bounds__((PF & kGvW16) ? 2 * kGgThreads : kGgThreads) void gg_gemv_kernel(GgGemvArgs A) {
     if constexpr (g4r_built(T)) {
-    static_assert(PF == 0 || (!MOE && (PF & ~(kGvW16 | kGvFact | kGvDot)) == 0), "PF: dense-row forms only");
+    static_assert(PF == 0 || (!MOE && (PF & ~(kGvW16 | kGvFact | kGvDot | kGvUni)) == 0), "PF: dense-row forms only");
     static_assert(!(PF & (kGvFact | kGvDot)) ||
                       ((PF & kGvFact) && (gg_fs_type<T>() || (gg_dot_type<T>() && (PF & kGvDot)))),
                   "the factored form: q4_K, q5_K, q6_K, and the other dense types on bf16 pairs");
@@ -1011,24 +1013,14 @@ __device__ __forceinline__ void gg_fs_flat(const uint32_t* r, int u, uint32_t* c
         Gg<T>::template fs<G>(r, u, c, a, o);
     }
 }
-/* gg_unit_dot for MR token rows and RPW weight rows, all of them live. U is a unit of the row. */
+/* gg_unit_exact's arithmetic, on the unit's token values xv (its four groups of eight, bf16 pairs) and their group sums X, wherever
+ * they came from: LDS (gg_unit_exact) or registers (G4R_GV_HOLD). */
 template <int T, int RPW, int MR>
-__device__ __forceinline__ void gg_unit_exact(const uint32_t (&raw)[RPW][Gg<T>::NR], int U, const float* xs, int xr, int kb,
-                                              const void* tab, float (&acc)[RPW][MR]) {
+__device__ __forceinline__ void gg_unit_exact_x(const uint32_t (&raw)[RPW][Gg<T>::NR], int U, const r4d_u32x4 (&xv)[4][MR],
+                                                const float (&X)[4][MR], const void* tab, float (&acc)[RPW][MR]) {
     using Q = Gg<T>;
     const int b = U / Q::UPB, u = U - b * Q::UPB;
-    r4d_u32x4 xv[4][MR];
-    float X[4][MR];
-    gg_for<4>([&](auto gi) {                                     /* the unit's token values, before anything waits for weights */
-        constexpr int G = decltype(gi)::value;
-        const int kk = b * Q::QK + Q::goff(u, G) - kb;
-#pragma unroll
-        for (int m = 0; m < MR; ++m) {
-            const float* xp = xs + m * xr + (kk >> 5) * 20;
-            xv[G][m] = *(const r4d_u32x4*)(const void*)(xp + ((kk & 31) >> 1));
-            if constexpr (gg_dot_offset<T>()) X[G][m] = xp[16 + ((kk >> 3) & 3)];
-        }
-    });
+    (void)b;
     gg_for<4>([&](auto gi) {
         constexpr int G = decltype(gi)::value;
 #pragma unroll
@@ -1059,6 +1051,26 @@ __device__ __forceinline__ void gg_unit_exact(const uint32_t (&raw)[RPW][Gg<T>::
             }
         }
     });
+}
+/* gg_unit_dot for MR token rows and RPW weight rows, all of them live. U is a unit of the row. */
+template <int T, int RPW, int MR>
+__device__ __forceinline__ void gg_unit_exact(const uint32_t (&raw)[RPW][Gg<T>::NR], int U, const float* xs, int xr, int kb,
+                                              const void* tab, float (&acc)[RPW][MR]) {
+    using Q = Gg<T>;
+    const int b = U / Q::UPB, u = U - b * Q::UPB;
+    r4d_u32x4 xv[4][MR];
+    float X[4][MR] = {};
+    gg_for<4>([&](auto gi) {                                     /* the unit's token values, before anything waits for weights */
+        constexpr int G = decltype(gi)::value;
+        const int kk = b * Q::QK + Q::goff(u, G) - kb;
+#pragma unroll
+        for (int m = 0; m < MR; ++m) {
+            const float* xp = xs + m * xr + (kk >> 5) * 20;
+            xv[G][m] = *(const r4d_u32x4*)(const void*)(xp + ((kk & 31) >> 1));
+            if constexpr (gg_dot_offset<T>()) X[G][m] = xp[16 + ((kk >> 3) & 3)];
+        }
+    });
+    gg_unit_exact_x<T, RPW, MR>(raw, U, xv, X, tab, acc);
 }
 /* G4R_GV_I8: the token rows as int8, one scale per 32 values (symmetric, largest / 127, to nearest), as the int8 experts' (g4r_i8_body.inc).
  * Eight values take 16 bytes of LDS, one read: their codes, the scale, and the scaled sum of the codes for the weights' offset. */
@@ -1207,13 +1219,91 @@ __global__ __launch_bounds__((PF & kGvW16) ? 2 * kGgThreads : kGgThreads) void g
         if (n0 + r >= A.N) continue;
 #pragma unroll
         for (int m = 0; m < MR; ++m) {
-            const float v = r4d_wave_sum(acc[r][m]);
+            const float v = g4r_wave_sum(acc[r][m]);
             if (lane == 0) gg_put((OT*)A.y + (long long)m * A.y_ld + n0 + r, v);
         }
     }
     if (CH::on) r4d_chain_done();
     }
 }
+
+/* ================================================================== the token rows held in registers (G4R_GV_HOLD=R)
+ *
+ * gg_gemv_exact_kernel reads every unit's token values from LDS once for each weight row: at two token rows and K 2560 a wave reads about
+ * 12.8 KB of LDS for a row of 1.8 KB of weights, and each block first stages the rows behind a barrier. Here a wave reads its lanes'
+ * token values from memory once (the units it will meet: lane, lane + 32, lane + 64), sums each group of eight exactly as gg_stage16
+ * does, keeps both in registers, and then runs R weight rows in turn, with no LDS for the token rows and no barrier. A lane's units,
+ * their order and every operation on a value are gg_row_exact's (gg_unit_exact_x is the same arithmetic), and the wave sum is the same:
+ * the same bits as the pair form, for any R (tests/form_bench.sh says so or the form is wrong). K up to 3072 (three units a lane), one or
+ * two token rows. hipfire's LDS-free gate and up made the same move, bit-identical (22.7 to 21.6 us, R9700); the cost here is
+ * registers: 60 for the token values at one row, 120 at two. */
+constexpr int kGvHoldUF = 3;
+template <int T, int MR, int R, typename OT, class CH>
+__global__ __launch_bounds__(kGgThreads) void gg_gemv_hold_kernel(GgGemvArgs A) {
+    if constexpr (g4r_built(T)) {
+    static_assert(gg_dot_type<T>() && MR >= 1 && MR <= 2 && R >= 1, "the pair form's types, one or two token rows");
+    using Q = Gg<T>;
+    extern __shared__ __attribute__((aligned(16))) uint8_t gg_smem[];
+    if (CH::on) r4d_chain_wait();
+    const int tid = (int)threadIdx.x, lane = tid & 31, wave = __builtin_amdgcn_readfirstlane(tid >> 5);
+    if constexpr (gg_iq4_type<T>()) gg_load_iq4_pairs(gg_smem);
+    else gg_load_table<T>(gg_smem);
+    const int UK = A.K / Q::QK * Q::UPB;
+    /* This lane's units' token values and group sums, as gg_stage16 stages them (the same words, the same sum of each eight). */
+    r4d_u32x4 xv[kGvHoldUF][4][MR];
+    float X[kGvHoldUF][4][MR];
+    gg_for<kGvHoldUF>([&](auto fi) {
+        constexpr int F = decltype(fi)::value;
+        if (F > 0 && 32 * F >= UK) return;                       /* block-uniform */
+        const int V = min(32 * F + lane, UK - 1), b = V / Q::UPB, u = V - b * Q::UPB;
+        gg_for<4>([&](auto gi) {
+            constexpr int G = decltype(gi)::value;
+            const int kk = b * Q::QK + Q::goff(u, G);
+#pragma unroll
+            for (int m = 0; m < MR; ++m) {
+                uint32_t q[4];
+                gg_x8raw(A.x + (long long)m * A.x_ld + kk, A.x_al != 0, q);
+                xv[F][G][m] = r4d_u32x4{ q[0], q[1], q[2], q[3] };
+                float sx = 0.0f;
+#pragma unroll
+                for (int i = 0; i < 4; ++i) sx += __uint_as_float(q[i] << 16) + __uint_as_float(q[i] & 0xffff0000u);
+                X[F][G][m] = sx;
+            }
+        });
+    });
+    lds_barrier();                                               /* the table, if the type has one */
+    const int nb = ((int)blockIdx.x * kGgWaves + wave) * R;
+    for (int j = 0; j < R; ++j) {
+        const int n = nb + j;
+        if (n >= A.N) break;                                     /* wave-uniform */
+        const uint8_t* wr[1] = { A.w + (long long)n * A.w_ld };
+        uint32_t raw[kGvExactUF][1][Q::NR];
+        gg_loads_exact<T, 1>(wr, 0, UK, lane, raw);
+        float acc[1][MR];
+#pragma unroll
+        for (int m = 0; m < MR; ++m) acc[0][m] = 0.0f;
+        gg_for<kGvHoldUF>([&](auto fi) {
+            constexpr int F = decltype(fi)::value;
+            if (F > 0 && 32 * F >= UK) return;
+            const int V0 = 32 * F + lane;
+            const bool in = V0 < UK;
+            float t[1][MR];
+#pragma unroll
+            for (int m = 0; m < MR; ++m) t[0][m] = acc[0][m];
+            gg_unit_exact_x<T, 1, MR>(raw[F], in ? V0 : UK - 1, xv[F], X[F], gg_smem, t);
+#pragma unroll
+            for (int m = 0; m < MR; ++m) acc[0][m] = in ? t[0][m] : acc[0][m];
+        });
+#pragma unroll
+        for (int m = 0; m < MR; ++m) {
+            const float v = g4r_wave_sum(acc[0][m]);
+            if (lane == 0) gg_put((OT*)A.y + (long long)m * A.y_ld + n, v);
+        }
+    }
+    if (CH::on) r4d_chain_done();
+    }
+}
+static_assert(kGvHoldUF == kGvExactUF, "the hold form keeps gg_row_exact's units a lane");
 
 /* The review's dense-row forms (docs/attempts/history/REVIEW-2026-12-21-coder.md, docs/attempts/history/WORKLIST-2026-12-21-coder.md),
  * each off unless its variable is 1, read at load. Dense rows of q4_K, iq4_xs, iq4_nl, iq2_s, q5_K and q6_K
@@ -1249,6 +1339,17 @@ static const int g4r_gv_logits = g4r_env1_note("G4R_GV_LOGITS", "output layer de
 /* G4R_GV_TIGHT: where the pair forms above are on, steps of one or two token rows take the kernel built for that count
  * (gg_gemv_exact_kernel). The pair form's bits. */
 static const int g4r_gv_tight = g4r_env1_note("G4R_GV_TIGHT", "bf16-pair decode rows built for one or two token rows (the same bits)");
+/* G4R_GV_HOLD=R (2 or 4; 1 is 2): where the bf16-pair forms serve one or two token rows of q4_K, q5_K, q6_K, iq4_xs or iq4_nl at K up to 3072, a
+ * wave keeps its token values in registers and runs R weight rows (gg_gemv_hold_kernel): no LDS for the token rows, no barrier. The same
+ * bits. Off (0) by default: a candidate of the kernel push (docs/attempts/2026-12-24-kernel-push.md). */
+static const int g4r_gv_hold = [] {
+    const char* e = g4r_getenv("G4R_GV_HOLD");
+    int v = e && *e ? std::atoi(e) : 0;
+    if (v == 1) v = 2;                                           /* 1 (as tests/form_bench.sh sets a switch): two rows a wave */
+    if (v != 0 && v != 2 && v != 4) { std::fprintf(stderr, "g4r: G4R_GV_HOLD=%s ignored: 2 or 4 rows a wave (1 is 2), or 0\n", e); return 0; }
+    if (v) std::fprintf(stderr, "g4r: G4R_GV_HOLD=%d: dense decode rows at one or two token rows with the token values in registers, %d rows a wave (the same bits)\n", v, v);
+    return v;
+}();
 /* G4R_GV_I8: q4_K, q5_K and q6_K dense decode rows (not the output layer) on int8 activations: 1 at one or two token rows, 4 at up to four.
  * Rounds: see docs/KL.md. */
 static const int g4r_gv_i8 = [] {                              /* the most token rows it takes; 0 is off */
@@ -1264,6 +1365,12 @@ static const int g4r_moe_split = g4r_env1_note("G4R_MOE_SPLIT", "expert decode g
 static bool gg_gv_pf_type(int ty) { return ty == GG_Q4_K || ty == GG_IQ4_XS || ty == GG_IQ4_NL || ty == GG_IQ2_S
                                            || ty == GG_Q5_K || ty == GG_Q6_K; }
 /* The PF form for a dense decode launch of type ty at M token rows: 0 is the served kernel. */
+/* G4R_GV_UNI=1: the bf16-pair dense rows of gg_gemv_kernel (kGvDot) with the wave's number made uniform (readfirstlane). As `tid >> 5`
+ * it sits in a vector register, so every test on it (`n0 < A.N`, a row past N) is compiled as an exec-mask region with its own branch,
+ * and the compiler waits for every load before one (vLLM #67341, gfx1201): 13 such regions in q4_K's and q5_K's inner loop at two token
+ * rows, 25 in q6_K's (tools/devcc.sh with isa_rules.py), against none in the exact kernel, which already does this. The same values, so
+ * the same bits. Off by default (kGvUni). */
+static const int g4r_gv_uni = g4r_env1_note("G4R_GV_UNI", "dense pair-form decode rows with a uniform wave number (the same bits)");
 static int gg_gv_pf(int ty, long long M, bool logits) {
     if (logits) {
         const bool on = g4r_gv_logits && ((g4r_gv_fact == 2 && (ty == GG_Q4_K || ty == GG_Q5_K || ty == GG_Q6_K)) || (g4r_gv_iq4dot && ty == GG_IQ4_XS));
@@ -1276,6 +1383,7 @@ static int gg_gv_pf(int ty, long long M, bool logits) {
     if (g4r_gv_w16 && M >= g4r_gv_w16) pf |= kGvW16;
     if (g4r_gv_fact && (ty == GG_Q4_K || ty == GG_Q5_K || ty == GG_Q6_K)) pf |= g4r_gv_fact == 2 ? kGvFact | kGvDot : kGvFact;
     if (g4r_gv_iq4dot && (ty == GG_IQ4_XS || ty == GG_IQ4_NL)) pf |= kGvFact | kGvDot;
+    if (g4r_gv_uni && (pf & kGvDot)) pf |= kGvUni;
     return pf;
 }
 
@@ -1352,6 +1460,8 @@ int g4r_i8_uni = g4r_env_uni();
 int g4r_i8_lean = g4r_env1_note("G4R_I8_LEAN", "int8 expert kernel with fewer waits before its weights (the same bits)");
 /* G4R_I8_BITS=1: that kernel's weights signed by a byte permute and their f16 scales converted by the instruction. */
 int g4r_i8_bits = g4r_env1_note("G4R_I8_BITS", "int8 expert weights signed by a byte permute (the same bits)");
+/* G4R_I8_NLP=1: that kernel's iq4_nl values looked up by two byte permutes and an AND, with no 32-bit multiply (I8U<GG_IQ4_NL>::cvp). */
+int g4r_i8_nlp = g4r_env1_note("G4R_I8_NLP", "int8 iq4_nl expert values looked up with no multiply (the same bits)");
 namespace {
 __device__ __forceinline__ int gg_sd4(uint32_t a, uint32_t b, int c) {
     return __builtin_amdgcn_sudot4(true, (int)a, true, (int)b, c, false);
@@ -1374,18 +1484,19 @@ __device__ __forceinline__ uint32_t gg_sconst(uint32_t c) {
 __device__ __forceinline__ uint32_t gg_signp(uint32_t g, uint32_t sel4) {
     return __builtin_amdgcn_perm(0x01010100u - g, g, (sel4 & gg_sconst(0x04040404u)) | 0x03020100u);
 }
+/* BT bit 0 is G4R_I8_BITS, bit 1 G4R_I8_NLP (iq4_nl only). */
 template <int BT> __device__ __forceinline__ float gg_i8_h2f(uint32_t h) {
-    if constexpr (BT == 0) return gg_h2f(h);
+    if constexpr ((BT & 1) == 0) return gg_h2f(h);
     else return gg_h2f_hw(h);
 }
 /* Eight grid bytes with a stored sign byte (iq2_s, iq3_s). */
 template <int BT> __device__ __forceinline__ void gg_sign8(uint32_t g0, uint32_t g1, uint32_t sg, uint32_t& wl, uint32_t& wh) {
-    if constexpr (BT == 0) { wl = gg_signw(g0, sg & 0xFu); wh = gg_signw(g1, sg >> 4); }
+    if constexpr ((BT & 1) == 0) { wl = gg_signw(g0, sg & 0xFu); wh = gg_signw(g1, sg >> 4); }
     else { wl = gg_signp(g0, (sg & 0xFu) * 0x00810204u); wh = gg_signp(g1, (sg >> 4) * 0x00810204u); }
 }
 /* Seven stored signs, the eighth their parity (iq2_xxs, iq2_xs, iq3_xxs). In p, bits 8 t + 2 sign values 0-3 and 8 t + 6 values 4-7. */
 template <int BT> __device__ __forceinline__ void gg_sign7(uint32_t g0, uint32_t g1, uint32_t sx, uint32_t& wl, uint32_t& wh) {
-    if constexpr (BT == 0) gg_sign8<0>(g0, g1, sx | ((__builtin_popcount(sx) & 1u) << 7), wl, wh);
+    if constexpr ((BT & 1) == 0) gg_sign8<0>(g0, g1, sx | ((__builtin_popcount(sx) & 1u) << 7), wl, wh);
     else {
         const uint32_t p = (sx * 0x00810204u) | ((uint32_t)__builtin_popcount(sx) << 30);
         wl = gg_signp(g0, p);
@@ -1437,6 +1548,17 @@ template <> struct I8U<GG_IQ4_NL> {
         const uint32_t m = ((idx4 >> 3) & 0x01010101u) * 0xFFu;
         return (b & m) | (a & ~m);
     }
+    /* G4R_I8_NLP=1: the same bytes with no multiply. v_perm_b32 gives 0xFF for a selector byte of 13 or more, so index n < 8 picks
+     * byte n of T0 and FF of T1, n >= 8 FF of T0 and byte n - 8 of T1, and an AND keeps the one wanted. Every input checked:
+     * tests/shortcut_check.cpp. */
+    __device__ static __forceinline__ uint32_t cvp(uint32_t idx4) {
+        const uint32_t s0 = idx4 + (idx4 & 0x08080808u);                         /* n, or n + 8 = 16..23 */
+        return __builtin_amdgcn_perm(T0H, T0L, s0) & __builtin_amdgcn_perm(T1H, T1L, s0 ^ 0x10101010u);
+    }
+    template <int BT> __device__ static __forceinline__ uint32_t cvb(uint32_t idx4) {
+        if constexpr ((BT & 2) != 0) return cvp(idx4);
+        else return cv(idx4);
+    }
     template <int RM = 2, int BT = 0>
     __device__ static __forceinline__ void dot(const uint32_t* r, int, const uint32_t*, const uint32_t* const* xp, const int*, int mc, float* out) {
         const float d = gg_i8_h2f<BT>(r[0]);
@@ -1444,7 +1566,7 @@ template <> struct I8U<GG_IQ4_NL> {
 #pragma unroll
         for (int i = 0; i < 4; ++i) {
             const uint32_t w = r[1 + i];
-            const uint32_t wl = cv(w & 0x0F0F0F0Fu), wh = cv((w >> 4) & 0x0F0F0F0Fu);
+            const uint32_t wl = cvb<BT>(w & 0x0F0F0F0Fu), wh = cvb<BT>((w >> 4) & 0x0F0F0F0Fu);
 #pragma unroll
             for (int m = 0; m < RM; ++m)
                 if (m < mc) acc[m] = gg_sd4(wh, xp[m][4 + i], gg_sd4(wl, xp[m][i], acc[m]));
@@ -1944,6 +2066,8 @@ int gg_launch_gemv_pf_c(RadStream s, int rpw, const GgGemvArgs& A, unsigned grid
     if constexpr (gg_iq4_type<T>() || gg_dotx_type<T>()) switch (pf) {
     case kGvFact | kGvDot: return gg_launch_gemv_pf_t<T, CH, kGvFact | kGvDot>(s, rpw, A, grid, lds);
     case kGvFact | kGvDot | kGvW16: return gg_launch_gemv_pf_t<T, CH, kGvFact | kGvDot | kGvW16>(s, rpw, A, grid, lds);
+    case kGvFact | kGvDot | kGvUni: return gg_launch_gemv_pf_t<T, CH, kGvFact | kGvDot | kGvUni>(s, rpw, A, grid, lds);
+    case kGvFact | kGvDot | kGvW16 | kGvUni: return gg_launch_gemv_pf_t<T, CH, kGvFact | kGvDot | kGvW16 | kGvUni>(s, rpw, A, grid, lds);
     default: break;
     }
     if constexpr (gg_fs_type<T>()) switch (pf) {
@@ -1951,6 +2075,8 @@ int gg_launch_gemv_pf_c(RadStream s, int rpw, const GgGemvArgs& A, unsigned grid
     case kGvFact | kGvW16: return gg_launch_gemv_pf_t<T, CH, kGvFact | kGvW16>(s, rpw, A, grid, lds);
     case kGvFact | kGvDot: return gg_launch_gemv_pf_t<T, CH, kGvFact | kGvDot>(s, rpw, A, grid, lds);
     case kGvFact | kGvDot | kGvW16: return gg_launch_gemv_pf_t<T, CH, kGvFact | kGvDot | kGvW16>(s, rpw, A, grid, lds);
+    case kGvFact | kGvDot | kGvUni: return gg_launch_gemv_pf_t<T, CH, kGvFact | kGvDot | kGvUni>(s, rpw, A, grid, lds);
+    case kGvFact | kGvDot | kGvW16 | kGvUni: return gg_launch_gemv_pf_t<T, CH, kGvFact | kGvDot | kGvW16 | kGvUni>(s, rpw, A, grid, lds);
     default: break;
     }
     switch (pf) {
@@ -2027,6 +2153,29 @@ int gg_launch_exact(RadStream s, int ty, bool f32out, const GgGemvArgs& A, unsig
     default: return R4D_NO(RAD_E_DTYPE);
     }
 #undef GG_CALL_EXACT
+}
+
+/* gg_gemv_hold_kernel (G4R_GV_HOLD): M is 1 or 2, R is 2 or 4. */
+template <int T, int R, class CH, typename OT>
+int gg_launch_hold_r(RadStream s, const GgGemvArgs& A, unsigned grid, unsigned lds) {
+    if (A.M == 1) return R4D_EMIT(s, (gg_gemv_hold_kernel<T, 1, R, OT, CH>), dim3(grid), dim3(kGgThreads), lds, A);
+    return R4D_EMIT(s, (gg_gemv_hold_kernel<T, 2, R, OT, CH>), dim3(grid), dim3(kGgThreads), lds, A);
+}
+template <int T, class CH>
+int gg_launch_hold_c(RadStream s, bool f32out, const GgGemvArgs& A, unsigned grid, unsigned lds, int r) {
+    if (f32out) return r == 4 ? gg_launch_hold_r<T, 4, CH, float>(s, A, grid, lds) : gg_launch_hold_r<T, 2, CH, float>(s, A, grid, lds);
+    return r == 4 ? gg_launch_hold_r<T, 4, CH, uint16_t>(s, A, grid, lds) : gg_launch_hold_r<T, 2, CH, uint16_t>(s, A, grid, lds);
+}
+constexpr bool gg_hold_type(int ty) { return ty == GG_Q4_K || ty == GG_Q5_K || ty == GG_Q6_K || ty == GG_IQ4_XS || ty == GG_IQ4_NL; }
+int gg_launch_hold(RadStream s, int ty, bool f32out, const GgGemvArgs& A, unsigned lds, bool chain, int r) {
+    const unsigned grid = (unsigned)((A.N + kGgWaves * r - 1) / (kGgWaves * r));
+#define GG_CALL_HOLD(T) case T: return chain ? gg_launch_hold_c<T, r4dchain>(s, f32out, A, grid, lds, r) \
+                                             : gg_launch_hold_c<T, R4dUnchained>(s, f32out, A, grid, lds, r);
+    switch (ty) {
+    GG_CALL_HOLD(GG_Q4_K) GG_CALL_HOLD(GG_Q5_K) GG_CALL_HOLD(GG_Q6_K) GG_CALL_HOLD(GG_IQ4_XS) GG_CALL_HOLD(GG_IQ4_NL)
+    default: return R4D_NO(RAD_E_DTYPE);
+    }
+#undef GG_CALL_HOLD
 }
 
 /* `chain` here and in the launches below: the chained forms (r4d_chain.h). */
@@ -2202,6 +2351,9 @@ int gg_gemm(const RadArgs* a, RadStream s, const char* nN, const char* nK, bool 
         /* A block per row group, not capped: a decode pass over more blocks is faster than one capped at 256
          * blocks, and a cap of 64 is clearly slower. The rows are independent, so the bits do not change. */
         const unsigned grid = (unsigned)nrg;
+        if (g4r_gv_hold && !gvi8 && (pf & kGvDot) && (M == 1 || M == 2) && K <= 3072 && gg_hold_type(ty) &&
+            (!logits || ty != GG_IQ4_NL))
+            return gg_launch_hold(s, ty, logits, A, (unsigned)tbd, chain, g4r_gv_hold);
         if (tight) return gg_launch_exact(s, ty, logits, A, grid, (unsigned)lds, chain, w16, gvi8);
         if (pf) return gg_launch_gemv_pf(s, ty, rpw, logits, A, grid, (unsigned)lds, chain, pf);
         return gg_launch_gemv(s, ty, rpw, false, logits, A, grid, (unsigned)lds, chain);
@@ -2343,6 +2495,7 @@ int gg_moe(const RadArgs* a, RadStream s, bool gemv) {
                 if (ty == GG_IQ1_M) GG_I8_LEAN(GG_IQ1_M)
                 if (ty == GG_Q2_0 && K > 1024) GG_I8_LEAN(GG_Q2_0U)
                 if (ty == GG_Q2_0) GG_I8_LEAN(GG_Q2_0)
+                if (g4r_i8_nlp) { if (g4r_i8_bits) GG_I8_LEAN_B(GG_IQ4_NL, 3) GG_I8_LEAN_B(GG_IQ4_NL, 2) }
                 GG_I8_LEAN(GG_IQ4_NL)
 #undef GG_I8_LEAN
 #undef GG_I8_LEAN_B

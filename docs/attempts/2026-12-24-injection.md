@@ -1,0 +1,107 @@
+# 24 December 2026: pricing each kernel's error by injection
+
+The method is [INJECTION.md](../INJECTION.md). These are its records: what was recalculated from earlier runs, and the runs planned, each
+arm's expected result written down before it runs.
+
+## The four sets measured together, added again as excesses (24 Dec, recalculated)
+
+Outcome: Adding each part's excess over the floor fits all four sets within 1.7 standard errors, the five int8 expert types too: "they don't add up" came from adding ratios that each carry the floor
+
+From 24 December's own figures, no new run (`tools/inject/budget.py combine`). r is the typical step, times the harmless change, less 1.
+Each part taken as +-0.04 in r (its 95 % ranges were +-0.08); the measured set's range as 95 %.
+
+| Set | Parts alone, r | Together, measured | Parts added | z | Sizes added (errors that lean together) | z |
+|---|---|---|---|---|---|---|
+| experts and dense, 1.5 % | 0.49, 0.94 | 1.27 (1.08-1.47) | 1.43 | +1.4 | 2.79 | +13 |
+| experts and dense, 5 % | 3.47, 6.96 | 10.3 (9.1-11.8) | 10.4 | +0.2 | 20.3 | +14 |
+| everything served | 0.21, 0.07, 2.77 | 2.91 (2.43-3.45) | 3.05 | +0.5 | 5.7 | +10 |
+| five int8 expert types | 0.08, 0.05, -0.29, 0.12, 0.08 | 0.21 (0.12-0.30) | 0.04 | -1.7 | 1.29 | +11 |
+
+- The record of "One kernel's shortcut at a time" added the five types' ratios as squares and got 2.3. Each ratio includes the floor's 1; the
+  excesses add to 0.04 +- 0.18, and 0.21 was measured. So nothing in these four sets calls for a trigger or for a rule other than variances adding.
+- The set with the output layer at 1.5 % isn't in the table: its parts weren't all run alone at that size in r.
+- The typical step isn't additive itself, and r is so only to within about 5 % (made-up runs with a known answer). Mean KL adds exactly, but is four
+  times as coarse: sums are checked in both.
+
+## The injection runs, planned with their expected results (24 Dec, planned)
+
+Outcome: Planned, not run: eight stages, about 90 arms of 4 minutes; every arm's expected r is below, from tools/inject/model.toml as it stood
+
+Each stage is `tools/inject/run.sh STAGE PLUGINS` with the build of the injection branch (`plan.py write` makes its arms and writes the expected
+results into its plan first). Every stage but the first measures its own floor in the same run: three single last-bit changes in the dense
+layers' outputs (other seeds) and `G4R_HC=2`. The reference: the served setup with the int8 expert kernels off and the i8 KV cache, the reference of
+24 December's added-error study. Text: one ordinary text forced on every arm (WikiText-2's test split, eight places, `forced`), except stage 2a,
+which runs on the 132 standard texts as well so its figures compare with 24 December's.
+
+**Before the first stage:** build (`tools/build.sh`, a new directory), then `tests/inject_gpu_check.sh` on the card. It must end "all 28 passed";
+anything else stops the plan, since the kernel would then not add the error the analysis assumes.
+
+**Stage 0, identity.** No floors: nothing may differ. Expected: `unset`, `sham-kernels` and `sham-inputs` have the reference's bits exactly
+(`analyse.py identical`). `sham-model` probably too; if not, it becomes the reference of every stage with model places, and the record says
+which change of path moved the bits. `census` lists every (op, type, N, K) that runs: fill `KV_N`, `Q_N` and `ATTN_K` in `plan.py` from it.
+
+**Stage 1, where the floor comes from.** One last bit in 1 of 1,000 values:
+
+| Arms | Expected r | If not |
+|---|---|---|
+| before the first router (`stream`, layer 0), three seeds | 0 (the floor), spread about +-0.1 between seeds | the floor depends on where a change starts: one sample of it is not enough anywhere |
+| in the output layer's input (`logits.in`), three seeds | about -1: far below the floor, nearly the reference's text | the floor isn't the routers' ties: something after them shakes too |
+| in the router's scores, two seeds | 0 | ties aren't the cause |
+| five places at once | 0: the floor is paid once | floors add: every shortcut's price includes one more floor |
+
+**Stage 2a, the bridge.** Noise at the three places measured on 24 December, by this tool:
+
+| Arm | sigma % | r expected | Arm | sigma % | r expected | Arm | sigma % | r expected |
+|---|---|---|---|---|---|---|---|---|
+| `expert-out-1.5` | 1.5 | 0.48 | `dense-out-1` | 1 | 0.48 | `logits-out-0.5` | 0.5 | 0.69 |
+| `expert-out-3` | 3 | 1.50 | `dense-out-2` | 2 | 1.52 | `logits-out-1` | 1 | 3.7 |
+| `expert-out-6` | 6 | 4.6 | `dense-out-4` | 4 | 4.8 | `logits-out-2` | 2 | 20 |
+
+A factor of more than 1.4 from these settles `noise_units` in `model.toml` (whether 24 December's 1 % is this tool's 1 %). beta within +-0.3 of
+1.6 and 1.7 confirms the law; a beta near 1 at the experts would say the experts' router swaps dominate there too.
+
+**Stage 2b, the real rounding against its kernel.** Int8 rounding emulated on the experts' and the dense layers' inputs at 8, 7, 6 and 5 bits,
+and the kernels that make it:
+
+| Arm | sigma % | r expected | Arm | sigma % | r expected |
+|---|---|---|---|---|---|
+| `expert-in-q1` (int8) | 0.53 | 0.09 | `dense-in-q1` (int8) | 0.53 | 0.17 |
+| `expert-in-q2` | 1.07 | 0.28 | `dense-in-q2` | 1.07 | 0.54 |
+| `expert-in-q4` | 2.14 | 0.86 | `dense-in-q4` | 2.14 | 1.69 |
+| `expert-in-q8` | 4.27 | 2.7 | `dense-in-q8` | 4.27 | 5.3 |
+| `expert-int8-kernel` (`G4R_I8=1`) | the same as `-q1` | 0.09, measured before 0.21 | `dense-int8-kernel` (`G4R_GV_I8=4`) | the same as `-q1` | 0.17, measured before 0.16-0.19 |
+
+The test that injection stands for a kernel: each kernel arm equals its `-q1` arm within their errors. The sigmas are for Gaussian values; the
+model's own are heavier-tailed, so the kernels' r above their prediction, as 0.21 against 0.09, is expected and says by how much. If the kernel and
+its emulation differ, the kernel does something its emulation doesn't, as the dropped `iq4_xs` int8 experts did.
+
+**Stage 2c, the places nobody has measured.** Expected from guesses, so these settle the widest ranges in `model.toml`:
+
+| Arm | sigma % | r expected | Arm | sigma % | r expected |
+|---|---|---|---|---|---|
+| `stream-bits6` | 0.33 | 0.14 | `router-rel-0.3` | 0.3 | 0.15 |
+| `stream-bits5` | 0.67 | 0.48 | `router-rel-1` | 1 | 0.50 |
+| `stream-bits4` | 1.34 | 1.7 | `router-rel-3` | 3 | 1.5 |
+| `read-rel-0.5`, `-2` | 0.5, 2 | 0.15, 1.5 | `router-bits6` | 0.33 | 0.17 |
+| `block-rel-0.5`, `-2` | 0.5, 2 | 0.08, 0.77 | | | |
+
+The stream at 6, 5 and 4 bits, extended to 7 and beyond by its own beta, says what bf16 between the steps costs against f32: the one figure no switch
+shows. The router's beta near 1 against near 2 says whether its choice behaves as a switch.
+
+**Stage 2d, errors that are kept** (bf16 KV as reference, so the i8 cache itself is an arm): the KV cache's rounding emulated on the keys and values
+as the projections write them, at 8, 7 and 6 bits (expected r 1.6, 5.5 and 19); the same on a query that isn't kept (0.27 and 2.7 at 8 and 6 bits);
+the i8 cache itself (expected as `kv-q1`, measured before 2.8). Kept against not kept at the same size says how much more an error read again costs.
+
+**Stage 2e, leans.** Radiance's attention cuts toward zero by about 0.04 %. Arms with that lean at 10, 30 and 100 times its size and none of its
+spread, beside noise of the same size: expected r 0.24, 1.5 and 11 for the leans, 0.65 and 4.8 for noise of 1.2 and 4 %. The lean's own r at 0.04 %,
+by its beta, says whether Radiance's cut-offs are worth an issue upstream.
+
+**Stage 3, sets.** Each set's expected r is the sum of its parts as stage 2 measured them, written down from those runs before stage 3 starts:
+experts and dense noise together; the stream at 5 bits with the router at 1 % (a chain and a choice); two leans of the same sign; both int8 kernels
+on; and a large set (experts 6 %, dense 4 %, stream 4 bits) to see whether large errors add less than their sum, as the literature finds.
+
+**After each stage:** put the measured A, beta and lean into `model.toml` with the stage as source, and run `budget.py sensitivity`. The plan stops
+when every verdict is settled (nine draws in ten agree) at the budgets asked for, or the next stage is the one the sweep names.
+
+**What this doesn't cover:** Radiance's own kernels from inside (only their nearest buffers of ours); the block index (only past 2,051 tokens);
+types our library doesn't serve; input rules on prompt steps; long context beyond the forced text's length.

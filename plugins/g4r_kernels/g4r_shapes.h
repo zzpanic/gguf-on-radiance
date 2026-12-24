@@ -87,6 +87,14 @@ inline int shape_regroup(const RadParam* p, int n_p, int operand, RadOpdDesc* ou
     const RadOpdDesc l[] = { opd(RAD_BF16, M, K), opd(RAD_BF16, M, K) };
     return pick(out, operand, l);
 }
+/* g4r_inject: one buffer of the dtype named, [M, n]. */
+inline int shape_inject(const RadParam* p, int n_p, int operand, RadOpdDesc* out) {
+    const int64_t M = pint(p, n_p, "M"), n = pint(p, n_p, "n");
+    const char* dt = pstr(p, n_p, "dtype");
+    if (M <= 0 || n <= 0) return RAD_E_UNSUPPORTED;
+    const RadOpdDesc l[] = { opd(dt && !std::strcmp(dt, "f32") ? (uint32_t)RAD_F32 : (uint32_t)RAD_BF16, M, n) };
+    return pick(out, operand, l);
+}
 /* g4r_ple_conv: one sequence, a decode step, as libref draws ple_conv. */
 inline int shape_ple_conv(const RadParam* p, int n_p, int operand, RadOpdDesc* out) {
     const int64_t M = pint(p, n_p, "M"), n = pint(p, n_p, "n"), wid = pint(p, n_p, "width"), dil = pint(p, n_p, "dilation");

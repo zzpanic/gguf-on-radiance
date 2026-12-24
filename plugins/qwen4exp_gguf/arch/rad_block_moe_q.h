@@ -70,7 +70,9 @@
 #include "rad_linear.h"
 #include "rad_block_glm_router.h"
 #include "rad_device.h"
+#include "../g4r_inj_site.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -127,6 +129,52 @@ inline void moe_debug_weights(RadCtx* c_, int layer, int64_t top_k, rad_buf ids,
     }
     std::fprintf(stderr, "D moe layer %d token 0 top_k = %s  (sum %.4f)\n",
                  layer, line.c_str(), sum);
+}
+
+/* ---- G4R_ROUTE_LOG=FILE: every decode and verify step's routing (steps of up to 16 rows), appended to FILE as text, one line a
+ * layer: "S step L layer T rows k top_k E experts" and then for each row "| min max" (its lowest and highest router score), its k
+ * chosen pairs "expert:weight", "/", and its 32 highest scores "expert:score". For the routing study (tools/route_study.py): how much
+ * weight the last ranks carry, how many experts a step needs at each top_k, and what a router that prefers experts on the card
+ * would change. Synchronises the stream after every layer, so a run with it is never timed. The softmax router (bf16) only. */
+inline void moe_route_log(RadCtx* c_, int layer, int64_t top_k, int64_t T, int64_t ne, rad_buf ids, rad_buf ew, rad_buf logits) {
+    static FILE* f = [] {
+        const char* p = std::getenv("G4R_ROUTE_LOG");
+        FILE* o = p && *p ? std::fopen(p, "a") : nullptr;
+        if (o) std::fprintf(stderr, "g4r: G4R_ROUTE_LOG: routing of decode steps appended to %s (the stream waits: don't time this run)\n", p);
+        return o;
+    }();
+    static long long step = -1;
+    if (!f || !ids || !ew || !logits || T < 1 || T > 16 || top_k < 1 || ne < 1) return;
+    void* pi = rad_buf_ptr(c_, ids);
+    void* pw = rad_buf_ptr(c_, ew);
+    void* pl = rad_buf_ptr(c_, logits);
+    if (!pi || !pw || !pl) return;
+    if (layer == 0) ++step;
+    const size_t n = (size_t)(T * top_k), nl = (size_t)(T * ne);
+    std::vector<int32_t> vi(n);
+    std::vector<uint16_t> vw(n), vl(nl);
+    RadStream s = rad_stream(c_);
+    rad_memcpy_async(vi.data(), pi, n * 4, s);
+    rad_memcpy_async(vw.data(), pw, n * 2, s);
+    rad_memcpy_async(vl.data(), pl, nl * 2, s);
+    rad_stream_sync(s);
+    auto bf = [](uint16_t h) { const uint32_t u = (uint32_t)h << 16; float x; std::memcpy(&x, &u, 4); return x; };
+    std::fprintf(f, "S %lld L %d T %lld k %lld E %lld", step, layer, (long long)T, (long long)top_k, (long long)ne);
+    std::vector<int> order((size_t)ne);
+    for (int64_t r = 0; r < T; ++r) {
+        const uint16_t* l = vl.data() + r * ne;
+        float lo = bf(l[0]), hi = lo;
+        for (int64_t e = 1; e < ne; ++e) { lo = std::min(lo, bf(l[e])); hi = std::max(hi, bf(l[e])); }
+        std::fprintf(f, " | %.5g %.5g", lo, hi);
+        for (int64_t j = 0; j < top_k; ++j) std::fprintf(f, " %d:%.5g", vi[(size_t)(r * top_k + j)], bf(vw[(size_t)(r * top_k + j)]));
+        std::fputs(" /", f);
+        for (int64_t e = 0; e < ne; ++e) order[(size_t)e] = (int)e;
+        const int64_t m = ne < 32 ? ne : 32;
+        std::partial_sort(order.begin(), order.begin() + m, order.end(), [&](int a, int b) { return bf(l[a]) > bf(l[b]); });
+        for (int64_t j = 0; j < m; ++j) std::fprintf(f, " %d:%.5g", order[(size_t)j], bf(l[order[(size_t)j]]));
+    }
+    std::fputc('\n', f);
+    std::fflush(f);
 }
 
 /* Most experts a layer protects on one rank (MoeQ::prot): libr4d's sort takes at most eight in
@@ -523,6 +571,8 @@ struct MoeQ {
      * `router_fused_rows` tokens, plus the shared expert's gate (`op_sgate`) when
      * `router_fused_gate`. Otherwise, or for larger passes, the separate ops run. */
     rad_op  op_router_fused = 0;
+    /* G4R_INJ (g4r_inj_site.h): the router's scores before the choice, and the block's output; 0 unless a rule names them. */
+    rad_op  op_inj_router = 0, op_inj_block = 0;
     int64_t router_fused_rows = 0;
     bool    router_fused_gate = false;
     /* `router_sigmoid[_group]_topk_scatter` (Config::router_fuse), up to `sigmoid_scatter_rows`
@@ -1518,7 +1568,9 @@ inline int MoeQ::declare(RadBuilder* b, Names& nm, const Geom& geom, int l,
                                RAD_STR("dtype", g.dtype)),
                     RAD_NOWEIGHTS),
                 {w.logits}, {w.ids, w.ew});
+    op_inj_router = g4r_inj_site::declare(b, g4r_inj::S_ROUTER, l, w.logits, c.n_expert_all, c.rows, g.dtype);
     }
+    op_inj_block = g4r_inj_site::declare(b, g4r_inj::S_MOE_BLOCK, l, w.h.x, g.n_embd, c.rows, g.dtype);
     /* Protected experts are sorted last (`protect`); layers without them declare no protect
      * list, so it is the last parameter and cut off. */
     const int n_prot = prot_list ? 1 : 0;
@@ -2909,7 +2961,8 @@ inline void MoeQ::pass(RadCtx* c_, int64_t T, int64_t r0, int64_t rows, bool own
                                              : brows(w.ecnt, ne);
     /* The fused router when it resolved and the pass fits: router, topk + scatter and (with
      * `router_fused_gate`) the shared gate in one launch. Otherwise the separate ops. */
-    const bool rfused = op_router_fused && rows <= router_fused_rows;
+    /* G4R_INJ on the scores needs them written apart from the choice: the fused router is left out while a rule names them. */
+    const bool rfused = op_router_fused && rows <= router_fused_rows && !op_inj_router;
     const bool sgfused = op_sigmoid_gemm_scatter && rows <= sigmoid_gemm_scatter_rows;
     const bool sfused = !sgfused && op_sigmoid_scatter && rows <= sigmoid_scatter_rows;
     if (sgfused) {
@@ -2948,6 +3001,8 @@ inline void MoeQ::pass(RadCtx* c_, int64_t T, int64_t r0, int64_t rows, bool own
     else
         RAD_ISSUE_N(c_, op_router, rows, brow_slice(w.h.x, r0, rows, g.n_embd), RAD_W(w_router),
                     brow_slice(w.logits, r0, rows, ne_all));
+    if (op_inj_router && !sgfused && !sfused && !c.sigmoid_router && !c.ext_router)
+        RAD_ISSUE_N(c_, op_inj_router, rows, brow_slice(w.logits, r0, rows, ne_all));
     /* topk + scatter fused, or the pair. In the fused op `w.ids` is an output. */
     if (rfused || sfused || sgfused) {
         /* the fused router wrote all five */
@@ -3224,6 +3279,14 @@ inline void MoeQ::pass(RadCtx* c_, int64_t T, int64_t r0, int64_t rows, bool own
                     brow_slice(w.sout, r0, rows, g.n_embd),
                     brow_slice(w.h.x, r0, rows, g.n_embd));
 
+    /* G4R_INJ on the block's output, where the gather (and the shared expert's combine) left it. A gather that the write takes
+     * leaves nothing here yet. */
+    if (op_inj_block) {
+        if (op_combine || !gather_taken(g, T, gather_out_rows, gather_out_rows6))
+            RAD_ISSUE_N(c_, op_inj_block, rows, brow_slice(w.h.x, r0, rows, g.n_embd));
+        else
+            g4r_inj_site::unreachable(g4r_inj::S_MOE_BLOCK, layer, "the gather is fused into the next write at these rows");
+    }
     /* A write that takes the all-reduce does it once for the whole step, deciding on T, so this
      * pass must ask with T, not its own rows. */
     if (own_ar && issues_ar(T, rows)) issue_ar(c_, r0, rows, false);
@@ -3404,6 +3467,7 @@ inline void MoeQ::step_rows(RadCtx* c_, int64_t T, const Beside* beside, bool ex
         const int64_t n = (T - r0 < c.rows) ? (T - r0) : c.rows;
         pass(c_, T, r0, n, true, beside, ext_scatter);
     }
+    if (!c.sigmoid_router && !c.ext_router) moe_route_log(c_, layer, c.top_k, T, c.n_expert_all, w.ids, w.ew, w.logits);   /* G4R_ROUTE_LOG */
     route_report(c_);
 }
 

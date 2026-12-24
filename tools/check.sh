@@ -26,5 +26,7 @@ t "the list of sources parses"         python3 -I -c 'import tomllib; tomllib.lo
 t "release gate (its own cases)"       python3 tests/checks_test.py
 t "A/B tools and card queue"           python3 tests/ab_test.py
 t "trace tools on a made-up trace"     python3 -I tests/profile_test.py
+t "injection arithmetic (G4R_INJ)"    tests/inject_check.sh
+t "injection analysis on made-up runs" python3 tests/inject_tools_test.py
 wait; for i in $(seq $k); do cat "$T/$i.out"; done
 [ -e "$T/bad" ] && { echo FAILED; exit 1; }; echo "all passed"

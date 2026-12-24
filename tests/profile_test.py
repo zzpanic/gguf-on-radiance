@@ -29,4 +29,5 @@ case("split into arrival, asking, reading, upload", len(l) == 4 and l[2][2:8] ==
 case("a log without the lines: says so", "G4R_NGRAM_LOG=1" in run(P + "ngram_wait.py", T + "/t.csv", "/dev/null"))
 o = run(P + "row_cost.py", T + "/t.csv"); d = {x[:20].strip(): x[20:].split() for x in o.splitlines()}
 case("steps sorted by token rows, experts 2 and 4 ms", d.get("experts") == ["2000", "4000"] and d.get("dense layers") == ["2000", "2000"], o)
+case("the n-gram cache simulator on its own case", "self-test passed" in run(P + "ngram_cache_sim.py", "--self-test"))
 print("all passed" if not bad else f"{bad} FAILED"); sys.exit(bool(bad))

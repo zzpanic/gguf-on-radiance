@@ -1,0 +1,249 @@
+# The error model of the Coder's calculation, as numbers tools/inject/budget.py reads. docs/INJECTION.md explains each line.
+#
+# Every uncertain input is three numbers: [low, best, high], the range it could plausibly take. budget.py predicts with the best
+# values, then moves each input to its low and high one at a time, then all together at random, and says which conclusions move.
+# Replace a range by a measured one as runs come in (with its source), and the conclusions that depended on it settle.
+#
+# Units. sigma: the rounding's relative rms error of the values it lands on, in %. r: how much further a typical step moves than
+# with a harmless change, less 1 (the "typical step, times the harmless change" of docs/attempts, minus 1). r = A * sigma^beta.
+
+[measurement]
+# The smallest r a run can tell from 0, four times in five: 2.8 standard errors of the typical-step ratio.
+mde_r_short = [0.08, 0.11, 0.15]      # 132 standard texts, 48 tokens (24 Dec: 95 % ranges of +-0.08 to +-0.10)
+mde_r_long = [0.05, 0.07, 0.10]       # one forced 8,000-token text (24 Dec: 1.11-1.21)
+# Amplification: a run at `amp` times the real error, scaled down by amp^beta. Valid only where beta was measured on that place.
+amp = 4.0
+# The same in mean KL (nats), short texts: what a run of 132 texts can tell from the floor.
+mde_kl_short = [0.0018, 0.0025, 0.0032]
+# How mean KL relates to r on short texts: dKL ~= k * r. Very uncertain: i8 KV gave r 2.8 and dKL 0.0017; noise in the dense
+# layers r 7.0 and dKL 0.0047. A conversion only; every verdict is taken in r.
+k_kl_per_r = [0.0005, 0.0007, 0.0012]
+# The harmless change itself, as mean KL on short texts.
+floor_kl = [0.0028, 0.0033, 0.0038]
+# Whether 24 December's G4R_NOISE "1 %" is this tool's 1 % (its code isn't pushed): sigma is read as sigma * units. Stage 2a settles it.
+noise_units = [0.7, 1.0, 1.4]
+# How far r depends on the text it is read on: the ratio held at 1.16 on two texts whose KL differed fivefold (24 Dec), so +-25 %.
+text_factor = [0.8, 1.0, 1.25]
+
+# How the text answers to an error at each place: r = A * sigma^beta, sigma in %. Measured where `source` says so; elsewhere a
+# guess from the nearest measured place, with a wide range, to be replaced by the first isolation runs.
+[place.expert_out]
+A = [0.20, 0.25, 0.32]
+beta = [1.45, 1.63, 1.80]
+lean = [2.5, 4.1, 6.0]                # a lean of size m counts as sigma^2 + lean * m^2
+source = "G4R_NOISE at 0.5, 1.5, 5 %, 132 texts (24 Dec): r 0.10, 0.49, 3.47; leaning 0.5 %: 0.26"
+[place.dense_out]
+A = [0.38, 0.48, 0.60]
+beta = [1.50, 1.66, 1.85]
+lean = [1.8, 2.7, 4.0]
+source = "G4R_NOISE at 0.5, 1.5, 5 %: r 0.22, 0.94, 6.96; leaning 0.5 %: 0.34"
+[place.output]
+A = [2.5, 3.7, 5.0]
+beta = [2.1, 2.43, 2.8]
+lean = [2.0, 3.0, 6.0]
+source = "G4R_NOISE at 1.5, 5 %: r 9.9, 184 (two doses only: beta has no check yet)"
+[place.expert_in]                     # a rounded input moves all outputs of a matrix together; first guess: as the outputs
+A = [0.12, 0.25, 0.50]
+beta = [1.3, 1.63, 2.0]
+lean = [2.0, 4.0, 8.0]
+source = "guess from expert_out; the int8 experts' own r 0.21 (0.12-0.30) is the one check"
+[place.dense_in]
+A = [0.24, 0.48, 0.96]
+beta = [1.3, 1.66, 2.0]
+lean = [1.5, 2.7, 6.0]
+source = "guess from dense_out; int8 dense rows' own r 0.16-0.19 is the one check"
+[place.stream]                        # the residual stream: chained, 96 writes
+A = [0.3, 1.0, 3.0]
+beta = [1.3, 1.8, 2.3]
+lean = [2.0, 4.0, 10.0]
+source = "guess: no injection yet"
+[place.attention_kept]                # what attention reads back from the cache: kept, read again by every later token
+A = [1.0, 3.0, 9.0]
+beta = [1.3, 1.8, 2.3]
+lean = [2.0, 4.0, 10.0]
+source = "back-calculated from i8 KV's r 2.8 at sigma 0.7 %; no injection yet"
+[place.router]                        # in front of a choice: may follow sigma^1 (flips) rather than sigma^2
+A = [0.1, 0.5, 2.0]
+beta = [0.6, 1.0, 1.8]
+lean = [1.0, 2.0, 4.0]
+source = "guess: no injection yet; the literature gives an exponent of 0.4-0.6 for flips"
+[place.gdn_kept]                      # the linear attention's state, carried to later tokens
+A = [0.2, 0.8, 3.0]
+beta = [1.3, 1.8, 2.3]
+lean = [2.0, 4.0, 10.0]
+source = "guess: no injection yet"
+
+# The shortcuts: each a kernel form that rounds, the place its error enters, and its size. `exact = true` marks a form whose bytes
+# equal the exact form's: its cost is 0, whatever the model says. `measured_r` where a served run gave one (best and range).
+[[shortcut]]
+name = "pair forms of the dense rows (FACT, IQ4DOT, DOTX)"
+place = "dense_out"
+sigma = [0.00005, 0.0001, 0.0003]
+bias = [0.0, 0.0, 0.0]
+served = true
+measured_r = [0.00, 0.07, 0.15]
+[[shortcut]]
+name = "int8 expert inputs, one scale a 32"
+place = "expert_in"
+sigma = [0.50, 0.70, 0.90]
+bias = [0.0, 0.0, 0.0]
+served = true
+measured_r = [0.12, 0.21, 0.30]
+[[shortcut]]
+name = "int8 dense rows (G4R_GV_I8)"
+place = "dense_in"
+sigma = [0.54, 0.65, 0.81]
+bias = [0.0, 0.0, 0.0]
+served = false
+gain_ms = [0.40, 0.47, 0.55]          # one request, served A/B (attempts 24 Dec); 1.2 with two requests
+gain_ms2 = [1.0, 1.2, 1.4]
+excludes = ["SWMMAC bf16 dense rows at 3-8 token rows (other order, candidate)"]   # the same dense rows: one kernel or the other
+measured_r = [0.10, 0.18, 0.28]
+[[shortcut]]
+name = "KV cache i8 (fixed input, its own account)"
+place = "attention_kept"
+sigma = [0.3, 0.7, 1.1]
+bias = [0.0, 0.0, 0.0]
+served = true
+data = true                           # an input to the kernels, not a kernel: kept out of the calculation's budget
+measured_r = [2.31, 2.77, 3.29]
+[[shortcut]]
+name = "Radiance's f16 cut-offs in attention (lean)"
+place = "dense_in"
+sigma = [0.02, 0.04, 0.06]
+bias = [-0.047, -0.040, -0.036]
+served = true
+[[shortcut]]
+name = "int8 prompt experts (candidate)"
+place = "expert_in"
+sigma = [0.50, 0.70, 0.90]
+bias = [0.0, 0.0, 0.0]
+served = false
+gain_ms = [0.0, 0.0, 0.0]             # decode: none; prompts +16-20 % (Strata, IQ3 packs, an R9700: others' figure)
+[[shortcut]]
+name = "f16 linear-attention state (candidate)"
+place = "gdn_kept"
+sigma = [0.04, 0.10, 0.18]
+bias = [0.0, 0.0, 0.0]
+served = false
+gain_ms = [-0.2, 0.1, 0.2]            # half the state's bytes; Radiance's own note says it costs draft acceptance, so it may lose
+[[shortcut]]
+name = "expert decode with no barrier (same sums, candidate)"
+place = "expert_out"
+sigma = [0.0, 0.0, 0.0]
+bias = [0.0, 0.0, 0.0]
+exact = true
+served = false
+gain_ms = [0.0, 0.1, 0.3]             # the untuned iq2_xs, iq2_xxs and iq1_m: little of the Coder (iq2_s is its 2-bit type)
+[[shortcut]]
+name = "one launch for dense matrices sharing an input (candidate)"
+place = "dense_out"
+sigma = [0.0, 0.0, 0.0001]
+bias = [0.0, 0.0, 0.0]
+served = false
+gain_ms = [0.0, 0.1, 0.45]            # 16 shared-expert gate and up pairs, 12 qkv: launches and one staging each (inventory)
+
+[[shortcut]]
+name = "SWMMAC bf16 dense rows at 3-8 token rows (other order, candidate)"
+place = "dense_out"
+sigma = [0.00005, 0.0001, 0.0003]     # another order of the same exact products: as the pair forms
+bias = [0.0, 0.0, 0.0]
+served = false
+gain_ms = [0.0, 0.0, 0.1]             # one request is 2 rows: the bench kernels' loops take 1.19 times dot's instructions (tests/swmmac_bench.cpp)
+gain_ms2 = [0.0, 0.2, 1.0]            # 4 rows: 0.90 times; it pays from about 8 rows (0.42), depth 3 with two requests
+[[shortcut]]
+name = "SWMMAC int8 dense rows (G4R_GV_I8's rounding, other order, candidate)"
+place = "dense_in"
+sigma = [0.54, 0.65, 0.81]            # the int8 rounding is G4R_GV_I8's; the order adds nothing measurable
+bias = [0.0, 0.0, 0.0]
+served = false
+gain_ms = [0.35, 0.47, 0.55]          # G4R_GV_I8's: at 2 and 4 rows the iu8 tile takes about dot4's instructions (bench kernels)
+gain_ms2 = [1.0, 1.25, 1.6]
+excludes = ["int8 dense rows (G4R_GV_I8)", "SWMMAC bf16 dense rows at 3-8 token rows (other order, candidate)"]
+[[shortcut]]
+name = "shared expert inside the routed launch, at its own type (other order, candidate)"
+place = "dense_out"
+sigma = [0.00005, 0.0001, 0.0003]
+bias = [0.0, 0.0, 0.0]
+served = false
+gain_ms = [0.1, 0.3, 0.5]             # two launches a layer fewer; ExLlamaV3 #627: +6 % one request, three R9700s, Flash-Next (theirs)
+[[shortcut]]
+name = "dense token values held in registers (G4R_GV_HOLD, same bits)"
+place = "dense_out"
+sigma = [0.0, 0.0, 0.0]
+bias = [0.0, 0.0, 0.0]
+exact = true
+served = false
+gain_ms = [-0.1, 0.2, 0.5]            # LDS re-reads are half an extra row's 0.97 ms; 200 VGPRs may lose waves (a loss is possible)
+[[shortcut]]
+name = "fewer experts, top 8 of 10 (G4R_TOPK=8)"
+place = "expert_out"
+sigma = [5.0, 8.0, 12.0]              # the weight dropped and renormalised away, as a share of the block's output: a guess until route_study.py
+bias = [0.0, 0.0, 0.0]
+served = false
+gain_ms = [0.5, 0.7, 0.9]             # the Coder: two ranks' expert bytes (SHORTCUTS.md); IQ3_S also its copies, 2.4-3.7 ms
+[[shortcut]]
+name = "fewer experts, top 9 of 10 (G4R_TOPK=9)"
+place = "expert_out"
+sigma = [2.5, 4.0, 6.0]
+bias = [0.0, 0.0, 0.0]
+served = false
+gain_ms = [0.25, 0.35, 0.45]
+excludes = ["fewer experts, top 8 of 10 (G4R_TOPK=8)"]
+
+[[shortcut]]
+name = "n-gram rows: scales in RAM and a row cache (G4R_NGRAM_SCALES, then G4R_NGRAM_CACHE if the simulator says so)"
+place = "dense_out"
+sigma = [0.0, 0.0, 0.0]
+bias = [0.0, 0.0, 0.0]
+exact = true                          # host-side reads: the table's own bytes
+served = false
+gain_ms = [0.1, 0.4, 0.8]             # of the 0.81 ms wait a step (2.5 on new text); the cache's share is unknown until ngram_cache_sim.py
+[[shortcut]]
+name = "hyper-connections in one launch with the up loads before the wait (aiter #9307)"
+place = "dense_out"
+sigma = [0.0, 0.0, 0.0]
+bias = [0.0, 0.0, 0.0]
+exact = true                          # the order and early loads; its dot2 form would be order-only
+served = false
+gain_ms = [0.0, 0.4, 0.9]             # 96 sites, 9.3 us each at two rows on their R9700; 0 if stock 2.13.0 already has it
+[[shortcut]]
+name = "router, top-k and plan in one launch (Strata 10818)"
+place = "dense_out"
+sigma = [0.0, 0.0, 0.0]
+bias = [0.0, 0.0, 0.0]
+exact = true
+served = false
+gain_ms = [0.0, 0.1, 0.2]
+[[shortcut]]
+name = "16-wave dense blocks from two token rows (G4R_GV_W16=2)"
+place = "dense_out"
+sigma = [0.0, 0.0, 0.0]
+bias = [0.0, 0.0, 0.0]
+exact = true
+served = false
+gain_ms = [0.0, 0.1, 0.3]
+gain_ms2 = [0.4, 0.67, 0.8]
+[[shortcut]]
+name = "uniform wave number in the dense pair rows (G4R_GV_UNI)"
+place = "dense_out"
+sigma = [0.0, 0.0, 0.0]
+bias = [0.0, 0.0, 0.0]
+exact = true
+served = false
+gain_ms = [0.0, 0.0, 0.05]            # one weight row a wave at two token rows: the same loop
+gain_ms2 = [0.0, 0.2, 0.5]            # two rows a wave from three token rows: q6_K's loop 1,131 to 270 instructions
+
+# How the parts of a set combine, in r. additive: independent errors add as variances (KL is quadratic in the error), so r adds.
+# amplitude: errors that lean together add as sizes, r = (sum sqrt r)^2. saturate: additive times s < 1 (the literature's
+# sub-additive sums). The floor is paid once whatever the set.
+[combine]
+rule = "additive"
+saturate = [0.6, 1.0, 1.0]
+checks = [
+  # name, parts measured alone (r), measured together (r, low, high), source
+  { name = "experts + dense, 1.5 %", parts = [0.49, 0.94], together = [1.27, 1.08, 1.47], source = "24 Dec" },
+  { name = "experts + dense, 5 %", parts = [3.47, 6.96], together = [10.3, 9.1, 11.8], source = "24 Dec" },
+  { name = "everything served", parts = [0.21, 0.07, 2.77], together = [2.91, 2.43, 3.45], source = "24 Dec" },
+  { name = "five int8 expert types", parts = [0.08, 0.05, -0.29, 0.12, 0.08], together = [0.21, 0.12, 0.30], source = "24 Dec" },
+]

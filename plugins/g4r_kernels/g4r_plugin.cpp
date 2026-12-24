@@ -32,7 +32,24 @@ int g4r_hc_read(const RadArgs*, RadStream);
 int g4r_hc_write_read(const RadArgs*, RadStream);
 int64_t g4r_hc_read_scratch(const RadArgs*);
 int g4r_hc_level(void);
+/* G4R_INJ (g4r_inject.hip): the same launches with a known error added at their input or output, by rule; unset, each wrapper
+ * calls the kernel and nothing else. */
+int g4r_inj_gemm_nt_ggml(const RadArgs*, RadStream);
+int g4r_inj_logits_gemm_ggml(const RadArgs*, RadStream);
+int g4r_inj_moe_gemm_ggml(const RadArgs*, RadStream);
+int g4r_inj_embed_lookup_ggml(const RadArgs*, RadStream);
+int64_t g4r_inj_scratch_gemm(const RadArgs*);
+int64_t g4r_inj_scratch_logits(const RadArgs*);
+int64_t g4r_inj_scratch_moe(const RadArgs*);
+int g4r_inj_uses_scratch(void);
+int g4r_inj_active(void);
+int g4r_inject(const RadArgs*, RadStream);
 }
+/* Every row below launches through G4R_INJ's wrappers. Named here, after the declarations, so the tables read as before. */
+#define g4r_gemm_nt_ggml g4r_inj_gemm_nt_ggml
+#define g4r_logits_gemm_ggml g4r_inj_logits_gemm_ggml
+#define g4r_moe_gemm_ggml g4r_inj_moe_gemm_ggml
+#define g4r_embed_lookup_ggml g4r_inj_embed_lookup_ggml
 
 namespace {
 
@@ -195,6 +212,7 @@ const RadKernelInfo kStandard[] = {
 constexpr int kN = N_OF(kStandard);
 const RadConstraint cPleConv[] = { RAD_CIN("dtype", "bf16"), RAD_CGE("width", 2), RAD_CLE("width", 5), RAD_CGE("dilation", 1),
                                    RAD_CLE("dilation", 4) };
+const RadConstraint cInject[] = { RAD_CGE("M", 1), RAD_CGE("n", 1) };
 /* The ops of our own (g4r_schema.h). */
 const RadKernelInfo kOwn[] = {
   { .name = "g4r_ssm_regroup", .op = "g4r_ssm_regroup", .family = "gdn",
@@ -205,6 +223,11 @@ const RadKernelInfo kOwn[] = {
     .computes = "Radiance's ple_conv with an f16 weight", .shape = "width 2..5, dilation 1..4", .dtypes = "bf16, weight f16",
     .domain = RAD_DOMAIN_DEVICE, .priority = 30, .constraints = cPleConv, .n_constraints = N_OF(cPleConv),
     .launch = g4r_ple_conv, .opd_shape = g4r::shape_ple_conv },
+  /* G4R_INJ's op for Radiance's buffers (g4r_inject.hip): issued by the model plugin only when a rule names its site. */
+  { .name = "g4r_inject", .op = "g4r_inject", .family = "norm",
+    .computes = "adds a known error to a buffer in place, for accuracy tests", .shape = "any", .dtypes = "bf16, f32",
+    .domain = RAD_DOMAIN_DEVICE, .priority = 30, .constraints = cInject, .n_constraints = N_OF(cInject),
+    .launch = g4r_inject, .opd_shape = g4r::shape_inject },
 };
 constexpr int kNO = N_OF(kOwn);
 /* hc_read / hc_write_read at decode (G4R_HC=1 or 2, g4r_hc.hip): stock's bf16 constraints, the
@@ -251,10 +274,13 @@ extern "C" const RadPluginInfo* rad_plugin_info(void) { return &kInfo; }
  * gemv rows, the embed row, the int8 expert kernels, the regroup) emit it where the engine asks (parameter `chain`), the
  * others ignore the parameter and launch plain. 2: each chained form's wait empties the scalar data cache before it reads
  * its record and again behind the acquire (r4d_chain.h), so its reads, scalar loads included, see what the launches in
- * front wrote. G4R_NO_CHAIN=1 answers 0 for everything (A/B runs); the answer is read once at load. */
+ * front wrote. G4R_NO_CHAIN=1 answers 0 for everything (A/B runs), and so does any G4R_INJ rule; the answer is read once at load. */
 static int ngram_at();
 extern "C" int rad_kernel_chain(int i) {
     if (i == ngram_at()) return 0;                                  /* on the host: nothing to chain */
+    /* G4R_INJ adds a launch behind a chained one inside the same op: no launch chains while a rule is set. Chaining never changes a
+     * bit, so the arms still compare. */
+    if (g4r_inj_active()) return 0;
     static const int v = [] { const char* e = g4r_getenv("G4R_NO_CHAIN"); return (e && *e && std::strcmp(e, "0")) ? 0 : 2; }();
     return v;
 }
@@ -287,14 +313,27 @@ static int nn() {
     static const int v = g4r_ngram::row_on() ? 1 : 0;
     return v;
 }
+/* A row as declared, or, while G4R_INJ has an input rule, a copy whose GEMM, output-layer and expert rows ask for the scratch
+ * the rule copies into (g4r_inject.hip). Unset, every row is exactly its table's. Rows are asked for at load, one thread. */
+static const RadKernelInfo* inj_row(const RadKernelInfo* k) {
+    if (!g4r_inj_uses_scratch() || !k) return k;
+    static std::vector<std::pair<const RadKernelInfo*, RadKernelInfo*>> done;
+    for (auto& d : done) if (d.first == k) return d.second;
+    RadKernelInfo* c = new RadKernelInfo(*k);
+    if (c->launch == g4r_inj_gemm_nt_ggml) c->scratch = g4r_inj_scratch_gemm;
+    else if (c->launch == g4r_inj_logits_gemm_ggml) c->scratch = g4r_inj_scratch_logits;
+    else if (c->launch == g4r_inj_moe_gemm_ggml) c->scratch = g4r_inj_scratch_moe;
+    done.emplace_back(k, c);
+    return c;
+}
 static int ngram_at() { return nn() ? kN + kNO + nh() + nk() + nl() : -1; }
 extern "C" int rad_kernel_count(void) { return kN + kNO + nh() + nk() + nl() + nn(); }
 extern "C" const RadKernelInfo* rad_kernel_at(int i) {
     if (i < 0 || i >= rad_kernel_count()) return nullptr;
     if (i == ngram_at()) return &g4r_ngram::kRow;
-    if (i >= kN + kNO + nh() + nk()) return &kL56[i - kN - kNO - nh() - nk()];
-    if (i >= kN + kNO + nh()) return &kK56[i - kN - kNO - nh()];
-    return i < kN ? &kStandard[i] : i < kN + kNO ? &kOwn[i - kN] : &kHc[i - kN - kNO];
+    if (i >= kN + kNO + nh() + nk()) return inj_row(&kL56[i - kN - kNO - nh() - nk()]);
+    if (i >= kN + kNO + nh()) return inj_row(&kK56[i - kN - kNO - nh()]);
+    return i < kN ? inj_row(&kStandard[i]) : i < kN + kNO ? &kOwn[i - kN] : &kHc[i - kN - kNO];
 }
 /* The gather asks for its own pages (RadKernelFetchesRowsFn), so the engine leaves them alone. */
 extern "C" int rad_kernel_fetches_rows(int i) { return i >= 0 && i == ngram_at(); }
@@ -311,7 +350,7 @@ extern "C" int rad_kernel_concurrent(int i) {
         if (v) std::fprintf(stderr, "g4r: G4R_OVERLAP=1: independent GEMM launches may run side by side\n");
         return v;
     }();
-    if (!on || i < 0 || i >= rad_kernel_count()) return 0;
+    if (!on || i < 0 || i >= rad_kernel_count() || g4r_inj_uses_scratch()) return 0;
     const RadKernelInfo* k = rad_kernel_at(i);
     return k && (!std::strcmp(k->op, "gemm_nt_ggml") || !std::strcmp(k->op, "moe_gemm_ggml") || !std::strcmp(k->op, "g4r_ssm_regroup"));
 }
@@ -330,5 +369,5 @@ extern "C" const RadOpSchema* rad_kernel_schema_at(int i) {
     if (i < 0 || i >= n + kNO + nhs() + nn()) return nullptr;
     if (i == n + kNO + nhs()) return rad_op_schema_find("embed_lookup_planes");
     return i < n ? subset().items[i] : i == n ? &kG4rRegroupSchema : i == n + 1 ? &kG4rPleConvSchema
-                 : hc_subset().items[i - n - kNO];
+                 : i == n + 2 ? &kG4rInjectSchema : hc_subset().items[i - n - kNO];
 }
