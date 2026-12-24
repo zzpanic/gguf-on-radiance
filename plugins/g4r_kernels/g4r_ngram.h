@@ -12,6 +12,9 @@
  *                       log when that much isn't free.
  *   G4R_NGRAM_LOG=1     one line a gather: when it began (CLOCK_BOOTTIME, as in a kernel trace), how many pages were not in RAM, and the
  *                       time spent asking for them and reading. tools/profile/ngram_wait.py joins it to the trace. For measuring only.
+ *   G4R_NGRAM_LOG=2     the same, and a second line with the gather's rows (4 row + 1 if its codes' page was cold + 2 if its scales'
+ *                       page was), for tools/profile/ngram_cache_sim.py: what a RAM cache of
+ *                       whole rows would hit, against the page cache's 4 KiB a row. For measuring only; the output is the same.
  *
  * The row serves gathers of up to kRows rows (a decode step of eight tokens); a prompt's go to Radiance's gather, which decodes in
  * parallel. It asks for its pages itself (rad_kernel_fetches_rows), or the engine would still read the scale pages from the drive. */
@@ -48,7 +51,18 @@ inline bool on(const char* name, const char* what) {
     return v;
 }
 inline bool scales_on() { static const bool v = on("G4R_NGRAM_SCALES", "the n-gram table's scales are copied into RAM"); return v; }
-inline bool log_on() { static const bool v = on("G4R_NGRAM_LOG", "a line in this log for each decode gather of n-gram rows"); return v; }
+inline int log_level() {
+    static const int v = [] {
+        const char* e = g4r_getenv("G4R_NGRAM_LOG");
+        const int n = e ? std::atoi(e) : 0;
+        if (n == 1 || n == 2)
+            std::fprintf(stderr, "g4r: G4R_NGRAM_LOG=%d: a line in this log for each decode gather of n-gram rows%s\n", n, n == 2 ? ", and its row ids" : "");
+        return n == 1 || n == 2 ? n : 0;
+    }();
+    return v;
+}
+inline bool log_on() { return log_level() > 0; }
+inline bool ids_on() { return log_level() == 2; }
 inline bool row_on() { return (int)scales_on() | (int)log_on(); }   /* both asked, so that both are named in the log */
 
 inline int64_t now_ns() { timespec t; clock_gettime(CLOCK_BOOTTIME, &t); return (int64_t)t.tv_sec * 1000000000 + t.tv_nsec; }
@@ -87,6 +101,7 @@ struct State {
     bool asked = false;
     std::thread th;
     std::vector<int64_t> log;                   /* six numbers a gather */
+    std::vector<int64_t> ids;                   /* G4R_NGRAM_LOG=2: a gather's row count, then 4 row + cold reads' bits (-1: padding) */
 
     void copy() {
         (void)setpriority(PRIO_PROCESS, (id_t)syscall(SYS_gettid), 10);
@@ -119,6 +134,13 @@ struct State {
             std::fprintf(stderr, "g4r: ngram at %lld rows %lld cold %lld+%lld ask_ns %lld read_ns %lld\n", (long long)log[i], (long long)log[i + 1],
                          (long long)log[i + 2], (long long)log[i + 3], (long long)log[i + 4], (long long)log[i + 5]);
         log.clear();
+        for (size_t i = 0; i < ids.size();) {
+            const int64_t n = ids[i++];
+            std::string line = "g4r: ngram ids";
+            for (int64_t k = 0; k < n && i < ids.size(); ++k, ++i) line += " " + std::to_string((long long)ids[i]);
+            std::fprintf(stderr, "%s\n", line.c_str());
+        }
+        ids.clear();
     }
     ~State() {
         stop.store(true);
@@ -197,11 +219,14 @@ inline int launch(const RadArgs* a, RadStream) {
     for (int64_t m = 0; m < M; ++m)
         if (id[m] - voff >= V) return RAD_E_INVAL;
     if (lg) {
+        if (ids_on()) st.ids.push_back(M);
         for (int64_t m = 0; m < M; ++m) {
             const int64_t r = id[m] - voff;
-            if (r < 0) continue;
-            kc += cold(codes + r * rb, (size_t)rb);
-            if (!ram) ks += cold(scales + r * sb, (size_t)sb);
+            if (r < 0) { if (ids_on()) st.ids.push_back(-1); continue; }
+            const int64_t c = cold(codes + r * rb, (size_t)rb), d = ram ? 0 : cold(scales + r * sb, (size_t)sb);
+            kc += c;
+            ks += d;
+            if (ids_on()) st.ids.push_back(4 * r + (c ? 1 : 0) + (d ? 2 : 0));   /* the row; bit 0: its codes were cold, bit 1: its scales */
         }
         t0 = now_ns();
     }
