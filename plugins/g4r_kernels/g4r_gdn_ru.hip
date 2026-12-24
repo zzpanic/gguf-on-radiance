@@ -1413,7 +1413,8 @@ static int gdn_conv_recurrent_entry(const RadArgs* a, RadStream s, bool had, boo
     if (had && (!oq || oq->dtype != RAD_I8)) return R4D_NO(RAD_E_INVAL);
     /* g4r: no codes and no tree in this copy (the arch issues it only where the out projection reads the bf16 rows). */
     if (oq || had || tree) return R4D_NO(RAD_E_UNSUPPORTED);
-    if (x->rank != 2 || cst->rank != 3 || o->rank != 3 || ta->rank != 2 || tb->rank != 2)
+    /* g4r: `o` may also be [tokens, n_head_v * head_v], the regroup's output buffer in qwen4exp_gguf. */
+    if (x->rank != 2 || cst->rank != 3 || (o->rank != 3 && o->rank != 2) || ta->rank != 2 || tb->rank != 2)
         return R4D_NO(RAD_E_SHAPE);
     if (state->rank < 2 || sidx->rank < 1 || cidx->rank < 1) return R4D_NO(RAD_E_SHAPE);
 
@@ -1430,8 +1431,9 @@ static int gdn_conv_recurrent_entry(const RadArgs* a, RadStream s, bool had, boo
     R4D_DT(cidx, RAD_I32);
     /* Head geometry from o ([tokens, H, V]) and x ([q | k | v] columns, 2 Hg K + H V wide). */
     const long long T  = o->shape[0];
-    const long long H  = o->shape[1];
-    const long long V  = o->shape[2];
+    const long long H  = o->rank == 3 ? o->shape[1] : r4d_geti_or(a, "n_head_v", 0);
+    const long long V  = o->rank == 3 ? o->shape[2] : r4d_geti_or(a, "head_v", 0);
+    if (o->rank == 2 && (H <= 0 || o->shape[1] != H * V)) return R4D_NO(RAD_E_SHAPE);
     const long long K  = r4d_geti_or(a, "head_k", 0);
     if (K != RU_K || V != RU_V || r4d_geti_or(a, "head_v", 0) != RU_V) return R4D_NO(RAD_E_SHAPE);
     if (x->shape[0] != T) return R4D_NO(RAD_E_SHAPE);
