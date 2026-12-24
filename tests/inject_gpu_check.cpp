@@ -16,6 +16,10 @@
 #include "rad_abi.h"
 #include "g4r_inject.h"
 
+/* r4d_emit.h's launch log, which the plugin defines in Radiance's r4d_rows.cpp */
+const void** r4d_dispatch_log = nullptr;
+int          r4d_dispatch_cap = 0, r4d_dispatch_n = 0;
+
 using namespace g4r_inj;
 
 #define HIP(x) do { if ((x) != hipSuccess) { std::printf("%s failed\n", #x); std::exit(2); } } while (0)

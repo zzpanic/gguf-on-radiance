@@ -6,7 +6,7 @@
                                        OUTDIR/arms.txt for tools/ab/ab.sh (the reference first) and OUTDIR/plan.toml for analyse.py,
                                        each arm's predicted r taken from tools/inject/model.toml as it stands now
 
-The reference of every stage is the served setup with the int8 expert kernels off (G4R_I8=0) and the i8 KV cache: the reference of
+The reference of every stage is the served setup with the int8 expert and dense kernels off (G4R_I8=0, G4R_GV_I8=0) and the i8 KV cache: the reference of
 24 December's added-error study, so its sensitivities compare. A stage whose arms use the model's own places (router, moe.block,
 stream, read) adds a sham arm of those places: the plugin then issues their ops in another order, and analyse.py takes the sham as
 the reference if its bits differ. Standard library only."""
@@ -18,7 +18,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import budget  # noqa: E402
 
 IMAGE = "docker.io/stilldeadcode/radiance:2.13.0"
-REF_ENV = "G4R_I8=0"
+REF_ENV = "G4R_I8=0 G4R_GV_I8=0"      # both int8 kernels, which serve/coder-default.env has on
+
+
+def ref_env(env=""):
+    """The reference's switches, less those an arm sets itself: each variable stands once."""
+    own = {x.split("=")[0] for x in env.split()}
+    return " ".join(x for x in REF_ENV.split() if x.split("=")[0] not in own)
 KV = "yaml:kv-cache-dtype=i8"
 # A stage whose question is the KV cache itself takes a bf16 cache as its reference; its real arm asks for i8 again.
 STAGE_KV = {"2d-kept": "yaml:kv-cache-dtype=bf16"}
@@ -146,14 +152,14 @@ def cmd_write(stage, out, plugins, image):
         plan.append('# If the sham-model arm does not have the reference\'s bits (analyse.py identical), make it the reference.\n')
     for a in arms:
         if a["name"] in [f["name"] for f in FLOORS]:
-            lines.append(f"{a['name']} {plugins} {image} opt:--user=0:0 {REF_ENV} {kv} {a['env']}" +
+            lines.append(f"{a['name']} {plugins} {image} opt:--user=0:0 {ref_env(a['env'])} {kv} {a['env']}" +
                          (f" G4R_INJ={';'.join(a['rules'])}" if a["rules"] else ""))
             continue
         for r in a["rules"]:
             for ph in ("KV_N", "Q_N", "ATTN_K"):
                 if ph in r:
                     sys.exit(f"{a['name']}: replace {ph} in plan.py with the shape the census (stage 0) found, then write again")
-        env = " ".join(x for x in (REF_ENV if "G4R_I8=" not in a["env"] else "", a["env"]) if x)
+        env = " ".join(x for x in (ref_env(a["env"]), a["env"]) if x)
         inj = f" G4R_INJ={';'.join(a['rules'])}" if a["rules"] else ""
         lines.append(f"{a['name']} {plugins} {image} opt:--user=0:0 {kv} {env}{inj}".replace("  ", " ").rstrip())
         pr = a["predict"]
