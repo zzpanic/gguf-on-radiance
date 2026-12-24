@@ -23,8 +23,8 @@ Q2_0 120.0, IQ2_XS 127.3, IQ3_XXS 98.9, IQ3_S 76.6 ([RESULTS.md](RESULTS.md)).
 5. **Then the loop** ([OPTIMISING.md](OPTIMISING.md)), from the top of that table down. A kernel is finished within a few per cent of its floor, or after three
    misses in a row; every try goes in [attempts/](attempts/README.md).
    `G4R_I8_BITS` gained nothing on the Coder with one request. It gets one more served test, on IQ2_XS (0.23 ms expected); no gain there, and it comes out.
-6. **Int8 dense rows, the first shortcut through the [accuracy budget](KL.md#where-accuracy-has-gone-already):** `G4R_GV_I8=4` saves 0.47 ms a step with one request and 1.2 with two, for 0.0008 KL on
-   WikiText-2 and no change in perplexity. Off; **waits for the maintainer: on by default?** Then int8 prompt experts. The literature is being searched again in a cloud session; not here.
+6. **The card queue of 24 December** (maintainer: go): the Coder scored against the original's public recording; then the cloud's kernel push, injection tests, shortcut
+   switches and drafting push, each by its own plan. Int8 dense rows (`G4R_GV_I8=4`) are on by default on this branch since the maintainer's yes; the published speeds are from before it.
 7. **Error over a chain of kernels:** the same text through llama.cpp and here, compared layer by layer. Single kernels and the whole model have a reference
    check, what lies between has none.
 
