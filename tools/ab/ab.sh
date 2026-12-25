@@ -41,7 +41,7 @@ while read -r name rel img rest; do
   podman image exists "$img" || { echo "NO IMAGE $img ($name)" | tee -a "$L"; exit 1; }
   mkdir -p "$O/cache-$name" "$O/tune-$name"
 done < "$ARMS"
-[ ${#names[@]} -ge 2 ] || { echo "need two arms or more" | tee -a "$L"; exit 1; }
+k=${KLD_SRC:-}; [ ${#names[@]} -ge 2 ] || [ "${k#lcb:}" != "$k" ] || { echo "need two arms or more" | tee -a "$L"; exit 1; }
 trap 'kill ${PW:-} 2>/dev/null; podman stop -t 60 g4r-ab >/dev/null 2>&1' EXIT   # an arm that fails its check must not leave its server on the card
 off_check() { # off_check LOG NAME=VALUE...: a switch the arm turns off must not show as on in the server's log
   local log=$1 kv; shift
@@ -90,7 +90,7 @@ run() { # run TAG ARM
   local tag=$1 a=$2
   boot $tag $a
   if [ -n "${KLD_SRC:-}" ]; then   # KLD_SRC=a Radiance checkout: collect tests/kld_decode.py's texts instead of timing
-    if [ "${KLD_SRC#ref:}" != "$KLD_SRC" ]; then set -- "$tag" tests/kld_forced.py "${KLD_SRC#ref:}"; elif [ "$KLD_SRC" = loop ] || [ "$KLD_SRC" = cipher ]; then set -- "$tag" tests/enough.py "" "$KLD_SRC"; elif [ "$KLD_SRC" = enough ]; then set -- "$tag" tests/enough.py; else set -- "$tag" tests/kld_decode.py "$KLD_SRC"; fi
+    if [ "${KLD_SRC#ref:}" != "$KLD_SRC" ]; then set -- "$tag" tests/kld_forced.py "${KLD_SRC#ref:}"; elif [ "${KLD_SRC#lcb:}" != "$KLD_SRC" ]; then set -- "$tag" tools/quality/lcb_client.py "${KLD_SRC#lcb:}"; elif [ "$KLD_SRC" = loop ] || [ "$KLD_SRC" = cipher ]; then set -- "$tag" tests/enough.py "" "$KLD_SRC"; elif [ "$KLD_SRC" = enough ]; then set -- "$tag" tests/enough.py; else set -- "$tag" tests/kld_decode.py "$KLD_SRC"; fi
     python3 -I "$here/$2" ${4:-collect} "$O/$tag.json" ${3:+"$3"} >> "$L" 2>&1 || { echo "KLD $tag FAILED" >> "$L"; exit 1; }
     podman stop -t 60 g4r-ab >/dev/null 2>&1; wait $SP 2>/dev/null; return
   fi

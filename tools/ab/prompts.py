@@ -11,7 +11,7 @@ text = lambda d: ids[d["at"]:d["at"] + d["tokens"]].tolist()
 of = lambda *n: [d for d in docs if d["source"].split("/")[0] in n]
 flask, hands = of("agent-trace")[0], of("swe-rebench-openhands")[0]
 if sys.argv[3:] == ["long"]:
-    json.dump({"read": 1000, "texts": [text(flask)[:17000], text(flask)[80000:97000], text(hands)[:17000]]}, open(out, "w")); sys.exit()
+    json.dump({"read": 1000, "write": 16000, "texts": [text(flask)[:20000], text(flask)[80000:100000], text(hands)[:20000]]}, open(out, "w")); sys.exit()
 p = []
 for kind, names, most, least in (("code", ("stackv2-edu", "the-stack-smol-xl"), 10, 900), ("tools", ("glaive-fc-v2", "hermes-fc"), 8, 530), ("prose", ("fineweb-edu", "wikipedia", "libretexts"), 4, 500)):
     for d in [d for d in of(*names) if d["tokens"] >= least][:most]: p.append({"kind": kind, "ids": text(d)[:d["tokens"] * 2 // 3]})
