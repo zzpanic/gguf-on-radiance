@@ -28,7 +28,7 @@ choice:
 - **No finer than the test can resolve.** A margin smaller than about four times the test's own 95 % half-width can't be shown to pass,
   however good the build is (the 4:1 rule of measurement, below).
 
-Where a model has no smaller quant, as the Coder has none, G comes from the spacing of other publishers' quants of the same model at that
+Where a model has no smaller quant, G comes from the spacing of other publishers' quants of the same model at that
 level, measured against the same original, and is marked as borrowed.
 
 ## Why a limit relative to the pack
@@ -111,8 +111,11 @@ only the wider verify step's other kernels, and a depth rule that reads the draf
 The Flash-Next Coder (the pruned IQ1_M pack) measured against a BF16 recording of the original Flash-Next, 32,359 positions, on the
 current scoring: the pack with exact kernels scores W = 0.534 over 29,045 positions. IQ3_S, which has all its experts, scores 0.175;
 other publishers' 3-bit packs 0.156 and 0.159. Our kernels add d = 0.0012 as served, 0.0014 with 16-bit linear-attention memory and 0.0039
-with 8-bit hyper-connections, each a single run without its interval yet. All three are under 1 % of W. The Coder has no smaller pack, so
-its G is still to be borrowed, and its margin is still to be set.
+with 8-bit hyper-connections, each a single run without its interval yet. All three are under 1 % of W.
+
+Its next level down is a community 22 GB pack of the same pruned model (Ninnix96's Qwen3.8-Flash-Next-GSQ-RCO-Coder-22GB, its file
+named IQ2_XXS). It keeps the same pruned experts, with many expert weights at Unsloth's IQ1_S, so the gap between the two is quantisation
+alone. Its score on the same recording gives the Coder's G, and then its margin.
 
 ## Sources
 
