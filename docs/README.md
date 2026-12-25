@@ -11,6 +11,7 @@
 | to build the plugins | [BUILD.md](BUILD.md) |
 | to make a model pack | [PACK.md](PACK.md) |
 | to score a pack's quality yourself | [KL.md](KL.md) |
+| why a kernel may round, and how much | [LOSS.md](LOSS.md) |
 | what changed in a release | [CHANGELOG.md](../CHANGELOG.md), [releases/](releases/) |
 
 **Working on it**

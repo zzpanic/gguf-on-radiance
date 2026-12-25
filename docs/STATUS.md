@@ -15,6 +15,8 @@ Q2_0 120.0, IQ2_XS 127.3, IQ3_XXS 98.9, IQ3_S 76.6 ([RESULTS.md](RESULTS.md)).
    (`RADIANCE_AQL_HOST_KARGS=1`) in one boot, and the other four estimated.
 3. Move `NOTICE.radiance` and `THIRD_PARTY.md` to `third_party/`, with the comments and scripts that name them (it changes the sources, so with the next build).
 
+4. **Set the margin for lossy kernels** ([LOSS.md](LOSS.md)): score the next quant down of each model on its BF16 recording, then fix the share of the gap.
+
 ## Later
 
 In order of promise, after a pass through the sources in `mined.toml` (22 December). Look in `attempts/` first: half of an idea has often been tried.

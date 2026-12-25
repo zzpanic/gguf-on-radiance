@@ -96,6 +96,8 @@ top-1 agreement as 100 %.
   (Salesforce/wikitext, CC BY-SA), evenly spaced among those of 600 characters or more, cut at a word before 500.
 - **The served KV format.** The score uses a BF16 KV cache, as the published ones do; the shipped configs use `i8`.
 
+How much our kernels may add to a pack's score, and how to test it, is in [LOSS.md](LOSS.md).
+
 ## Qwen3.8-27B: any GGUF, today
 
 For the 27B everything is public: the corpus, the BF16 recording, the mask and the tools, in the
