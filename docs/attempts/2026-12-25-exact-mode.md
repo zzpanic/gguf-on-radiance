@@ -39,8 +39,9 @@ Every lane of the butterfly ended with the same bits. The plain exact kernel's f
 bf16 than the exact sum for 5 of 24,000 ordinary rows (0.02 %): that is all the difference `G4R_CR` removes from the exact build,
 on random data. Real activations may differ.
 
-**Compiled** with the cloud compiler (clang 18, `tools/devcc.sh`'s stand-in headers) for `q6_K` and `iq2_s`: no spills, 153-187
-registers against 85-157 for the exact kernel at one or two weight rows a wave. That allows fewer waves at once; the cost is unmeasured.
+**Compiled** with the cloud compiler (clang 18, `tools/devcc.sh`'s stand-in headers), the whole of `g4r_kernels.hip` with `-DG4R_I8
+-DG4R_CR`: 96 correctly rounded kernels over every type, none spilling, 88-208 registers. For `q6_K` and `iq2_s` that is 153-187
+against 85-157 for the exact kernel at one or two weight rows a wave, so fewer waves fit at once; the cost is unmeasured.
 
 **Not yet known:** the speed; whether the f64 pass is as rare on real activations; whether the SDK's compiler keeps every operation
 (`-ffp-contract=off` is the build's default, and the header turns contraction off itself).
