@@ -2026,6 +2026,7 @@ __global__ __launch_bounds__(kThreads) void g4r_hcg_down_kernel(
     float* __restrict__ scaleout, float* __restrict__ part, unsigned int* __restrict__ tctr,
     long lr, long hrow, long irow, float eps, float wadd, int ntd, long rows,
     const unsigned short* __restrict__ y, const unsigned short* __restrict__ injp, long yrow, long iprow) {
+    if constexpr (CH_::on) gg_scalar_flush();   /* g4r: the body loads operands before the wait */
     g4r_hcg_down_body<RG, CH_::on, WR>(h, w, downv, dld, injw, dout, inj, scaleout, part, tctr, lr, hrow, irow, eps, wadd,
                                       ntd, rows, y, injp, yrow, iprow);
     if constexpr (CH_::on) r4d_chain_done();
@@ -2039,6 +2040,7 @@ __global__ __launch_bounds__(kThreads) void g4r_hcg_up_kernel(
     unsigned char* __restrict__ rq, float* __restrict__ rqs, unsigned int* __restrict__ ctr,
     long rows, long n, long lr, long hrow, long xrow, long qrow, long srow, long rqrow, long rsrow,
     float wadd, const unsigned short* __restrict__ injp, long iprow) {
+    if constexpr (CH_::on) gg_scalar_flush();   /* g4r: the body loads operands before the wait */
     g4r_hcg_up_body<RG, CH_::on, I8, WR>(upv, uld, dbuf, h, w, scalein, x, q, qs, rq, rqs, ctr, rows, n, lr, hrow, xrow, qrow,
                                         srow, rqrow, rsrow, wadd, injp, iprow);
     if constexpr (CH_::on) r4d_chain_done();

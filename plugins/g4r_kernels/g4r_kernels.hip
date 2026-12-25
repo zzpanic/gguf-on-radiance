@@ -1171,16 +1171,6 @@ __device__ __forceinline__ void gg_row_exact(const uint8_t* const (&wr)[RPW], co
         });
     }
 }
-/* Empties the scalar cache for reads in front of the chain wait. The branch on a zero the compiler can't see ends the block:
- * without it argument loads, which it holds to be constant, were scheduled above the flush (5 of them, seen in the
- * disassembly), and a reused argument slot could then hand over the launch before's arguments. tests/chain_check.py looks. */
-__device__ __forceinline__ void gg_scalar_flush() {
-#if defined(__GFX12__)
-    int zero;
-    asm volatile("s_dcache_inv\n\ts_wait_kmcnt 0x0\n\ts_mov_b32 %0, 0" : "=s"(zero) :: "memory");
-    if (zero) __builtin_trap();
-#endif
-}
 /* One row group a block (the launch's grid is nrg, rgpi 1); A.M == MR. PF: kGvW16 or 0. */
 template <int T, int RPW, int MR, typename OT, class CH, int PF>
 __global__ __launch_bounds__((PF & kGvW16) ? 2 * kGgThreads : kGgThreads) void gg_gemv_exact_kernel(GgGemvArgs A) {
