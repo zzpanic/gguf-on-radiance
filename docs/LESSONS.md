@@ -44,6 +44,9 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
 - **An idea is probably not new.** Search before you build, test what you find on our own trace, and record who had it and what it means here in
   [REFERENCES.md](REFERENCES.md).
 - **Ask what the stored bits already say.** `v_perm_b32` picking each byte from a value or its negative beat two multiplies by 9-21 %, with the same bits.
+- **Count a part's bytes before calling its gap:** stock's hyper-connections trace at 1.46 ms against 2.0 ms of weights, because they load before each wait. What
+  is left there is launches, and only fewer bytes (a lossy format) goes below.
+- **Radiance's source for a tag can come from a fork's merge commit** whose parent is the tag (TP4-Lab `eab4949` for 2.13.0); `tools/manifest.py check --radiance` proves it.
 - **At every new Radiance, re-time each kernel of ours that outranks a stock one.** Stock's hyper-connections were faster for three versions.
 - The dense rows wait for memory, not arithmetic; the table-type expert rows wait for arithmetic: time follows the instructions, not the bytes. A launch costs 5-6 us before it moves a byte.
 - A trick that won in another kernel of the same card is a guess here: signs by arithmetic won in stock's `iq2_xxs`, lost 7 % in our `iq2_s`.

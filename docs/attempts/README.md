@@ -171,6 +171,15 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [The n-gram row cache, measured first (24 Dec, written)](2026-12-24-kernel-push.md#the-n-gram-row-cache-measured-first-24-dec-written) | `G4R_NGRAM_LOG=2` and `tools/profile/ngram_cache_sim.py` written; no cache until a served log says what it would hit |
 | [The PC run plan (24 Dec, planned)](2026-12-24-kernel-push.md#the-pc-run-plan-24-dec-planned) | Planned, not run: seven steps, the expected result of each written before it runs |
 
+### [24 December 2026: our own kernels for the Coder's stock parts](2026-12-24-stock-kernels.md)
+
+| Section | Outcome |
+|---|---|
+| [Where stock's time goes, read in its source (24 Dec, calculated)](2026-12-24-stock-kernels.md#where-stocks-time-goes-read-in-its-source-24-dec-calculated) | Hyper-connections are already at their byte floor, so only launches are left to win with the same bits; the regroup is 36 launches; the small bf16 rows are launch cost with no exact fold |
+| [Two folds, same bits (`G4R_HC=4`, `G4R_GDN_RG=1`) (24 Dec, written)](2026-12-24-stock-kernels.md#two-folds-same-bits-g4r_hc4-g4r_gdn_rg1-24-dec-written) | Written and compiled for gfx1201, not run: about 100 and 36 launches fewer a step, 0.3-0.6 ms expected together (2-4 %) |
+| [The small bf16 matrices (24 Dec, calculated)](2026-12-24-stock-kernels.md#the-small-bf16-matrices-24-dec-calculated) | No same-bits kernel: the gap is about 50 chained launches, and the only fold that removes one sums in another order |
+| [The PC run plan (24 Dec, planned)](2026-12-24-stock-kernels.md#the-pc-run-plan-24-dec-planned) | Planned, not run: six steps, the expected result of each written before it runs |
+
 ### [Earlier write-offs, and tests that could not measure](earlier-write-offs.md)
 
 | Section | Outcome |

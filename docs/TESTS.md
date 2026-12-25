@@ -30,7 +30,8 @@ anything timed: a profiling level that isn't undone properly leaves the card at 
 | `tests/so_tests.sh TEST ARGS` | card | `wmma_check` against llama.cpp; `rows_check`, `moe_bench`, `gemv_bench`, `rerank_gpu_check`. All on a finished plugin: `SO=PLUGIN.so`. Run it alone first, to build them |
 | `tests/kbench_gpu.sh MODEL --op NAME` | card | an operation in Radiance's own bench against `plugins/g4r_ref`, a plain CPU version |
 | `SO=PLUGIN.so tests/rows_checks.sh OUT` | card | a token's result doesn't depend on how many tokens share the step, for every int8 expert type |
-| `tests/hc_bench.sh 2560 4 320 200` | card | the hyper-connection kernels against Radiance's, every byte and the time |
+| `tests/hc_bench.sh 2560 4 320 200` | card | the hyper-connection kernels against Radiance's, every byte and the time; `G4R_HC=4` and `5` (HCG, HCG0) must give libr4d's bytes |
+| `tests/stock_folds_check.py` | CPU, in `tools/check.sh` | the two same-bits folds over stock kernels: `G4R_GDN_RG`'s head map is the regroup's, and `G4R_HC=4`'s one-value rounding is `hc_write`'s |
 | `tests/ple_conv_check.sh` | card | the f16 n-gram convolution against Radiance's bf16 one, byte for byte, and a double-precision sum |
 | `tests/inject_check.sh`, `tests/inject_emu.sh`, `tests/inject_gpu_check.sh` | CPU; CPU; card | `G4R_INJ`'s modes against their definitions; its card code through a stand-in for HIP; the same on the card, bit for bit against the CPU ([INJECTION.md](INJECTION.md#files)) |
 | `tests/rerank_ref_test.py`, with `--gpu tests/rerank_so_check.sh` | CPU, card | draft rescoring against a double-precision sum, then the card against the CPU |

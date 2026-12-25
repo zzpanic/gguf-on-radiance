@@ -47,8 +47,12 @@ Byte for byte the source's file at that version; `tools/manifest.py check --clon
 | `plugins/g4r_kernels/r4d_ds41_walk.h` | Radiance | `libr4d/r4d_ds41_walk.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 | includes work from mikoskinen/r9700-exact-serving (Apache-2.0) |
 | `plugins/g4r_kernels/r4d_emit.h` | Radiance | `libr4d/r4d_emit.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 |  |
 | `plugins/g4r_kernels/r4d_fwht.h` | Radiance | `libr4d/r4d_fwht.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 | the rotation `r4d_q8.h` uses |
+| `plugins/g4r_kernels/r4d_gdn_args.h` | Radiance | `libr4d/r4d_gdn_args.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 |  |
+| `plugins/g4r_kernels/r4d_gdn_conv_tap.h` | Radiance | `libr4d/r4d_gdn_conv_tap.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 |  |
+| `plugins/g4r_kernels/r4d_gdn_wmma.h` | Radiance | `libr4d/r4d_gdn_wmma.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 |  |
 | `plugins/g4r_kernels/r4d_plugin.h` | Radiance | `libr4d/r4d_plugin.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 |  |
 | `plugins/g4r_kernels/r4d_q8.h` | Radiance | `libr4d/r4d_q8.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 | the int8 and E4M3 row quantisers that `g4r_hc.hip`'s up-mix writes with |
+| `plugins/kernelcommon/rad_gpu_gdn_conv_tap.h` | Radiance | `kernelcommon/rad_gpu_gdn_conv_tap.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 |  |
 | `plugins/nemochonk_gguf/chat.h` | Radiance | `arch/mistrallarge5/chat.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 |  |
 | `plugins/nemochonk_gguf/rad_block_gdp.h` | Radiance | `arch/mistrallarge5/rad_block_gdp.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 |  |
 | `plugins/nemochonk_gguf/rad_block_ml5_mtp.h` | Radiance | `arch/mistrallarge5/rad_block_ml5_mtp.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 |  |
@@ -69,8 +73,9 @@ Each carries a MODIFIED line at its top, or says in its first lines where it cam
 | here | from | path there | version | licence | what changed |
 |---|---|---|---|---|---|
 | `plugins/g4r_kernels/g4r_dev.h` | llama.cpp / ggml | `ggml/src/ggml-common.h` | - | Apache-2.0 AND MIT | only the lookup grids (`ggml-common.h`'s values) come from llama.cpp; the rest of the file is ours |
+| `plugins/g4r_kernels/g4r_gdn_ru.hip` | Radiance | `libr4d/r4d_gdn_recurrent_update_k128_v128_bf16_fp32state.hip` | `v2.13.0` (`fdf733d`) | Apache-2.0 | the folded convolution and recurrent update only, as the op `g4r_gdn_conv_recurrent_update`, without codes, tree or VS forms; RuConv's `rg_ng` stores the output heads in a GGUF's order (`regroup`); counter blocks made here, not libr4d's keyed blocks (says so in its header) |
 | `plugins/g4r_kernels/g4r_grids.h` | llama.cpp / ggml | `ggml/src/ggml-common.h` | - | Apache-2.0 AND MIT | only the codebooks of the block types ISTA-DASLab's builds add (`ggml-common.h`'s values, through `vendor/libquant/lq_ggml_tables.cpp`); the rest is ours |
-| `plugins/g4r_kernels/g4r_hc.hip` | Radiance | `libr4d/r4d_hc_bf16.hip` | `v2.9.0` (`acd90986`) | Apache-2.0 | the bf16 decode path of `hc_read` and `hc_write_read` only (E4M3, tiled, prefill and G/S forms left out), with a few helpers from `libr4d/r4d_gdn_wmma.h` and `r4d_gdn_args.h`, `g4r_` names, and a preloaded prologue for bf16 behind `G4R_HC` (says so in its header) |
+| `plugins/g4r_kernels/g4r_hc.hip` | Radiance | `libr4d/r4d_hc_bf16.hip` | `v2.9.0` (`acd90986`) | Apache-2.0 | the bf16 decode path of `hc_read` and `hc_write_read` only (E4M3, tiled, prefill and G/S forms left out), with a few helpers from `libr4d/r4d_gdn_wmma.h` and `r4d_gdn_args.h`, `g4r_` names, and a preloaded prologue for bf16 behind `G4R_HC`; and 2.13.0's decode form G (`hc_read_g_down_body`, `hc_up_w_body`, bf16, n 2560) with `hc_write` folded in behind `G4R_HC=4` (says so in its header) |
 | `plugins/g4r_kernels/g4r_kernels.hip` | Radiance | `libr4d/r4d_ds41_ggml.hip` | `v2.9.0` (`acd90986`) | Apache-2.0 | cut-down copy: other block types and decoders. New: the int8 expert kernels (with `g4r_i8_body.inc`), the `logit_rerank` rows over q6_K and q8_0 heads and `g4r_ssm_regroup` (says so in its header). The q5_K and q6_K decoders are from 2.10.1 |
 | `plugins/g4r_kernels/g4r_layout.cpp` | Radiance | `libr4d/r4d_ds41_ggml_layout.cpp` | `v2.9.0` (`acd90986`) | Apache-2.0 | includes, names, type list (says so in its header) |
 | `plugins/g4r_kernels/g4r_ple_conv.hip` | Radiance | `libgeneric/gen_ple_conv_bf16.hip` | `v2.13.0` (`fdf733d`) | Apache-2.0 | the general form of `ple_conv` only, reading its weight in f16, as the op `g4r_ple_conv`; the bias, `sconv_res`, `causal_conv1d` and width-4 fast forms left out, and r4d's helpers used (says so in its header) |
@@ -95,7 +100,7 @@ Split from the changed copy named, so they share its source and version.
 | `plugins/g4r_kernels/g4r_gemv_body.inc` | Radiance | `libr4d/r4d_ds41_ggml.hip` | `v2.9.0` (`acd90986`) | Apache-2.0 | from `plugins/g4r_kernels/g4r_kernels.hip`: the body of `gg_gemv_kernel`, kept in a file of its own so two kernels include it |
 | `plugins/g4r_kernels/g4r_wm_body.inc` | Radiance | `libr4d/r4d_ds41_ggml.hip` | `v2.9.0` (`acd90986`) | Apache-2.0 | from `plugins/g4r_kernels/g4r_wmma.hip`: the body of `gg_wm_kernel`, in a file of its own |
 
-42 copied files from 2 sources.
+47 copied files from 2 sources.
 
 <!-- END generated by tools/manifest.py render -->
 

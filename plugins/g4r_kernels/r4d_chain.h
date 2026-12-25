@@ -1,7 +1,7 @@
 // r4d_chain.h -- a chained launch's wait and completion (RadKernelChainFn, abi/rad_abi.h).
 // MODIFIED from Radiance 2.13.0's copy: r4d_chain_wait_impl empties the scalar data cache before it reads the record
 // (see the comment there; matches upstream PR 1104), and in a build with -DG4R_CHAIN_TRAP_MS=N its wait traps after
-// N ms instead of spinning for ever (debug builds only; off unless defined). Otherwise unchanged.
+// N ms instead of spinning for ever (debug builds only; off unless defined); gg_scalar_flush is ours. Otherwise unchanged.
 //
 // Between two dependent kernels on one queue the packet processor waits for the first to finish
 // before it launches the second (the AQL barrier bit): on 4x R9700, ~1.3 ms of a 14 ms DFlash2 step
@@ -99,6 +99,16 @@ __device__ __forceinline__ void r4d_chain_acquire(bool scalar = true) {
 #ifndef R4D_CHAIN_MID
 #define R4D_CHAIN_MID 4
 #endif
+/* g4r: empties the scalar cache for reads in front of the chain wait. The branch on a zero the compiler can't see ends the block:
+ * without it argument loads, which it holds to be constant, were scheduled above the flush (5 of them, seen in the
+ * disassembly), and a reused argument slot could then hand over the launch before's arguments. tests/chain_check.py looks. */
+__device__ __forceinline__ void gg_scalar_flush() {
+#if defined(__GFX12__)
+    int zero;
+    asm volatile("s_dcache_inv\n\ts_wait_kmcnt 0x0\n\ts_mov_b32 %0, 0" : "=s"(zero) :: "memory");
+    if (zero) __builtin_trap();
+#endif
+}
 // The wait itself; `Scalar` false leaves the scalar data cache alone (see r4d_chain_wait_vec).
 template <bool Scalar>
 __device__ __forceinline__ void r4d_chain_wait_impl() {

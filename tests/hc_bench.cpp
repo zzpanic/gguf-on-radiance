@@ -10,7 +10,8 @@
  * of that row alone give, so a sequence's bytes do not depend on how many others share the step.
  * UP.n: the up product on bf16 pairs, n weight rows in flight; DN: the down product on pairs; ONE: both in one launch.
  * These and libr4d give other last bits than HC0, so bytes are compared inside a group (UP.*; DN+UP.* and ONE; HC0 and
- * HC1), rows by the row check, and each form's x and d with f64. HC_FORMS=quick: "i8 q" alone.
+ * HC1), rows by the row check, and each form's x and d with f64. HCG0 and HCG (G4R_HC=5, 4: Radiance 2.13.0's form G, without and
+ * with the write folded in) are in libr4d's group: their bytes must be libr4d's. HC_FORMS=quick: "i8 q" alone.
  * Exit status 1 on any byte that differs. Built by tests/hc_bench.sh. */
 #include <hip/hip_runtime.h>
 #include <dlfcn.h>
@@ -100,7 +101,8 @@ int main(int argc, char** argv) {
     const long cap = g4r_hc_rows_cap();
     std::printf("plugin hc rows up to %ld (G4R_HC_ROWS; build cap %d)\n", cap, G4R_HC_MAXM);
     std::printf("%-14s %-9s %2s ", "op", "q", "M");
-    for (const char* c : { "libr4d", "HC0", "HC1", "UP.1", "UP.2", "UP.4", "UP.8", "DN", "DN+UP.1", "DN+UP.8", "ONE", "HC1b" }) std::printf(" %8s", c);
+    for (const char* c : { "libr4d", "HC0", "HC1", "UP.1", "UP.2", "UP.4", "UP.8", "DN", "DN+UP.1", "DN+UP.8", "ONE", "HC1b", "HCG0", "HCG" })
+        std::printf(" %8s", c);
     std::printf("  rows\n");
     for (int op = 0; op < 2; ++op)
     for (int qf = 0; qf < qforms; ++qf)
@@ -160,14 +162,17 @@ int main(int argc, char** argv) {
             { "libr4d", 0, true, 0, 0, 0, 0 }, { "HC0", 1, false, 0, 0, 0, 1 }, { "HC1", 2, false, 0, 0, 0, 1 },
             { "UP.1", 2, false, 1, 0, 0, 2 }, { "UP.2", 2, false, 2, 0, 0, 2 }, { "UP.4", 2, false, 4, 0, 0, 2 },
             { "UP.8", 2, false, 8, 0, 0, 2 }, { "DN", 2, false, 0, 1, 0, 3 }, { "DN+UP.1", 2, false, 1, 1, 0, 4 },
-            { "DN+UP.8", 2, false, 8, 1, 0, 4 }, { "ONE", 2, false, 8, 1, 1, 4 }, { "HC1b", 2, false, 0, 0, 0, 1 } };
+            { "DN+UP.8", 2, false, 8, 1, 0, 4 }, { "ONE", 2, false, 8, 1, 1, 4 }, { "HC1b", 2, false, 0, 0, 0, 1 },
+            /* G4R_HC=5 and 4: Radiance 2.13.0's form G copied, without and with the write folded in. In libr4d's group: every
+             * byte must be libr4d's own (1..8 rows; above, they refuse and are skipped). */
+            { "HCG0", 5, false, 0, 0, 0, 0 }, { "HCG", 4, false, 0, 0, 0, 0 } };
         constexpr int NF = sizeof forms / sizeof forms[0];
         std::vector<uint8_t> bases[5];
         char cell[NF][16]; std::string verdict, rowcheck = M > 1 ? "same" : "-";
         for (int f = 0; f < NF; ++f) {
             const Form& F = forms[f];
             LaunchFn fn = F.ref ? ref : mine;
-            if (!fn) { std::snprintf(cell[f], 16, "-"); continue; }
+            if (!fn || (F.level >= 4 && M > 8)) { std::snprintf(cell[f], 16, "-"); continue; }
             if (!F.ref) { g4r_hc_set_level(F.level); g4r_hc_set_up2(F.up2); g4r_hc_set_dn2(F.dn2); g4r_hc_set_one(F.one); }
             reset();
             int rc = fn(&a, nullptr);

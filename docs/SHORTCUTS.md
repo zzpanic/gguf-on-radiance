@@ -21,14 +21,14 @@ the gap between a part's time and its floor. **A predicted gain larger than its 
 |---|---|---|---|---|
 | Dense, large (`qkv`, gate, `qg`, output projections) | 4.70 | 3.05 | 1.7 | ours |
 | Experts, on the card | 4.23 | 2.5 (1.6-3.1) | 1.7 (1.1-2.7) | ours |
-| Hyper-connections | 1.46 | partly hidden | 0.9 alone | stock |
+| Hyper-connections | 1.46 | 2.0 by bytes (1.27 GB; the weights load before each wait, behind the kernel in front) | launches only, about 0.3 | stock |
 | The card waits (mostly the n-gram rows from the drive) | 0.81 | 0 | 0.8; **2.5 on new text** | ours (`ngram`) |
 | Output layer | 0.84 | 0.82 | 0.02 | ours |
 | Router and expert glue | 0.78 | 0.10 | 0.7, nearly all launch cost | stock and ours |
-| Linear attention with its regroup | 0.75 | 0.35 | 0.4 | stock |
+| Linear attention with its regroup | 0.75 | 0.35 | 0.4 (0.1-0.2 of it the 36 regroup launches) | stock, regroup ours |
 | Draft pass | 0.55 | 0.40 | 0.15 | stock and ours |
 | Dense, small (shared expert, k, v) | 0.54 | 0.27 | 0.3 | ours |
-| Small bf16 (`ssm_ab`, `qsa_qk`, `ple`) | 0.39 | 0.20 | 0.2 | stock |
+| Small bf16 (`ssm_ab`, `qsa_qk`, `ple`) | 0.39 | 0.20 | 0.2, nearly all launch cost | stock |
 | Attention at 1K | 0.27 | - | - | stock |
 | The rest | 0.20 | - | - | |
 | **Step** | **15.53** | **about 9.7** | **about 5.8** | |
@@ -129,12 +129,16 @@ Sorted by gap. "Most" is the part's gap or the share a candidate can reach, whic
 |---|---|---|---|---|
 | N-gram rows (the card waits) | the table's scales kept in RAM (`G4R_NGRAM_SCALES=1`) | exact | written, not built | 0.6-0.8 ms on new text |
 | Hyper-connections (stock) | ours in place of stock's | exact | lost (stock faster, `G4R_HC=0` served) | |
+| | 2.13.0's form G copied with `hc_write` folded into it (`G4R_HC=4`): two launches a connection where stock has three | exact | **written** (stock-kernels push), compiled | 0.2-0.4 ms |
 | | the residual kept in f32 instead of bf16 (96 roundings a token) | more exact | open | costs time; an accuracy lever, not a speed one |
 | Router and glue (launches) | folds into neighbours (B3-B5, B13) | exact | lost: every fold added registers | |
 | | kernel arguments in VRAM (needs resizable BAR) | exact | open, off by the maintainer's choice | hipfire: 3.0-3.3 % |
 | | router scores kept in f32 before the choice (10th and 11th tie in bf16 8-14 % of the time) | more exact | open | accuracy only |
 | | float compares as integers in the top-k | exact | rejected: the same cost here | |
 | Linear attention (stock) | the state in f16 (`G4R_GDN_F16=1`) | lossy | **written** (kernel push); kept and re-read, and Radiance's note says it can cost draft acceptance | 0.1-0.2 ms a request, or a loss |
+| | the update stores its heads in the GGUF's order, so no regroup launch (`G4R_GDN_RG=1`) | exact | **written** (stock-kernels push), compiled | 0.05-0.2 ms |
+| | two workgroups a head (Radiance's VS form, today only for rotated int8 codes) | exact if its row-norm partials keep their order | open | up to half the update's 0.6 ms, unmeasured |
+| Small bf16 (stock) | `ssm_ab` computed inside the update's prologue (no launch) | order: not stock's tuned split | open | 0.1-0.15 ms |
 | | the regroup folded into `ssm_out` (B5) | exact | lost | |
 | Output layer (ours) | anything that rounds | lossy | rejected: nothing after it softens an error (185 times a harmless change at 5 %) | 0.02 ms gap: finished |
 | Draft head | its 2-bit head rescored (`G4R_DRAFT_RERANK`) | text-exact | **served** | finished |
@@ -212,7 +216,7 @@ From the pull-request pass over the mined sources and the main engines (full lis
 | Draft cut on calibrated acceptance (score mapped to observed acceptance) | draft | exact | open | none stated | ExLlamaV3 #641 |
 | Shared expert folded into the routed expert launches at its own type (not int8) | router and glue, dense small | near-exact | open | +6 % one request, 3 x R9700, Flash-Next | ExLlamaV3 #627 |
 | `MADV_NOHUGEPAGE` after locking the pinned pool; `vm.compact_unevictable_allowed=0` (host setting, the maintainer's call) | rare long steps | exact | open, cheap (look for 0.1 s outliers first) | "0.1 s+ all-card stalls" | upstream Radiance #1673, #1681 |
-| hc site in one launch with the up loads issued before the wait and an epoch counter; tile-0 fold 68 to 64 workgroups | hyper-connections (stock) | exact, `dot2` near-exact | open; check stock 2.13.0 first | 17.1/17.4/20.5 us at 1/2/4 rows against 22.6/26.7/30.7, R9700 | aiter #9307; RadianceQwen4 `pr/2` |
+| hc site in one launch with the up loads issued before the wait and an epoch counter; tile-0 fold 68 to 64 workgroups | hyper-connections (stock) | exact, `dot2` near-exact | 2.13.0 already loads both matrices before its waits and folds the inject tile; its write is now folded too (`G4R_HC=4`); one grid for A' and B3 is what is left | 17.1/17.4/20.5 us at 1/2/4 rows against 22.6/26.7/30.7, R9700 | aiter #9307; RadianceQwen4 `pr/2` |
 | Few-row kernels give the one-row kernel's bits | `IQ4DOT`, output layer, expert rows | exact (a check) | open | text restored, same speed | maya #1344; hipfire changelog |
 | Decode attention reads quantised K once per KV head | attention at 128K+ (stock) | near-exact | open; trace, then upstream | R9700: 32.1 to 71.7 tok/s at 64K | llama.cpp #30801, #32813 |
 | Block order: waves running together stream along rows; no 2^k row pitches | bf16 and f32 buffers | exact | open, cheap (pitch list) | 138 against 584-597 GB/s, gfx1201 | aiter #8924; SGLang #46327 |

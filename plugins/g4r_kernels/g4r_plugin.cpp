@@ -20,6 +20,7 @@ int g4r_moe_gemm_ggml(const RadArgs*, RadStream);
 int g4r_embed_lookup_ggml(const RadArgs*, RadStream);
 int g4r_ssm_regroup(const RadArgs*, RadStream);
 int g4r_ple_conv(const RadArgs*, RadStream);
+int g4r_gdn_conv_recurrent_update(const RadArgs*, RadStream);
 int g4r_logit_rerank_ggml(const RadArgs*, RadStream);
 int g4r_ggml_layout(const RadParam*, int, int, const RadEncoding*, const int*, const RadTensor*, int,
                     RadLayout*);
@@ -213,6 +214,8 @@ constexpr int kN = N_OF(kStandard);
 const RadConstraint cPleConv[] = { RAD_CIN("dtype", "bf16"), RAD_CGE("width", 2), RAD_CLE("width", 5), RAD_CGE("dilation", 1),
                                    RAD_CLE("dilation", 4) };
 const RadConstraint cInject[] = { RAD_CGE("M", 1), RAD_CGE("n", 1) };
+const RadConstraint cGdnRg[] = { RAD_CEQ("head_k", 128), RAD_CEQ("head_v", 128), RAD_CEQ("conv_width", 4), RAD_CGE("q_len", 1),
+                                 RAD_CLE("q_len", 8) };
 /* The ops of our own (g4r_schema.h). */
 const RadKernelInfo kOwn[] = {
   { .name = "g4r_ssm_regroup", .op = "g4r_ssm_regroup", .family = "gdn",
@@ -223,6 +226,12 @@ const RadKernelInfo kOwn[] = {
     .computes = "Radiance's ple_conv with an f16 weight", .shape = "width 2..5, dilation 1..4", .dtypes = "bf16, weight f16",
     .domain = RAD_DOMAIN_DEVICE, .priority = 30, .constraints = cPleConv, .n_constraints = N_OF(cPleConv),
     .launch = g4r_ple_conv, .opd_shape = g4r::shape_ple_conv },
+  /* Radiance's folded convolution and recurrent update with the GGUF head order (`regroup`; g4r_gdn_ru.hip): issued by
+   * qwen4exp_gguf only under G4R_GDN_RG=1, in place of gdn_conv_recurrent_update and g4r_ssm_regroup. Radiance's constraints. */
+  { .name = "g4r_gdn_conv_recurrent_update", .op = "g4r_gdn_conv_recurrent_update", .family = "gdn",
+    .computes = "Radiance's gdn_conv_recurrent_update, its output heads optionally in a GGUF's order", .shape = "head_k, head_v 128, q_len 1..8",
+    .dtypes = "bf16, conv weight bf16 or f32, state f32 or f16", .domain = RAD_DOMAIN_DEVICE, .priority = 30,
+    .constraints = cGdnRg, .n_constraints = N_OF(cGdnRg), .launch = g4r_gdn_conv_recurrent_update },
   /* G4R_INJ's op for Radiance's buffers (g4r_inject.hip): issued by the model plugin only when a rule names its site. */
   { .name = "g4r_inject", .op = "g4r_inject", .family = "norm",
     .computes = "adds a known error to a buffer in place, for accuracy tests", .shape = "any", .dtypes = "bf16, f32",
@@ -247,6 +256,16 @@ const RadKernelInfo kHc[] = {
     HC_ROW("g4r_hc_write_read", "hc_write_read", g4r_hc_write_read),
 };
 constexpr int kNH = N_OF(kHc);
+/* G4R_HC=4 (HCG) and 5 (HCG0): Radiance 2.13.0's decode form G for hc_write_read, at the one shape it is built for (hc 4, n 2560,
+ * lowrank 320, 1..8 rows); at 4 with the write folded into it, one launch fewer a connection (g4r_hc.hip). hc_read stays stock's. */
+const RadConstraint cHcG[] = { RAD_CGE("M", 1), RAD_CLE("M", 8), RAD_CEQ("n", 2560), RAD_CEQ("hc", 4), RAD_CEQ("lowrank", 320),
+                               RAD_CLE("group", 128), RAD_CEQ("inject", 1), RAD_CIN("dtype", "bf16"), RAD_CIN("mix", "bf16") };
+const RadKernelInfo kHcG[] = {
+    { .name = "g4r_hcg_write_read", .op = "hc_write_read", .family = "norm",
+      .computes = "Radiance 2.13.0's hc decode form G, the write folded in at G4R_HC=4", .shape = "M 1..8, hc 4, n 2560, lowrank 320",
+      .dtypes = "bf16", .domain = RAD_DOMAIN_DEVICE, .priority = 50, .constraints = cHcG, .n_constraints = N_OF(cHcG),
+      .launch = g4r_hc_write_read, .scratch = g4r_hc_read_scratch },
+};
 /* K56 (G4R_GV_K56=1; off by default, read once at load): stock's q5_K and q6_K dense decode rows
  * (gemm_nt_ggml_qk256_gemv, priority 58) taken here at the same band, M 1..16, one priority above, as v0.1.4's
  * Q4G_GV_K56 row did. With it unset the plugin claims no q5_K or q6_K row, and serves what v0.1.4 serves by default:
@@ -287,9 +306,10 @@ extern "C" int rad_kernel_chain(int i) {
 /* The hc rows are there only when G4R_HC asks for them, so with it unset the plugin's tables are
  * exactly what they were. Read once. */
 static int nh() {
-    static const int v = g4r_hc_level() >= 1 ? kNH : 0;
+    static const int v = g4r_hc_level() >= 4 ? 1 : g4r_hc_level() >= 1 ? kNH : 0;
     return v;
 }
+static const RadKernelInfo* hc_row(int j) { return g4r_hc_level() >= 4 ? &kHcG[j] : &kHc[j]; }
 static int nk() {
     static const int v = [] {
         const char* e = g4r_getenv("G4R_GV_K56");
@@ -333,7 +353,7 @@ extern "C" const RadKernelInfo* rad_kernel_at(int i) {
     if (i == ngram_at()) return &g4r_ngram::kRow;
     if (i >= kN + kNO + nh() + nk()) return inj_row(&kL56[i - kN - kNO - nh() - nk()]);
     if (i >= kN + kNO + nh()) return inj_row(&kK56[i - kN - kNO - nh()]);
-    return i < kN ? inj_row(&kStandard[i]) : i < kN + kNO ? &kOwn[i - kN] : &kHc[i - kN - kNO];
+    return i < kN ? inj_row(&kStandard[i]) : i < kN + kNO ? &kOwn[i - kN] : hc_row(i - kN - kNO);
 }
 /* The gather asks for its own pages (RadKernelFetchesRowsFn), so the engine leaves them alone. */
 extern "C" int rad_kernel_fetches_rows(int i) { return i >= 0 && i == ngram_at(); }
@@ -359,15 +379,36 @@ static const RadKernelSchemaSubset& subset() {
     return s;
 }
 static const RadKernelSchemaSubset& hc_subset() {
-    static const RadKernelSchemaSubset s = rad_build_kernel_schema_subset(kHc, kNH);
+    static const RadKernelSchemaSubset s = g4r_hc_level() >= 4 ? rad_build_kernel_schema_subset(kHcG, N_OF(kHcG))
+                                                                : rad_build_kernel_schema_subset(kHc, kNH);
     return s;
 }
 static int nhs() { return nh() ? hc_subset().count : 0; }
+/* g4r_gdn_conv_recurrent_update's schema: gdn_conv_recurrent_update's, operand for operand, and `regroup` (the GGUF group count, 0
+ * or absent for Radiance's head order). Built from the core's own entry, so the two can't drift. */
+static const RadOpSchema* gdn_rg_schema() {
+    static RadParamSpec params[64];
+    static RadOpSchema s{};
+    static const RadOpSchema* v = [] () -> const RadOpSchema* {
+        const RadOpSchema* base = rad_op_schema_find("gdn_conv_recurrent_update");
+        if (!base || base->n_params + 1 > (int)(sizeof params / sizeof params[0])) return nullptr;
+        for (int i = 0; i < base->n_params; ++i) params[i] = base->params[i];
+        params[base->n_params] = RadParamSpec{ "regroup", RAD_P_INT, RAD_OPTIONAL, 0 };
+        s = *base;
+        s.op = "g4r_gdn_conv_recurrent_update";
+        s.params = params;
+        s.n_params = base->n_params + 1;
+        s.doc = "gdn_conv_recurrent_update, whose output heads are stored in a GGUF's order when `regroup` names its group count: "
+                "head p = r * regroup + k holds the update's head k * (n_head_v / regroup) + r, as g4r_ssm_regroup would move it";
+        return &s;
+    }();
+    return v;
+}
 extern "C" int rad_kernel_schema_count(void) { return subset().count + kNO + nhs() + nn(); }
 extern "C" const RadOpSchema* rad_kernel_schema_at(int i) {
     const int n = subset().count;
     if (i < 0 || i >= n + kNO + nhs() + nn()) return nullptr;
     if (i == n + kNO + nhs()) return rad_op_schema_find("embed_lookup_planes");
     return i < n ? subset().items[i] : i == n ? &kG4rRegroupSchema : i == n + 1 ? &kG4rPleConvSchema
-                 : i == n + 2 ? &kG4rInjectSchema : hc_subset().items[i - n - kNO];
+                 : i == n + 2 ? &kG4rInjectSchema : i == n + 3 ? gdn_rg_schema() : hc_subset().items[i - n - kNO];
 }
