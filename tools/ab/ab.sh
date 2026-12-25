@@ -43,6 +43,10 @@ while read -r name rel img rest; do
 done < "$ARMS"
 [ ${#names[@]} -ge 2 ] || { echo "need two arms or more" | tee -a "$L"; exit 1; }
 trap 'kill ${PW:-} 2>/dev/null; podman stop -t 60 g4r-ab >/dev/null 2>&1' EXIT   # an arm that fails its check must not leave its server on the card
+off_check() { # off_check LOG NAME=VALUE...: a switch the arm turns off must not show as on in the server's log
+  local log=$1 kv; shift
+  for kv in "$@"; do case $kv in G4R_*=0) ! grep -q "g4r: ${kv%=0}=[1-9]" "$log" || { echo "SWITCH ON: $(grep -m1 -o "g4r: ${kv%=0}=[1-9]" "$log") in $log, the arm says $kv"; return 1; };; esac; done
+}
 boot() { # boot TAG ARM
   local tag=$1 a=$2
   echo "== $(date +%H:%M:%S) boot $tag ($a)" >> "$L"
@@ -79,23 +83,25 @@ PY
   echo "$tag ($a) booted in $((SECONDS-t0)) s; level $(cat /sys/class/drm/card*/device/power_dpm_force_performance_level | head -1), fclk levels $(tr '\n' ' ' < $(ls -d /sys/class/drm/card*/device/pp_dpm_fclk | head -1))" >> "$L"
   grep -m1 'expert prefetch on' "$O/serve-$tag.log" >> "$L" || echo "NO 'expert prefetch on' LINE $tag" >> "$L"
   grep -m1 'kernel selection' "$O/serve-$tag.log" >> "$L" || true
+  off_check "$O/serve-$tag.log" ${ENVS[$a]} >> "$L" || exit 1
   for kv in ${ENVS[$a]}; do case $kv in *_ROWS=*) ;; G4R_*=[12]) grep -q "${kv}" "$O/serve-$tag.log" || { echo "NO BANNER ${kv} IN $tag: the arm ran with it off" >> "$L"; exit 1; };; esac; done
 }
 run() { # run TAG ARM
   local tag=$1 a=$2
   boot $tag $a
   if [ -n "${KLD_SRC:-}" ]; then   # KLD_SRC=a Radiance checkout: collect tests/kld_decode.py's texts instead of timing
-    if [ "$KLD_SRC" = loop ] || [ "$KLD_SRC" = cipher ]; then set -- "$tag" tests/enough.py "" "$KLD_SRC"; elif [ "$KLD_SRC" = enough ]; then set -- "$tag" tests/enough.py; else set -- "$tag" tests/kld_decode.py "$KLD_SRC"; fi
+    if [ "${KLD_SRC#ref:}" != "$KLD_SRC" ]; then set -- "$tag" tests/kld_forced.py "${KLD_SRC#ref:}"; elif [ "$KLD_SRC" = loop ] || [ "$KLD_SRC" = cipher ]; then set -- "$tag" tests/enough.py "" "$KLD_SRC"; elif [ "$KLD_SRC" = enough ]; then set -- "$tag" tests/enough.py; else set -- "$tag" tests/kld_decode.py "$KLD_SRC"; fi
     python3 -I "$here/$2" ${4:-collect} "$O/$tag.json" ${3:+"$3"} >> "$L" 2>&1 || { echo "KLD $tag FAILED" >> "$L"; exit 1; }
     podman stop -t 60 g4r-ab >/dev/null 2>&1; wait $SP 2>/dev/null; return
   fi
   python3 -I "$here/tools/profile/power.py" 3600 > "$O/power-$tag.txt" 2>&1 & PW=$!
-  python3 "$AB/decode.py" "$tag" $DEPTHS > "$O/ctx-$tag.txt" 2>&1 || { echo "CTX $tag FAILED" >> "$L"; tail -3 "$O/ctx-$tag.txt" >> "$L"; exit 1; }
+  [ "$DEPTHS" = none ] || python3 "$AB/decode.py" "$tag" $DEPTHS > "$O/ctx-$tag.txt" 2>&1 || { echo "CTX $tag FAILED" >> "$L"; tail -3 "$O/ctx-$tag.txt" >> "$L"; exit 1; }
+  if [ -n "${SUITE:-}" ]; then python3 "$AB/suite.py" "$tag" "$SUITE" > "$O/suite-$tag.txt" 2>&1 || { echo "SUITE $tag FAILED" >> "$L"; tail -3 "$O/suite-$tag.txt" >> "$L"; exit 1; }; fi
   if [ "$TWO" = 1 ]; then
     python3 "$AB/decode.py" "$tag" --two 1000 > "$O/ctx2-$tag.txt" 2>&1 || { echo "CTX2 $tag FAILED" >> "$L"; tail -3 "$O/ctx2-$tag.txt" >> "$L"; exit 1; }
   fi
   kill $PW 2>/dev/null; wait $PW 2>/dev/null; echo "power $tag: $(tail -1 "$O/power-$tag.txt")" >> "$L"
-  cat "$O/ctx-$tag.txt" >> "$L"; [ "$TWO" = 1 ] && cat "$O/ctx2-$tag.txt" >> "$L"
+  [ "$DEPTHS" = none ] || cat "$O/ctx-$tag.txt" >> "$L"; [ "$TWO" = 1 ] && cat "$O/ctx2-$tag.txt" >> "$L"
   podman stop -t 60 g4r-ab >/dev/null 2>&1; wait $SP 2>/dev/null
 }
 # Gate (22 Dec): the card's VRAM rate before and after; a capped card times nothing (tests/vram_bw.sh).
@@ -104,7 +110,8 @@ echo "== $(date +%H:%M:%S) $STEP start: arms ${names[*]}, cycles $CYCLES, depths
 for a in "${names[@]}"; do run w-$a $a; done
 for i in $(seq $CYCLES); do
   echo "== $(date +%H:%M:%S) cycle $i" >> "$L"
-  for a in "${names[@]}"; do run $a-$i $a; done
+  order=("${names[@]}"); [ $((i % 2)) = 1 ] || order=($(printf '%s\n' "${names[@]}" | tac))   # there and back, so drift hits every arm alike
+  for a in "${order[@]}"; do run $a-$i $a; done
 done
 for a in ${NEEDLE:-}; do
   [ -n "${REL[$a]:-}" ] || { echo "NEEDLE arm $a not in $ARMS" >> "$L"; exit 1; }

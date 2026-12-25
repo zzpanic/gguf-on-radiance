@@ -112,7 +112,9 @@ def cipher(out):
     more = []
     if os.environ.get("KLD_FORCE"):                              # ordinary text, in KLD_PARTS places evenly spaced: the reply is forced and scored
         parts = int(os.environ.get("KLD_PARTS", 1)); a, b = (2000, 8000) if parts == 1 else (1000, 4000)
-        ids = tok(open(os.environ["KLD_FORCE"], encoding="utf-8").read())
+        given = json.load(open(os.environ["KLD_FORCE"])) if os.environ["KLD_FORCE"].endswith(".json") else None   # token ids (tools/ab/prompts.py REF OUT.json long)
+        if given: parts, a = len(given["texts"]), given["read"]; b = min(map(len, given["texts"])) - a
+        ids = sum((x[:a + b] for x in given["texts"]), []) if given else tok(open(os.environ["KLD_FORCE"], encoding="utf-8").read())
         assert len(ids) >= parts * (a + b), f"{len(ids)} tokens, {parts * (a + b)} needed"
         half = {}                                                # tokens that end inside a character: the engine's grammar can't name the one after
         def cuts(i):
@@ -123,6 +125,7 @@ def cipher(out):
         cut = []
         for i in range(parts):                                   # a place whose reply has one starts behind it, or before it at the text's end
             at = i * (len(ids) - a - b) // max(1, parts - 1); way = 1 if at + a + b < len(ids) else -1
+            if given: at = i * (a + b); assert not any(cuts(ids[k]) for k in range(at + a, at + a + b)), f"text {i} splits a character"
             while bad := [k for k in range(at + a, at + a + b) if cuts(ids[k])]: at = max(bad) + 1 - a if way > 0 else min(bad) - a - b
             assert 0 <= at <= len(ids) - a - b, f"place {i}: no stretch without a split character"
             cut.append(ids[at:at + a + b]); print(f"place {i}: from token {at}")
