@@ -114,10 +114,32 @@ def ladder(ref, packs):
             elif k + 1 < len(names): line += "  no share: the gap itself isn't clear of 0"
             print(line)
 
+def card(ref, names):
+    """perplexity, first choices and the worst 1 % of steps, each against the original, and what an arm changes against the exact kernels"""
+    import array
+    from kld_forced import score
+    arms = {os.path.basename(f)[:-5].removeprefix("w-"): json.load(open(f)) for f in names}; rows = arms["exact"]["rows"]; n = len(rows); assert all(d["rows"] == rows for d in arms.values())
+    order = ["exact"] + sorted(a for a in arms if a != "exact"); S = {a: score(ref, arms[a]) for a in order}; f = array.array("f"); f.frombytes(open(ref + "/rows.f32", "rb").read())
+    base = math.exp(sum(f[3 * r] for r in rows) / n); first = {a: [max(t, key=lambda y: y[1])[0] for t in arms[a]["top"]] for a in order}
+    blocks = [range(i, min(i + 256, n)) for i in range(0, n, 256)]; r = random.Random(1); draws = [r.choices(range(len(blocks)), k=len(blocks)) for _ in range(2000)]
+    def ci(d): b = [(sum(d[i] for i in x), len(x)) for x in blocks]; v = sorted(sum(b[i][0] for i in x) / sum(b[i][1] for i in x) for x in draws); return sum(d) / n, v[50], v[1949]
+    worst = lambda k: sum(sorted(k)[-(len(k) // 100):]) / (len(k) // 100)
+    def tail(a):
+        v = []
+        for x in draws[:300]: ix = [j for i in x for j in blocks[i]]; v.append(worst([S[a][0][j] for j in ix]) - worst([S["exact"][0][j] for j in ix]))
+        v.sort(); return worst(S[a][0]) - worst(S["exact"][0]), v[7], v[292]
+    print(f"{n} written steps; the original's perplexity {base:.3f}. Ranges are 95 %, paired, over blocks of 256 steps")
+    for a in order:
+        print(f"{a:10s} perplexity {base * math.exp(sum(S[a][1]) / n):.3f}; same first choice as the original {100 * sum(S[a][2]) / n:.2f} %; worst 1 % of steps, mean KL {worst(S[a][0]):.2f}")
+        if a == "exact": continue
+        d, lo, hi = ci([u - v for u, v in zip(S[a][1], S["exact"][1])]); e = lambda x: 100 * (math.exp(x) - 1); t = ci([u - v for u, v in zip(S[a][2], S["exact"][2])]); w = tail(a)
+        print(f"           less exact: perplexity {e(d):+.2f} % ({e(lo):+.2f} to {e(hi):+.2f}); first choice {100 * t[0]:+.2f} points ({100 * t[1]:+.2f} to {100 * t[2]:+.2f}); worst 1 % {w[0]:+.3f} ({w[1]:+.3f} to {w[2]:+.3f}); picks what exact picks {100 * sum(u == v for u, v in zip(first[a], first['exact'])) / n:.2f} %")
+
 if __name__ == "__main__":
     a = sys.argv[1:]; floor = 2.0
     if "--floor" in a: i = a.index("--floor"); floor = float(a[i + 1]); del a[i:i + 2]
     if a[0] == "speed": speed(a[1], [tuple(x.split(":")) for x in a[2].split(",")], floor)
     elif a[0] == "origin": origin(a[1], a[2:])
     elif a[0] == "ladder": ladder(a[1], a[2:])
+    elif a[0] == "card": card(a[1], a[2:])
     else: text(float(a[1]), a[2:])
