@@ -1,7 +1,7 @@
 """lcb_client.py collect OUT.json PROMPTS.json     (tools/ab/ab.sh with KLD_SRC=lcb:PROMPTS.json)
 Sends every problem at reasoning effort xhigh with Qwen's sampling, one at a time, and appends each whole answer to OUT.json.jsonl; run again, it goes
 on where it stopped. LCB_ONLY=N: the first N of a fixed shuffle (a smoke test). LCB_PASS picks the seed, the same one for both arms."""
-import json, os, random, sys, time, urllib.request
+import json, os, random, sys, time, urllib.error, urllib.request
 BASE, MODEL = os.environ.get("G4R_URL", "http://127.0.0.1:5810"), os.environ.get("G4R_MODEL_ID", "qwen3.8-flash-next-coder")
 SET = {"reasoning_effort": "xhigh", "temperature": 1.0, "top_p": 0.95, "top_k": 20, "min_p": 0.0, "presence_penalty": 0.0, "repetition_penalty": 1.0, "max_tokens": 260000}
 
@@ -29,7 +29,12 @@ def collect(out, prompts):
     for i in order:
         p = P[i]
         if p["id"] in done: continue
-        t = time.time(); r = ask(p["prompt"], seed=100000 * int(os.environ.get("LCB_PASS", 1)) + i); c = r["choices"][0]; m = c["message"]
+        t = time.time(); seed = 100000 * int(os.environ.get("LCB_PASS", 1)) + i
+        try: r = ask(p["prompt"], seed=seed)
+        except (TimeoutError, urllib.error.URLError) as x:
+            if not isinstance(x, TimeoutError) and not isinstance(getattr(x, "reason", None), TimeoutError): raise
+            r = {"choices": [{"message": {}, "finish_reason": "timeout"}], "usage": {"completion_tokens": 0, "prompt_tokens": 0}}   # four hours: counted as not solved
+        c = r["choices"][0]; m = c["message"]
         with open(log, "a") as f:
             f.write(json.dumps({"id": p["id"], "content": m.get("content"), "reasoning": m.get("reasoning") or m.get("reasoning_content"), "finish": c["finish_reason"], "tokens": r["usage"]["completion_tokens"],
                                 "prompt_tokens": r["usage"]["prompt_tokens"], "seconds": round(time.time() - t, 1)}) + "\n")
