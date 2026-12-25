@@ -8,6 +8,7 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
 - **Check the card's memory speed first** (`tests/vram_bw.sh`). Writing `manual` back after `profile_standard` leaves it at a quarter, for days.
 - **A difference counts only beyond its own spread,** with the text the same or the change explained. Measure the spread each time.
 - **A kernel bench needs every served switch** (`serve/coder-default.env`): without `G4R_I8=1` it times the plain expert kernels, and without `G4R_I8_LEAN=1` a slower int8 one.
+- **An "exact" arm is a list of switches turned off,** so a new served switch stays on in it unless a check classes every one (`accuracy.sh` now does).
 - **Read the log for the switch** before believing an arm: a switch that didn't reach the server looks like "no gain".
 - Compare times only within one build and one power level, with nothing else compiling, copying or downloading.
 - **A bench on random data can't clear a kernel that rounds.** Score the served model's own text (KL) before accepting one; scoring each
@@ -36,6 +37,8 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
 - **Short replies can't show an error that builds up,** and texts drop out as they part. Test at the length in use.
 - **Ask which part of the step an error is in** before chasing it: the largest one found, 9 %, was in the drafter, where it can't reach the text.
 - Errors that lean one way do more harm than larger ones that cancel.
+- **Zero added error means each output rounded once from the true sum** (`G4R_CR`): then the order of the sum stops mattering, and no form of a kernel can move the text.
+  The plain f32 kernel already gets 99.98 % of outputs right on random rows; the rest is what "harmless" changes shuffle.
 - **Add excesses, never ratios:** a typical step "times the harmless change" carries the floor's 1. Five int8 types at 0.7-1.1 times seemed not to add up to 1.2; their excesses add to 0.04 +- 0.18.
 - **Only the same bits cost nothing.** Any other change pays the floor; at a budget of 0, say how small a cost the run could have seen, not that there was none.
 
