@@ -1,6 +1,6 @@
 # Where the work stands
 
-Updated 24 December 2026. Rewritten as things change; the history is in [worklog/](worklog/).
+Updated 25 December 2026. Rewritten as things change; the history is in [worklog/](worklog/).
 
 **Goal:** Flash-Next Coder as fast as possible on one R9700. Since 24 December this is an experiment in kernel tuning: how close to the card's limits can
 every kernel of the five models get, within an accuracy budget that may be zero? No release date; a release happens when there is something worth having.
@@ -25,6 +25,8 @@ Q2_0 120.0, IQ2_XS 127.3, IQ3_XXS 98.9, IQ3_S 76.6 ([RESULTS.md](RESULTS.md)).
 8. **Our own kernels for stock's parts** ([record](attempts/2026-12-24-stock-kernels.md)): `G4R_HC=4` (2.13.0's hc form G with the write folded in, about 100 launches fewer
    a step) and `G4R_GDN_RG=1` (the linear attention's update writes the GGUF's head order, 36 regroups fewer), both the same bits, 0.3-0.6 ms expected together. Its run
    plan joins the queue's shortlist; hyper-connections are already at their byte floor, and the small bf16 rows have no same-bits fold.
+8b. **Exact mode** (`G4R_CR`, [EXACT.md](EXACT.md)): every output of our matrix kernels the true sum rounded once, the same bits in any form. Passes on the CPU, compiles;
+   [its run plan](attempts/2026-12-25-exact-mode.md#the-run-plan-for-the-pc) starts with the card check `cr_gpu_check`, then speed and the scoring against the original.
 9. **Error over a chain of kernels:** the same text through llama.cpp and here, compared layer by layer. Single kernels and the whole model have a reference
    check, what lies between has none.
 
