@@ -27,7 +27,7 @@ anything timed: a profiling level that isn't undone properly leaves the card at 
 | `tests/ngram_check.sh` | SDK image, or g++ and `ABI=` Radiance's `abi/` | the decode gather of n-gram rows against its definition, bit for bit |
 | `tests/chain_check.sh PLUGIN.so` | SDK image | each chained kernel empties the scalar cache before it reads; kernels that spill. A minute |
 | `tests/claims_check.sh PLUGIN.so` | SDK image | which operations the plugin takes from Radiance with no switch set, against `tests/claims.expected`. No checksum shows a change here. A change you meant: `--write`, with a served A/B |
-| `tests/so_tests.sh TEST ARGS` | card | `wmma_check` against llama.cpp; `rows_check`, `moe_bench`, `gemv_bench`, `rerank_gpu_check`. All on a finished plugin: `SO=PLUGIN.so`. Run it alone first, to build them |
+| `tests/so_tests.sh TEST ARGS` | card | `wmma_check` against llama.cpp; `rows_check`, `moe_bench`, `gemv_bench`, `rerank_gpu_check`; `cr_gpu_check` with `G4R_CR=1` on a `-DG4R_CR` build, every output against the exact sum, no tolerance. All on a finished plugin: `SO=PLUGIN.so`. Run it alone first, to build them |
 | `tests/kbench_gpu.sh MODEL --op NAME` | card | an operation in Radiance's own bench against `plugins/g4r_ref`, a plain CPU version |
 | `SO=PLUGIN.so tests/rows_checks.sh OUT` | card | a token's result doesn't depend on how many tokens share the step, for every int8 expert type |
 | `tests/hc_bench.sh 2560 4 320 200` | card | the hyper-connection kernels against Radiance's, every byte and the time |
@@ -36,6 +36,7 @@ anything timed: a profiling level that isn't undone properly leaves the card at 
 | `tests/rerank_ref_test.py`, with `--gpu tests/rerank_so_check.sh` | CPU, card | draft rescoring against a double-precision sum, then the card against the CPU |
 | `tools/pack_roundtrip.sh PACK MODELDIR` | SDK image | every tensor of the GGUF rebuilt from the pack, byte for byte ([PACK.md](PACK.md#the-round-trip)) |
 | `tests/manifest_test.sh`, `tests/pack_roundtrip_test.sh` | CPU; SDK image | those tools' own cases |
+| `tests/cr_check.sh` | CPU (g++, clang++) | `G4R_CR`'s sums against an exact integer sum, in seven orders of summing, with sums placed on and beside a rounding boundary. Seconds |
 | `tests/shortcut_check.cpp` (one `clang++` line at its top), `tests/shortcut_count.sh` | CPU; any clang for gfx1201 | the exact shortcuts of [SHORTCUTS.md](SHORTCUTS.md) against the forms they replace, every input; the byte permute's emulator against the compiler's own folding; instruction counts |
 | `tests/wave_sum_sink.sh` | the cloud compiler (`tools/devcc.sh`) | the wave sums of our kernels' shapes keep every lane exchange outside a narrowed exec (aiter #9613), with a control it must catch |
 | `tools/devcc.sh FILE.hip`, `tools/profile/isa_rules.py` | no card, no SDK (clang 20 and Ubuntu's HIP headers) | the plugin's device code compiled for gfx1201 and its instructions read: lane exchanges under a narrowed exec, quarter-rate multiplies and full load waits in each inner loop. A first look: the SDK's compiler has the last word |
@@ -44,7 +45,7 @@ anything timed: a profiling level that isn't undone properly leaves the card at 
 
 | Run | Measures |
 |---|---|
-| `tools/ab/accuracy.sh` | what each shortcut does to the text against the most exact build, one at a time, beside a harmless change; short texts or by context length |
+| `tools/ab/accuracy.sh` | what each shortcut does to the text against the most exact build, one at a time, beside a harmless change; short texts, by context length, or `cr` for the correctly rounded rows |
 | `tools/inject/run.sh STAGE PLUGINS` | a known error at one place, by stage, against what was predicted; the floor, dose fits and sets ([INJECTION.md](INJECTION.md)) |
 | `tests/kld_decode.py`, `tests/llama_score.cpp` | KL of what a build **writes**, scored by llama.cpp on the original GGUF. The only one that runs the decode kernels |
 | `tests/kld_run.sh`, `kld.py` | KL between two builds |
