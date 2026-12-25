@@ -2232,14 +2232,16 @@ int gg_launch_gemv(RadStream s, int ty, int rpw, bool moe, bool f32out, const Gg
 #include "g4r_cr_kernel.inc"
 /* G4R_CR (a -DG4R_CR build): 1, the decode rows of the dense layers, the experts and the output layer correctly rounded
  * (g4r_cr_kernel.inc), in place of every other decode form; 2, prompts too, through the same kernel (slow: for scoring). */
-static const int g4r_cr_mode = [] {
+/* A named function: as a lambda the SDK's compiler merged it with g4r_gv_w16's, and G4R_GV_W16 switched this on instead (tests/settings_check.py). */
+static int g4r_cr_read() {
     const char* e = g4r_getenv("G4R_CR");
     const int v = e ? std::atoi(e) : 0;
     if (v != 1 && v != 2) return 0;
     std::fprintf(stderr, "g4r: G4R_CR=%d: %s correctly rounded (every output the nearest to the exact sum)\n", v,
                  v == 2 ? "dense, expert and output rows, prompts included," : "dense, expert and output decode rows");
     return v;
-}();
+}
+static const int g4r_cr_mode = g4r_cr_read();
 #else
 constexpr int g4r_cr_mode = 0;
 #endif
