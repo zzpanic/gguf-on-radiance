@@ -7,6 +7,7 @@
 #   i8x        build/cmake-i8x         KL tests: iq3_xxs int8 at any token count (tests/kld_run.sh)
 #   fma        build/cmake-fma         what exact rounding costs. Other bits, not for serving
 #   chaintrap  build/cmake-chaintrap   a chained wait stops after 0.5 s instead of hanging the card. Not for serving
+#   cr         build/cmake-cr          -DG4R_I8 -DG4R_CR: the served flags and the correctly rounded rows (switched on with G4R_CR=1 or 2)
 # Default: exact and i8. Needs the SDK image (podman build -t localhost/radiance-sdk:2.13.0 -f sdk/Containerfile sdk).
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd); cd "$here"
@@ -26,6 +27,7 @@ for v in ${*:-exact i8}; do
     i8x)   build cmake-i8x "-DG4R_I8 -DG4R_I8_XXS_ALLM" ;;
     fma)   build cmake-fma "-DG4R_I8 -DG4R_I8_MAXM=4 -DG4R_FMA" ;;
     chaintrap) build cmake-chaintrap "-DG4R_I8 -DG4R_CHAIN_TRAP_MS=500" ;;
+    cr)    build cmake-cr "-DG4R_I8 -DG4R_CR" ;;
     *) echo "unknown variant $v"; exit 1 ;;
   esac
 done

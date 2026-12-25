@@ -1,6 +1,6 @@
 # Where the work stands
 
-Updated 24 December 2026. Rewritten as things change; the history is in [worklog/](worklog/).
+Updated 25 December 2026. Rewritten as things change; the history is in [worklog/](worklog/).
 
 **Goal:** Flash-Next Coder as fast as possible on one R9700. Since 24 December this is an experiment in kernel tuning: how close to the card's limits can
 every kernel of the five models get, within an accuracy budget that may be zero? No release date; a release happens when there is something worth having.
@@ -22,7 +22,9 @@ Q2_0 120.0, IQ2_XS 127.3, IQ3_XXS 98.9, IQ3_S 76.6 ([RESULTS.md](RESULTS.md)).
    token rows on the bench and gained nothing served on the Coder; one more served test on IQ2_XS (0.23 ms expected), or it comes out.
 7. **The card queue of 24 December** (maintainer: go): the Coder scored against the original's public recording; then the cloud's kernel push, injection tests, shortcut
    switches and drafting push, each by its own plan. Int8 dense rows (`G4R_GV_I8=4`) are on by default on this branch since the maintainer's yes; the published speeds are from before it.
-8. **Error over a chain of kernels:** the same text through llama.cpp and here, compared layer by layer. Single kernels and the whole model have a reference
+8. **Exact mode** (`G4R_CR`, [EXACT.md](EXACT.md)): every output of our matrix kernels the true sum rounded once, the same bits in any form. Passes on the CPU, compiles;
+   [its run plan](attempts/2026-12-25-exact-mode.md#the-run-plan-for-the-pc) starts with the card check `cr_gpu_check`, then speed and the scoring against the original.
+9. **Error over a chain of kernels:** the same text through llama.cpp and here, compared layer by layer. Single kernels and the whole model have a reference
    check, what lies between has none.
 
 ## Later

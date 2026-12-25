@@ -7,7 +7,8 @@
  * its weight-streaming (gemv) and tiled kernels, embedding gather and launch code. Changed: the
  * block types and their decoders. Left out: the grouped decode kernel, the WMMA and multi-row forms.
  * New in this project, not from Radiance: the int8 expert decode kernels (gg_i8_kernel, with g4r_i8_body.inc),
- * g4r_rerank_kernel (logit_rerank over a q6_K / q8_0 head, g4r_rerank.h) and g4r_ssm_regroup at the end.
+ * g4r_rerank_kernel (logit_rerank over a q6_K / q8_0 head, g4r_rerank.h), g4r_ssm_regroup at the end, and with -DG4R_CR the
+ * correctly rounded decode rows (gg_gemv_cr_kernel, g4r_cr_kernel.inc and g4r_cr.h).
  * g4r_gemv_body.inc is gg_gemv_kernel's body, moved out of this file. The forms tried behind switches and dropped
  * are recorded in docs/attempts/README.md; their code is in git history (removed 21 Dec 2026). */
 #include "../g4r_env.h"
@@ -22,6 +23,9 @@
 #include "g4r_wmma.h"
 #include "g4r_rerank.h"
 #include "g4r_rows.h"
+#ifdef G4R_CR
+#include "g4r_cr.h"
+#endif
 
 #include <cstdint>
 #include <cstdio>
@@ -2224,6 +2228,22 @@ int gg_launch_gemv(RadStream s, int ty, int rpw, bool moe, bool f32out, const Gg
 #undef GG_CALL_GEMV
 }
 
+#ifdef G4R_CR
+#include "g4r_cr_kernel.inc"
+/* G4R_CR (a -DG4R_CR build): 1, the decode rows of the dense layers, the experts and the output layer correctly rounded
+ * (g4r_cr_kernel.inc), in place of every other decode form; 2, prompts too, through the same kernel (slow: for scoring). */
+static const int g4r_cr_mode = [] {
+    const char* e = g4r_getenv("G4R_CR");
+    const int v = e ? std::atoi(e) : 0;
+    if (v != 1 && v != 2) return 0;
+    std::fprintf(stderr, "g4r: G4R_CR=%d: %s correctly rounded (every output the nearest to the exact sum)\n", v,
+                 v == 2 ? "dense, expert and output rows, prompts included," : "dense, expert and output decode rows");
+    return v;
+}();
+#else
+constexpr int g4r_cr_mode = 0;
+#endif
+
 int gg_launch_tiled(RadStream s, int ty, int bm, bool moe, bool f32out, const GgTiledArgs& A,
                     dim3 grid, unsigned lds) {
 #define GG_CALL_TILED(T) gg_launch_tiled_t<T>(s, bm, moe, f32out, A, grid, lds)
@@ -2327,13 +2347,22 @@ int gg_gemm(const RadArgs* a, RadStream s, const char* nN, const char* nK, bool 
      * (decode, a speculative verify pass and a short prefill agree); the tiled kernel sums in
      * another order. */
     (void)gemv;
-    if (M <= kGgDecodeRows) {
+    if (M <= kGgDecodeRows || g4r_cr_mode == 2) {
         GgGemvArgs A{};
         A.x = (const uint16_t*)x->data; A.x_ld = x_ld;
         A.w = (const uint8_t*)w->data; A.wtab = nullptr; A.w_ld = w_ld; A.w_es = 0;
         A.y = y->data; A.y_ld = y_ld;
         A.M = (int)M; A.N = (int)N; A.K = (int)K;
         A.XM = (int)(M < kGgXM ? M : kGgXM);
+#ifdef G4R_CR
+        if (g4r_cr_mode) {                               /* one weight row a wave, a block a row group */
+            const long long xb = gg_xbuf(A.XM, K, &A.XLM, &A.XR, &A.KC);
+            const long long nrg = (N + kGgWaves - 1) / kGgWaves;
+            A.rgpi = 1; A.ipe = (int)nrg; A.x_al = x_al;
+            A.live_off = (int)tb; A.x_off = (int)tb;
+            return gg_launch_cr(s, ty, false, logits, A, (unsigned)nrg, (unsigned)(tb + xb * 4), chain);
+        }
+#endif
         const int pf = gg_gv_pf(ty, M, logits);
         long long xbuf = gg_xbuf(A.XM, K, &A.XLM, &A.XR, &A.KC);
         const bool gvi8 = M <= g4r_gv_i8 && !logits && (ty == GG_Q4_K || ty == GG_Q5_K || ty == GG_Q6_K);
@@ -2463,7 +2492,7 @@ int gg_moe(const RadArgs* a, RadStream s, bool gemv) {
 #else
     const bool force_dec = false;
 #endif
-    if (tokens <= 16 || force_dec) {
+    if (tokens <= 16 || force_dec || g4r_cr_mode == 2) {
         GgGemvArgs A{};
         A.x = (const uint16_t*)A_->data; A.x_ld = x_ld;
         A.w = table ? nullptr : (const uint8_t*)W->data;
@@ -2498,6 +2527,16 @@ int gg_moe(const RadArgs* a, RadStream s, bool gemv) {
         A.x_al = gg_al16(A_->data, x_ld) ? 1 : 0;
         A.live_off = (int)tb;
         A.x_off = (int)(tb + gg_r16(ne * 4));
+#ifdef G4R_CR
+        if (g4r_cr_mode) {                               /* one weight row a wave */
+            const long long nrg1 = (N + kGgWaves - 1) / kGgWaves;
+            long long rg1 = (L * nrg1 + 255) / 256;
+            if (rg1 < 1) rg1 = 1;
+            const long long ipe1 = (nrg1 + rg1 - 1) / rg1, items = L * ipe1;
+            A.rgpi = (int)rg1; A.ipe = (int)ipe1;
+            return gg_launch_cr(s, ty, true, false, A, (unsigned)(items < 256 ? items : 256), (unsigned)(A.x_off + xbuf * 4), chain);
+        }
+#endif
 #ifdef G4R_I8
         if (g4r_proto_i8 && g4r_i8_has(ty) && g4r_i8_type(ty) &&
             (K <= 3072 || (K <= 4096 && (ty == GG_IQ2_XXS || ty == GG_IQ2_XS || ty == GG_IQ3_XXS))) &&

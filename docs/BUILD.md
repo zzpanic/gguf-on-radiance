@@ -44,6 +44,7 @@ The first build takes 40 minutes or more; `build/ccache` makes later ones short.
 | `-DG4R_I8_MAXM=N` | the most token rows the int8 expert kernels are built for, 1-16 (default 8: four requests at MTP depth 1); `G4R_I8_ROWS` lowers it at run time |
 | `-DG4R_HC_MAXM=N` | the most rows the plugin's hc rows are built for, 1-16 (default 8); `G4R_HC_ROWS` picks it at run time |
 | `-DG4R_I8_XXS_ALLM` | iq3_xxs int8 at every token count (KLD test build only) |
+| `-DG4R_CR` | compiles the correctly rounded rows (switched on at run time with `G4R_CR=1` or `2`; [EXACT.md](EXACT.md)). `tests/build_variants.sh cr` |
 
 `tests/build_variants.sh` makes the builds the tests need ([TESTS.md](TESTS.md#test-builds)).
 

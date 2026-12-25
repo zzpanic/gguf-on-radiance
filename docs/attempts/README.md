@@ -171,6 +171,14 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [The n-gram row cache, measured first (24 Dec, written)](2026-12-24-kernel-push.md#the-n-gram-row-cache-measured-first-24-dec-written) | `G4R_NGRAM_LOG=2` and `tools/profile/ngram_cache_sim.py` written; no cache until a served log says what it would hit |
 | [The PC run plan (24 Dec, planned)](2026-12-24-kernel-push.md#the-pc-run-plan-24-dec-planned) | Planned, not run: seven steps, the expected result of each written before it runs |
 
+### [25 December 2026: kernels that add no error (G4R_CR)](2026-12-25-exact-mode.md)
+
+| Section | Outcome |
+|---|---|
+| [Correctly rounded decode rows: `G4R_CR` (25 Dec)](2026-12-25-exact-mode.md#correctly-rounded-decode-rows-g4r_cr-25-dec) | Written; on the CPU every output equals the exact sum in every order tried; compiled for gfx1201; not built with the SDK or run on the card |
+| [`accuracy.sh`'s exact arm kept the int8 dense rows on (25 Dec)](2026-12-25-exact-mode.md#accuracyshs-exact-arm-kept-the-int8-dense-rows-on-25-dec) | Since 91f8e21 (24 Dec) its "exact" arm ran with `G4R_GV_I8=4`; fixed, and a guard stops a new served switch from staying on unclassed |
+| [The run plan for the PC](2026-12-25-exact-mode.md#the-run-plan-for-the-pc) | Written; not run |
+
 ### [Earlier write-offs, and tests that could not measure](earlier-write-offs.md)
 
 | Section | Outcome |
