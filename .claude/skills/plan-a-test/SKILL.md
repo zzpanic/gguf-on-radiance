@@ -17,6 +17,7 @@ Certainty is not for sale. Match the evidence to what a wrong answer would cost.
    | `tests/form_bench.sh` | about 1 % of one kernel, in a minute |
    | served, one request, three boots | 0.1 ms a step |
    | served, two requests, three boots | about 1 ms; 0.4 ms takes some 30 boots |
+   | one forced text of 32,000 steps, against three harmless changes (26 Dec) | a typical step 3 % further; mean KL 0.0003 |
    | `tools/ab/accuracy.sh`, 132 texts, typical step | a fifth more than a harmless change |
    | the same, mean KL | 0.002; 0.001 takes 500 to 1,000 texts |
 

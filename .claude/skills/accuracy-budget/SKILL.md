@@ -1,6 +1,6 @@
 ---
 name: accuracy-budget
-description: Decide where a model may calculate less exactly to run faster, in two tracks - first each step's sensitivity to error, whatever its speed, then speed changes judged against that budget. Use at the start of work on a model or pack, before writing any kernel that rounds, or when asked where accuracy is lost or can be spent.
+description: Spend a measured accuracy budget on speed - choose a shortcut where the model tolerates error and time is left, prove its time first, then the real rounding, long replies, the kernel, the whole again. Use before writing any kernel that rounds. For where a model can stand error at all, use map-accuracy first.
 ---
 
 # Spend a model's accuracy budget
@@ -8,24 +8,14 @@ description: Decide where a model may calculate less exactly to run faster, in t
 The ideas are in `docs/KL.md` (How much may a faster kernel cost?): calculation is ours to spend, weights and KV format are fixed inputs. The frame is the standard for measurement
 uncertainty (GUM, JCGM 100:2008, clause 8): write the function down, list each source, find how the result answers to it, combine, state the confidence.
 
-The work runs in two tracks, accuracy first and then speed (`docs/OPTIMISING.md`, Two tracks). The first section below is the accuracy track: it doesn't ask what anything saves. The second is the
-speed track, and starts only when the first has a measured chart.
+This is the speed track (`docs/OPTIMISING.md`, Two tracks). **It needs the model's measured chart** of what each step can stand: no chart, or a step marked "not measured", means `map-accuracy` first.
 
-## The accuracy track: once for a model
+## Choose where to look
 
-1. **Write its algorithm down** as formulas in running order, from the plugin's `forward`, and check it against the engine's list (`debug-graph: true` in the config; no weights are
-   loaded, but it needs the card for a moment). The structure comes from this, never from a count of launches.
-2. **Place each source of error in it:**
-   - *side by side*, as the experts picked in a layer: one use, blended, partly cancels;
-   - *one after another*, as layers: builds up, as root n, or n if it leans;
-   - *in front of a choice*, as the expert pick: a tiny error can change what runs;
-   - *kept*, as the running state: carried to later tokens;
-   - *last*, as the output layer: nothing softens it.
-3. **One table:** part | time now, floor | error now, floor | how much the text minds. The last column comes from a known error turned up (`G4R_INJ`,
-   [INJECTION.md](../../../docs/INJECTION.md)), one step at a time, 0.001, 0.002 and 0.004 (or larger
-   in the same steps where those can't be seen), scaled so that all steps together make one notional budget. Work out the rough bracket by hand first (`tools/inject/budget.py brackets`).
+Beside each step's share of the budget put its time and its time floor. Look where the tolerance is high **and** time is left. A kernel used at several steps may want two forms, a fast one and an accurate
+one, chosen by the step. Compare candidates by KL per ms saved, against the shortcuts already served.
 
-## The speed track: for each shortcut, in this order; stop at the first no
+## For each shortcut, in this order; stop at the first no
 
 1. **What could it save, served?** The part's time over its floor, for each pack, then what a stripped kernel saves in a served step (it may write wrong numbers: only the time counts).
    Bench gains often vanish when served. **Under 0.3 ms a step, 2 %: drop it.** An exact trick may be smaller; rounding has to pay.

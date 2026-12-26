@@ -11,7 +11,7 @@ For a new type or shape use `add-kernel`. This is its fast inner loop; what wins
 2. **What holds the kernel back?** Bench it with the served switches and compare with its bytes at 639 GB/s. Near the floor: stop. Far from it, with time
    following the number of values and not the bytes: arithmetic, so count the instructions of its inner loop, slow ones first (a 32-bit multiply costs about four).
 3. **Ask three things of the calculation:** what is it for, do the stored bits already hold most of the answer, and how wrong may it be? The first two find
-   exact tricks, which need no quality test. The third goes through `accuracy-budget` first: it must be able to save 0.3 ms served.
+   exact tricks, which need no quality test. The third goes through `accuracy-budget` first: the step must tolerate it on the measured chart, and it must be able to save 0.3 ms served.
    Try exact ones first: they cost nothing from the accuracy budget. They help where a kernel waits for arithmetic (expert types with a lookup table), and more with each further
    token row, as the weights are read once and the sums repeat. They do nothing for a kernel at memory speed (the output layer), or where the card has the instruction already.
 4. **Work out the most it can save** a step, for each pack: the packs mix weight types differently (`docs/OPTIMISING.md`, last table), so a form can be worth nothing on

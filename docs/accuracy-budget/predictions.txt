@@ -1,0 +1,48 @@
+delta net: out projection        layers all    1.00 %: mean KL 3.25e-03 (smooth 2.2e-04, swaps 3.0e-03); range 1.2e-03 to 1.5e-02
+delta net: out projection        layers all    2.00 %: mean KL 6.94e-03 (smooth 8.9e-04, swaps 6.0e-03); range 2.6e-03 to 3.3e-02
+delta net: out projection        layers all    4.00 %: mean KL 1.57e-02 (smooth 3.6e-03, swaps 1.2e-02); range 5.9e-03 to 7.8e-02
+delta net: out projection        layers 0-7    1.00 %: mean KL 1.92e-03 (smooth 1.1e-04, swaps 1.8e-03); range 5.7e-04 to 1.2e-02
+delta net: out projection        layers 0-7    4.00 %: mean KL 9.01e-03 (smooth 1.8e-03, swaps 7.2e-03); range 2.5e-03 to 6.5e-02
+delta net: out projection        layers 40-47  1.00 %: mean KL 4.39e-05 (smooth 1.4e-05, swaps 3.0e-05); range 1.6e-05 to 1.1e-04
+delta net: out projection        layers 40-47  4.00 %: mean KL 3.42e-04 (smooth 2.2e-04, swaps 1.2e-04); range 1.3e-04 to 8.5e-04
+delta net: qkv projection        layers all    1.00 %: mean KL 5.34e-03 (smooth 5.6e-04, swaps 4.8e-03); range 2.0e-03 to 2.5e-02
+delta net: qkv projection        layers all    4.00 %: mean KL 2.80e-02 (smooth 8.9e-03, swaps 1.9e-02); range 1.1e-02 to 1.5e-01
+router scores                    layers all    0.30 %: mean KL 1.52e-03 (smooth 2.1e-05, swaps 1.5e-03); range 5.7e-04 to 6.2e-03, swaps a token at that router 0.15
+router scores                    layers all    1.00 %: mean KL 5.24e-03 (smooth 2.3e-04, swaps 5.0e-03); range 2.0e-03 to 2.1e-02, swaps a token at that router 0.49
+router scores                    layers all    3.00 %: mean KL 1.71e-02 (smooth 2.1e-03, swaps 1.5e-02); range 6.4e-03 to 7.1e-02, swaps a token at that router 1.47
+experts: down                    layers all    1.00 %: mean KL 1.74e-03 (smooth 6.7e-05, swaps 1.7e-03); range 6.5e-04 to 6.2e-03
+experts: down                    layers all    2.00 %: mean KL 3.61e-03 (smooth 2.7e-04, swaps 3.3e-03); range 1.4e-03 to 1.3e-02
+experts: down                    layers all    4.00 %: mean KL 7.75e-03 (smooth 1.1e-03, swaps 6.7e-03); range 2.9e-03 to 2.9e-02
+experts: their shared input (one copy for all ten) layers all    0.60 %: mean KL 1.41e-03 (smooth 4.5e-05, swaps 1.4e-03); range 5.3e-04 to 5.0e-03
+experts: their shared input (one copy for all ten) layers all    1.20 %: mean KL 2.91e-03 (smooth 1.8e-04, swaps 2.7e-03); range 1.1e-03 to 1.0e-02
+experts: their shared input (one copy for all ten) layers all    2.40 %: mean KL 6.18e-03 (smooth 7.1e-04, swaps 5.5e-03); range 2.3e-03 to 2.3e-02
+attention: q projection          layers all    1.00 %: mean KL 1.14e-03 (smooth 1.1e-04, swaps 1.0e-03); range 4.3e-04 to 3.5e-03
+attention: q projection          layers all    4.00 %: mean KL 5.93e-03 (smooth 1.8e-03, swaps 4.1e-03); range 2.2e-03 to 1.8e-02
+attention: k (kept in cache)     layers all    1.00 %: mean KL 1.14e-03 (smooth 1.1e-04, swaps 1.0e-03); range 4.3e-04 to 3.5e-03
+attention: k (kept in cache)     layers all    4.00 %: mean KL 5.93e-03 (smooth 1.8e-03, swaps 4.1e-03); range 2.2e-03 to 1.8e-02
+attention: v (kept in cache)     layers all    1.00 %: mean KL 7.83e-04 (smooth 5.7e-05, swaps 7.3e-04); range 2.9e-04 to 2.5e-03
+attention: v (kept in cache)     layers all    4.00 %: mean KL 3.81e-03 (smooth 9.1e-04, swaps 2.9e-03); range 1.4e-03 to 1.2e-02
+delta net: out projection        layers 1      1.00 %: mean KL 4.10e-04 (smooth 2.3e-05, swaps 3.9e-04); range 1.1e-04 to 2.7e-03
+delta net: out projection        layers 1      2.00 %: mean KL 8.67e-04 (smooth 9.4e-05, swaps 7.7e-04); range 2.2e-04 to 6.0e-03
+delta net: out projection        layers 1      4.00 %: mean KL 1.92e-03 (smooth 3.7e-04, swaps 1.5e-03); range 4.8e-04 to 1.4e-02
+delta net: out projection        layers 24     1.00 %: mean KL 4.02e-05 (smooth 3.5e-06, swaps 3.7e-05); range 1.5e-05 to 1.3e-04
+delta net: out projection        layers 24     2.00 %: mean KL 8.75e-05 (smooth 1.4e-05, swaps 7.3e-05); range 3.3e-05 to 2.6e-04
+delta net: out projection        layers 24     4.00 %: mean KL 2.03e-04 (smooth 5.6e-05, swaps 1.5e-04); range 7.6e-05 to 5.5e-04
+delta net: out projection        layers 46     1.00 %: mean KL 4.06e-06 (smooth 2.2e-06, swaps 1.9e-06); range 1.5e-06 to 1.0e-05
+delta net: out projection        layers 46     2.00 %: mean KL 1.25e-05 (smooth 8.8e-06, swaps 3.7e-06); range 4.7e-06 to 3.1e-05
+delta net: out projection        layers 46     4.00 %: mean KL 4.25e-05 (smooth 3.5e-05, swaps 7.5e-06); range 1.6e-05 to 1.1e-04
+router scores                    layers 24     0.30 %: mean KL 1.77e-05 (smooth 2.8e-07, swaps 1.7e-05); range 6.6e-06 to 5.8e-05, swaps a token at that router 0.15
+router scores                    layers 24     1.00 %: mean KL 6.11e-05 (smooth 3.1e-06, swaps 5.8e-05); range 2.3e-05 to 2.0e-04, swaps a token at that router 0.49
+router scores                    layers 24     3.00 %: mean KL 2.02e-04 (smooth 2.8e-05, swaps 1.7e-04); range 7.6e-05 to 6.1e-04, swaps a token at that router 1.47
+attention: q projection          layers 23     1.00 %: mean KL 6.30e-05 (smooth 7.3e-06, swaps 5.6e-05); range 2.4e-05 to 1.9e-04
+attention: q projection          layers 23     4.00 %: mean KL 3.39e-04 (smooth 1.2e-04, swaps 2.2e-04); range 1.3e-04 to 9.1e-04
+attention: k (kept in cache)     layers 23     1.00 %: mean KL 6.30e-05 (smooth 7.3e-06, swaps 5.6e-05); range 2.4e-05 to 1.9e-04
+attention: k (kept in cache)     layers 23     4.00 %: mean KL 3.39e-04 (smooth 1.2e-04, swaps 2.2e-04); range 1.3e-04 to 9.1e-04
+stream store after the write     layers None   0.33 %: mean KL 9.72e-03 (smooth 1.4e-03, swaps 8.4e-03); range 3.6e-03 to 2.9e-02
+stream store after the write     layers None   0.67 %: mean KL 2.26e-02 (smooth 5.6e-03, swaps 1.7e-02); range 8.5e-03 to 6.2e-02
+stream store after the write     layers None   1.34 %: mean KL 5.64e-02 (smooth 2.2e-02, swaps 3.4e-02); range 2.1e-02 to 1.5e-01
+experts: down                    layers 24     1.00 %: mean KL 1.84e-05 (smooth 9.0e-07, swaps 1.7e-05); range 6.9e-06 to 5.9e-05
+experts: down                    layers 24     4.00 %: mean KL 8.42e-05 (smooth 1.4e-05, swaps 7.0e-05); range 3.2e-05 to 2.5e-04
+logits                           layers None   0.50 %: mean KL 1.25e-03 (smooth 1.3e-03, swaps 0.0e+00); range 3.8e-04 to 3.7e-03
+logits                           layers None   1.00 %: mean KL 5.00e-03 (smooth 5.0e-03, swaps 0.0e+00); range 1.5e-03 to 1.5e-02
+logits                           layers None   2.00 %: mean KL 2.00e-02 (smooth 2.0e-02, swaps 0.0e+00); range 6.0e-03 to 6.0e-02

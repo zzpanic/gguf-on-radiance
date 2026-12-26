@@ -55,7 +55,7 @@ Speed comes second, and a change is judged against the accuracy budget, not on i
 3. **One kernel, several steps:** where the steps differ in tolerance, consider two variants, a fast one and an accurate one, chosen by the step.
 4. **Judge each change by its share of the budget** and the time it saves, beside everything else spent, then the whole set together at the end.
 
-[INJECTION.md](INJECTION.md) has the tool and the error model, [KL.md](KL.md#how-much-may-a-faster-kernel-cost) the scores, the skill `accuracy-budget` the working steps. The real limit is the maintainer's to
+[INJECTION.md](INJECTION.md) has the tool and the error model, [KL.md](KL.md#how-much-may-a-faster-kernel-cost) the scores. The working steps are two skills: `map-accuracy` for track A, `accuracy-budget` for track B. The real limit is the maintainer's to
 set, from the results.
 
 ## Passes

@@ -23,6 +23,7 @@
 | what the work has taught | [LESSONS.md](LESSONS.md) |
 | the same without the figures, as a short monologue | [RULES-OF-THUMB.md](RULES-OF-THUMB.md) |
 | what others have published, and what it means here | [REFERENCES.md](REFERENCES.md) |
+| where the Coder's accuracy budget goes, step by step (theory, unchecked) | [accuracy-budget/by-step.md](accuracy-budget/by-step.md) |
 | to make a model faster | [OPTIMISING.md](OPTIMISING.md) |
 | to price a kernel's error, or add a known one to the calculation | [INJECTION.md](INJECTION.md) |
 | kernels that add no error of their own, and where the rest comes from | [EXACT.md](EXACT.md) |

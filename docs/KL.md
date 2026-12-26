@@ -108,7 +108,7 @@ As much as the whole model can spare, and only where it buys speed. The budget r
 4. **Which kernel** follows from that.
 5. **The whole again:** the served setup against the original, beside the same pack run exactly. For a model with no recording of the original, against its own exact run.
 
-The order of work is [accuracy first, then speed](OPTIMISING.md#two-tracks-accuracy-first-then-speed); the skill `accuracy-budget` has the steps. What others found is in [REFERENCES.md](REFERENCES.md).
+The order of work is [accuracy first, then speed](OPTIMISING.md#two-tracks-accuracy-first-then-speed); the skills `map-accuracy` and `accuracy-budget` have the steps. What others found is in [REFERENCES.md](REFERENCES.md).
 
 ### The layers of loss
 
@@ -121,7 +121,7 @@ The order of work is [accuracy first, then speed](OPTIMISING.md#two-tracks-accur
 
 **Data and calculation are separate accounts.** Layers 2 and 3 are errors in what a kernel is given, layers 1 and 4 in what it does with it (numerical analysis: *data error* and
 *computational error*). So a kernel's error is its output against the exact result from the same weights and the same cache, and a large data error is no room for a calculation
-error. Both arms of a score run `i8` KV.
+error. Both arms of a score run `i8` KV; only the reference of the accuracy track runs `bf16`.
 
 KL figures compare only on the same model, pack, texts and method. A figure without its noise floor and number of positions can't settle a small difference, ours or anyone's.
 

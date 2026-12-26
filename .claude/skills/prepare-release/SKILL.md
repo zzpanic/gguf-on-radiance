@@ -20,4 +20,4 @@ Nothing here pushes, tags or publishes. Those are the maintainer's decision, eac
 5. **Notes** in `docs/releases/vX.Y.Z.md`: the Radiance version needed, what is new, what was checked, what wasn't (say if a pack has no KL
    score), and whether existing packs still work.
 6. **Package:** commit, then `BUILT=DIR tools/package.sh vX.Y.Z`. It refuses while `tools/checks.py gate BUILD` fails. Unpack the result somewhere new and start a server from it.
-7. **Hand over:** what is in `dist/`, its checksum, the open limits, and one question: publish or not?
+7. **Hand over:** what is in `dist/`, its checksum, the open limits, what each shortcut that is on costs in accuracy and saves in time, and one question: publish or not?

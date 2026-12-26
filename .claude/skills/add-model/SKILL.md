@@ -22,4 +22,4 @@ This is pass 0 and 1 of `docs/OPTIMISING.md`. Don't tune anything yet.
    near-full-context prompt.
 9. **Quality:** KL against the original if a reference exists (`docs/KL.md`). If there is none, write down that it wasn't measured.
 
-Finished when pass 0 in `docs/OPTIMISING.md` is, and the model has a column in its last table. Next: the `tune-model` skill.
+Finished when pass 0 in `docs/OPTIMISING.md` is, and the model has a column in its last table. Next: `map-accuracy`, then the `tune-model` skill.

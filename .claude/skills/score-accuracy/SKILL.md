@@ -5,10 +5,10 @@ description: Find out what a rounding shortcut costs in quality - a kernel form 
 
 # Score what a shortcut costs
 
-This is one step of `accuracy-budget`: know first that the shortcut can save time when served. The yardstick is several harmless changes on the same texts.
+This scores one shortcut: in `accuracy-budget` after its time is shown, in `map-accuracy` whatever its time. The yardstick is several harmless changes on the same texts.
 
 **Both arms run `i8` KV** (`kv-cache-dtype: i8` in BASEYAML): it is the input we serve, the same for both, so the difference is the calculation's alone.
-Never add its loss to a kernel's or read it as room for one (`docs/KL.md`, data and calculation). bf16 KV only to study the KV cache itself.
+Never add its loss to a kernel's or read it as room for one (`docs/KL.md`, data and calculation). bf16 KV only to study the KV cache itself, and for the reference in `map-accuracy`.
 
 1. **Say what kind of error it is.** Fresh rounding at each step mostly cancels. A stored value (the KV cache) is read again by every later token and can build
    up. The pack's own weights are off by the same amount every time. The second kind needs the depth run.
