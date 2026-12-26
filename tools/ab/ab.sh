@@ -67,6 +67,8 @@ PY
   podman rm -f g4r-ab >/dev/null 2>&1 || true
   for _ in $(seq 90); do curl -sf -m 2 127.0.0.1:5810/v1/models >/dev/null 2>&1 || break; sleep 2; done
   curl -sf -m 2 127.0.0.1:5810/v1/models >/dev/null && { echo "port 5810 still answers -- previous server not down" >> "$L"; exit 1; }
+  # FRESH=1: the pack leaves the page cache before every boot, so no arm finds the n-gram pages an earlier arm read (26 Dec: the first arm of a cycle ran 5-10 % slower)
+  [ -z "${FRESH:-}" ] || python3 -I -c 'import os,sys; f=os.open(sys.argv[1],os.O_RDONLY); os.posix_fadvise(f,0,0,os.POSIX_FADV_DONTNEED)' "$MODEL" || exit 1
   local t0=$SECONDS
   podman run --rm --replace --name g4r-ab --memory $MEM ${OPTS[$a]} --device /dev/kfd --device /dev/dri \
     --group-add keep-groups --ulimit memlock=-1:-1 --ipc=host -p 127.0.0.1:5810:5810 \
@@ -84,7 +86,7 @@ PY
   grep -m1 'expert prefetch on' "$O/serve-$tag.log" >> "$L" || echo "NO 'expert prefetch on' LINE $tag" >> "$L"
   grep -m1 'kernel selection' "$O/serve-$tag.log" >> "$L" || true
   off_check "$O/serve-$tag.log" ${ENVS[$a]} >> "$L" || exit 1
-  for kv in ${ENVS[$a]}; do case $kv in *_ROWS=*) ;; G4R_*=[12]) grep -q "${kv}" "$O/serve-$tag.log" || { echo "NO BANNER ${kv} IN $tag: the arm ran with it off" >> "$L"; exit 1; };; esac; done
+  for kv in ${ENVS[$a]}; do case $kv in *_ROWS=*|G4R_INJ*) ;; G4R_*=[12]) grep -q "${kv}" "$O/serve-$tag.log" || { echo "NO BANNER ${kv} IN $tag: the arm ran with it off" >> "$L"; exit 1; };; esac; done
 }
 run() { # run TAG ARM
   local tag=$1 a=$2
@@ -96,7 +98,9 @@ run() { # run TAG ARM
   fi
   python3 -I "$here/tools/profile/power.py" 3600 > "$O/power-$tag.txt" 2>&1 & PW=$!
   [ "$DEPTHS" = none ] || python3 "$AB/decode.py" "$tag" $DEPTHS > "$O/ctx-$tag.txt" 2>&1 || { echo "CTX $tag FAILED" >> "$L"; tail -3 "$O/ctx-$tag.txt" >> "$L"; exit 1; }
-  if [ -n "${SUITE:-}" ]; then python3 "$AB/suite.py" "$tag" "$SUITE" > "$O/suite-$tag.txt" 2>&1 || { echo "SUITE $tag FAILED" >> "$L"; tail -3 "$O/suite-$tag.txt" >> "$L"; exit 1; }; fi
+  if [ -n "${SUITE:-}" ]; then python3 "$AB/suite.py" "$tag" "$SUITE" > "$O/suite-$tag.txt" 2>&1 || { echo "SUITE $tag FAILED" >> "$L"; tail -3 "$O/suite-$tag.txt" >> "$L"; exit 1; }
+    # FRESH=1: the same texts once more in the same boot, their n-gram pages now in RAM
+    [ -z "${FRESH:-}" ] || python3 "$AB/suite.py" "$tag" "$SUITE" > "$O/again-$tag.txt" 2>&1 || { echo "SUITE AGAIN $tag FAILED" >> "$L"; exit 1; }; fi
   if [ "$TWO" = 1 ]; then
     python3 "$AB/decode.py" "$tag" --two 1000 > "$O/ctx2-$tag.txt" 2>&1 || { echo "CTX2 $tag FAILED" >> "$L"; tail -3 "$O/ctx2-$tag.txt" >> "$L"; exit 1; }
   fi

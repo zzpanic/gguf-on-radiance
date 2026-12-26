@@ -55,20 +55,20 @@ beta = [1.43, 1.6, 2.0]
 lean = [1.5, 2.7, 6.0]
 source = "stage 2b, 26 Dec: r 0.02, 0.33, 1.15, 3.59 at 0.53, 1.07, 2.14, 4.27 %, the int8 kernels 0.00; lean a guess"
 [place.stream]                        # the residual stream: chained, 96 writes
-A = [0.3, 1.0, 3.0]
-beta = [1.3, 1.8, 2.3]
+A = [0.65, 0.98, 1.35]
+beta = [0.67, 1.09, 1.51]
 lean = [2.0, 4.0, 10.0]
-source = "guess: no injection yet"
+source = "stage 2c, 27 Dec: r 0.32, 0.60, 1.36 at 6, 5, 4 mantissa bits (0.33, 0.67, 1.34 %); lean a guess"
 [place.attention_kept]                # what attention reads back from the cache: kept, read again by every later token
 A = [1.0, 3.0, 9.0]
 beta = [1.3, 1.8, 2.3]
 lean = [2.0, 4.0, 10.0]
 source = "back-calculated from i8 KV's r 2.8 at sigma 0.7 %; no injection yet"
-[place.router]                        # in front of a choice: may follow sigma^1 (flips) rather than sigma^2
-A = [0.1, 0.5, 2.0]
-beta = [0.6, 1.0, 1.8]
+[place.router]                        # in front of a choice: follows sigma^1 (flips), not sigma^2
+A = [1.2, 1.58, 1.95]
+beta = [0.87, 1.05, 1.23]
 lean = [1.0, 2.0, 4.0]
-source = "guess: no injection yet; the literature gives an exponent of 0.4-0.6 for flips"
+source = "stage 2c, 27 Dec: r 0.49, 1.50, 5.11 at 0.3, 1, 3 %; 6 mantissa bits 0.62; lean a guess"
 [place.gdn_kept]                      # the linear attention's state, carried to later tokens
 A = [0.2, 0.8, 3.0]
 beta = [1.3, 1.8, 2.3]
@@ -129,6 +129,7 @@ sigma = [0.04, 0.10, 0.18]
 bias = [0.0, 0.0, 0.0]
 served = false
 gain_ms = [-0.2, 0.1, 0.2]            # half the state's bytes; Radiance's own note says it costs draft acceptance, so it may lose
+measured_r = [-0.05, 0.03, 0.08]      # WikiText: +0.05 alone, 0.00 beside the 8-bit hyper-connections; long sessions +0.035
 [[shortcut]]
 name = "expert decode with no barrier (same sums, candidate)"
 place = "expert_out"
@@ -249,3 +250,11 @@ checks = [
   { name = "everything served", parts = [0.21, 0.07, 2.77], together = [2.91, 2.43, 3.45], source = "24 Dec" },
   { name = "five int8 expert types", parts = [0.08, 0.05, -0.29, 0.12, 0.08], together = [0.21, 0.12, 0.30], source = "24 Dec" },
 ]
+[[shortcut]]
+name = "8-bit hyper-connection matrices (RADIANCE_HC_QUANT_E4M3=1, B fastest)"
+place = "stream"
+sigma = [0.3, 0.8, 2.7]               # a guess: 3 mantissa bits are 2.7 % on the weights, of which the stream sees a part; stage 3-sets runs it as served
+bias = [0.0, 0.0, 0.0]
+served = false
+gain_ms = [0.7, 0.9, 1.2]             # one request, against the bf16 forms (26 Dec)
+measured_r = [0.53, 0.59, 0.64]       # WikiText, 32,000 steps, on the same kernels without it: r 0.79 against 0.21 (25 and 26 Dec, twice the same)

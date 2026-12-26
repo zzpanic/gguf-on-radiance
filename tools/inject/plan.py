@@ -119,6 +119,9 @@ STAGES = {
         arm("set-lean-same", [rule("dense.in", "rel", 0, bias=-0.012, K=6144), rule("dense.out", "rel", 0, bias=-0.012)],
             parts=["attn-out-lean-1.2"]),
         arm("set-real-calc", [], env="G4R_I8=1 G4R_GV_I8=4", parts=["expert-int8-kernel", "dense-int8-kernel"]),
+        # B fastest's two rounding switches, as served: neither has been measured on this text.
+        arm("hc-8bit-real", [], "stream", None, None, env="RADIANCE_HC_QUANT_E4M3=1", fit=False),
+        arm("gdn-f16-real", [], "gdn_kept", None, None, env="G4R_GDN_F16=1", fit=False),
         arm("set-large", [rule("moe.out", "rel", 0.06), rule("dense.out", "rel", 0.04), rule("stream", "mant", bits=4)],
             parts=["expert-out-6", "dense-out-4", "stream-bits4"]),
     ]),
