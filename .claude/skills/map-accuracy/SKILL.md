@@ -24,10 +24,11 @@ One row a step, in running order, from the tensor list and a trace, not from mem
    - *by hand:* error size, how it grows, the nearest step already measured (`tools/inject/budget.py brackets`, `predict`);
    - *by gradient (Fisher):* for a small error d, KL is about half of d times the output's Fisher matrix times d, so backward passes over sample text give every step's sensitivity at once. It needs a
      framework that can run the model backwards, which this card can't for Flash-Next. It assumes smooth steps and squared growth; experts flip, and we measured powers of 1.0 to 1.8. A ranking, not a result.
-2. **Inject,** one step at a time (`G4R_INJ`, `docs/INJECTION.md`): 0.001, 0.002 and 0.004 of each value, on one long forced text, the same for all.
-   `bf16` storage swallows about half of 0.001, and most steps show nothing at 0.004. There, run 1 : 2 : 4 at larger doses, read the small ones off the fitted line, and check one directly.
+2. **Inject,** one step at a time (`G4R_INJ`, `docs/INJECTION.md`): 1, 2 and 4 units on one long forced text, the same for all. **A unit is one `bf16` rounding, taken as 0.2 %** (0.17 % rms), so 0.2, 0.4 and
+   0.8 %; storage swallows about half of anything as small as 0.1 %. Most steps show nothing at these sizes: run them at 1, 2 and 4 %, read the units off the fitted line, mark them as read back, and check one directly.
    A step the tool can't reach gets a new injection point, or "not measured" in the chart. Never a neighbour's number without saying so.
-3. **Scale.** Every step's mean KL above the floor at the same dose, added up, scaled to a notional 0.05. That is a yardstick, not the limit.
+3. **Scale.** Every step's mean KL above the floor at **one unit**, added up, scaled to a notional 0.05; again at four units, as steps grow at different rates. A share says how much of the damage would be this step's if every
+   step made one `bf16` rounding's error. A yardstick, not the limit or a forecast.
 4. **Check the sum:** all steps together, once. If it isn't the sum of the parts, say by how much; the shares are only as good as that.
 
 ## 4. Layers two and three: what is spent already

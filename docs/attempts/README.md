@@ -188,6 +188,12 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [`accuracy.sh`'s exact arm kept the int8 dense rows on (25 Dec)](2026-12-25-exact-mode.md#accuracyshs-exact-arm-kept-the-int8-dense-rows-on-25-dec) | Since 91f8e21 (24 Dec) its "exact" arm ran with `G4R_GV_I8=4`; fixed, and a guard stops a new served switch from staying on unclassed |
 | [The run plan for the PC](2026-12-25-exact-mode.md#the-run-plan-for-the-pc) | Written; not run |
 
+### [The Coder's accuracy budget, step by step](2026-12-27-accuracy-by-step.md)
+
+| Section | Outcome |
+|---|---|
+| [The run plan (27 Dec, planned)](2026-12-27-accuracy-by-step.md#the-run-plan-27-dec-planned) | Planned, not run: about 79 untimed runs, 11 hours. Held until the maintainer decides after LiveCodeBench |
+
 ### [Earlier write-offs, and tests that could not measure](earlier-write-offs.md)
 
 | Section | Outcome |

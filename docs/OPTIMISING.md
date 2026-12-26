@@ -41,10 +41,13 @@ Speed comes second, and a change is judged against the accuracy budget, not on i
 1. **The reference.** Full precision end to end as far as the card allows: our exact kernels and a `bf16` KV cache, on the pack's weights. The original model's recording stands for full-precision
    weights, which don't fit here.
 2. **The steps.** The model's algorithm in running order, from its tensor list and a trace: each step, its layers, shapes, weight type and kernel. A kernel used at five steps is five rows.
-3. **Each step's sensitivity.** The same known error at one step at a time: 0.001, 0.002 and 0.004 of each value. Write the predicted effect on the output first, then measure it (KL from the reference,
-   less the floor a harmless change reaches). Where a dose is too small to see or `bf16` storage swallows it, run larger doses in the same 1 : 2 : 4 and read the small ones off the fitted line.
-4. **One scale.** Add the steps' effects at an equal error and scale the total to a notional budget, such as 0.05, which is a common yardstick and not the real limit. Each step's part of it says how
-   much the output minds an error there. Run all the steps together once, to check that they add up.
+3. **Each step's sensitivity.** The same known error at one step at a time, sized in **units of one `bf16` rounding: 1, 2 and 4 units, 0.2, 0.4 and 0.8 % of each value** (one rounding is 0.17 % rms; the
+   unit is taken as 0.2 %). That is the smallest error the model's own storage passes on whole: of 0.1 %, about half is lost. Write the predicted effect on the output first, then measure it (KL from the
+   reference, less the floor a harmless change reaches). A step whose effect is below what a run can see is measured at larger doses in the same 1 : 2 : 4, such as 1, 2 and 4 %, and read back to the units
+   off its fitted line, so all steps compare at the same sizes. Say which figures were read back.
+4. **One scale.** Take every step's effect **at one unit**, add them up and scale the total to a notional budget, such as 0.05. A share then answers: if every step made an error the size of one `bf16` rounding,
+   how much of the damage would come from this one? The 0.05 is a yardstick for comparing steps, not a limit and not a forecast of the model's loss. Effects grow at different rates, so
+   give the shares at four units too. Run all the steps together once, to check that they add up.
 5. **What is spent already.** On the same steps, place the pack's weight error, then the KV format, then on top the rounding our kernels do. The first two are fixed inputs; only the last is ours to change.
 
 **Track B, speed: where is there time left that the output won't miss?** Starts when track A's chart is measured, not only predicted.
