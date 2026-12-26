@@ -108,7 +108,7 @@ As much as the whole model can spare, and only where it buys speed. The budget r
 4. **Which kernel** follows from that.
 5. **The whole again:** the served setup against the original, beside the same pack run exactly. For a model with no recording of the original, against its own exact run.
 
-The skill `accuracy-budget` has the steps, speed first. What others found is in [REFERENCES.md](REFERENCES.md).
+The order of work is [accuracy first, then speed](OPTIMISING.md#two-tracks-accuracy-first-then-speed); the skill `accuracy-budget` has the steps. What others found is in [REFERENCES.md](REFERENCES.md).
 
 ### The layers of loss
 

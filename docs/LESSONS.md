@@ -25,7 +25,7 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
 
 ## Accuracy
 
-- **Speed first:** a shortcut that can't save time when served needs no accuracy test. `G4R_I8_BITS` promised 0.16 ms on the bench and gave 0.01.
+- **In the speed track, time before score** (where error may go at all is settled first: [two tracks](OPTIMISING.md#two-tracks-accuracy-first-then-speed)): a shortcut that can't save time when served needs no accuracy test. `G4R_I8_BITS` promised 0.16 ms on the bench and gave 0.01.
 - **Weights and KV are data, kernels are calculation.** Never add the two, or read one as room for the other.
 - **A harmless change moves the text too:** KL about 0.003, and other words in 4 texts of 10. Use several as the yardstick, not one.
 - **Follow the order of the calculation:** experts of a layer are blended and forgive most, the output layer forgives nothing.

@@ -27,7 +27,36 @@ sides, stop after three misses. The passes are its loop, split up for this repos
     first), then the web. Check each claim on our own trace: a note can be true and still not be our problem. Record what was searched.
 12. **Count power as well as time.** Long prompts run at the card's 300 W limit, so less arithmetic, and fewer bytes moved, can also raise the clock. A bench on a cool card doesn't show it.
 13. **Accuracy is a budget for the whole model,** spent where it buys speed and nowhere else ([KL.md](KL.md#how-much-may-a-faster-kernel-cost)). Weights and KV format are fixed inputs; the calculation is
-    ours to spend. A shortcut that rounds shows first that it can save 0.3 ms a step when served, then what it costs (skill `accuracy-budget`).
+    ours to spend. Where it may be spent is
+    settled before any speed work ([two tracks](#two-tracks-accuracy-first-then-speed)); in the speed track a shortcut that rounds then shows it can save 0.3 ms a step when served.
+
+## Two tracks: accuracy first, then speed
+
+The maintainer's method (27 Dec 2026). Until then the two were mixed: each speed change was asked what it cost in accuracy as it came, one by one, so
+nobody could say what the whole model could spare or where. They are separate jobs. **Accuracy comes first and ignores speed.
+Speed comes second, and a change is judged against the accuracy budget, not on its own.**
+
+**Track A, accuracy: where can this model stand error?**
+
+1. **The reference.** Full precision end to end as far as the card allows: our exact kernels and a `bf16` KV cache, on the pack's weights. The original model's recording stands for full-precision
+   weights, which don't fit here.
+2. **The steps.** The model's algorithm in running order, from its tensor list and a trace: each step, its layers, shapes, weight type and kernel. A kernel used at five steps is five rows.
+3. **Each step's sensitivity.** The same known error at one step at a time: 0.001, 0.002 and 0.004 of each value. Write the predicted effect on the output first, then measure it (KL from the reference,
+   less the floor a harmless change reaches). Where a dose is too small to see or `bf16` storage swallows it, run larger doses in the same 1 : 2 : 4 and read the small ones off the fitted line.
+4. **One scale.** Add the steps' effects at an equal error and scale the total to a notional budget, such as 0.05, which is a common yardstick and not the real limit. Each step's part of it says how
+   much the output minds an error there. Run all the steps together once, to check that they add up.
+5. **What is spent already.** On the same steps, place the pack's weight error, then the KV format, then on top the rounding our kernels do. The first two are fixed inputs; only the last is ours to change.
+
+**Track B, speed: where is there time left that the output won't miss?** Starts when track A's chart is measured, not only predicted.
+
+1. **Side by side, step by step:** the accuracy chart, the weights' accuracy, the time now and the time floor for these weights.
+2. **Look where the tolerance is high and time is left** for speedups not tried yet: results kept between steps in fewer bits, fast approximations, steps merged or left out. Same-bits speedups cost
+   nothing, so they need no budget and may be taken at any time.
+3. **One kernel, several steps:** where the steps differ in tolerance, consider two variants, a fast one and an accurate one, chosen by the step.
+4. **Judge each change by its share of the budget** and the time it saves, beside everything else spent, then the whole set together at the end.
+
+[INJECTION.md](INJECTION.md) has the tool and the error model, [KL.md](KL.md#how-much-may-a-faster-kernel-cost) the scores, the skill `accuracy-budget` the working steps. The real limit is the maintainer's to
+set, from the results.
 
 ## Passes
 
@@ -37,10 +66,10 @@ Finish one before starting the next: each changes what the later ones should cho
 |---|---|---|---|
 | **0. Works** | Is the output right, and good enough to be worth speeding up? | Kernels against llama.cpp, text, a code found at full context, KL against the original | All right, KL known, baseline speed recorded |
 | **1. Ceiling** | Where does a step's time go, and how low could it be? | Bytes a token, PCIe reads, a floor for each kernel, one profile | A table: part, time, floor, launches, most it could save |
-| **1b. Accuracy model** | How much can each part stand? | Its algorithm in running order; the noise floor from several harmless changes; a known error turned up in each part ([KL.md](KL.md#the-accuracy-model)) | One table: part, time and its floor, error and its floor, how much the text minds |
+| **1b. Accuracy track** | How much error can each step stand? | [Track A](#two-tracks-accuracy-first-then-speed), whatever the speed: the steps in running order, a known error at each, one common scale | One chart, measured: each step's part of the budget, and what weights, KV format and our rounding spend already |
 | **2. Placement** | Is the right data on the card? | KV type, what leaves the card, which experts stay, at short **and** full context | No cheaper way to cut PCIe reads is left |
 | **3. Settings** | What suits this model? | Draft depth and coupling, the kernel switches, prompt batch, requests at once | Each chosen by a served test |
-| **4. Kernels** | Which kernels are furthest from their floor? | Missing fast paths first, then the largest entry in pass 1's table | What is left is near its floor, or not worth a pass |
+| **4. Kernels** | Which kernels are furthest from their floor, at steps that can stand it? | Missing fast paths first, then the largest entry in pass 1's table; a form that rounds only by [track B](#two-tracks-accuracy-first-then-speed) | What is left is near its floor, or not worth a pass |
 | **5. Between kernels** | What is lost in the gaps? | Chaining, launches, waits on the host | Gaps explained. Expect little: merging mostly lost here |
 | **6. Settle** | Did passes 4 and 5 change the best settings? | Repeat pass 1's profile and pass 3 | Nothing moves |
 | **7. Qualify** | Would we ship it? | Clean build, full context, several requests, a long run; if any bits changed, the whole model's KL beside the same pack run exactly, and real tasks | Results and limits written down, losing switches removed |
