@@ -21,37 +21,39 @@ k_kl_per_r = [0.0005, 0.0007, 0.0012]
 # The harmless change itself, as mean KL on short texts.
 floor_kl = [0.0028, 0.0033, 0.0038]
 # Whether 24 December's G4R_NOISE "1 %" is this tool's 1 % (its code isn't pushed): sigma is read as sigma * units. Stage 2a settles it.
-noise_units = [0.7, 1.0, 1.4]
+noise_units = [1.0, 1.0, 1.0]         # settled 26 Dec: every range below that rests on a run is now in this tool's own units
 # How far r depends on the text it is read on: the ratio held at 1.16 on two texts whose KL differed fivefold (24 Dec), so +-25 %.
 text_factor = [0.8, 1.0, 1.25]
 
 # How the text answers to an error at each place: r = A * sigma^beta, sigma in %. Measured where `source` says so; elsewhere a
 # guess from the nearest measured place, with a wide range, to be replaced by the first isolation runs.
 [place.expert_out]
-A = [0.20, 0.25, 0.32]
-beta = [1.45, 1.63, 1.80]
+A = [0.09, 0.156, 0.25]
+beta = [1.35, 1.56, 1.78]
 lean = [2.5, 4.1, 6.0]                # a lean of size m counts as sigma^2 + lean * m^2
-source = "G4R_NOISE at 0.5, 1.5, 5 %, 132 texts (24 Dec): r 0.10, 0.49, 3.47; leaning 0.5 %: 0.26"
+source = "stage 2a, 26 Dec: r 0.29, 0.86, 2.50 at 1.5, 3, 6 % (one forced text); 24 Dec read 0.49 at 1.5 %; lean from 24 Dec"
 [place.dense_out]
-A = [0.38, 0.48, 0.60]
-beta = [1.50, 1.66, 1.85]
+A = [0.2, 0.34, 0.45]
+beta = [1.46, 1.6, 1.89]
 lean = [1.8, 2.7, 4.0]
-source = "G4R_NOISE at 0.5, 1.5, 5 %: r 0.22, 0.94, 6.96; leaning 0.5 %: 0.34"
+source = "stage 2a, 26 Dec: r 0.41, 1.07, 3.33 at 1, 2, 4 %; lean from 24 Dec"
 [place.output]
 A = [2.5, 3.7, 5.0]
 beta = [2.1, 2.43, 2.8]
 lean = [2.0, 3.0, 6.0]
+# Stage 2a, 26 Dec (rms, an error the size of the row, 0.5, 1, 2 %): r -0.99, -0.97, -0.89. 24 Dec's noise followed each score's own size, which
+# weighs most on the high scores, on other texts: the two are not one law, so this range is open. No shortcut below uses it.
 source = "G4R_NOISE at 1.5, 5 %: r 9.9, 184 (two doses only: beta has no check yet)"
 [place.expert_in]                     # a rounded input moves all outputs of a matrix together; first guess: as the outputs
-A = [0.12, 0.25, 0.50]
-beta = [1.3, 1.63, 2.0]
+A = [0.035, 0.062, 0.11]
+beta = [1.46, 1.8, 2.19]
 lean = [2.0, 4.0, 8.0]
-source = "guess from expert_out; the int8 experts' own r 0.21 (0.12-0.30) is the one check"
+source = "stage 2b, 26 Dec: r -0.13, -0.07, 0.11, 0.62 at 0.53, 1.07, 2.14, 4.27 %, the int8 kernels -0.09; lean a guess"
 [place.dense_in]
-A = [0.24, 0.48, 0.96]
-beta = [1.3, 1.66, 2.0]
+A = [0.25, 0.42, 0.55]
+beta = [1.43, 1.6, 2.0]
 lean = [1.5, 2.7, 6.0]
-source = "guess from dense_out; int8 dense rows' own r 0.16-0.19 is the one check"
+source = "stage 2b, 26 Dec: r 0.02, 0.33, 1.15, 3.59 at 0.53, 1.07, 2.14, 4.27 %, the int8 kernels 0.00; lean a guess"
 [place.stream]                        # the residual stream: chained, 96 writes
 A = [0.3, 1.0, 3.0]
 beta = [1.3, 1.8, 2.3]
@@ -88,17 +90,17 @@ place = "expert_in"
 sigma = [0.50, 0.70, 0.90]
 bias = [0.0, 0.0, 0.0]
 served = true
-measured_r = [0.12, 0.21, 0.30]
+measured_r = [-0.22, -0.09, 0.04]     # stage 2b; 0.21 (0.12-0.30) on 24 Dec's 132 texts
 [[shortcut]]
 name = "int8 dense rows (G4R_GV_I8)"
 place = "dense_in"
 sigma = [0.54, 0.65, 0.81]
 bias = [0.0, 0.0, 0.0]
-served = false
+served = true
 gain_ms = [0.40, 0.47, 0.55]          # one request, served A/B (attempts 24 Dec); 1.2 with two requests
 gain_ms2 = [1.0, 1.2, 1.4]
 excludes = ["SWMMAC bf16 dense rows at 3-8 token rows (other order, candidate)"]   # the same dense rows: one kernel or the other
-measured_r = [0.10, 0.18, 0.28]
+measured_r = [-0.14, 0.00, 0.14]      # stage 2b; 0.18 (0.10-0.28) on 24 Dec's 132 texts
 [[shortcut]]
 name = "KV cache i8 (fixed input, its own account)"
 place = "attention_kept"
