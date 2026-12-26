@@ -100,22 +100,23 @@ STAGES = {
         *[arm(f"block-rel-{d}", [rule("moe.block", "rel", d / 100)], "expert_out", "rel", d, fit=False) for d in (0.5, 2)],
     ]),
     "2d-kept": ("Errors that are kept: the KV cache's rounding on keys and values, against the same on a query that isn't kept", [
-        # N and K of the k and v projections come from the census; KV_N is a placeholder that write refuses to leave in.
-        *[arm(f"kv-q{d}", [rule("dense.out", "qgrp", d, group=256, bits=16, N="KV_N")], "attention_kept", "qgrp", sigma_of("qgrp", d, 256))
+        # Shapes from the pack's tensor list (27 Dec): only attn_k and attn_v have 512 outputs, only attn_q 12,288 (half of it the gate).
+        *[arm(f"kv-q{d}", [rule("dense.out", "qgrp", d, group=256, bits=16, N=512)], "attention_kept", "qgrp", sigma_of("qgrp", d, 256))
           for d in (1, 2, 4)],
-        *[arm(f"q-only-q{d}", [rule("dense.out", "qgrp", d, group=256, bits=16, N="Q_N")], "dense_out", "qgrp", sigma_of("qgrp", d, 256),
+        *[arm(f"q-only-q{d}", [rule("dense.out", "qgrp", d, group=256, bits=16, N=12288)], "dense_out", "qgrp", sigma_of("qgrp", d, 256),
               fit=False) for d in (1, 4)],
         arm("kv-i8-real", [], "attention_kept", None, sigma_of("qgrp", 1, 256), env="yaml:kv-cache-dtype=i8", fit=False),
     ]),
+    # K 6144: the 12 attention outputs and the 36 linear-attention outputs, which no rule can tell apart; the noise arms take the same 48.
     "2e-lean": ("Errors that lean: the same size with and without a direction, where Radiance's cut-offs act", [
-        *[arm(f"attn-out-lean-{b}", [rule("dense.in", "rel", 0, bias=-b / 100, K="ATTN_K")], "dense_in", "rel", 0.0, bias=-b, fit=False)
+        *[arm(f"attn-out-lean-{b}", [rule("dense.in", "rel", 0, bias=-b / 100, K=6144)], "dense_in", "rel", 0.0, bias=-b, fit=False)
           for b in (0.4, 1.2, 4)],
-        *[arm(f"attn-out-rel-{b}", [rule("dense.in", "rel", b / 100, K="ATTN_K")], "dense_in", "rel", b, fit=False) for b in (1.2, 4)],
+        *[arm(f"attn-out-rel-{b}", [rule("dense.in", "rel", b / 100, K=6144)], "dense_in", "rel", b, fit=False) for b in (1.2, 4)],
     ]),
     "3-sets": ("Parts together, each set's expected r written down from its parts (stage 2's runs)", [
         arm("set-expert-dense", [rule("moe.out", "rel", 0.03), rule("dense.out", "rel", 0.02)], parts=["expert-out-3", "dense-out-2"]),
         arm("set-stream-router", [rule("stream", "mant", bits=5), rule("router", "rel", 0.01)], parts=["stream-bits5", "router-rel-1"]),
-        arm("set-lean-same", [rule("dense.in", "rel", 0, bias=-0.012, K="ATTN_K"), rule("dense.out", "rel", 0, bias=-0.012)],
+        arm("set-lean-same", [rule("dense.in", "rel", 0, bias=-0.012, K=6144), rule("dense.out", "rel", 0, bias=-0.012)],
             parts=["attn-out-lean-1.2"]),
         arm("set-real-calc", [], env="G4R_I8=1 G4R_GV_I8=4", parts=["expert-int8-kernel", "dense-int8-kernel"]),
         arm("set-large", [rule("moe.out", "rel", 0.06), rule("dense.out", "rel", 0.04), rule("stream", "mant", bits=4)],
