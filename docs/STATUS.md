@@ -20,7 +20,8 @@ Its **B fastest** set is 14-20 % faster than the same build with today's switche
 1. **For v0.1.6, once decided:** `RADIANCE_HC_QUANT_E4M3`, `G4R_NGRAM_SCALES` and `G4R_GDN_F16` into `serve/coder-default.env`, the release checks, the extras on the other four packs, then BetterBench on v0.1.5 and the new build on the same day.
 2. **`i8` KV on the 132 short texts again:** 24 December's figure and 27 December's contradict each other ([record](attempts/2026-12-24-injection.md)).
 3. **The accuracy plan's new injection points:** n-gram layer, linear attention's output, attention's output. Can be written before the plan is run. Two of its runs could test the claim that early layers cost far more than late ones.
-4. **`tools/tolerance.sh`, its first run on the card** (two boots, a few minutes): each kernel form's error at each place. Then the linear-attention state's price, the largest that rests on theory alone.
+4. **8-bit dense inputs only at qkv, gate and q** ([record](attempts/2026-12-27-skill-trial.md)): the other five steps are 84 % of their price, with no time saved there with one request. Trace two requests first; then a switch by step, in the next build. Then the linear-attention state's price,
+   the largest that rests on theory alone.
 5. **`hc_lds_barrier` in `g4r_hc.hip`:** an explicit wait for local memory, as stock 2.13.0 writes it. Only `G4R_HC=1`, `2`, `4`, `5` use it.
 6. **IQ3_S's speed is experts copied from RAM, not its kernels** ([SHORTCUTS.md](SHORTCUTS.md)): about 8.5 ms of its 24.2 a step. `G4R_I8_NLP` (exact) is written, not built.
 7. **Expert decode of `iq2_xs`, `iq2_xxs` and `iq1_m`,** never tuned, on the quick bench. `G4R_I8_BITS=1` gained nothing served on the Coder; one more served test on IQ2_XS, or it comes out.

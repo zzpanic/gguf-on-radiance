@@ -23,7 +23,8 @@ Beside each step's share of the budget put its time now, its time floor and the 
 
 **The tolerance is the place's, not the kernel's** ([KL.md](../../../docs/KL.md#each-places-tolerance)). A kernel used at several places may want two or more forms; each place takes the cheapest that meets its limit. The first is always the most exact for the
 GGUF's weights. **A second form is worth it only if** the faster one saves time served and costs, used everywhere, more than a harmless change or than the budget has: the int8 dense rows don't (0.001 KL over nine places), the 8-bit
-hyper-connections might, split by layer. A place that chooses (router, block choice) is judged by how often its choice changes. **KL per ms saved ranks the candidates,** beside the shortcuts already served. It isn't a pass mark: the
+hyper-connections might, split by layer. And where the fast form saves no time at a place, exact there is free
+accuracy: `tools/tolerance.sh`'s error beside `tolerance.py times` shows it (the dense rows' two outputs, 27 Dec). A place that chooses (router, block choice) is judged by how often its choice changes. **KL per ms saved ranks the candidates,** beside the shortcuts already served. It isn't a pass mark: the
 maintainer's total budget decides, and a mark built on one small KL carries all of that KL's error.
 
 The method for any model and engine is the `inference-accuracy` skill; this one adds what is particular here.

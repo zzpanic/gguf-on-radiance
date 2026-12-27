@@ -25,6 +25,9 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
 - **Lock the memory of a pack larger than the card.** An ordinary shell can't (`ulimit -Hl`), podman says nothing, and at each swap the driver stops the card: 134 s in four minutes on IQ3_S, 2 s with the limit lifted.
   `evicted_ms` under `/sys/class/kfd/kfd/proc/` counts it. `ab.sh` now says UNLOCKED MEMORY and FROZE.
 - **Read 20 bytes when you need 20.** A script that copied whole tensors to look at their first row pushed gigabytes through memory beside a running test, and stopped it.
+- **Compare kernel time, not the whole step,** in a trace: the time with nothing running moved 0.7 ms between traces that differed in no kernel that waits. Two traces of one set agree to 0.1 ms a step.
+- **Time a rounding form over the best no-cost form,** not over the exact kernels: pair sums gave 1.6 of the 2.4 ms that 8-bit dense rows seemed to save.
+- **A stand-in for the engine must copy the engine's habits,** not what the tool expects. The recorder passed its CPU test and failed three times on the card: servers never close their plugins, a weight's last size is values and not bytes, and the down step has ten input rows a token.
 - **Work out the rough answer by hand first** (`tools/inject/budget.py brackets`). A model's figure or a measurement outside it is a warning to look into, not a result.
 
 ## Accuracy
@@ -35,6 +38,8 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
   left out, one int8 kernel read 0.0001 and 0.0008 to 0.0010 on the same text, each with an error of 0.0002 to 0.0003.
 - **An explanation found in the data is a guess until it predicts a run it wasn't built from.** "Prompt or decode" split seven harmless runs neatly; a stored run disproved it.
 - **A tolerance belongs to a place in the calculation, not to a kernel.** One dense kernel runs at nine places and an error costs up to four times as much at one as at another. Write the most exact form first; faster ones go where they fit.
+- **Price real options, not steps.** A step under its time floor can still pay (fewer bytes lower the floor), and one yardstick rejects a step whose option rounds 30 times less.
+- **One form can pay at three steps and be pointless at five:** 8-bit inputs to the dense rows save time at qkv, gate and q, nothing seen elsewhere, and err most (0.9 and 1.9 %) at the two outputs. Exact where the fast form saves nothing is free accuracy.
 - **Theory gives the shape, experiment the size.** Measured over predicted ran from 0.03 (output layer) to 2 (router): correct each group before ranking places across groups.
 - **A place that chooses has no size of error:** count how often the choice changes.
 - **Follow the order of the calculation:** experts of a layer are blended and forgive most, the output layer forgives nothing.
