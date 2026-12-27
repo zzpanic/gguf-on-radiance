@@ -68,7 +68,7 @@ picked, lowered or switched off quietly.
 | `G4R_GV_IQ4DOT=1` | the same for iq4_xs and iq4_nl dense layers |
 | `G4R_GV_DOTX=1` | the same for q3_K, q4_0, q5_0, q2_0 and iq3_s dense layers: the other Flash-Next packs have them, the Coder none |
 | `G4R_GV_LOGITS=1` | the same for the output layer, where its type's switch above is on. The text was the same in every test |
-| `G4R_GV_I8=4` | q4_K, q5_K and q6_K dense layers on int8 inputs, at up to four token rows: 0.47 ms a step faster with one request, 1.2 ms with two. The weights are unchanged; the output differs by KL 0.0008 on WikiText-2, with no change in perplexity seen ([KL.md](KL.md#where-accuracy-has-gone-already)). `1` for one and two rows only, `0` off |
+| `G4R_GV_I8=4` | q4_K, q5_K and q6_K dense layers on int8 inputs, at up to four token rows: 0.47 ms a step faster with one request, 1.2 ms with two. The weights are unchanged; the output differs by KL 0.0008 on WikiText-2 (not told apart from a harmless change), with no change in perplexity seen ([KL.md](KL.md#where-accuracy-has-gone-already)). `1` for one and two rows only, `0` off |
 | `G4R_GV_I8_WIDE=1` | `G4R_GV_I8`'s int8 inputs only at layers with more outputs than inputs (the attentions' qkv, q and gate); the other five steps keep the exact bf16 pairs. They made 84 % of that switch's error and saved no time |
 | `G4R_GV_TIGHT=2`, `G4R_GV_TIGHT_RPW=1` | dense and output layers in kernels built for exactly one to four token rows, where that is faster (`1`: one and two only); the second switch takes two weight rows a wave at three and four, so each value read from LDS serves both. Same output |
 | `G4R_I8_LEAN=1` | int8 expert kernels with fewer waits before their first weight. Same output |
@@ -89,7 +89,7 @@ The serve log names each plugin switch that is on.
 | switch | effect |
 |---|---|
 | `G4R_GV_W16=1` | dense layers in blocks of 16 waves, at two or more token rows. About 3 % faster with two requests, 1-2 % slower with one. Same output |
-| `G4R_GV_W16=2` | the same from three token rows on: meant to keep the gain with two requests and leave one alone. Not built or measured yet. Same output |
+| `G4R_GV_W16=2` | the same from three token rows on. No gain served ([25 Dec](attempts/2026-12-24-kernel-push.md#the-run-25-dec)). Same output |
 | `RADIANCE_DF2_TAP=mean` | a DFlash2 drafter reads the mean of the four streams of a layer's finished output, which incoai's Flash-Next drafter was trained on, in place of the next layer's normed input. Only for a pack with the drafter in it. Not built or measured yet. Same output |
 | `G4R_NGRAM_LOG=1` | a line in the log for each decode step's n-gram rows, for `tools/profile/ngram_wait.py`. For measuring only |
 | `G4R_WM_PREFETCH=0` | prompts: the iq2_s, iq3_s and iq2_xs experts without early reads of their weights. Same output; 2-4 % faster on a bench, nothing served at 128K |

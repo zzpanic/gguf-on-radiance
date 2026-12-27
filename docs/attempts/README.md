@@ -132,6 +132,8 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [The four sets measured together, added again as excesses (24 Dec, recalculated)](2026-12-24-injection.md#the-four-sets-measured-together-added-again-as-excesses-24-dec-recalculated) | Adding each part's excess over the floor fits all four sets within 1.7 standard errors, the five int8 expert types too: "they don't add up" came from adding ratios that each carry the floor |
 | [The injection runs, planned with their expected results (24 Dec, planned)](2026-12-24-injection.md#the-injection-runs-planned-with-their-expected-results-24-dec-planned) | Planned, not run: eight stages, about 90 arms of 4 minutes; every arm's expected r is below, from tools/inject/model.toml as it stood |
 | [The injection runs, measured (26-27 Dec)](2026-12-24-injection.md#the-injection-runs-measured-26-27-dec) | Laws for dense layers, experts, the router and the stream. Hand predictions were 2 to 5 times too high for int8 inputs and leaning errors, 3 times too low for the router. An `i8` KV cache costs nothing seen on this text |
+| [The error bars were too narrow (27 Dec)](2026-12-24-injection.md#the-error-bars-were-too-narrow-27-dec) | Harmless changes range from KL 0.0067 to 0.0079 on the forced text, and the tool left that out of its error. Costs under about 0.0013 are not told apart; the laws hold, with wider errors |
+| [Theory, measurement and time, side by side (27 Dec)](2026-12-24-injection.md#theory-measurement-and-time-side-by-side-27-dec) | Nothing cheap is left to turn into 8 bits on the Coder. The theory has the structure right and the sizes wrong by 0.03 to 2 times, so each group is corrected by its measurement |
 
 ### [24 December 2026: the kernel experiment](2026-12-24-kernel-experiment.md)
 
@@ -166,11 +168,12 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [The ranked list (24 Dec, calculated)](2026-12-24-kernel-push.md#the-ranked-list-24-dec-calculated) | Realistic zero-loss gain 1-2.5 ms a step with one request (118 to about 130-140 tok/s); lossy adds about 1 ms more, most of it from two places; the budget is not what binds |
 | [Where to spend the loss (24 Dec, calculated)](2026-12-24-kernel-push.md#where-to-spend-the-loss-24-dec-calculated) | Order-only and exact forms cost nothing above the floor; int8 dense inputs buy 2.9 ms a step per 0.001 KL, fewer experts 0.13-0.21: the router is the dearest place to spend |
 | [The wave-sum guard (aiter #9613) (24 Dec, written)](2026-12-24-kernel-push.md#the-wave-sum-guard-aiter-9613-24-dec-written) | Every sum of ours pinned before its one-lane store, the same bits; today's compiler sinks only the last plain add, so nothing is wrong today, and now nothing can be |
-| [SWMMAC at 1 to 8 token rows (24 Dec, bench written)](2026-12-24-kernel-push.md#swmmac-at-1-to-8-token-rows-24-dec-bench-written) | It can't give today's dense bits: bf16 SWMMAC is another order (lossy, priced as the pair forms); int8 SWMMAC is exact against an int8 form. By instruction count it pays only from about 8 rows |
+| [SWMMAC at 1 to 8 token rows (24 Dec, bench written)](2026-12-24-kernel-push.md#swmmac-at-1-to-8-token-rows-24-dec-bench-written) | Lost at 1-4 token rows, wins only at 8 (the run of 25 Dec, below). It can't give today's dense bits either: bf16 SWMMAC is another order; int8 SWMMAC is exact against an int8 form |
 | [The compiled instructions, read in the cloud (24 Dec, static)](2026-12-24-kernel-push.md#the-compiled-instructions-read-in-the-cloud-24-dec-static) | The ideas that needed only a listing are answered: loads and waits in the served kernels are already clean; the slow multiplies are in the forms `BITS` replaces; `gg_gemv_kernel`'s wave number was not uniform |
-| [Dense rows with the token values in registers (`G4R_GV_HOLD`) (24 Dec, written)](2026-12-24-kernel-push.md#dense-rows-with-the-token-values-in-registers-g4r_gv_hold-24-dec-written) | Written, compiled, the same bits by construction; untimed |
+| [Dense rows with the token values in registers (`G4R_GV_HOLD`) (24 Dec, written)](2026-12-24-kernel-push.md#dense-rows-with-the-token-values-in-registers-g4r_gv_hold-24-dec-written) | The same bits and up to 15 % faster on the bench, nothing when served (the run of 25 Dec, below) |
 | [The n-gram row cache, measured first (24 Dec, written)](2026-12-24-kernel-push.md#the-n-gram-row-cache-measured-first-24-dec-written) | `G4R_NGRAM_LOG=2` and `tools/profile/ngram_cache_sim.py` written; no cache until a served log says what it would hit |
-| [The PC run plan (24 Dec, planned)](2026-12-24-kernel-push.md#the-pc-run-plan-24-dec-planned) | Planned, not run: seven steps, the expected result of each written before it runs |
+| [The PC run plan (24 Dec, planned)](2026-12-24-kernel-push.md#the-pc-run-plan-24-dec-planned) | Steps 1 to 4 run on 25 December (the run of 25 Dec, below); the expected result of each was written before it ran |
+| [The run (25 Dec)](2026-12-24-kernel-push.md#the-run-25-dec) | No single kernel form gained anything served; four exact extras together saved 0.6 ms a step with one request and 0.9 with two, and the matrix core loses below 8 token rows |
 
 ### [24 December 2026: our own kernels for the Coder's stock parts](2026-12-24-stock-kernels.md)
 
@@ -207,6 +210,15 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [Tried for prompts and memory, nothing found (26-27 Dec)](2026-12-27-fast-set.md#tried-for-prompts-and-memory-nothing-found-26-27-dec) | No gain |
 | [Where a step's time goes with B fastest (26 Dec)](2026-12-27-fast-set.md#where-a-steps-time-goes-with-b-fastest-26-dec) | 13.6 ms with one request, two token rows; experts 3.9, linear attention 2.6 before its output projection, waiting for n-gram rows 0.6 |
 | [Radiance 2.13.0's source, read for what changed under us (27 Dec, read only)](2026-12-27-fast-set.md#radiance-2130s-source-read-for-what-changed-under-us-27-dec-read-only) | Nothing to port. Replay order is as in 2.12.0. `hc_lds_barrier` there waits for local memory explicitly; our copy (`g4r_hc.hip`) leaves it to the compiler |
+
+### [27 December 2026: the accuracy method tried on the Coder, from the exact kernels up](2026-12-27-skill-trial.md)
+
+| Section | Outcome |
+|---|---|
+| [Predictions, before any run](2026-12-27-skill-trial.md#predictions-before-any-run) | Written first; compared with the results in the next section |
+| [What the traces said](2026-12-27-skill-trial.md#what-the-traces-said) | From the exact kernels the method reaches the set we ship, once it prices real options instead of steps. 20.1 ms of kernel time a step comes down to 12.6 |
+| [Each kernel at each step, first time on the card](2026-12-27-skill-trial.md#each-kernel-at-each-step-first-time-on-the-card) | The exact and pair-sum forms add no error anywhere. The 8-bit form's error is 0.2 to 1.9 % by step, and the steps' prices add up to the whole model's score. At the two output steps 8 bits cost most and save nothing seen |
+| [8-bit dense inputs only where they pay (27 Dec)](2026-12-27-skill-trial.md#8-bit-dense-inputs-only-where-they-pay-27-dec) | Five dense steps exact at no time lost: level with one request, 0.12 ms a step faster with two. Their error is gone at each step; the whole model's score is still to come |
 
 ### [28 December 2026: prompts, copied drafts and the linear-attention state](2026-12-28-prompts-and-copies.md)
 

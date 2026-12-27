@@ -70,10 +70,10 @@ beta = [0.87, 1.05, 1.23]
 lean = [1.0, 2.0, 4.0]
 source = "stage 2c, 27 Dec: r 0.49, 1.50, 5.11 at 0.3, 1, 3 %; 6 mantissa bits 0.62; lean a guess"
 [place.gdn_kept]                      # the linear attention's state, carried to later tokens
-A = [0.2, 0.8, 3.0]
-beta = [1.3, 1.8, 2.3]
+A = [4.7, 5.69, 6.9]
+beta = [1.84, 1.98, 2.12]
 lean = [2.0, 4.0, 10.0]
-source = "guess: no injection yet"
+source = "measured 28 Dec (inj-2f-state): 0.4 to 3.2 % on WikiText-2; the guess had been A 0.8, beta 1.8. The lean is still a guess"
 
 # The shortcuts: each a kernel form that rounds, the place its error enters, and its size. `exact = true` marks a form whose bytes
 # equal the exact form's: its cost is 0, whatever the model says. `measured_r` where a served run gave one (best and range).

@@ -1,0 +1,265 @@
+# Every place in the Coder's calculation, in running order: what it may get wrong, and which form of its kernel meets that.
+# Read by tools/tolerance.py; the idea is in docs/KL.md, Each place's tolerance. The limits are the maintainer's.
+#
+# A tolerance belongs to a place, not to a kernel: one kernel serves several places, and they differ in what they stand.
+#
+# [[place]]
+#   match    regular expression on the pack's tensor names: its weights (the floor), and how tests/tol_check.cpp's samples find their place
+#   chain    how many times the calculation passes it, one after another: what its errors stack over
+#   travel   blended (averaged with others), chained (added to the stream), kept (read again by later tokens), last (nothing follows),
+#            choice (it decides which experts or blocks run: judged by how often the choice changes, `tools/tolerance.py choice`)
+#   theory   the steps of docs/accuracy-budget/model.py it covers: the predicted KL of an error here
+#   law      the measured group it belongs to. The group's measured KL corrects the theory; the split inside the group stays the theory's
+#   form     what its inputs are when served today: int8, 8-bit weights, bf16, f32, none
+#   kernel   ours or stock: whether a second form is ours to write
+#   why      why tests/tol_check.cpp doesn't reach it
+#   limit_kl the KL this place may cost. Not set: the tool measures and prices, and passes nothing
+#
+# [[variant]] in order, the most exact first. The first is the reference every weight type gets before any faster form is written:
+# the GGUF's own values, summed as exactly as the kernel can, rounded once.
+
+[spent]                               # B fastest over the exact kernels, WikiText-2, 32,000 steps: attempts/2026-12-27-fast-set.md
+hyper = 0.0027                        # 8-bit weights, about 70 %
+dense = 0.0008                        # int8 inputs, about 20 %: under the 0.0013 that can be told apart, as is the next
+experts = 0.0004                      # int8 inputs and the order of sums, about 10 %
+total = 0.0039
+
+[law.dense]
+points = [[1.0, 0.0023], [2.0, 0.0061], [4.0, 0.0192]]        # error of every dense output at once, in %: KL above a harmless change
+source = "stage 2a, 26 Dec, each +- 0.0013"
+[law.experts]
+points = [[1.5, 0.0019], [3.0, 0.0056], [6.0, 0.0166]]        # every expert's output; the blending of ten is in it
+source = "stage 2a, 26 Dec, each +- 0.0013"
+[law.output]
+points = [[0.5, 0.00003], [1.0, 0.00013], [2.0, 0.00052]]     # KL itself, under a forced text: free text would carry it on
+source = "stage 2a, 26 Dec, scored again 27 Dec"
+[law.stream]
+points = [[0.33, 0.0017], [0.66, 0.0034], [1.33, 0.0081]]     # 6, 5 and 4 mantissa bits kept
+source = "26-27 Dec, each +- 0.0013"
+[law.hyper]
+points = [[0.5, 0.0009], [2.0, 0.0043]]
+source = "26-27 Dec, each +- 0.0013"
+[law.router]
+points = [[0.3, 0.0028], [1.0, 0.0097], [3.0, 0.0335]]
+source = "stage 2c, 27 Dec, each +- 0.0013 to 0.0023"
+
+[[variant]]
+name = "exact"
+env = "G4R_I8=0 G4R_GV_I8=0 G4R_GV_K56=1 G4R_GV_FACT=0 G4R_GV_IQ4DOT=0 G4R_GV_DOTX=0 G4R_GV_LOGITS=0"
+[[variant]]
+name = "pairs"
+env = "G4R_I8=0 G4R_GV_I8=0"
+[[variant]]
+name = "bywidth"
+env = "G4R_GV_I8_WIDE=1 G4R_GV_TIGHT=2 G4R_GV_TIGHT_RPW=1"      # served, but the dense rows with fewer outputs than inputs on exact pairs
+[[variant]]
+name = "served"
+env = ""                              # serve/coder-default.env as it stands: int8 inputs to the experts and the dense rows
+
+[[place]]
+name = "token lookup"
+match = 'token_embd\.weight'
+theory = ["token embedding"]
+form = "none"
+kernel = "ours"
+chain = 1
+travel = "chained"
+why = "a table read, no sum: exact but for one bf16 rounding"
+[[place]]
+name = "n-gram layer"
+match = 'blk\.\d+\.ple_(conv|key|value)\.weight'
+theory = ["n-gram layer output"]
+form = "bf16"
+kernel = "ours"
+chain = 1
+travel = "chained"
+why = "compared bit for bit by its own checks"
+[[place]]
+name = "hyper-connections: reading the stream"
+match = 'blk\.\d+\.(attn|ffn)_hc_(down|up|norm)\.weight'
+theory = ["hc read: normed streams N", "hc read: low-rank d", "hc read: element gates u", "hc write: gains a"]
+form = "8-bit weights"
+kernel = "stock"
+law = "hyper"
+chain = 96
+travel = "chained"
+why = "Radiance's kernel"
+[[place]]
+name = "hyper-connections: writing the stream"
+match = 'blk\.\d+\.(attn|ffn)_hc_inject\.weight'
+theory = ["stream store after the write"]
+form = "bf16"
+kernel = "stock"
+law = "stream"
+chain = 96
+travel = "chained"
+why = "Radiance's kernel"
+[[place]]
+name = "linear attention: qkv"
+theory = ["delta net: qkv projection"]
+form = "int8"
+kernel = "ours"
+match = 'blk\.\d+\.attn_qkv\.weight'
+chain = 36
+travel = "kept"
+law = "dense"
+[[place]]
+name = "linear attention: gate"
+theory = ["delta net: z (output gate) projection"]
+form = "int8"
+kernel = "ours"
+match = 'blk\.\d+\.attn_gate\.weight'
+chain = 36
+travel = "chained"
+law = "dense"
+[[place]]
+name = "linear attention: state update"
+match = 'blk\.\d+\.ssm_(ab|conv1d|a_log|dt)\.?\w*'
+theory = ["delta net: conv and silu", "delta net: decay input a", "delta net: write strength b", "delta net: state, kept each token", "delta net: output o", "delta net: gated norm"]
+form = "bf16, f16 state"
+kernel = "stock"
+chain = 36
+travel = "kept"
+why = "Radiance's kernel; its error is kept in the state. Predicted the most sensitive place, never measured"
+[[place]]
+name = "linear attention: output"
+theory = ["delta net: out projection"]
+form = "int8"
+kernel = "ours"
+match = 'blk\.\d+\.ssm_out\.weight'
+chain = 36
+travel = "chained"
+law = "dense"
+[[place]]
+name = "attention: q and gate"
+theory = ["attention: q projection", "attention: gate projection"]
+form = "int8"
+kernel = "ours"
+match = 'blk\.\d+\.attn_qg\.weight'
+chain = 12
+travel = "chained"
+law = "dense"
+[[place]]
+name = "attention: k"
+theory = ["attention: k (kept in cache)"]
+form = "int8"
+kernel = "ours"
+match = 'blk\.\d+\.attn_k\.weight'
+chain = 12
+travel = "kept"
+law = "dense"
+[[place]]
+name = "attention: v"
+theory = ["attention: v (kept in cache)"]
+form = "int8"
+kernel = "ours"
+match = 'blk\.\d+\.attn_v\.weight'
+chain = 12
+travel = "kept"
+law = "dense"
+[[place]]
+name = "attention: block choice"
+match = 'blk\.\d+\.qsa_qk\.weight'
+theory = []
+form = "bf16"
+kernel = "stock"
+chain = 12
+travel = "choice"
+why = "Radiance's kernel; chooses nothing below 2,051 tokens"
+[[place]]
+name = "attention: scores and softmax"
+theory = ["attention: scores", "attention: softmax weights", "attention: output before o"]
+form = "i8 cache"
+kernel = "stock"
+chain = 12
+travel = "chained"
+why = "Radiance's kernel"
+[[place]]
+name = "attention: output"
+theory = ["attention: o projection"]
+form = "int8"
+kernel = "ours"
+match = 'blk\.\d+\.attn_output\.weight'
+chain = 12
+travel = "chained"
+law = "dense"
+[[place]]
+name = "router: which ten experts"
+match = 'blk\.\d+\.ffn_gate_inp\.weight'
+theory = ["router scores"]
+form = "bf16"
+kernel = "stock"
+chain = 48
+travel = "choice"
+law = "router"
+why = "Radiance's kernel, bf16 scores: judged by the choices that change, from a routing log"
+[[place]]
+name = "experts: gate and up"
+theory = ["experts: gate and up"]
+form = "int8"
+kernel = "ours"
+match = 'blk\.\d+\.ffn_gate_up_exps\.\d+\.weight'
+chain = 48
+travel = "blended"
+law = "experts"
+[[place]]
+name = "experts: down"
+theory = ["experts: down"]
+form = "int8"
+kernel = "ours"
+match = 'blk\.\d+\.ffn_down_exps\.\d+\.weight'
+chain = 48
+travel = "blended"
+law = "experts"
+[[place]]
+name = "activations and the experts' sum"
+theory = ["experts: their shared input (one copy for all ten)", "experts: silu(gate) x up", "routing weights", "shared expert's gate", "MoE sum (routed + shared)"]
+form = "bf16"
+kernel = "stock"
+chain = 48
+travel = "chained"
+why = "Radiance's kernels, no weights"
+[[place]]
+name = "shared expert: gate and up"
+theory = ["shared expert: gate and up"]
+form = "int8"
+kernel = "ours"
+match = 'blk\.\d+\.ffn_(gate_up|swiglu_gate|up)_shexp\.weight'
+chain = 48
+travel = "chained"
+law = "dense"
+[[place]]
+name = "shared expert: down"
+theory = ["shared expert: act and down"]
+form = "int8"
+kernel = "ours"
+match = 'blk\.\d+\.ffn_down_shexp\.weight'
+chain = 48
+travel = "chained"
+law = "dense"
+[[place]]
+name = "final read"
+theory = ["final read (to the output layer)"]
+form = "bf16"
+kernel = "stock"
+chain = 1
+travel = "last"
+why = "Radiance's kernel"
+[[place]]
+name = "output layer"
+theory = ["logits"]
+form = "bf16"
+kernel = "ours"
+match = 'output\.weight'
+chain = 1
+travel = "last"
+law = "output"
+[[place]]
+name = "draft head"
+theory = ["MTP draft head"]
+form = "int8"
+kernel = "stock"
+match = 'mtp\..*'
+chain = 1
+travel = "last"
+why = "a wrong draft is rejected: it costs speed, never text"

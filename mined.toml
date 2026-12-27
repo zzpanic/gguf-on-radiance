@@ -4,8 +4,10 @@
 [source."aiter"]
 url     = "https://github.com/ROCm/aiter"
 kind    = "kernels"
+read    = "a63fcccc"
+date    = "2026-12-27"
 why     = "AMD's own tuned kernels for ROCm: tile tables and MoE kernels, some for gfx1201"
-next    = "22 Dec: searched d899241 for bandwidth only: tuned MoE tables and a small-M bf16 kernel for gfx1201, nothing on launch cost"
+next    = "searched on 27 Dec for gfx1201 and few-row kernels: its gfx1201 expert kernel (a46326045) is a plain bf16 one at 1-16 rows, its fast few-row kernels (#9075) are for gfx942, gfx950 and gfx1250 only; Flash-Next's tuned rows (#10116) are gfx942. Nothing for us until those reach gfx1201"
 
 [source."AtomicChat/NemoChonk-Nano-95B-A7B-GGUF"]
 url     = "https://huggingface.co/AtomicChat/NemoChonk-Nano-95B-A7B-GGUF"
@@ -17,11 +19,11 @@ next    = "new quants; whether mxfp4 tensors remain"
 [source."fitq"]
 url     = "https://github.com/Morrowmake/fitq"
 kind    = "quant"
-read    = "231bc88"
-date    = "2026-12-21"
+read    = "d39814e"
+date    = "2026-12-27"
 why     = "the quant format saber uses; cards ship KL vs BF16"
 took    = "KL beside a BF16 noise floor (0.006-0.023 on recurrent hyper-connection models), a8 and a16 KL, zero-scale rows decode to zeros, E8M0 255 is NaN"
-next    = "a GGUF import, or serving on ROCm (converter only at 231bc88)"
+next    = "commit titles only on 27 Dec: still a converter, no GGUF import, no serving on ROCm"
 
 [source."hipfire"]
 url     = "https://github.com/warpfront/hipfire"
@@ -73,11 +75,11 @@ next    = "DEPRECATED 4 Oct 2026 (README): the maintained libr4d is in Radiance;
 [source."llama-cpp-rdna-boosts"]
 url     = "https://github.com/stew675/llama-cpp-rdna-boosts"
 kind    = "kernels"
-read    = "1693a14"
-date    = "2026-12-24"
+read    = "600d90f2"
+date    = "2026-12-27"
 why     = "RDNA launch tricks for llama.cpp"
 took    = "grid pad, pre-wait L2 touch, int8 grid cap: tested, none kept (docs/attempts); 96-98 % cold matvec; unwritten slot map reads below the table; bounded spin-waits; quantiser inf below amax 3.7e-37; 0x4B400000 accumulator"
-next    = "INVARIANTS.md entries after r611; the K-split mmvq for our dense rows; r601's row concat is the lead (docs/attempts, 24 Dec)"
+next    = "INVARIANTS.md after r658; read r612-r658 on 27 Dec. Leads: fewer waves for prompt kernels (r633), shared expert's down inside the router's launch on IQ3_S (r646), drafts copied from repeated text (r624); its wip/nemochonk-prefill campaign before NemoChonk work"
 
 [source."llama.cpp-rdna4-gfx1201"]
 url     = "https://github.com/tlee933/llama.cpp-rdna4-gfx1201"
@@ -126,11 +128,11 @@ next    = "docs/rx9070xt notes only"
 [source."project-maya"]
 url     = "https://github.com/mw00/project-maya"
 kind    = "engine"
-read    = "53cb580"
-date    = "2026-12-21"
+read    = "a47693db"
+date    = "2026-12-27"
 why     = "engine with AMD expert kernel notes (IQ2/IQ3 decode, tuned on gfx1100 and gfx1151)"
 took    = "IQ2/IQ3 sign arithmetic instead of tables (gfx1201 untuned there); rotate weight pools past the cache; permlanex16 butterfly"
-next    = "a gfx1201 tuning of its expert kernels (docs/AMD_EXPERT_KERNELS.md)"
+next    = "read by changelog, SETTINGS.md and the two hy4 kernel commits (a1ff8033, fd914ac5) on 27 Dec; docs/AMD_EXPERT_KERNELS.md unchanged, still no gfx1201 tuning. Lead: experts dropped by contribution (c5cbaff2)"
 
 [source."QualityBench"]
 url     = "https://github.com/launch80/QualityBench"
@@ -189,11 +191,11 @@ next    = "a form for 2+ token rows (ef9237c is only the 2.12.1 port)"
 url     = "https://codeberg.org/keptn42/radiance-ktq"
 kind    = "kernels"
 primary = true
-read    = "64d264c"
-date    = "2026-12-22"
+read    = "d264ef9"
+date    = "2026-12-27"
 why     = "KTQ quants as Radiance plugins"
 took    = "chain rule 2 (now in chain_check.py); release gate shape (0 spill/scratch/waterfall, ISA audit); host seqlock; non-temporal >24 MiB; flat draft-head norm is an accuracy fix"
-next    = "read to 64d264c by changelog and the ktqi commits only. The 2048-wave cliff (tested here 19 Dec: real in a bench, nothing served) (plugins/ktqi/ktqr4d_common.hip.h, ktqi_cliff_rows): a grid of (2048k-32, 2048k] waves ran 5.3x slower (27.6 against 5.2 us); our dense 10240x2560 launch is 1,280 blocks of 8 = 10,240 waves = 5 x 2048. Also: cold-cache timing of split sizes (0b5e6b9); fused router (2ef3c7d). FUTURE TASK: study tools/ (bump_radiance_version, upstream_watch, check_release_ready, auto_release_gate, audits) before our release gate"
+next    = "read to d264ef9 (27 Dec): changelog, the one- and two-row expert decode (7b529b8: all inputs staged before the loop, which our lean kernel already does), the router type fix for sigmoid routers (5b55705: not us). Its server limits downloads. Left: ktqi_8a8, nt_pass at 65-128 rows"
 
 [source."radiance-rdna4-isa-suite"]
 url     = "https://github.com/Code000-211/radiance-rdna4-isa-suite"
@@ -271,20 +273,20 @@ next    = "KERNELS.md about line 2842: launch floor and read-size curve on an R9
 [source."RadianceTP4-Lab"]
 url     = "https://github.com/Pearcenator/RadianceTP4-Lab"
 kind    = "engine"
-read    = "bf94700"
-date    = "2026-12-22"
+read    = "605978a"
+date    = "2026-12-27"
 why     = "Radiance fork, successor of RadianceDeepSeek41: DeepSeek V4.1 with most experts in host RAM"
 took    = "docs/branches/ds41-place-sched-wave.md only: shadow slots, turnover floor, --expert-fast-adapt, --expert-early-promote, copyless residents; CPU tail also on plain AVX2"
-next    = "read to 58cc495 by OPTIMIZATION_QUEUE.md and e4dd1a2 only. prefill-staging off (PR #1680); core/place/early_tiering.h and the heat changes"
+next    = "read by commit notes, 5c60939 and a86c210 on 27 Dec. Lead: the draft head's experts kept on the card (7c0367a, 83821ac). 5c60939 orders kernel arguments in VRAM more strictly than stock; a precaution, no failure shown. Not read: heat and mover changes, core/place/early_tiering.h"
 
 [source."redgum-inference"]
 url     = "https://github.com/posidon16/redgum-inference"
 kind    = "engine"
-read    = "3314648"
-date    = "2026-12-20"
+read    = "7f1c255"
+date    = "2026-12-27"
 why     = "DeepSeek V4.1 Flash on two R9700s + EPYC"
 took    = "rebuild-the-source check for native precision; page-packed table rows; CPU-computed experts"
-next    = "placement results; CPU expert timings"
+next    = "commit titles only on 27 Dec, all DeepSeek V4.1 with CPU experts; placement trials (e049459) and CPU expert timings unread"
 
 [source."saber-engine"]
 url     = "https://github.com/GGZ14/saber-engine"
@@ -299,15 +301,15 @@ next    = "kernel tricks with measured gfx1201 timings; open pull requests #16, 
 [source."Strata"]
 url     = "https://github.com/Niko1221/Strata"
 kind    = "engine"
-read    = "112694e"
-date    = "2026-12-24"
+read    = "464a7bde"
+date    = "2026-12-27"
 why     = "Strata engine (we evaluated Strata in Oct); R9700 bench reports"
 took    = "R9700 report on ISTA GSQ-RCO Qwen4 (needs IQ2_XXS/XS/S down); microkernel wins didn't pick configs; draft depth: --spec 4 --spec-min-p 0.5 (a further draft only while the head is at least 50 % sure)"
-next    = "read at 112694e: AMD_HIP.md, EXPERTDEC.md, DGX_SPARK_LINUX.md, r9700_q4_draft.hpp. Left: moe_fused_iq.cu comments, kqp_amd.hpp, SETTINGS.md"
+next    = "read on 27 Dec: its gfx1201 kernels for GSQ-RCO NemoChonk (ncx_hip_iq.cuh: inputs rounded to 8 bits once and shared, same-type matrices joined in one launch) and Hy4 GGUF (tables in LDS, plain form to 8 rows). Read ncx_hip_iq.cuh again before NemoChonk work. Left: moe_fused_iq.cu comments, SETTINGS.md"
 
 [source."strata-engine/Hy4-Flash-Strata"]
 url     = "https://huggingface.co/strata-engine/Hy4-Flash-Strata"
 kind    = "model"
 date    = "2026-12-20"
 why     = "Hy4-Flash in Strata's format"
-next    = "a GGUF or Radiance build of it"
+next    = "a GGUF or Radiance build of it; not looked at on 27 Dec"

@@ -11,8 +11,8 @@ DIR holds the arms' answers as w-NAME.json: tests/kld_decode.py collect (texts t
 
 r: the typical step's excess over the floor, R - 1, where R = exp(mean over texts of the mean over steps of log(KL arm / KL floor)),
 KL floor the floors' geometric mean at that step. KL is the reference's against the arm's over the reference's listed tokens and the
-rest (tests/kld_decode.py, kl). Uncertainty: texts drawn again (2,000 times), plus the spread between the floor arms, which are
-samples of the floor too. The smallest effect a run can see, four times in five: 2.8 standard errors. Standard library only."""
+rest (tests/kld_decode.py, kl). Uncertainty, of r and of the mean KL: texts drawn again (2,000 times), plus the spread between the floor
+arms, times sqrt(1 + 1/n): the floors are samples, and the arm is one more draw from the same spread. Use floors of different kinds. The smallest effect a run can see, four times in five: 2.8 standard errors. Standard library only."""
 import json
 import math
 import os
@@ -141,10 +141,12 @@ class Run:
             dk.append(dkl(pick))
         m = sum(ok) / len(ok)
         se_b = sd(boots)
-        # The floor is itself a sample: the spread of each floor against the others, over the number of floors.
-        s_f = self.floor_spread()
-        se = math.sqrt(se_b ** 2 + (s_f ** 2 / len(fl) if s_f else 0.0))
-        return {"R": math.exp(m), "r": math.exp(m) - 1, "se_r": math.exp(m) * se, "dkl": dkl(range(T)), "se_dkl": sd(dk),
+        # The floors are samples and the arm is one more draw from the same spread: s^2 (1 + 1/n), in log R and in mean KL alike.
+        more = 1 + 1 / len(fl)
+        se = math.sqrt(se_b ** 2 + self.floor_spread() ** 2 * more)
+        fk = [self.mean_kl(f, range(T)) for f in self.floors if self.have(f)]
+        se_k = math.sqrt(sd(dk) ** 2 + (sd(fk) ** 2 * more if len(fk) > 2 else 0.0))
+        return {"R": math.exp(m), "r": math.exp(m) - 1, "se_r": math.exp(m) * se, "dkl": dkl(range(T)), "se_dkl": se_k,
                 "texts": len(ok), "logR": m, "se_logR": se}
 
     _fs = None
@@ -201,7 +203,12 @@ def report(plan_path, d):
     if ref is None:
         sys.exit(f"no w-{plan['reference']}.json in {d}")
     print(f"Reference {plan['reference']}; floors {', '.join(f for f in plan['floors'] if run.have(f))}; "
-          f"{'one forced text, blocks of 100' if run.forced else str(len(ref)) + ' texts'}. Floor-to-floor spread of log R: {fmt(run.floor_spread())}.\n")
+          f"{'one forced text, blocks of 100' if run.forced else str(len(ref)) + ' texts'}. Floor-to-floor spread of log R: {fmt(run.floor_spread())}.")
+    fk = [run.mean_kl(f, range(len(ref))) for f in plan["floors"] if run.have(f)]
+    if len(fk) > 2:
+        print(f"Mean KL of the floors: {min(fk):.5f} to {max(fk):.5f}, spread {sd(fk):.5f}, counted in every +- below. An arm within its +- of 0 is not told "
+              f"apart from a harmless change; that isn't a cost of 0.")
+    print()
     print("| Arm | Same bits as the reference | r (R - 1) | +- | mean KL less the floor | +- | smallest r it could see | Predicted r | z |")
     print("|---|---|---|---|---|---|---|---|---|")
     rows = {}

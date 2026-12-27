@@ -1,4 +1,4 @@
-/* A stand-in for HIP on the CPU, for tests/inject_emu.sh only: each block's threads run as host threads with a barrier, so
+/* A stand-in for HIP on the CPU, for tests/inject_emu.sh and tests/tolerance_test.py: each block's threads run as host threads with a barrier, so
  * g4r_inject.hip's kernel runs unchanged and its result can be checked without a card. Not a model of the card's timing,
  * memory or arithmetic library: only of what a block's threads see. */
 #pragma once
@@ -27,6 +27,8 @@ typedef void* hipStream_t;
 enum hipError_t { hipSuccess = 0, hipErrorUnknown = 1 };
 enum hipMemcpyKind { hipMemcpyHostToDevice, hipMemcpyDeviceToHost };
 inline hipError_t hipMalloc(void** p, size_t n) { *p = std::calloc(1, n); return *p ? hipSuccess : hipErrorUnknown; }
+enum { hipHostMallocCoherent = 0x40000000 };
+inline hipError_t hipHostMalloc(void** p, size_t n, unsigned) { return hipMalloc(p, n); }
 inline hipError_t hipFree(void* p) { std::free(p); return hipSuccess; }
 inline hipError_t hipMemcpy(void* d, const void* s, size_t n, hipMemcpyKind) { std::memcpy(d, s, n); return hipSuccess; }
 inline hipError_t hipDeviceSynchronize() { return hipSuccess; }

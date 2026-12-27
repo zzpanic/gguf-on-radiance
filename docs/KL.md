@@ -180,9 +180,80 @@ What each part of the Coder stands, from a known error added to it ([figures and
 
 Nothing carries over: another model, or another pack, is measured again.
 
+### Each place's tolerance
+
+The maintainer's rule (27 Dec), from manufacturing: the finished part has a limit, every step in making it takes a share, and each is inspected against its share. Here the finished part is the next token.
+**The tolerance belongs to a place in the calculation, not to a kernel.** One dense kernel runs at nine places, and the same error costs up to four times as much at one as at another.
+
+**The chain, in order:**
+
+1. **Theory:** what an error at each place should cost, from the model's structure ([by-step.md](accuracy-budget/by-step.md)). It gives the shape of the budget before any run.
+2. **Experiment:** the same known error at a group of places, measured. It corrects the theory's size; the split inside a group stays the theory's until each place has its own run.
+3. **Time:** what each place takes in a traced step, and its floor. Only what lies between them can be bought.
+4. **Sort:** where time is left and an error is cheap, fewer bits; where an error is dear or no time is left, the exact kernel stays.
+5. **Kernels by place.** The first kernel for any weight type is **as exact as it can be made, for the weights the GGUF gives.** Faster forms come after it, one or several, and each place takes the cheapest that meets its limit.
+6. **Inspect** each form at each place in the bench, on the model's own inputs.
+7. **The whole set together** has the last word, by its score.
+
+`tools/tolerance.py chart` does 1 to 4 from a saved trace, with no card. `tools/tolerance.sh` does 6 on the card. The places, laws, limits and forms are in `tools/tolerances.toml`.
+
+**How errors stack over 48 layers** is why size alone isn't enough. Think of a rod with 30 bends that has to end up pointing the right way:
+
+| The error | Over n layers | What to watch |
+|---|---|---|
+| goes either way, like bends that vary around the right angle | root n | its spread |
+| leans the same way each time, like every bend a little short | up to n | its centre; that takes far more samples to know than the spread |
+| leans one way here and the other way there | cancels, wholly or partly | the lean of each layer with its sign, not its size |
+
+The bench reports spread, centre and both sums over the chain. **What was measured is milder than the rod:** at attention's and the output projections, errors leaning one way cost no more than random ones of the same size
+([record](attempts/2026-12-24-injection.md#the-injection-runs-measured-26-27-dec)), because each layer's error points somewhere else in a 2,560-wide space and later layers rescale it. So a lean is reported and priced by its size, and flagged
+where it outweighs the spread.
+
+**Places that choose** (the router's ten experts, attention's blocks) have no size of error: the choice is the same or it isn't. Their measure is how often it changes, and how much weight goes with it (`tools/tolerance.py choice ROUTE.log`).
+
+**Samples:** an rms from 64 outputs is known to 17 %, from 200 to 10 %, from 800 to 5 %. At least 800 outputs over 8 input rows, or the answer is MORE SAMPLES, not PASS. The bench has to read back a 3 % error put in on purpose, or nothing it says counts.
+It reaches where the text's score can't: a cost under about 0.0013 KL is hidden by harmless changes, but a kernel's own error can be known to a few per cent.
+
+### The total: about 0.02, as guidance
+
+The maintainer's figure (27 Dec): **about KL 0.02 for all our kernels together, scored on long agent sessions** against the exact kernels on the same pack, beyond what harmless changes give. **It is guidance, not a limit.** Nothing fails for passing it and
+nothing is accepted for staying under it: it says when a shortcut deserves a harder look at what it buys. Long sessions, because that is how the Coder is used and because kept values (the linear attention's state) show nothing on short text.
+
+What the Coder's faster settings have used, before the five dense steps went back to exact:
+
+| Shortcut | WikiText-2 | Long sessions | Buys, ms a step |
+|---|---|---|---|
+| 8-bit hyper-connections | 0.0027 | 0.0068 | 0.61 |
+| 8-bit inputs, experts and dense rows | 0.0012 | 0.0040 | 4.9 |
+| f16 state, linear attention | about nothing | 0.0020 | 0.16 |
+| **All** | **0.0039**, 0.0031 with the five exact | **0.0128** (0.0105 to 0.0153) | |
+
+- For scale: the pack itself is 0.534 from the full model, so 0.02 is about 4 % of that on the Coder, and about 14 % on IQ3_S (0.144).
+- The split of the long sessions comes from differences between sets, so it is rougher than their total.
+- **Not counted:** errors made while reading a prompt (being scored), and the other four packs, which have no account of their own yet.
+- KL says how far the text moves, not whether it gets worse, so the release also runs real tasks: maths questions and tool calls (`checks.toml`, `tasks`).
+
+### Where the Coder's budget goes
+
+Calculated on 27 December for the B fastest set: theory corrected by the injections, the 26 December trace, floors at 639 GB/s. Prices are the KL of a 0.6 % error, about what int8 inputs make, at every layer of the place.
+
+| What | Places | Time left over the floor |
+|---|---|---|
+| **In 8 bits already** | experts (gate and up 0.68 ms, down 0.70), linear attention's output 0.52, its qkv 0.19, attention's output 0.15, linear attention's gate 0.10 | 2.4 ms: exact work on the kernels, no accuracy to spend |
+| **Keep at peak precision** | the router (KL 0.0058 for at most 0.19 ms), linear attention's state (0.025 by theory, 0.33 ms), the activations and the experts' sum (0.006 by theory, 0.12 ms) | 0.6 ms: too dear |
+| **Exact, nothing to gain** | output layer, writing the stream, the n-gram layer, attention's scores, the final read | under 0.1 ms each |
+
+- **No place is left where 8-bit inputs would buy speed cheaply.** What int8 can buy on the Coder is bought.
+- **The theory is right about the structure, not the sizes.** Measured over predicted: dense 0.11 to 0.19, experts 0.3 to 0.5, router 1.8 to 2.0, output layer 0.03. So a price marked "theory" can be wrong by ten times or more. The state's is
+  the one to measure first: it's the largest, and nothing has tested it.
+
+**By place:** the kernels' own errors are inspected ([record](attempts/2026-12-27-skill-trial.md#each-kernel-at-each-step-first-time-on-the-card)), and `G4R_GV_I8_WIDE=1` keeps the five dense steps exact where 8 bits bought nothing. Shares by place follow from the total above and stay guidance too.
+
 ### What a score can and can't say
 
 - **The noise floor** is what several harmless changes give (other last bits in one kernel): about 0.003 in mean KL on the Coder's short texts.
+  **It is a range, not one number:** on the 32,000 WikiText-2 steps four gave 0.0067 and three 0.0077 to 0.0079, by the kind of change. A cost under about 0.0013 there can't be told from none
+  ([27 Dec](attempts/2026-12-24-injection.md#the-error-bars-were-too-narrow-27-dec)).
 - **The mean** is what counts, and it is coarse: 132 texts show 0.002, and half of it comes from 1 % of the steps.
 - **The typical step** is a ratio of very small numbers. It ranks shortcuts; it doesn't pass or fail one.
 - **Only steps with the same past are compared,** so texts drop out when they part: of 132, 105 are left at token 12 and 53 at token 47, the confident ones. Short replies say nothing about

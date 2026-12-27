@@ -112,6 +112,7 @@ Outcome: Laws for dense layers, experts, the router and the stream. Hand predict
 
 Reference: exact kernels, `bf16` KV for the KV group and `i8` elsewhere; one WikiText-2 text of 32,000 forced steps; three harmless changes as the floor. r is how much further a typical step moves than with a harmless change,
 less 1: r = A x (error in %)^beta. KL is the mean beyond the floor, +- about 0.0002 to 0.0004.
+**Corrected 27 Dec:** that error left out the floors' own spread. It is about 0.0013 ([below](#the-error-bars-were-too-narrow-27-dec)).
 
 | Place | A | beta | KL at a dose |
 |---|---|---|---|
@@ -121,9 +122,51 @@ less 1: r = A x (error in %)^beta. KL is the mean beyond the floor, +- about 0.0
 | Dense layers' outputs | 0.38 | 1.55 | 0.0023 at 1 %, 0.0061 at 2 %, 0.019 at 4 % |
 | Experts' outputs | 0.16 | 1.55 | 0.0019 at 1.5 %, 0.0056 at 3 %, 0.017 at 6 % |
 
-- **The served int8 inputs cost nothing seen alone:** experts -0.0002, dense layers 0.0001. Made twice as coarse, the dense ones show (0.0024); the experts' only at four times (0.0011).
+- **The served int8 inputs aren't told apart from a harmless change alone** (each at most about 0.0013): experts -0.0002, dense layers 0.0001. Made twice as coarse, the dense ones show (0.0024); the experts' only at four times (0.0011).
 - **Errors that lean one way** (attention and output projections, where Radiance cuts off at 0.04 %): nothing at 0.4 and 1.2 %, 0.0027 at 4 %. Random errors at the same places did more: 0.0015 at 1.2 %, 0.014 at 4 %.
   The model charged leaning errors 20 times too much.
 - **Errors that are kept:** the real `i8` KV cache 0.00001, the same rounding injected on keys and values nothing at one and two times its size, 0.0009 at four. On the query, which isn't kept, four times gave 0.0039.
 - **This contradicts 24 December,** when `i8` KV moved a typical step 3.8 times as far as a harmless change on 132 short texts. Both arms ran what they said (checked in the logs). Not explained; the short texts are to be run again on this build.
 - The output layer can't be read this way: under a forced text an error there reaches nothing, so its arms moved less than the harmless ones.
+
+## The error bars were too narrow (27 Dec)
+
+Outcome: Harmless changes range from KL 0.0067 to 0.0079 on the forced text, and the tool left that out of its error. Costs under about 0.0013 are not told apart; the laws hold, with wider errors
+
+No new runs: the stored ones scored again with `tools/inject/analyse.py`, which now counts the floors' spread, times sqrt(1 + 1/n), in the error of r and of the mean KL.
+
+| Harmless change | KL |
+|---|---|
+| Hyper-connections in another order (`G4R_HC=2`), in two references' runs | 0.0067, 0.0067 |
+| Dense rows in another order (`G4R_GV_FACT=1`), and both | 0.0067, 0.0067 |
+| One last bit in 1 of 10,000 dense outputs, three seeds | 0.0077, 0.0078, 0.0079 |
+
+- **How it showed:** by the old error, `G4R_HC=2` differed from the other floors by five times its error, though no floor means anything.
+- **Int8 dense rows** read 0.0001 here and 0.0008 on 24 Dec. Both are inside the spread: they don't contradict each other, and neither is a measured cost. At most about 0.0013.
+- **Still clear:** the router at 0.3 % (0.0028) and up, the stream at every size tried, dense outputs from 1 %, expert outputs from 1.5 %, 8-bit hyper-connections (0.0106 against 0.0067 to 0.0079).
+  The fitted laws barely move (router 1.58 and 1.05 as before); their exponents are about two to three times less certain.
+- **Not explained:** why the kinds differ. "The prompt's kernels changed too" fits these seven, but the served int8 experts of 24 Dec changed the prompt and read 0.0071. Don't correct figures by it.
+- **For the lossy and exact run sheet:** two of the three arms of `m3-yardstick` would repeat stored runs bit for bit, and the spread hides the answer, so it can't settle the yardstick. The 16-layer split can be seen (0.004 expected between its bands); the router at one unit
+  (0.0018) and the token lookup at 2 % (0.0013) are at the edge.
+
+## Theory, measurement and time, side by side (27 Dec)
+
+Outcome: Nothing cheap is left to turn into 8 bits on the Coder. The theory has the structure right and the sizes wrong by 0.03 to 2 times, so each group is corrected by its measurement
+
+`tools/tolerance.py chart --budget 0.006` on the 26 December trace of B fastest (one request, two token rows, 60 steps); a second boot gave the same to 0.1 ms. Nothing new was run. Price: the KL of a 0.6 % error, about what int8 inputs make, at every layer of the place.
+
+| Place | Served as | Price | Time, ms | Floor | Left |
+|---|---|---|---|---|---|
+| Experts: gate and up | int8 | 0.0003 | 2.23 | 1.55 | 0.68 |
+| Experts: down | int8 | 0.0002 | 1.72 | 1.03 | 0.70 |
+| Linear attention: qkv | int8 | 0.0003 | 1.30 | 1.11 | 0.19 |
+| Linear attention: output | int8 | 0.0002 | 1.21 | 0.69 | 0.52 |
+| Linear attention: state update | bf16, f16 state | 0.025, theory only | 0.57 | 0.24 | 0.33 |
+| Router | bf16 | 0.0058 | 0.29 | 0.11 | 0.19 |
+| Activations and the experts' sum | bf16 | 0.006, theory only | 0.43 | 0.32 | 0.12 |
+| Hyper-connections, reading and writing | 8-bit weights, bf16 | 0.0011 and 0.0032 | 1.01 | 1.20 | 0.03 |
+| Output layer | bf16 | 0.00004 | 0.84 | 0.82 | 0.02 |
+
+- **Of 3.7 ms over the floors, 2.4 are at places already in 8 bits:** exact work on the kernels. The largest single one is the wide output projection, 2560 x 6144, known since 22 December (0.72 ms then).
+- **The floor counts bytes only.** Reaching it is not promised: a launch, the arithmetic and the wait for the last wave come on top.
+- **Limits of the prices:** a group's KL is known to about 0.0013; the split inside a group is the theory's; places are added as if independent.

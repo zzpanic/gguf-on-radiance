@@ -36,6 +36,9 @@ The maintainer's method (27 Dec 2026). Until then the two were mixed: each speed
 nobody could say what the whole model could spare or where. They are separate jobs. **Accuracy comes first and ignores speed.
 Speed comes second, and a change is judged against the accuracy budget, not on its own.**
 
+**Two routes** (27 Dec, after the method's [first trial](attempts/2026-12-27-skill-trial.md)). The short one is the default: price the steps by theory, take the no-cost forms, time each lossy option over them, score its real rounding, then the whole set.
+The full track A below, with its injections, comes first when the set is over budget, when there are too many options to score one by one, to rule an option out before its kernel is written, or to split a step by layers.
+
 **Track A, accuracy: where can this model stand error?**
 
 1. **The reference.** Full precision end to end as far as the card allows: our exact kernels and a `bf16` KV cache, on the pack's weights. The original model's recording stands for full-precision
@@ -52,10 +55,10 @@ Speed comes second, and a change is judged against the accuracy budget, not on i
 
 **Track B, speed: where is there time left that the output won't miss?** Starts when track A's chart is measured, not only predicted.
 
-1. **Side by side, step by step:** the accuracy chart, the weights' accuracy, the time now and the time floor for these weights.
+1. **Side by side, step by step:** the accuracy chart, the weights' accuracy, the time now and the time floor for these weights. `tools/tolerance.py chart` makes it from a saved trace.
 2. **Look where the tolerance is high and time is left** for speedups not tried yet: results kept between steps in fewer bits, fast approximations, steps merged or left out. Same-bits speedups cost
    nothing, so they need no budget and may be taken at any time.
-3. **One kernel, several steps:** where the steps differ in tolerance, consider two variants, a fast one and an accurate one, chosen by the step.
+3. **One kernel, several steps:** the tolerance is the step's, not the kernel's ([KL.md](KL.md#each-places-tolerance)). The first kernel for a weight type is the most exact one; faster variants go only to the steps that can stand them.
 4. **Judge each change by its share of the budget** and the time it saves, beside everything else spent, then the whole set together at the end.
 
 [INJECTION.md](INJECTION.md) has the tool and the error model, [KL.md](KL.md#how-much-may-a-faster-kernel-cost) the scores. The working steps are two skills: `map-accuracy` for track A, `accuracy-budget` for track B. The real limit is the maintainer's to

@@ -31,13 +31,13 @@ On the Coder's served setup (2.13.0 branch). "Exact mode" says what `G4R_CR` doe
 | Where | What happens | Size | Whose | Exact mode |
 |---|---|---|---|---|
 | Expert rows, int8 inputs (`G4R_I8`) | token values rounded to 255 levels a 32 | 0.5-0.75 % worst in a step | ours | replaced |
-| Dense rows, int8 inputs (`G4R_GV_I8=4`) | the same for `q4_K`, `q5_K`, `q6_K` | KL +0.0008 on WikiText-2 | ours | replaced |
+| Dense rows, int8 inputs (`G4R_GV_I8=4`) | the same for `q4_K`, `q5_K`, `q6_K` | KL +0.0008 on WikiText-2, not told apart from a harmless change | ours | replaced |
 | Dense and output rows on bf16 pairs (`G4R_GV_FACT`, `IQ4DOT`, `DOTX`, `LOGITS`, and `TIGHT`, `HOLD`, `UNI`, `W16` on them) | another order of the sum | about noise | ours | replaced |
 | The exact kernels themselves (all switches off) | each product and each addition rounded to f32, in the lanes' order | about 0.02 % of outputs a different bf16 (5 of 24,000 random rows) | ours | **removed** |
 | Prompt rows: matrix cores and the tiled kernel | another order of the sum, inside the hardware | none seen in KL | ours | replaced with `G4R_CR=2` only (slow) |
 | The one rounding of each output | bf16 or f32 | half a step | unavoidable | kept |
 | Draft rescoring (`G4R_DRAFT_RERANK`) | changes which draft is offered, never the text | none | ours | unchanged |
-| Linear attention's state in f16 (`G4R_GDN_F16`) | fewer bits | KL +0.0003 | ours | set `G4R_GDN_F16=0` |
+| Linear attention's state in f16 (`G4R_GDN_F16`) | fewer bits | KL +0.0003, not told apart from a harmless change | ours | set `G4R_GDN_F16=0` |
 | Every result between steps in bf16 | rounded at each step | about 0.17 % each, 1.15 % over all layers, calculated | Radiance | unchanged |
 | Hyper-connections, linear attention, attention, norms, router | Radiance's kernels, their own order and formats | not scored | Radiance | unchanged |
 | Attention at other row counts | other bits at draft depth 2 and 3 than at 1 | moves text | Radiance | unchanged |

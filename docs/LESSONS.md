@@ -21,19 +21,35 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
 - **Bracket a pack before its kernels:** a pack larger than the card is slow for its copies, not its kernels (IQ3_S: 8.5 ms of copies a step against 5.8 ms of every kernel gap).
 - **A figure above the possible maximum means the maximum is wrong,** and so are its neighbours: repeated or cached reads make a bench look better than the card.
 - **A bench gain of 1-4 % on some launches is 0-2 % served,** and the first arm of a cycle pays the drive: clear the page cache for each boot (`FRESH=1`).
+- **The first boot of a round is 2-6 % slow** (n-gram rows from the drive): `ORDER=rotate` gives each arm that place once.
+- **An empty search proves nothing until it finds a case you know:** a scan of the logs for crashes missed the crash just read.
 - A median hides rare waits. Look at how the steps differ, too.
+- **Lock the memory of a pack larger than the card.** An ordinary shell can't (`ulimit -Hl`), podman says nothing, and at each swap the driver stops the card: 134 s in four minutes on IQ3_S, 2 s with the limit lifted.
+  `evicted_ms` under `/sys/class/kfd/kfd/proc/` counts it. `ab.sh` now says UNLOCKED MEMORY and FROZE.
+- **Read 20 bytes when you need 20.** A script that copied whole tensors to look at their first row pushed gigabytes through memory beside a running test, and stopped it.
+- **Compare kernel time, not the whole step,** in a trace: the time with nothing running moved 0.7 ms between traces that differed in no kernel that waits. Two traces of one set agree to 0.1 ms a step.
+- **Time a rounding form over the best no-cost form,** not over the exact kernels: pair sums gave 1.6 of the 2.4 ms that 8-bit dense rows seemed to save.
+- **A stand-in for the engine must copy the engine's habits,** not what the tool expects. The recorder passed its CPU test and failed three times on the card: servers never close their plugins, a weight's last size is values and not bytes, and the down step has ten input rows a token.
 - **Work out the rough answer by hand first** (`tools/inject/budget.py brackets`). A model's figure or a measurement outside it is a warning to look into, not a result.
 
 ## Accuracy
 
 - **In the speed track, time before score** (where error may go at all is settled first: [two tracks](OPTIMISING.md#two-tracks-accuracy-first-then-speed)): a shortcut that can't save time when served needs no accuracy test. `G4R_I8_BITS` promised 0.16 ms on the bench and gave 0.01.
 - **Weights and KV are data, kernels are calculation.** Never add the two, or read one as room for the other.
-- **A harmless change moves the text too:** KL about 0.003, and other words in 4 texts of 10. Use several as the yardstick, not one.
+- **A harmless change moves the text too:** KL about 0.003, and other words in 4 texts of 10. Use several as the yardstick, not one, **of different kinds, and count their own spread in every error:**
+  left out, one int8 kernel read 0.0001 and 0.0008 to 0.0010 on the same text, each with an error of 0.0002 to 0.0003.
+- **An explanation found in the data is a guess until it predicts a run it wasn't built from.** "Prompt or decode" split seven harmless runs neatly; a stored run disproved it.
+- **A tolerance belongs to a place in the calculation, not to a kernel.** One dense kernel runs at nine places and an error costs up to four times as much at one as at another. Write the most exact form first; faster ones go where they fit.
+- **Price real options, not steps.** A step under its time floor can still pay (fewer bytes lower the floor), and one yardstick rejects a step whose option rounds 30 times less.
+- **One form can pay at three steps and be pointless at five:** 8-bit inputs to the dense rows save time at qkv, gate and q, nothing seen elsewhere, and err most (0.9 and 1.9 %) at the two outputs. Exact where the fast form saves nothing is free accuracy.
+- **Theory gives the shape, experiment the size.** Measured over predicted ran from 0.03 (output layer) to 2 (router): correct each group before ranking places across groups.
+- **A place that chooses has no size of error:** count how often the choice changes.
 - **Follow the order of the calculation:** experts of a layer are blended and forgive most, the output layer forgives nothing.
 - **Parts add up well above the noise floor, not near it:** 5 % errors in two parts came to 0.0117 for 0.0122 expected, but five tiny ones to half their sum. The run with everything on decides.
 - **A switch that did nothing looks perfectly safe,** and so does a control that did nothing. Check that an arm's scores differ from the exact one's.
 - **Work out how many samples a question needs before the run,** and count texts, not steps: 132 show 0.002 in the mean KL, 0.001 takes 500 or more. "No difference seen" is worth only the
   smallest difference the run could have shown.
+- **A harmless control must touch what the change touches.** One that left the prompt's bits alone made settings that change them look dearer than they may be.
 - **Give a test something it must catch.** A version with a 5 % error passed our long-reply test, so its passes meant little. A limit holds only for the kind of text it was set on.
 - **Short replies can't show an error that builds up,** and texts drop out as they part. Test at the length in use.
 - **Ask which part of the step an error is in** before chasing it: the largest one found, 9 %, was in the drafter, where it can't reach the text.
@@ -58,6 +74,7 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
 - A form that needs more registers usually loses, unless it halves the memory reads. A fold loses when its added work repeats in every block of a costly launch.
 - **Bench a change of grid at one token row too:** half-size blocks gained 3 % at two to four rows and lost 36 % at one.
 - `amdgpu_waves_per_eu` ignores a range such as `(1, 10)`; `(10, 10)` works.
+- **Radiance declares a model several times at once at startup** (one thread for each smaller step size), so nothing a declare writes may be shared: `thread_local`, or a lock. One shared list ended servers with "double free" (`tests/float_types_check.sh`).
 - **The compiler folds a shift and a subtract back into a multiply.** An integer trick to avoid `v_mul_lo_u32` needs an empty asm on its middle value, and a look at the listing.
 - **A wave number from `tid >> 5` is a vector register,** so every test on it becomes an exec-mask region; `readfirstlane` makes it scalar (`G4R_GV_UNI`).
 - A new type needs all five places: `kGgTypes`, `gg_tab_bytes`, the dispatch switches, its row in `g4r_plugin.cpp`, and the tests'
