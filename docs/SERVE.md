@@ -70,6 +70,7 @@ picked, lowered or switched off quietly.
 | `G4R_GV_I8=4` | q4_K, q5_K and q6_K dense layers on int8 inputs, at up to four token rows: 0.47 ms a step faster with one request, 1.2 ms with two. The weights are unchanged; the output differs by KL 0.0008 on WikiText-2, with no change in perplexity seen ([KL.md](KL.md#where-accuracy-has-gone-already)). `1` for one and two rows only, `0` off |
 | `G4R_GV_TIGHT=1` | dense and output layers in kernels built for exactly one or two token rows, where that is faster. Same output |
 | `G4R_I8_LEAN=1` | int8 expert kernels with fewer waits before their first weight. Same output |
+| `G4R_GV_PAD=1`, `G4R_GV_FENCE=1`, `G4R_GV_XS12=1`, `G4R_DOWN_RGPI=50` | four small ones tested together: about 1.5 % faster with two requests, nothing with one. In order: an empty block after each dense launch; int8 dense rows' weight loads kept together at three and four token rows; iq4_xs dense rows at two token rows built for 12 waves a SIMD; int8 expert downs (`iq4_nl`, `q2_0`) in blocks half the size (`N` % of the usual) from two token rows up. Same output |
 | `G4R_OVERLAP=1` | launches that don't read each other's output run side by side: about 0.8 ms a step. Same output |
 | `G4R_HEAT_DECODE=2` | a prompt's full chunks don't count toward which experts stay on the card: 81 to 95 tok/s at 128K. `1` leaves out every prompt step. Take it out if experts are on the disk tier. Same output |
 

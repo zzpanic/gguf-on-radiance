@@ -14,7 +14,9 @@
 #include "../g4r_env.h"
 /* q4_K at two token rows: the tight decode rows are compiled for 10 waves a SIMD, 7-15 % faster on the wide layers (N >= 6144, K 2560),
  * the same bits; other types and row counts lose or gain nothing. 0, 0 leaves the compiler's own choice. It ignores a range such as (1, 10). */
-#define G4R_WAVES_2ROW(T, MR) __attribute__((amdgpu_waves_per_eu(((T) == GG_Q4_K && (MR) == 2) ? 10 : 0, ((T) == GG_Q4_K && (MR) == 2) ? 10 : 0)))
+/* iq4_xs at two rows for 12 waves: a kernel of its own (kGvW12, G4R_GV_XS12=1) */
+#define G4R_WN(T, MR, PF) (((T) == GG_Q4_K && (MR) == 2) ? 10 : ((PF) & 128) ? 12 : 0)
+#define G4R_WAVES_2ROW(T, MR, PF) __attribute__((amdgpu_waves_per_eu(G4R_WN(T, MR, PF), G4R_WN(T, MR, PF))))
 #include "r4d.h"
 #include "r4d_args.h"
 #include "r4d_chain.h"
@@ -917,7 +919,7 @@ __device__ __forceinline__ void gg_unit_dot(const uint32_t (&raw)[RPW][Gg<T>::NR
 }
 
 /* gg_gemv_kernel's PF bits (see there), needed by gg_row. */
-constexpr int kGvW16 = 2, kGvFact = 4, kGvDot = 8, kGvI8 = 16, kGvUni = 32;
+constexpr int kGvW16 = 2, kGvFact = 4, kGvDot = 8, kGvI8 = 16, kGvUni = 32, kGvFence = 64, kGvW12 = 128;
 
 /* Units [U0, U1) of rows n0.. into the sums: lane = unit mod 32 (U0 a multiple of 32), UF units
  * a lane in flight (eight for the three-word I-quant units, two for the K-quants' and q8_0's). A
@@ -1153,12 +1155,13 @@ __device__ __forceinline__ void gg_loads_exact(const uint8_t* const (&wr)[RPW], 
     });
 }
 /* gg_row's units [U0, U1). */
-template <int T, int RPW, int MR, bool I8 = false>
+template <int T, int RPW, int MR, bool I8 = false, bool FENCE = false>
 __device__ __forceinline__ void gg_row_exact(const uint8_t* const (&wr)[RPW], const float* xs, int xr, int kb, int U0, int U1, int lane,
                                              const void* tab, uint32_t (&raw)[kGvExactUF][RPW][Gg<T>::NR],
                                              float (&acc)[RPW][MR]) {
     for (int B = U0; B < U1; B += 32 * kGvExactUF) {
         gg_loads_exact<T, RPW>(wr, B, U1, lane, raw);
+        if constexpr (FENCE) __builtin_amdgcn_sched_barrier(0);   /* no arithmetic is scheduled among the loads */
         gg_for<kGvExactUF>([&](auto fi) {
             constexpr int F = decltype(fi)::value;
             if (F > 0 && B + 32 * F >= U1) return;
@@ -1180,14 +1183,16 @@ __device__ __forceinline__ void gg_row_exact(const uint8_t* const (&wr)[RPW], co
 }
 /* One row group a block (the launch's grid is nrg, rgpi 1); A.M == MR. PF: kGvW16 or 0. */
 template <int T, int RPW, int MR, typename OT, class CH, int PF>
-__global__ __launch_bounds__((PF & kGvW16) ? 2 * kGgThreads : kGgThreads) G4R_WAVES_2ROW(T, MR) void gg_gemv_exact_kernel(GgGemvArgs A) {
+__global__ __launch_bounds__((PF & kGvW16) ? 2 * kGgThreads : kGgThreads) G4R_WAVES_2ROW(T, MR, PF) void gg_gemv_exact_kernel(GgGemvArgs A) {
     if constexpr (g4r_built(T)) {
-    static_assert(gg_dot_type<T>() && (PF & ~(kGvW16 | kGvI8)) == 0 && MR <= kGgXM, "the pair form's types, 8- or 16-wave blocks");
+    static_assert(gg_dot_type<T>() && (PF & ~(kGvW16 | kGvI8 | kGvFence | kGvW12)) == 0 && MR <= kGgXM, "the pair form's types, 8- or 16-wave blocks");
     constexpr bool I8 = (PF & kGvI8) != 0;
     constexpr int GW = (PF & kGvW16) ? 2 * kGgWaves : kGgWaves;
     using Q = Gg<T>;
     extern __shared__ __attribute__((aligned(16))) uint8_t gg_smem[];
     if (CH::on) r4d_chain_wait();
+    /* G4R_GV_PAD: a block past the last row group (the launch padded) ends at once, before any load. Block-uniform. */
+    if ((int)blockIdx.x * GW * RPW >= A.N) { if (CH::on) r4d_chain_done(); return; }
     const int tid = (int)threadIdx.x, lane = tid & 31, wave = __builtin_amdgcn_readfirstlane(tid >> 5);
     const bool whole = A.XLM >= MR;
     const int n0 = ((int)blockIdx.x * GW + wave) * RPW, KC = whole ? A.K : A.KC, xr = whole ? A.XR : I8 ? A.KC / 2 : gg_xr16(A.KC);
@@ -1209,7 +1214,7 @@ __global__ __launch_bounds__((PF & kGvW16) ? 2 * kGgThreads : kGgThreads) G4R_WA
         if constexpr (I8) gg_stage_i8<GW * 32>(A, xs, MR, k0, k1, xr);
         else gg_stage16<GW * 32>(A, xs, 0, MR, k0, k1, xr);
         lds_barrier();
-        gg_row_exact<T, RPW, MR, I8>(wr, xs, xr, k0, k0 / Q::QK * Q::UPB, k1 / Q::QK * Q::UPB, lane, gg_smem, raw, acc);
+        gg_row_exact<T, RPW, MR, I8, (PF & kGvFence) != 0>(wr, xs, xr, k0, k0 / Q::QK * Q::UPB, k1 / Q::QK * Q::UPB, lane, gg_smem, raw, acc);
     }
 #pragma unroll
     for (int r = 0; r < RPW; ++r) {
@@ -1236,7 +1241,7 @@ __global__ __launch_bounds__((PF & kGvW16) ? 2 * kGgThreads : kGgThreads) G4R_WA
  * registers: 60 for the token values at one row, 120 at two. */
 constexpr int kGvHoldUF = 3;
 template <int T, int MR, int R, typename OT, class CH>
-__global__ __launch_bounds__(kGgThreads) G4R_WAVES_2ROW(T, MR) void gg_gemv_hold_kernel(GgGemvArgs A) {
+__global__ __launch_bounds__(kGgThreads) G4R_WAVES_2ROW(T, MR, 0) void gg_gemv_hold_kernel(GgGemvArgs A) {
     if constexpr (g4r_built(T)) {
     static_assert(gg_dot_type<T>() && MR >= 1 && MR <= 2 && R >= 1, "the pair form's types, one or two token rows");
     using Q = Gg<T>;
@@ -1269,7 +1274,7 @@ __global__ __launch_bounds__(kGgThreads) G4R_WAVES_2ROW(T, MR) void gg_gemv_hold
         });
     });
     lds_barrier();                                               /* the table, if the type has one */
-    const int nb = ((int)blockIdx.x * kGgWaves + wave) * R;
+    const int nb = ((int)blockIdx.x * kGgWaves + wave) * R;      /* past N (G4R_GV_PAD's empty blocks): no row, nothing stored */
     for (int j = 0; j < R; ++j) {
         const int n = nb + j;
         if (n >= A.N) break;                                     /* wave-uniform */
@@ -1359,6 +1364,21 @@ static const int g4r_gv_hold = [] {
     if (v) std::fprintf(stderr, "g4r: G4R_GV_HOLD=%d: dense decode rows at one or two token rows with the token values in registers, %d rows a wave (the same bits)\n", v, v);
     return v;
 }();
+/* G4R_GV_PAD=B (1 to 4096): every dense decode launch (gg_gemv_kernel, its pair forms, the tight and hold rows; not the experts, not
+ * G4R_CR) gets B empty blocks after its last row group, so its wave count moves off a multiple of 2,048 (64 CUs x 32 waves). The wide
+ * dense rows of the Coder launch 6,144, 10,240 and 12,288 waves; boosts #78 saw a launch in the last 32 waves before such a multiple
+ * run about 5x slower. An empty block computes nothing and writes nothing (gg_gemv_kernel's loop skips it, the tight kernel ends it at
+ * entry, the hold kernel's waves find no row after reading their token values): every output is the same bits. Off (0) by default
+ * (docs/attempts/2026-12-27-fast-set.md). A named function, not a lambda
+ * (tests/lambda_scope_check.py). */
+static int g4r_gv_pad_read() {
+    const char* e = g4r_getenv("G4R_GV_PAD");
+    const int v = e && *e ? std::atoi(e) : 0;
+    if (v < 0 || v > 4096) { std::fprintf(stderr, "g4r: G4R_GV_PAD=%s ignored: 0 to 4096 empty blocks\n", e); return 0; }
+    if (v) std::fprintf(stderr, "g4r: G4R_GV_PAD=%d: dense decode launches padded with %d empty blocks (the same bits)\n", v, v);
+    return v;
+}
+static const int g4r_gv_pad = g4r_gv_pad_read();
 /* G4R_GV_I8: q4_K, q5_K and q6_K dense decode rows (not the output layer) on int8 activations: 1 at one or two token rows, 4 at up to four.
  * Rounds: see docs/KL.md. */
 static const int g4r_gv_i8 = [] {                              /* the most token rows it takes; 0 is off */
@@ -1379,6 +1399,18 @@ static bool gg_gv_pf_type(int ty) { return ty == GG_Q4_K || ty == GG_IQ4_XS || t
  * and the compiler waits for every load before one (vLLM #67341, gfx1201): 13 such regions in q4_K's and q5_K's inner loop at two token
  * rows, 25 in q6_K's (tools/devcc.sh with isa_rules.py), against none in the exact kernel, which already does this. The same values, so
  * the same bits. Off by default (kGvUni). */
+/* G4R_DOWN_RGPI=P: see where it is used, in gg_moe. */
+static int g4r_down_rgpi_read() {   /* a named function: startup lambdas can be merged */
+    const char* e = g4r_getenv("G4R_DOWN_RGPI"); const int v = e && *e ? std::atoi(e) : 100;
+    if (v < 10 || v > 100) { std::fprintf(stderr, "g4r: G4R_DOWN_RGPI=%s ignored: 10 to 100\n", e); return 100; }
+    if (v != 100) std::fprintf(stderr, "g4r: G4R_DOWN_RGPI=%d: int8 downs with fewer row groups a block (the same bits)\n", v);
+    return v;
+}
+static const int g4r_down_rgpi = g4r_down_rgpi_read();
+/* G4R_GV_FENCE=1: the int8 dense rows at three and four token rows with a scheduling fence between a step's weight loads and its
+ * arithmetic (26 Dec bench: 1 to 7 % faster at 3 and 4 rows, nothing at 2; the same bits). */
+static const int g4r_gv_fence = g4r_env1_note("G4R_GV_FENCE", "int8 dense decode rows at three and four token rows with a fence after their loads (the same bits)");
+static const int g4r_gv_xs12 = g4r_env1_note("G4R_GV_XS12", "iq4_xs dense decode rows at two token rows compiled for 12 waves a SIMD (the same bits)");
 static const int g4r_gv_uni = g4r_env1_note("G4R_GV_UNI", "dense pair-form decode rows with a uniform wave number (the same bits)");
 static int gg_gv_pf(int ty, long long M, bool logits) {
     if (logits) {
@@ -2140,12 +2172,20 @@ int gg_launch_exact_t(RadStream s, const GgGemvArgs& A, unsigned grid, unsigned 
             if (rpw == 2 && !w16)
                 return A.M == 3 ? R4D_EMIT(s, (gg_gemv_exact_kernel<T, 2, 3, OT, CH, 0>), dim3(grid), dim3(kGgThreads), lds, A)
                                 : R4D_EMIT(s, (gg_gemv_exact_kernel<T, 2, 4, OT, CH, 0>), dim3(grid), dim3(kGgThreads), lds, A);
+        if constexpr (I8 != 0)
+            if (g4r_gv_fence && w16)   /* K >= 2560 always has 16-wave blocks here (more than 16 KB of staged rows) */
+                return A.M == 3 ? R4D_EMIT(s, (gg_gemv_exact_kernel<T, 1, 3, OT, CH, kGvW16 | I8 | kGvFence>), dim3(grid), dim3(2 * kGgThreads), lds, A)
+                                : R4D_EMIT(s, (gg_gemv_exact_kernel<T, 1, 4, OT, CH, kGvW16 | I8 | kGvFence>), dim3(grid), dim3(2 * kGgThreads), lds, A);
         if (A.M == 3) return w16 ? R4D_EMIT(s, (gg_gemv_exact_kernel<T, 1, 3, OT, CH, kGvW16 | I8>), dim3(grid), dim3(2 * kGgThreads), lds, A)
                                  : R4D_EMIT(s, (gg_gemv_exact_kernel<T, 1, 3, OT, CH, I8>), dim3(grid), dim3(kGgThreads), lds, A);
         return w16 ? R4D_EMIT(s, (gg_gemv_exact_kernel<T, 1, 4, OT, CH, kGvW16 | I8>), dim3(grid), dim3(2 * kGgThreads), lds, A)
                    : R4D_EMIT(s, (gg_gemv_exact_kernel<T, 1, 4, OT, CH, I8>), dim3(grid), dim3(kGgThreads), lds, A);
     }
     if (A.M == 1) return R4D_EMIT(s, (gg_gemv_exact_kernel<T, 1, 1, OT, CH, I8>), dim3(grid), dim3(kGgThreads), lds, A);
+    if constexpr (T == GG_IQ4_XS && I8 == 0)
+        if (g4r_gv_xs12)
+            return w16 ? R4D_EMIT(s, (gg_gemv_exact_kernel<T, 1, 2, OT, CH, kGvW16 | kGvW12>), dim3(grid), dim3(2 * kGgThreads), lds, A)
+                       : R4D_EMIT(s, (gg_gemv_exact_kernel<T, 1, 2, OT, CH, kGvW12>), dim3(grid), dim3(kGgThreads), lds, A);
     if (w16) return R4D_EMIT(s, (gg_gemv_exact_kernel<T, 1, 2, OT, CH, kGvW16 | I8>), dim3(grid), dim3(2 * kGgThreads), lds, A);
     return R4D_EMIT(s, (gg_gemv_exact_kernel<T, 1, 2, OT, CH, I8>), dim3(grid), dim3(kGgThreads), lds, A);
 }
@@ -2181,8 +2221,8 @@ int gg_launch_hold_c(RadStream s, bool f32out, const GgGemvArgs& A, unsigned gri
     return r == 4 ? gg_launch_hold_r<T, 4, CH, uint16_t>(s, A, grid, lds) : gg_launch_hold_r<T, 2, CH, uint16_t>(s, A, grid, lds);
 }
 constexpr bool gg_hold_type(int ty) { return ty == GG_Q4_K || ty == GG_Q5_K || ty == GG_Q6_K || ty == GG_IQ4_XS || ty == GG_IQ4_NL; }
-int gg_launch_hold(RadStream s, int ty, bool f32out, const GgGemvArgs& A, unsigned lds, bool chain, int r) {
-    const unsigned grid = (unsigned)((A.N + kGgWaves * r - 1) / (kGgWaves * r));
+int gg_launch_hold(RadStream s, int ty, bool f32out, const GgGemvArgs& A, unsigned lds, bool chain, int r, unsigned pad) {
+    const unsigned grid = (unsigned)((A.N + kGgWaves * r - 1) / (kGgWaves * r)) + pad;   /* pad: G4R_GV_PAD's empty blocks */
 #define GG_CALL_HOLD(T) case T: return chain ? gg_launch_hold_c<T, r4dchain>(s, f32out, A, grid, lds, r) \
                                              : gg_launch_hold_c<T, R4dUnchained>(s, f32out, A, grid, lds, r);
     switch (ty) {
@@ -2396,10 +2436,10 @@ int gg_gemm(const RadArgs* a, RadStream s, const char* nN, const char* nK, bool 
         const long long lds = tbd + xbuf * 4;
         /* A block per row group, not capped: a decode pass over more blocks is faster than one capped at 256
          * blocks, and a cap of 64 is clearly slower. The rows are independent, so the bits do not change. */
-        const unsigned grid = (unsigned)nrg;
+        const unsigned grid = (unsigned)nrg + (unsigned)g4r_gv_pad;   /* G4R_GV_PAD: empty blocks after the last row group */
         if (g4r_gv_hold && !gvi8 && (pf & kGvDot) && (M == 1 || M == 2) && K <= 3072 && gg_hold_type(ty) &&
             (!logits || ty != GG_IQ4_NL))
-            return gg_launch_hold(s, ty, logits, A, (unsigned)tbd, chain, g4r_gv_hold);
+            return gg_launch_hold(s, ty, logits, A, (unsigned)tbd, chain, g4r_gv_hold, (unsigned)g4r_gv_pad);
         if (tight) return gg_launch_exact(s, ty, logits, A, grid, (unsigned)lds, chain, w16, gvi8, rpw);
         if (pf) return gg_launch_gemv_pf(s, ty, rpw, logits, A, grid, (unsigned)lds, chain, pf);
         return gg_launch_gemv(s, ty, rpw, false, logits, A, grid, (unsigned)lds, chain);
@@ -2515,6 +2555,9 @@ int gg_moe(const RadArgs* a, RadStream s, bool gemv) {
             if (g4r_proto_i8 && g4r_i8_tri && (ty == GG_Q2_0 || ty == GG_IQ4_NL) && K <= 1024) rgpi = (rgpi + 2) / 3 * 3;
 #endif
         }
+        /* G4R_DOWN_RGPI=P (10 to 100): the int8 downs' (iq4_nl, q2_0) row groups a block, as P % of the usual: more, smaller blocks (26 Dec
+         * bench: 50 is 1 to 3 % faster at 2 to 4 token rows; at one row it was 36 % slower on q2_0, so one row keeps the usual blocks; the same bits) */
+        if (g4r_down_rgpi != 100 && tokens >= 2 && (ty == GG_Q2_0 || ty == GG_IQ4_NL) && K <= 1024) rgpi = ((rgpi * g4r_down_rgpi + 99) / 100 + 2) / 3 * 3;
         if (rgpi < 1) rgpi = 1;
         const long long ipe = (nrg + rgpi - 1) / rgpi;
         A.rgpi = (int)rgpi; A.ipe = (int)ipe;

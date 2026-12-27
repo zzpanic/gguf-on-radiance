@@ -28,7 +28,7 @@ assert env["G4R_I8"] == "1" and all(k.split("=")[0] in env for k in dense.split(
 exact, kv = "G4R_I8=0 " + dense, " yaml:kv-cache-dtype=i8"
 # Every served switch is either turned off in the exact arm or known to keep the bits: a new one must be classed here, or "exact"
 # quietly keeps it (G4R_GV_I8=4 went into the served file on 24 Dec and stayed on in this arm until 25 Dec).
-same_bits = {"RADIANCE_AQL_HOST_CHAIN", "G4R_HC", "G4R_DRAFT_RERANK", "G4R_GV_TIGHT", "G4R_I8_LEAN", "G4R_OVERLAP", "G4R_HEAT_DECODE",
+same_bits = {"RADIANCE_AQL_HOST_CHAIN", "G4R_HC", "G4R_DRAFT_RERANK", "G4R_GV_TIGHT", "G4R_I8_LEAN", "G4R_GV_PAD", "G4R_GV_FENCE", "G4R_GV_XS12", "G4R_DOWN_RGPI", "G4R_OVERLAP", "G4R_HEAT_DECODE",
              "G4R_I8_TRI", "G4R_I8_WIDE", "G4R_I8_HOLD"}
 left = set(env) - same_bits - {k.split("=")[0] for k in exact.split()}
 assert not left, f"serve/coder-default.env has switches the exact arm leaves on and nobody classed as the same bits: {sorted(left)}"
