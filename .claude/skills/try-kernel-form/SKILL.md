@@ -8,6 +8,7 @@ description: Try a faster form of one existing kernel in minutes - a number-form
 For a new type or shape use `add-kernel`. This is its fast inner loop; what wins still goes through the full build and the server.
 
 1. **Search first** (`find-prior-work`).
+   **No idea yet, or only one?** Get a list first: [Find equivalent forms](equivalent-forms.md) writes the step as a formula and goes through the ways to calculate the same thing.
 2. **What holds the kernel back?** Bench it with the served switches and compare with its bytes at 639 GB/s. Near the floor: stop. Far from it, with time
    following the number of values and not the bytes: arithmetic, so count the instructions of its inner loop, slow ones first (a 32-bit multiply costs about four).
 3. **Ask three things of the calculation:** what is it for, do the stored bits already hold most of the answer, and how wrong may it be? The first two find
