@@ -78,7 +78,7 @@ step, and keeps an int8 KV cache. [docs/SERVE.md](docs/SERVE.md) explains each s
 ## Install the prebuilt plugins
 
 This saves the build, not the pack. Download the tarball and its `.sha256` from
-[Releases](https://github.com/zzpanic/gguf-on-radiance/releases). v0.1.5 needs the 2.12.0 or 2.12.1 image instead, releases up to v0.1.4 the 2.10.1 image.
+[Releases](https://github.com/zzpanic/gguf-on-radiance/releases). v0.1.6 needs the 2.13.0 image, v0.1.5 the 2.12.0 or 2.12.1 image, releases up to v0.1.4 the 2.10.1 image.
 
 ```
 sha256sum -c gguf-on-radiance-*.tar.gz.sha256
@@ -96,7 +96,8 @@ podman run --rm --user 0:0 --device /dev/kfd --device /dev/dri --group-add keep-
   copy the tarball's `convert/build` into it as `build`, and run `tools/pack.sh`.
 - `--user 0:0`: the image runs as an unprivileged user, which may not be able to read your files (`cannot read the configuration: Permission
   denied`). With rootless podman, user 0 in the container is your own account.
-- For Flash-Next IQ3_S use `serve/flash-next-iq3s.yaml`, `--memory 37g` and its pack.
+- For Flash-Next IQ3_S use `serve/flash-next-iq3s.yaml`, `--memory 37g` and its pack. For Q2_0, IQ2_XS and IQ3_XXS also add
+  `-e G4R_NGRAM_SCALES=0 -e RADIANCE_HC_QUANT_E4M3=0 -e G4R_GDN_F16=0`: the faster path is not scored on those three.
 - To bake the plugins into an image instead, see [docs/BUILD.md](docs/BUILD.md#an-image-with-the-plugins-in-it).
 
 ## What's in it

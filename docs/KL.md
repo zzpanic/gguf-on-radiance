@@ -137,8 +137,8 @@ The Coder on 2.13.0. "Moves the text" is a typical step against a harmless chang
 | Pair forms of the dense and output rows | order of sums | kernels | 1.07, about noise | speed | on |
 | **The three above and the rest of our decode kernels, without int8 dense rows** | | kernels | **1.07; KL +0.0004** | | on |
 | Int8 dense rows, `G4R_GV_I8=4` | fewer bits | kernels | 1.21 with the above; KL +0.0008 more | 0.5-1.2 ms a step | on (2.13.0 branch) |
-| 8-bit hyper-connections, with the n-gram scales in RAM (the trial set B) | fewer bits | kernels | KL +0.0027 more, 0.0039 in all | 11-16 % | off, waits for the maintainer |
-| The linear attention's state in f16 | fewer bits | kernels | nothing more on WikiText-2; KL +0.002 in long sessions | 2.5-3.8 % | off, with the row above |
+| 8-bit hyper-connections, with the n-gram scales in RAM (the trial set B) | fewer bits | kernels | KL +0.0027 more, 0.0039 in all | 11-16 % | on for the Coder and IQ3_S (v0.1.6) |
+| The linear attention's state in f16 | fewer bits | kernels | nothing more on WikiText-2; KL +0.002 in long sessions | 2.5-3.8 % | on, with the row above |
 | Prompt experts on the matrix unit | order of sums | kernels | not scored | speed | on |
 | Prompts through linear attention in blocks of 64, inverse in bf16 | another algorithm | engine (Radiance) | not scored; 0.3-0.6 % a step | speed | on |
 | The drafter's attention, up to 9 % off in a step | large inputs | engine (Radiance) | no: a wrong draft is rejected | | on |

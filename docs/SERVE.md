@@ -73,6 +73,12 @@ picked, lowered or switched off quietly.
 | `G4R_GV_PAD=1`, `G4R_GV_FENCE=1`, `G4R_GV_XS12=1`, `G4R_DOWN_RGPI=50` | four small ones tested together: about 1.5 % faster with two requests, nothing with one. In order: an empty block after each dense launch; int8 dense rows' weight loads kept together at three and four token rows; iq4_xs dense rows at two token rows built for 12 waves a SIMD; int8 expert downs (`iq4_nl`, `q2_0`) in blocks half the size (`N` % of the usual) from two token rows up. Same output |
 | `G4R_OVERLAP=1` | launches that don't read each other's output run side by side: about 0.8 ms a step. Same output |
 | `G4R_HEAT_DECODE=2` | a prompt's full chunks don't count toward which experts stay on the card: 81 to 95 tok/s at 128K. `1` leaves out every prompt step. Take it out if experts are on the disk tier. Same output |
+| `G4R_NGRAM_SCALES=1` | the n-gram table's scales (3 GiB) are copied into system RAM, so a row that isn't there costs one read from the drive, not two: 2.5 % faster with one request, 4.6 % on new text. Left out, with a line in the log, when 3 GiB aren't free. Same output |
+| `RADIANCE_HC_QUANT_E4M3=1` | Radiance's own switch: the hyper-connection weights rounded to 8 bits as they load. With the scales above 11 % faster with one request, 16 % with two. Rounds: KL 0.0039 on WikiText-2 ([record](attempts/2026-12-27-fast-set.md)) |
+| `G4R_GDN_F16=1` | the linear attention's state in f16: 2.5-3.8 % faster with one request on top of the 8-bit hyper-connections. Rounds: nothing seen on WikiText-2, a little in long sessions |
+
+The last three are **the faster path**, new in v0.1.6 and scored on the Coder and Flash-Next IQ3_S only. `tools/serve_default.sh` turns them off for Q2_0,
+IQ2_XS and IQ3_XXS. If you start those with podman yourself, add `-e G4R_NGRAM_SCALES=0 -e RADIANCE_HC_QUANT_E4M3=0 -e G4R_GDN_F16=0` after `--env-file`.
 
 The serve log names each plugin switch that is on.
 
@@ -85,9 +91,6 @@ The serve log names each plugin switch that is on.
 | `G4R_GV_TIGHT=2` | `G4R_GV_TIGHT=1`, and kernels built for exactly three and four token rows too: MTP depth 2 and 3, or two requests. Meant to make a deeper draft's extra rows cheaper. Not built or measured yet. Same output |
 | `G4R_GV_TIGHT_RPW=1` | with `G4R_GV_TIGHT=2`, two weight rows a wave at three and four token rows, so each value read from LDS serves both. Not built or measured yet. Same output |
 | `RADIANCE_DF2_TAP=mean` | a DFlash2 drafter reads the mean of the four streams of a layer's finished output, which incoai's Flash-Next drafter was trained on, in place of the next layer's normed input. Only for a pack with the drafter in it. Not built or measured yet. Same output |
-| `G4R_NGRAM_SCALES=1` | the n-gram table's scales (3 GiB) are copied into system RAM, so a row that isn't there costs one read from the drive, not two: 2.5 % faster with one request, 4.6 % on new text. Same output |
-| `RADIANCE_HC_QUANT_E4M3=1` | Radiance's own switch: the hyper-connection weights rounded to 8 bits as they load. With the scales above 11 % faster with one request, 16 % with two. Rounds: KL 0.0039 on WikiText-2 ([record](attempts/2026-12-27-fast-set.md)) |
-| `G4R_GDN_F16=1` | the linear attention's state in f16: 2.5-3.8 % faster with one request on top of the 8-bit hyper-connections. Rounds: nothing seen on WikiText-2, a little in long sessions |
 | `G4R_NGRAM_LOG=1` | a line in the log for each decode step's n-gram rows, for `tools/profile/ngram_wait.py`. For measuring only |
 | `G4R_WM_PREFETCH=0` | prompts: the iq2_s, iq3_s and iq2_xs experts without early reads of their weights. Same output; 2-4 % faster on a bench, nothing served at 128K |
 | `G4R_MOE_SPLIT=1` | each expert gets an equal share of a 256-block grid, so no block waits for a second round. Same output |

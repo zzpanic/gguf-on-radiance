@@ -37,7 +37,7 @@ On the Coder's served setup (2.13.0 branch). "Exact mode" says what `G4R_CR` doe
 | Prompt rows: matrix cores and the tiled kernel | another order of the sum, inside the hardware | none seen in KL | ours | replaced with `G4R_CR=2` only (slow) |
 | The one rounding of each output | bf16 or f32 | half a step | unavoidable | kept |
 | Draft rescoring (`G4R_DRAFT_RERANK`) | changes which draft is offered, never the text | none | ours | unchanged |
-| Linear attention's state in f16 (`G4R_GDN_F16`, not served) | fewer bits | KL +0.0003 | ours | leave off |
+| Linear attention's state in f16 (`G4R_GDN_F16`) | fewer bits | KL +0.0003 | ours | set `G4R_GDN_F16=0` |
 | Every result between steps in bf16 | rounded at each step | about 0.17 % each, 1.15 % over all layers, calculated | Radiance | unchanged |
 | Hyper-connections, linear attention, attention, norms, router | Radiance's kernels, their own order and formats | not scored | Radiance | unchanged |
 | Attention at other row counts | other bits at draft depth 2 and 3 than at 1 | moves text | Radiance | unchanged |

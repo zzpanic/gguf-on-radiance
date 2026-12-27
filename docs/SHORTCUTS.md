@@ -127,16 +127,16 @@ Sorted by gap. "Most" is the part's gap or the share a candidate can reach, whic
 
 | Kernel | Candidate | Class | Status | Most |
 |---|---|---|---|---|
-| N-gram rows (the card waits) | the table's scales kept in RAM (`G4R_NGRAM_SCALES=1`) | exact | **won** ([record](attempts/2026-12-27-fast-set.md)), in every fast set; off by default | 2.5 % warm, 4.6 % on new text |
+| N-gram rows (the card waits) | the table's scales kept in RAM (`G4R_NGRAM_SCALES=1`) | exact | **won** ([record](attempts/2026-12-27-fast-set.md)), on for the Coder and IQ3_S (v0.1.6) | 2.5 % warm, 4.6 % on new text |
 | Hyper-connections (stock) | ours in place of stock's | exact | lost (stock faster, `G4R_HC=0` served) | |
 | | 2.13.0's form G copied with `hc_write` folded into it (`G4R_HC=4`): two launches a connection where stock has three | exact | **won** ([record](attempts/2026-12-27-fast-set.md)); can't be combined with the 8-bit weights below | 1.1 % |
-| | stock's 8-bit weights, rounded at load (`RADIANCE_HC_QUANT_E4M3=1`) | lossy | **won**, waits for the maintainer: KL 0.0039 on WikiText-2 for the whole set | the larger part of B's 11-16 % |
+| | stock's 8-bit weights, rounded at load (`RADIANCE_HC_QUANT_E4M3=1`) | lossy | **won**, on for the Coder and IQ3_S (v0.1.6): KL 0.0039 on WikiText-2 for the whole set | the larger part of B's 11-16 % |
 | | the residual kept in f32 instead of bf16 (96 roundings a token) | more exact | open | costs time; an accuracy lever, not a speed one |
 | Router and glue (launches) | folds into neighbours (B3-B5, B13) | exact | lost: every fold added registers | |
 | | kernel arguments in VRAM (needs resizable BAR) | exact | open, off by the maintainer's choice | hipfire: 3.0-3.3 % |
 | | router scores kept in f32 before the choice (10th and 11th tie in bf16 8-14 % of the time) | more exact | open | accuracy only |
 | | float compares as integers in the top-k | exact | rejected: the same cost here | |
-| Linear attention (stock) | the state in f16 (`G4R_GDN_F16=1`) | lossy | **won** ([record](attempts/2026-12-27-fast-set.md)), with the 8-bit hyper-connections; drafts accepted as before | 2.5-3.8 % with one request |
+| Linear attention (stock) | the state in f16 (`G4R_GDN_F16=1`) | lossy | **won** ([record](attempts/2026-12-27-fast-set.md)), on with the 8-bit hyper-connections (v0.1.6); drafts accepted as before | 2.5-3.8 % with one request |
 | | the update stores its heads in the GGUF's order, so no regroup launch (`G4R_GDN_RG=1`) | exact | no gain served | |
 | | two workgroups a head (Radiance's VS form, today only for rotated int8 codes) | exact if its row-norm partials keep their order | open | up to half the update's 0.6 ms, unmeasured |
 | Small bf16 (stock) | `ssm_ab` computed inside the update's prologue (no launch) | order: not stock's tuned split | open | 0.1-0.15 ms |

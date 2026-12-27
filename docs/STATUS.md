@@ -10,13 +10,14 @@ Its **B fastest** set is 14-20 % faster than the same build with today's switche
 
 ## Waits for the maintainer
 
-- **LiveCodeBench,** B fastest against a zero-loss arm: ready, paused. It is the hold point: a negligible effect means v0.1.6, and nothing after it starts by itself.
-- **May the 8-bit hyper-connections ship** (`RADIANCE_HC_QUANT_E4M3=1`)? They are about 70 % of B fastest's extra drift and most of its speed over set A.
+- **v0.1.6, on the KL results:** the faster path on the Coder and IQ3_S, each against its exact kernels, the full BF16 model and llama.cpp on the same steps. Running since 27 December. LiveCodeBench is no longer the
+  hold point (maintainer, 27 December); it stays ready and paused. The 8-bit hyper-connections (`RADIANCE_HC_QUANT_E4M3=1`) are in the faster path, and ship or not with it.
 - **The accuracy plan** ([79 runs, 11 hours](attempts/2026-12-27-accuracy-by-step.md)): after that decision.
 
 ## Next
 
-1. **For v0.1.6, once decided:** `RADIANCE_HC_QUANT_E4M3`, `G4R_NGRAM_SCALES` and `G4R_GDN_F16` into `serve/coder-default.env`, the release checks, the extras on the other four packs, then BetterBench on v0.1.5 and the new build on the same day.
+1. **v0.1.6, being prepared on `release-v0.1.6`:** the faster path is on for the Coder and IQ3_S (maintainer, 27 December) and off for the other three. Left: IQ3_S's and llama.cpp's KL, the checks in `checks.toml` on
+   the release build, every config served (IQ3_S's RAM first: the scales take 3 GiB more), BetterBench on v0.1.5 and v0.1.6 on the same day, and the figures marked `@@`.
 2. **`i8` KV on the 132 short texts again:** 24 December's figure and 27 December's contradict each other ([record](attempts/2026-12-24-injection.md)).
 3. **The accuracy plan's new injection points:** n-gram layer, linear attention's output, attention's output. Can be written before the plan is run. Two of its runs could test the claim that early layers cost far more than late ones.
 4. **`hc_lds_barrier` in `g4r_hc.hip`:** an explicit wait for local memory, as stock 2.13.0 writes it. Only `G4R_HC=1`, `2`, `4`, `5` use it.
