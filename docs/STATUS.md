@@ -41,7 +41,7 @@ In order of promise, after a pass through the sources in `mined.toml` (22 Decemb
 2. **MTP up to depth 3 while the head is sure:** `draft-depth: adaptive`, coupled, `draft-depth-max` 3, sweeping `draft-depth-stop` (0.5, 0.7, 0.85, 0.95),
    `-lag` (0, 1) and `-stat` on sampled requests, one and two at once. Radiance multiplies the chain's confidences; Strata tests each draft alone at 0.5,
    and that lost 4.5 % on one of its own cards. The rule may only read earlier drafts, never the one it admits, or sampling goes wrong. Then KL.
-3. **The n-gram wait:** 1.25 ms a step on text never seen, nothing on text seen before. A cache of rows saves nothing: 7 of 107,000 cold reads. Left to try: ask for the last token's rows before the draft pass (about 0.6 ms, the same bits).
+3. **The n-gram wait:** 1.25 ms a step on text never seen, nothing on text seen before. A cache of rows saves nothing: 7 of 107,000 cold reads. Asking for the last token's rows before the draft pass lost 1.6 % on 13 December (`Q4G_NGRAM=ahead`).
 4. **Kernel arguments in VRAM** (needs resizable BAR: the host has the room, the card's window is 256 MB; left off for now by the maintainer, a known fixed cost): hipfire measured 3.0-3.3 % on an
    R9700 at 512 to 32K of context. Without it, ask upstream to keep a replayed step's arguments in VRAM.
 5. **Prompts:** int8 matrix kernels reached 38-42 of about 55 TOPS on Strix Halo, held back by the scale step, not by memory (RadianceMemory). Work out
