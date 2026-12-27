@@ -33,7 +33,7 @@ The method for any model and engine is the `inference-accuracy` skill; this one 
 3. **Fake the rounding** in today's kernel, with the model's real numbers (`G4R_INJ` mode `qgrp` or `mant` on the kernel's input), and score it (`score-accuracy`). Check in the scores that the arm differs from the exact one: a
    switch that does nothing looks perfectly safe. Fails: try early, middle and late layers apart, or drop it.
 4. **Long replies:** the same on replies as long as those in use, both arms following the same text.
-5. **Write the kernel** (`try-kernel-form`, `add-kernel`), then a served A/B. No gain there: take it out.
+5. **Write the kernel** (`try-kernel-form`, `add-kernel`), **hold it to its tolerance in the bench** ([KL.md](../../../docs/KL.md#each-kernels-tolerance)), then a served A/B. No gain there: take it out.
 
 ## At the end
 

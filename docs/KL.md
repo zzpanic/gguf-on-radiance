@@ -180,6 +180,22 @@ What each part of the Coder stands, from a known error added to it ([figures and
 
 Nothing carries over: another model, or another pack, is measured again.
 
+### Each kernel's tolerance
+
+The maintainer's rule (27 Dec): as in manufacturing, the whole has a limit, each part gets a share, and **every kernel is measured in a microbench, with a minimum number of samples, to show it keeps to its share.**
+It reaches where the text's score can't: a cost under about 0.0013 KL is hidden by harmless changes, but a kernel's own error can be known to a few percent.
+
+1. A step's share of the budget and its law (KL at three or more doses large enough to see) give its largest allowed error.
+2. **Samples:** an rms from 64 outputs is known to 17 %, from 200 to 10 %, from 800 to 5 %. At least 800 outputs over 8 input rows or more, from the model's own activations.
+3. The exact kernel through the same bench gives the bench's floor, and a kernel made bad on purpose must fail.
+4. It passes if its error against a double-precision sum, **plus the uncertainty,** is inside. Lean is judged on its own.
+
+**Worked example, int8 dense rows** (calculated): their error of 0.53 to 0.65 % and the law from 1.1, 2.1 and 4.3 % give KL 0.0007 to 0.0010 (0.0004 to 0.0016 with the doses' errors). The direct score could only say
+"at most about 0.0013". It is read back from larger doses, not measured.
+
+**Not done yet.** Today's benches print an error and don't judge it. `gemv_bench` with `BENCH_REF=1` takes 64 weight rows on one set of made-up activations, so its figure is good to about 17 %;
+`moe_bench` compares int8 with the exact kernel, not with the true sum; `wmma_check` fails an int8 prompt kernel over 1 %, a round number. None measures lean, and no kernel has a tolerance.
+
 ### What a score can and can't say
 
 - **The noise floor** is what several harmless changes give (other last bits in one kernel): about 0.003 in mean KL on the Coder's short texts.
