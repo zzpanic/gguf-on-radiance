@@ -18,6 +18,7 @@ Its **B fastest** set is 14-20 % faster than the same build with today's switche
 
 1. **v0.1.6, being prepared on `release-v0.1.6`:** the faster path is on for the Coder and IQ3_S (maintainer, 27 December) and off for the other three. Left: IQ3_S's and llama.cpp's KL, the checks in `checks.toml` on
    the release build, every config served (IQ3_S's RAM first: the scales take 3 GiB more), BetterBench on v0.1.5 and v0.1.6 on the same day, and the figures marked `@@`.
+   **Not in v0.1.6; the next target after it (maintainer, 27 December):** the new kernels for Q2_0, IQ2_XS and IQ3_XXS, written in the cloud (branch `claude/project-thread-s79dai`), tested for speed and for whether they make sense.
 2. **`i8` KV on the 132 short texts again:** 24 December's figure and 27 December's contradict each other ([record](attempts/2026-12-24-injection.md)).
 3. **The accuracy plan's new injection points:** n-gram layer, linear attention's output, attention's output. Can be written before the plan is run. Two of its runs could test the claim that early layers cost far more than late ones.
 4. **`hc_lds_barrier` in `g4r_hc.hip`:** an explicit wait for local memory, as stock 2.13.0 writes it. Only `G4R_HC=1`, `2`, `4`, `5` use it.
