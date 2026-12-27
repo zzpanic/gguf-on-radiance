@@ -54,6 +54,7 @@ anything timed: a profiling level that isn't undone properly leaves the card at 
 | `tests/kld_run.sh`, `kld.py` | KL between two builds |
 | `tests/enough.py cipher`, `KLD_FORCE=FILE` | KL and perplexity with one text forced on every version, so none drops out. Steps over characters cut across two tokens |
 | `RADIANCE_OP_ORACLE=NAMES` in the server's environment | each launch again on Radiance's reference kernels: the worst element's error, step by step. Very slow for experts (limit with `RADIANCE_OP_ORACLE_MAX`), none for `iq4_nl` and `iq3_xxs` |
+| `tests/tasks.sh OUT`, `tests/tasks_report.py A B` | real tasks for a release: BFCL's tool calls and GSM8K's maths questions on a running server, then two servers compared question by question (`LM_EVAL_DIR`, `BFCL_VENV`; one to two hours a side) |
 | `tests/quality.sh` | GSM8K and IFEval (`LM_EVAL_DIR`, `NLTK_DATA`) |
 | `tools/route_study.py LOG` (from a run with `G4R_ROUTE_LOG=FILE`) | how much routing weight fewer experts a token would drop, and how many copies from system RAM they would save; `--self-test` without a log |
 
