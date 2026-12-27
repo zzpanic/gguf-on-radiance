@@ -5,19 +5,23 @@
  * and replays it, so a place's samples keep changing as the model writes.
  *
  * A place is one weight tensor, or one layer's experts of one shape. For each, every TOL_EVERY-th decode step keeps one token row
- * and the first 64 weight rows it met; for experts, another expert each time and its rank among the ten. TOL_REC=FILE is written when the engine
- * closes its plugins. TOL_REC unset: the real rows, untouched. Launches of more than 16 token rows (prompts) aren't recorded.
+ * and the first 64 weight rows it met; for experts, another expert each time and its rank among the ten. TOL_REC=FILE is written once
+ * FILE.now exists, which the script makes when the server is idle. Not when the engine closes: a server's own tools hold its plugins open
+ * and it leaves by _Exit, so rad_plugin_close never runs. TOL_REC unset: the real rows, untouched. Launches of more than 16 token rows (prompts) aren't recorded.
  * Never time a run with it: nothing chains or overlaps, and each copy is a launch. */
 #include <hip/hip_runtime.h>
 
 #include <dlfcn.h>
 
+#include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <map>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -55,7 +59,7 @@ __global__ void tol_copy(TolCopy a) {
     if (!sh[0]) return;
     const int s = sh[1];
     TolSample* h = (TolSample*)(a.slot + 64) + s;
-    if (tid == 0) { h->step = (uint32_t)sh[5]; h->row = (uint32_t)sh[2]; h->rows = (uint32_t)a.M; h->expert = (uint32_t)sh[3]; h->rank = (uint32_t)sh[4]; }
+    if (tid == 0) { h->step = (uint32_t)sh[5]; h->row = (uint32_t)sh[2]; h->rows = (uint32_t)a.M; h->expert = (uint32_t)sh[3]; h->rank = (uint32_t)sh[4]; h->by_slot = (uint32_t)a.by_row; }
     const uint32_t* xs = (const uint32_t*)(a.x + (long long)sh[2] * a.x_pitch);
     uint32_t* xd = (uint32_t*)(a.slot + 64 + (long long)a.S * (long long)sizeof(TolSample) + (long long)s * a.K * 2);
     for (int i = tid; i < a.K / 2; i += 256) xd[i] = xs[i];
@@ -90,16 +94,30 @@ bool g_written = false;
 
 void write_out() {
     std::lock_guard<std::mutex> g(g_mu);
-    if (g_written || !out_path() || g_order.empty()) return;
+    if (g_written || !out_path()) return;
     g_written = true;
-    FILE* f = std::fopen(out_path(), "wb");
-    if (!f) { std::fprintf(stderr, "tol_rec: can't write %s\n", out_path()); return; }
+    const std::string part = std::string(out_path()) + ".part";       /* named FILE only when whole */
+    FILE* f = std::fopen(part.c_str(), "wb");
+    if (!f) { std::fprintf(stderr, "tol_rec: can't write %s\n", part.c_str()); return; }
     uint32_t n = (uint32_t)g_order.size();
     bool ok = std::fwrite("G4RTOL01", 1, 8, f) == 8 && std::fwrite(&n, 4, 1, f) == 1;
     for (const Place* p : g_order)
         ok = ok && std::fwrite(&p->h, sizeof p->h, 1, f) == 1 && std::fwrite(p->slot, 1, (size_t)p->h.bytes, f) == (size_t)p->h.bytes;
     ok = std::fclose(f) == 0 && ok;
+    ok = ok && std::rename(part.c_str(), out_path()) == 0;
     std::fprintf(stderr, "tol_rec: %u places %s %s\n", n, ok ? "written to" : "FAILED writing", out_path());
+}
+
+void watch() {                                                       /* one thread, until the file is asked for */
+    static std::once_flag once;
+    std::call_once(once, [] {
+        std::thread([now = std::string(out_path()) + ".now"] {
+            for (;;) {
+                if (FILE* f = std::fopen(now.c_str(), "rb")) { std::fclose(f); return write_out(); }
+                std::this_thread::sleep_for(std::chrono::milliseconds(200));
+            }
+        }).detach();
+    });
 }
 
 long long geti(const RadArgs* a, const char* k) {
@@ -126,21 +144,23 @@ void record(const RadArgs* a, RadStream s, char op) {
     auto no = [&](const char* why) { say_once(std::string("not recorded: ") + what + ": " + why); };
     if (x.dtype != RAD_BF16 || x.rank != 2 || x.shape[1] != K || x.stride[1] != 1) return no("input isn't [rows, K] bf16");
     const long long rows = x.shape[0];
-    if (rows > 16 || rows < 1) return;                                /* a prompt */
+    /* The down step has an input row a chosen expert, ten a token: count tokens, or a draft's 20 rows look like a prompt. */
+    const bool by_slot = op == 'm' && !std::strcmp(gets(a, "a_order"), "sorted");
+    if (rows < 1 || rows > 16 * (by_slot ? std::max(1LL, geti(a, "top_k")) : 1)) return;                /* a prompt */
     const int wr = (int)w.rank;
-    const long long rb = wr >= 2 ? w.shape[wr - 1] : 0;
+    const long long rb = tol_row_bytes(type, K);                      /* the kernels step by this, whatever the shape says */
+    if (w.dtype != RAD_U8 || wr < 2 || (w.shape[wr - 1] != K && w.shape[wr - 1] != rb)) return no("weights aren't the type's own blocks");
     if (rb <= 0 || rb % 4 || K % 2) return no("weight rows of an odd size");
     TolCopy c{};
     c.x = (const uint8_t*)x.data; c.x_pitch = (rows > 1 ? x.stride[0] : K) * 2;
-    c.w_ld = N > 1 ? w.stride[wr - 2] : rb; c.M = (int)rows; c.K = (int)K; c.rb = (int)rb;
+    c.w_ld = rb; c.M = (int)rows; c.K = (int)K; c.rb = (int)rb;
     if (op == 'm') {
         const RadTensor &so = a->t[2], &of = a->t[3];
         if (wr != 3 || so.dtype != RAD_I32 || of.dtype != RAD_I32) return no("not [experts, N, bytes] with i32 slots");
-        c.moe = 1; c.T = (int)so.shape[0]; c.E = (int)w.shape[0]; c.top_k = (int)geti(a, "top_k"); c.by_row = !std::strcmp(gets(a, "a_order"), "sorted");
+        c.moe = 1; c.T = (int)so.shape[0]; c.E = (int)w.shape[0]; c.top_k = (int)geti(a, "top_k"); c.by_row = by_slot;
         if (c.T < 1 || c.top_k < 1) return no("no slots");
         c.sorted = (const int*)so.data; c.off = (const int*)of.data;
-        if (w.stride[0] == 0) c.wt = (const uint8_t* const*)w.data; else { c.w = (const uint8_t*)w.data; c.w_es = w.stride[0]; }
-        if (c.by_row) c.top_k = c.top_k < 1 ? 1 : c.top_k;
+        if (w.stride[0] == 0) c.wt = (const uint8_t* const*)w.data; else { c.w = (const uint8_t*)w.data; c.w_es = N * rb; }
     } else c.w = (const uint8_t*)w.data;
     std::lock_guard<std::mutex> g(g_mu);
     if (g_written) return;
@@ -180,6 +200,7 @@ extern "C" const RadKernelInfo* rad_kernel_at(int i) {
     if (!k || !out_path()) return k;
     const int kind = !std::strcmp(k->op, "gemm_nt_ggml") ? 0 : !std::strcmp(k->op, "logits_gemm_ggml") ? 1 : !std::strcmp(k->op, "moe_gemm_ggml") ? 2 : -1;
     if (kind < 0) return k;
+    watch();
     std::lock_guard<std::mutex> g(g_mu);
     static std::map<const RadKernelInfo*, RadKernelInfo*> done;
     auto it = done.find(k);
@@ -196,4 +217,3 @@ extern "C" const RadKernelInfo* rad_kernel_at(int i) {
 /* The copy is a second launch inside the op: nothing may chain onto it or run beside it. */
 extern "C" int rad_kernel_chain(int) { return 0; }
 extern "C" int rad_kernel_concurrent(int) { return 0; }
-extern "C" void rad_plugin_close(void) { write_out(); }

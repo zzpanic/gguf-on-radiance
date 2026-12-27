@@ -37,9 +37,11 @@ else
     curl -s 127.0.0.1:5810/v1/completions -H 'Content-Type: application/json' -d '{"model":"'"$(curl -s 127.0.0.1:5810/v1/models | python3 -c 'import json, sys; print(json.load(sys.stdin)["data"][0]["id"])')"'","prompt":"Write a long, detailed account of how a steam engine works.","max_tokens":200,"temperature":0}' \
       | python3 -c 'import json, sys; print(json.load(sys.stdin)["choices"][0]["text"])' > "$O/text-$n.txt"
     python3 "$here/tools/ab/decode.py" "$n" 1000 > "$O/decode-$n.txt"; local r=$?
+    if [ "$n" = rec ]; then : > "$O/rec.bin.now"; for _ in $(seq 60); do [ -s "$O/rec.bin" ] && break; sleep 0.5; done; fi      # the server is idle: write now
     podman stop -t 120 g4r-tol > /dev/null 2>&1; wait $sp; return $r; }
   curl -sf -m 2 127.0.0.1:5810/v1/models > /dev/null && { echo "tolerance: port 5810 already answers" >&2; exit 1; }
   trap 'podman stop -t 120 g4r-tol > /dev/null 2>&1' EXIT
+  rm -f "$O/rec.bin" "$O/rec.bin.now"
   serve rec "$O/plugin" TOL_REC=/o/rec.bin TOL_SAMPLES="${TOL_SAMPLES:-3}" TOL_EVERY="${TOL_EVERY:-23}" && serve plain "$home" || exit 1
   grep -h 'tol_rec:' "$O/serve-rec.log"; [ -s "$O/rec.bin" ] || { echo "tolerance: nothing was recorded" >&2; exit 1; }
   # The recorder must change nothing: the same greedy text with and without it.
@@ -50,7 +52,9 @@ python3 "$here/tools/tolerance.py" names "$O/rec.bin" --pack "$model" --list "$O
 rel=${O#"$here/"}; rc=0; args=()
 form() { # form NAME ENV...: one form of the kernels through the bench
   local n=$1; shift; ( while read -r kv; do case $kv in G4R_*=*) export "${kv?}";; esac; done < "$here/serve/coder-default.env"; for kv in "$@"; do export "${kv?}"; done
-    SO=$so "$here/tests/so_tests.sh" tol_check "/p/$rel/rec.bin" "/p/$rel/$n.tsv" ) > "$O/$n.log" 2>&1 || { echo "tolerance: $n: $(tail -1 "$O/$n.log")"; rc=1; }; }
+    SO=$so "$here/tests/so_tests.sh" tol_check "/p/$rel/rec.bin" "/p/$rel/$n.tsv" ) > "$O/$n.log" 2>&1 ||
+    # The planted error differs from row to row, so equal weight rows giving unequal outputs are what it should do: only a refusal counts there.
+    { [ "$n" = bad ] && tail -1 "$O/$n.log" | grep -qE '^[0-9]+ faults, 0 refused$'; } || { echo "tolerance: $n: $(tail -1 "$O/$n.log")"; rc=1; }; }
 for n in $(python3 -c 'import sys, tomllib; print(*(v["name"] for v in tomllib.load(open(sys.argv[1], "rb"))["variant"]))' "$here/tools/tolerances.toml"); do
   # shellcheck disable=SC2046
   form "$n" $(python3 "$here/tools/tolerance.py" env "$n"); args+=("$n=$O/$n.tsv")

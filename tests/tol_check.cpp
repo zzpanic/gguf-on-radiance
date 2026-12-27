@@ -128,6 +128,7 @@ int main(int argc, char** argv) {
         Dequant dq = ggml ? (Dequant)dlsym(ggml, (std::string("dequantize_row_") + p.h.type).c_str()) : nullptr;
         if (!dq && !std::strcmp(p.h.type, "q2_0")) dq = q2_0_row;
         if (!dq) { std::fprintf(stderr, "tol_check: no reader for %s\n", p.h.type); return 2; }
+        if (p.h.rb != tol_row_bytes(p.h.type, p.h.K)) { std::fprintf(stderr, "tol_check: %s rows of %lld values recorded as %lld bytes\n", p.h.type, (long long)p.h.K, (long long)p.h.rb); return 2; }
         for (int s = 0; s < p.h.S; ++s) {
             Sample q;
             q.place = (int)i; q.s = s; q.t = (const TolSample*)(p.slot.data() + 64) + s;
@@ -142,7 +143,9 @@ int main(int argc, char** argv) {
                 const double e = (f32 ? (double)(float)t : to_bf16(t)) - t;
                 q.want.push_back(t); q.ss += t * t; q.si += e * e;
             }
-            cases[std::string(p.h.op) + " " + p.h.type + " " + std::to_string(p.h.N) + " " + std::to_string(p.h.K)].push_back(std::move(q));
+            /* The bench's own fault, not a kernel's: weights read from the wrong place, or an input taken before it was written. */
+            if (!std::isfinite(q.ss) || q.ss <= 0) { std::fprintf(stderr, "tol_check: place %zu sample %d (%s %lldx%lld): the exact answer is no number; the recording is wrong\n", i, s, p.h.type, (long long)p.h.N, (long long)p.h.K); return 2; }
+            cases[std::string(p.h.op) + " " + p.h.type + " " + std::to_string(p.h.N) + " " + std::to_string(p.h.K) + (q.t->by_slot ? " by slot" : "")].push_back(std::move(q));
         }
     }
     if (early) std::fprintf(stderr, "tol_check: %lld samples from the warm-up left out\n", early);
@@ -150,7 +153,7 @@ int main(int argc, char** argv) {
 
     for (auto& [name, v] : cases) {
         const TolHead& h = places[(size_t)v[0].place].h;
-        const bool moe = tol_moe(h), f32 = h.op[0] == 'l';
+        const bool moe = tol_moe(h), f32 = h.op[0] == 'l', by_slot = moe && v[0].t->by_slot;      /* by_slot: an input row a slot, as the down step has */
         const int P = 24, top_k = moe ? 10 : 1;                 /* experts on the card at once */
         const int64_t es = h.N * h.rb;
         const size_t sz = f32 ? 4 : 2;
@@ -158,7 +161,7 @@ int main(int argc, char** argv) {
         std::vector<uint8_t*> tab(P); for (int e = 0; e < P; ++e) tab[(size_t)e] = dw + (moe ? e : 0) * es;
         uint8_t** dt; HIP(hipMalloc((void**)&dt, sizeof(void*) * P)); HIP(hipMemcpy(dt, tab.data(), sizeof(void*) * P, hipMemcpyHostToDevice));
         const int big = *std::max_element(Ms.begin(), Ms.end()), T1 = big * top_k;
-        uint16_t* dx; HIP(hipMalloc((void**)&dx, (size_t)(big * h.K * 2)));
+        uint16_t* dx; HIP(hipMalloc((void**)&dx, (size_t)((by_slot ? T1 : big) * h.K * 2)));
         uint8_t* dy; HIP(hipMalloc((void**)&dy, (size_t)(T1 * h.N) * sz + 256));
         int32_t *ds, *df; HIP(hipMalloc((void**)&ds, (size_t)T1 * 4)); HIP(hipMalloc((void**)&df, (P + 1) * 4));
         int on_card = -1;
@@ -177,7 +180,7 @@ int main(int argc, char** argv) {
                         const Sample& q = v[own ? at + (size_t)(moe ? g + m : 0) : (at + (size_t)m + 1) % v.size()];
                         std::memcpy(&x[(size_t)(m * h.K)], q.x, (size_t)h.K * 2);
                     }
-                    HIP(hipMemcpy(dx, x.data(), x.size() * 2, hipMemcpyHostToDevice));
+                    if (!by_slot) HIP(hipMemcpy(dx, x.data(), x.size() * 2, hipMemcpyHostToDevice));
                     const int T = M * top_k;
                     const size_t yb = (size_t)(T * h.N) * sz;
                     std::vector<uint8_t> y(yb + 256, 0x5a);
@@ -195,12 +198,21 @@ int main(int argc, char** argv) {
                             if (sl[i].second % top_k == 0) row_of[(size_t)(sl[i].second / top_k)] = (int)i;
                         }
                         for (int e = 0; e < P; ++e) of[(size_t)e + 1] += of[(size_t)e];
+                        if (by_slot) {
+                            x.resize((size_t)(T * h.K));
+                            for (int i = 0; i < T; ++i) {
+                                const int m = sl[(size_t)i].second / top_k;
+                                const bool own = m < judged && sl[(size_t)i].second % top_k == 0;
+                                std::memcpy(&x[(size_t)(i * h.K)], v[own ? at + (size_t)(g + m) : (at + (size_t)i + 1) % v.size()].x, (size_t)h.K * 2);
+                            }
+                            HIP(hipMemcpy(dx, x.data(), x.size() * 2, hipMemcpyHostToDevice));
+                        }
                         HIP(hipMemcpy(ds, so.data(), so.size() * 4, hipMemcpyHostToDevice)); HIP(hipMemcpy(df, of.data(), of.size() * 4, hipMemcpyHostToDevice));
-                        const RadTensor ops[5] = { tensor(dx, RAD_BF16, { M, h.K }, { h.K, 1 }), tensor(dt, RAD_U8, { P, h.N, h.rb }, { 0, h.rb, 1 }),
+                        const RadTensor ops[5] = { tensor(dx, RAD_BF16, { by_slot ? T : M, h.K }, { h.K, 1 }), tensor(dt, RAD_U8, { P, h.N, h.rb }, { 0, h.rb, 1 }),
                                                    tensor(ds, RAD_I32, { T }, { 1 }), tensor(df, RAD_I32, { P + 1 }, { 1 }), tensor(dy, RAD_BF16, { T, h.N }, { h.N, 1 }) };
                         const RadParam par[] = { { "type", RAD_P_STR, 0, 0, h.type, 0 }, { "N", RAD_P_INT, h.N, 0, nullptr, 0 }, { "K", RAD_P_INT, h.K, 0, nullptr, 0 },
                                                  { "n_expert", RAD_P_INT, P, 0, nullptr, 0 }, { "top_k", RAD_P_INT, top_k, 0, nullptr, 0 },
-                                                 { "a_order", RAD_P_STR, 0, 0, "token", 0 } };
+                                                 { "a_order", RAD_P_STR, 0, 0, by_slot ? "sorted" : "token", 0 } };
                         RadArgs ra{}; ra.t = ops; ra.n_t = 5; ra.p = par; ra.n_p = 6;
                         rc = g4r_moe_gemm_ggml(&ra, nullptr);
                     } else {

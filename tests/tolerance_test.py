@@ -88,6 +88,15 @@ def places(d, limit):
     return f"{d}/places.toml"
 
 
+def row_sizes():
+    """tol_case.h's block sizes against gguflib's: a wrong one reads every weight row but the first from the wrong place."""
+    import gguflib
+    with open(os.path.join(HERE, "tol_case.h")) as f:
+        here = {m[1]: (int(m[2]), int(m[3])) for m in re.finditer(r'\{ "(\w+)", (\d+), (\d+) \}', f.read())}
+    want = {n: (v, b) for n, v, b in gguflib.TYPES.values()}
+    check("block sizes agree with gguflib", len(here) == 15 and all(want.get(n) == v for n, v in here.items()), here)
+
+
 def bench(d):
     env = dict(os.environ, TOL_REC=f"{d}/t.rec", TOL_EVERY="3", TOL_SAMPLES="12")
     p = subprocess.run([f"{d}/rec", f"{d}/w.bin", "50"], env=env, capture_output=True, text=True)
@@ -110,6 +119,7 @@ def figures(rows):
 
 
 def main():
+    row_sizes()
     with tempfile.TemporaryDirectory() as d:
         if not build(d):
             sys.exit("the CPU build failed")

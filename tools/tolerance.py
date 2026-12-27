@@ -360,7 +360,7 @@ def report(a):
             print(f"\nA known error of {a.bad_error:g} % put in on purpose was read back within 15 % at all {len(bad_seen)} places" + (", and failed wherever the limit is below it." if limited else "."))
     for x in sorted(lost):
         print(f"- **no place for** {x}")
-    for x in missing:
+    for x in dict.fromkeys(missing):
         print(f"- **not recorded:** {x}")
     if any(r["faults"] for n, rows in runs for r in rows if n != "bad"):
         rc = 1
