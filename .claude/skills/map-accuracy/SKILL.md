@@ -11,7 +11,7 @@ The accuracy track (`docs/OPTIMISING.md`, Two tracks); a worked example of the p
 
 - The most exact run the card allows: our exact kernels, every int8 and pair form off, **`bf16` KV**. This is the one place where the KV cache isn't the served `i8`.
 - What it isn't: values passed between steps are still stored in `bf16`, and the pack's weights are the pack's. The original's recording stands for full-precision weights.
-- Three or more harmless changes, each checked to change the output's bytes. Their distance from the reference is the floor. Everything below is read above it.
+- Three or more harmless changes **of different kinds** (three seeds of one kind are one kind), each checked to change the output's bytes. Their spread goes into every error (`analyse.py` does it). Their distance from the reference is the floor. Everything below is read above it.
 
 ## 2. The steps
 

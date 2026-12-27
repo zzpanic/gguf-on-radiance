@@ -7,6 +7,7 @@ description: Decide before a bench, served A/B or accuracy run whether it is wor
 
 Certainty is not for sale. Match the evidence to what a wrong answer would cost.
 
+0. **Is the answer on disk?** Look through the stored runs first. An arm with the same settings repeats bit for bit, so running it again is no new evidence: change the text or the kind of control.
 1. **What would change?** Write down the decision and the result that would flip it. If every likely result leads to the same action, don't run it.
 2. **How big is the effect, at most?** Work it out for each pack first. Under 0.1 ms a step: don't chase it alone (`docs/OPTIMISING.md`, rule 10).
 3. **Can this test see it?** Take the spread between repeats from the last run of the same kind. For two arms, the runs an arm needs are about
@@ -17,7 +18,7 @@ Certainty is not for sale. Match the evidence to what a wrong answer would cost.
    | `tests/form_bench.sh` | about 1 % of one kernel, in a minute |
    | served, one request, three boots | 0.1 ms a step |
    | served, two requests, three boots | about 1 ms; 0.4 ms takes some 30 boots |
-   | one forced text of 32,000 steps, against three harmless changes (26 Dec) | a typical step 3 % further; mean KL 0.0003 |
+   | one forced text of 32,000 steps, against harmless changes of different kinds (corrected 27 Dec) | mean KL 0.0013; a typical step about 40 % further |
    | `tools/ab/accuracy.sh`, 132 texts, typical step | a fifth more than a harmless change |
    | the same, mean KL | 0.002; 0.001 takes 500 to 1,000 texts |
 

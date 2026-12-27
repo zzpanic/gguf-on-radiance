@@ -132,6 +132,7 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [The four sets measured together, added again as excesses (24 Dec, recalculated)](2026-12-24-injection.md#the-four-sets-measured-together-added-again-as-excesses-24-dec-recalculated) | Adding each part's excess over the floor fits all four sets within 1.7 standard errors, the five int8 expert types too: "they don't add up" came from adding ratios that each carry the floor |
 | [The injection runs, planned with their expected results (24 Dec, planned)](2026-12-24-injection.md#the-injection-runs-planned-with-their-expected-results-24-dec-planned) | Planned, not run: eight stages, about 90 arms of 4 minutes; every arm's expected r is below, from tools/inject/model.toml as it stood |
 | [The injection runs, measured (26-27 Dec)](2026-12-24-injection.md#the-injection-runs-measured-26-27-dec) | Laws for dense layers, experts, the router and the stream. Hand predictions were 2 to 5 times too high for int8 inputs and leaning errors, 3 times too low for the router. An `i8` KV cache costs nothing seen on this text |
+| [The error bars were too narrow (27 Dec)](2026-12-24-injection.md#the-error-bars-were-too-narrow-27-dec) | Harmless changes range from KL 0.0067 to 0.0079 on the forced text, and the tool left that out of its error. Costs under about 0.0013 are not told apart; the laws hold, with wider errors |
 
 ### [24 December 2026: the kernel experiment](2026-12-24-kernel-experiment.md)
 

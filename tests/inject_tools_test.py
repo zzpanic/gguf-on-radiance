@@ -29,13 +29,24 @@ with tempfile.TemporaryDirectory() as d:
     out = rep.stdout
     check(rep.returncode == 0, "analyse.py report runs")
     check("| again | yes: cost 0 |" in out, "an arm with the reference's bits reads as cost 0")
-    m = re.search(r"\| expert_out \| rel \| 3 of 3 \| ([\d.]+) \| ([\d.]+) \|", out)
+    m = re.search(r"\| expert_out \| rel \| [23] of 3 \| ([\d.]+) \| ([\d.]+) \|", out)
     check(bool(m) and abs(float(m.group(2)) - 1.6) < 0.3 and abs(float(m.group(1)) - 0.25) < 0.08,
           f"the dose fit finds A 0.25 and beta 1.6 (got {m.groups() if m else None})")
     m = re.search(r"\| real-0.7 \| 0.7 \| [\d.]+ \| [\d.]+ \| ([\d.]+) \|", out)
     check(bool(m) and 0.6 < float(m.group(1)) < 1.6, "the real-rounding arm agrees with the noise's fit")
     m = re.search(r"\| set-ab \| [\d.]+ \| [\d.]+ \| [\d.]+ \| ([\d.]+) \|", out)
     check(bool(m) and 0.8 < float(m.group(1)) < 1.2, "the set measures about the sum of its parts")
+    check("Mean KL of the floors:" in out, "the floors' own range is printed")
+    # Floors that differ among themselves: the mean KL's error has to cover that, not only the texts drawn again.
+    sys.path.insert(0, T)
+    import analyse
+    one = {"reference": "ref", "floors": ["f1", "f2", "f3"]}
+    x = analyse.Run.__new__(analyse.Run)
+    x.plan, x.ref, x.floors, x.forced = one, "ref", one["floors"], True
+    x.data = {"ref": [None] * 20}
+    x.k = {n: [[v] * 10 for _ in range(20)] for n, v in (("f1", 0.0067), ("f2", 0.0078), ("f3", 0.0079), ("arm", 0.0076))}
+    st = x.stat("arm")
+    check(abs(st["dkl"]) < 2 * st["se_dkl"] and 0.0006 < st["se_dkl"] < 0.0009, f"floors 0.0067 to 0.0079 leave 0.0076 not told apart (+- {st['se_dkl']:.5f})")
     idn = run(os.path.join(T, "analyse.py"), "identical", os.path.join(d, "w-exact.json"), os.path.join(d, "w-again.json"))
     check(idn.returncode == 0 and idn.stdout.startswith("identical"), "identical: two arms with the same bits")
     idn = run(os.path.join(T, "analyse.py"), "identical", os.path.join(d, "w-exact.json"), os.path.join(d, "w-floor1.json"))

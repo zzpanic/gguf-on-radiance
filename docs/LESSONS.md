@@ -28,7 +28,9 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
 
 - **In the speed track, time before score** (where error may go at all is settled first: [two tracks](OPTIMISING.md#two-tracks-accuracy-first-then-speed)): a shortcut that can't save time when served needs no accuracy test. `G4R_I8_BITS` promised 0.16 ms on the bench and gave 0.01.
 - **Weights and KV are data, kernels are calculation.** Never add the two, or read one as room for the other.
-- **A harmless change moves the text too:** KL about 0.003, and other words in 4 texts of 10. Use several as the yardstick, not one.
+- **A harmless change moves the text too:** KL about 0.003, and other words in 4 texts of 10. Use several as the yardstick, not one, **of different kinds, and count their own spread in every error:**
+  left out, one int8 kernel read 0.0001 and 0.0008 to 0.0010 on the same text, each with an error of 0.0002 to 0.0003.
+- **An explanation found in the data is a guess until it predicts a run it wasn't built from.** "Prompt or decode" split seven harmless runs neatly; a stored run disproved it.
 - **Follow the order of the calculation:** experts of a layer are blended and forgive most, the output layer forgives nothing.
 - **Parts add up well above the noise floor, not near it:** 5 % errors in two parts came to 0.0117 for 0.0122 expected, but five tiny ones to half their sum. The run with everything on decides.
 - **A switch that did nothing looks perfectly safe,** and so does a control that did nothing. Check that an arm's scores differ from the exact one's.

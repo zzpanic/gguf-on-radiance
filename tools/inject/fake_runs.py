@@ -13,6 +13,7 @@ import json
 import math
 import os
 import random
+import zlib
 
 V, TOP = 200, 20
 
@@ -29,6 +30,7 @@ def main():
     ap.add_argument("--texts", type=int, default=132)
     ap.add_argument("--steps", type=int, default=48)
     ap.add_argument("--forced", action="store_true")
+    ap.add_argument("--seed", type=int, default=0)
     a = ap.parse_args()
     os.makedirs(a.dir, exist_ok=True)
     rng = random.Random(5)
@@ -50,7 +52,7 @@ def main():
 
     def write(name, rr, identical=False, floor_on=True):
         rows = []
-        lr = random.Random(hash(name) & 0xffff)
+        lr = random.Random(zlib.crc32(f"{a.seed}{name}".encode()))      # not hash(): that differs from one run of Python to the next
         for t, st in enumerate(ref_steps):
             toks, tops, apart = [], [], False
             for s, (z, nerve) in enumerate(st):

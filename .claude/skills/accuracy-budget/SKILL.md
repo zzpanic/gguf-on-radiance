@@ -12,8 +12,16 @@ This is the speed track (`docs/OPTIMISING.md`, Two tracks). **It needs the model
 
 ## Choose where to look
 
-Beside each step's share of the budget put its time and its time floor. Look where the tolerance is high **and** time is left. A kernel used at several steps may want two forms, a fast one and an accurate
-one, chosen by the step. Compare candidates by KL per ms saved, against the shortcuts already served.
+Beside each step's share of the budget put its time now, its time floor and the rounding it has already, then sort every step, with the reason:
+
+- **lossy allowed:** time left, tolerant, **and a lever exists**. The rounding may be spent already, or fewer bits save nothing because the kernel waits on memory. Price the lever, not the step;
+- **exact only:** time left, but sensitive, or the time is waiting or launches, which no rounding removes;
+- **leave alone:** no time left, whatever its tolerance. List roundings that buy no speed too: accuracy to win back.
+
+A kernel used at several steps may want two forms, a fast one and an accurate one, chosen by the step. **KL per ms saved ranks the candidates,** beside the shortcuts already served. It isn't a pass mark: the
+maintainer's total budget decides, and a mark built on one small KL carries all of that KL's error.
+
+The method for any model and engine is the `inference-accuracy` skill; this one adds what is particular here.
 
 ## For each shortcut, in this order; stop at the first no
 

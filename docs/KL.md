@@ -183,6 +183,8 @@ Nothing carries over: another model, or another pack, is measured again.
 ### What a score can and can't say
 
 - **The noise floor** is what several harmless changes give (other last bits in one kernel): about 0.003 in mean KL on the Coder's short texts.
+  **It is a range, not one number:** on the 32,000 WikiText-2 steps four gave 0.0067 and three 0.0077 to 0.0079, by the kind of change. A cost under about 0.0013 there can't be told from none
+  ([27 Dec](attempts/2026-12-24-injection.md#the-error-bars-were-too-narrow-27-dec)).
 - **The mean** is what counts, and it is coarse: 132 texts show 0.002, and half of it comes from 1 % of the steps.
 - **The typical step** is a ratio of very small numbers. It ranks shortcuts; it doesn't pass or fail one.
 - **Only steps with the same past are compared,** so texts drop out when they part: of 132, 105 are left at token 12 and 53 at token 47, the confident ones. Short replies say nothing about
