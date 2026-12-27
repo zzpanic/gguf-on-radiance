@@ -214,6 +214,25 @@ where it outweighs the spread.
 **Samples:** an rms from 64 outputs is known to 17 %, from 200 to 10 %, from 800 to 5 %. At least 800 outputs over 8 input rows, or the answer is MORE SAMPLES, not PASS. The bench has to read back a 3 % error put in on purpose, or nothing it says counts.
 It reaches where the text's score can't: a cost under about 0.0013 KL is hidden by harmless changes, but a kernel's own error can be known to a few per cent.
 
+### The total: about 0.02, as guidance
+
+The maintainer's figure (27 Dec): **about KL 0.02 for all our kernels together, scored on long agent sessions** against the exact kernels on the same pack, beyond what harmless changes give. **It is guidance, not a limit.** Nothing fails for passing it and
+nothing is accepted for staying under it: it says when a shortcut deserves a harder look at what it buys. Long sessions, because that is how the Coder is used and because kept values (the linear attention's state) show nothing on short text.
+
+What the Coder's faster settings have used, before the five dense steps went back to exact:
+
+| Shortcut | WikiText-2 | Long sessions | Buys, ms a step |
+|---|---|---|---|
+| 8-bit hyper-connections | 0.0027 | 0.0068 | 0.61 |
+| 8-bit inputs, experts and dense rows | 0.0012 | 0.0040 | 4.9 |
+| f16 state, linear attention | about nothing | 0.0020 | 0.16 |
+| **All** | **0.0039**, 0.0031 with the five exact | **0.0128** (0.0105 to 0.0153) | |
+
+- For scale: the pack itself is 0.534 from the full model, so 0.02 is about 4 % of that on the Coder, and about 14 % on IQ3_S (0.144).
+- The split of the long sessions comes from differences between sets, so it is rougher than their total.
+- **Not counted:** errors made while reading a prompt (being scored), and the other four packs, which have no account of their own yet.
+- KL says how far the text moves, not whether it gets worse, so the release also runs real tasks: maths questions and tool calls (`checks.toml`, `tasks`).
+
 ### Where the Coder's budget goes
 
 Calculated on 27 December for the B fastest set: theory corrected by the injections, the 26 December trace, floors at 639 GB/s. Prices are the KL of a 0.6 % error, about what int8 inputs make, at every layer of the place.
@@ -228,7 +247,7 @@ Calculated on 27 December for the B fastest set: theory corrected by the injecti
 - **The theory is right about the structure, not the sizes.** Measured over predicted: dense 0.11 to 0.19, experts 0.3 to 0.5, router 1.8 to 2.0, output layer 0.03. So a price marked "theory" can be wrong by ten times or more. The state's is
   the one to measure first: it's the largest, and nothing has tested it.
 
-**Not done yet:** the bench hasn't run on the card, so no kernel has an inspected error; no place has a limit until the maintainer sets the total; and a kernel's form is one switch for all its places, so choosing by place needs plugin code.
+**By place:** the kernels' own errors are inspected ([record](attempts/2026-12-27-skill-trial.md#each-kernel-at-each-step-first-time-on-the-card)), and `G4R_GV_I8_WIDE=1` keeps the five dense steps exact where 8 bits bought nothing. Shares by place follow from the total above and stay guidance too.
 
 ### What a score can and can't say
 
