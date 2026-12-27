@@ -50,6 +50,9 @@ env = "G4R_I8=0 G4R_GV_I8=0 G4R_GV_K56=1 G4R_GV_FACT=0 G4R_GV_IQ4DOT=0 G4R_GV_DO
 name = "pairs"
 env = "G4R_I8=0 G4R_GV_I8=0"
 [[variant]]
+name = "bywidth"
+env = "G4R_GV_I8_WIDE=1 G4R_GV_TIGHT=2 G4R_GV_TIGHT_RPW=1"      # served, but the dense rows with fewer outputs than inputs on exact pairs
+[[variant]]
 name = "served"
 env = ""                              # serve/coder-default.env as it stands: int8 inputs to the experts and the dense rows
 
