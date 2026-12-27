@@ -86,6 +86,7 @@ The serve log names each plugin switch that is on.
 
 | switch | effect |
 |---|---|
+| `G4R_GV_I8_WIDE=1` | `G4R_GV_I8`'s int8 inputs only at layers with more outputs than inputs (the attentions' qkv, q and gate); the other five steps keep the exact bf16 pairs. They made 84 % of that switch's error |
 | `G4R_GV_W16=1` | dense layers in blocks of 16 waves, at two or more token rows. About 3 % faster with two requests, 1-2 % slower with one. Same output |
 | `G4R_GV_W16=2` | the same from three token rows on: meant to keep the gain with two requests and leave one alone. Not built or measured yet. Same output |
 | `G4R_GV_TIGHT=2` | `G4R_GV_TIGHT=1`, and kernels built for exactly three and four token rows too: MTP depth 2 and 3, or two requests. Meant to make a deeper draft's extra rows cheaper. Not built or measured yet. Same output |

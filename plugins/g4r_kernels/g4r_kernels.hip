@@ -1388,6 +1388,9 @@ static const int g4r_gv_i8 = [] {                              /* the most token
     std::fprintf(stderr, "g4r: G4R_GV_I8=%d: dense q4_K, q5_K and q6_K decode rows on int8 activations at up to %d token rows (rounds)\n", v, v == 1 ? 2 : 4);
     return v == 1 ? 2 : 4;
 }();
+/* G4R_GV_I8_WIDE=1: those int8 inputs only at layers with more outputs than inputs (qkv, q and gate). The narrow ones (the attentions' outputs, K and V,
+ * the shared expert) keep the pair sums: they made 84 % of the form's error for little of its time (docs/attempts, 27 Dec). */
+static const int g4r_gv_i8_wide = g4r_env1_note("G4R_GV_I8_WIDE", "int8 dense inputs only at layers with more outputs than inputs");
 /* G4R_MOE_SPLIT: the expert decode grids (exact and int8) split rows so live experts x items never pass the grid's 256
  * blocks (gg_moe). The same bits. */
 static const int g4r_moe_split = g4r_env1_note("G4R_MOE_SPLIT", "expert decode grids split with no second round");
@@ -2400,7 +2403,7 @@ int gg_gemm(const RadArgs* a, RadStream s, const char* nN, const char* nK, bool 
 #endif
         const int pf = gg_gv_pf(ty, M, logits);
         long long xbuf = gg_xbuf(A.XM, K, &A.XLM, &A.XR, &A.KC);
-        const bool gvi8 = M <= g4r_gv_i8 && !logits && (ty == GG_Q4_K || ty == GG_Q5_K || ty == GG_Q6_K);
+        const bool gvi8 = M <= g4r_gv_i8 && !logits && (!g4r_gv_i8_wide || N > K) && (ty == GG_Q4_K || ty == GG_Q5_K || ty == GG_Q6_K);
         if (gvi8) {                                      /* half a float a value */
             A.XR = (int)K / 2;
             A.XLM = std::min(A.XM, 9216 / A.XR);
@@ -2418,7 +2421,7 @@ int gg_gemm(const RadArgs* a, RadStream s, const char* nN, const char* nK, bool 
          * lost (docs/attempts, 18 Dec: RPW1, RPW_M2 / M3, B14, B18). */
         const bool wide = ty != GG_F32 && (N + 15) / 16 >= 128;
         /* At two token rows the K-quants' rows of 2560 values lose 0-10 % to it; every other type and shape gains (docs/attempts).
-         * Three and four rows only with G4R_GV_TIGHT=2 (not yet timed). */
+         * Three and four rows only with G4R_GV_TIGHT=2: up to 25 % faster there, most with two weight rows a wave (docs/attempts, 27 Dec). */
         const bool tight = gvi8 || (g4r_gv_tight && (pf & kGvDot) && (M == 1 || (M == 2 && (K > 2560 || (ty != GG_Q4_K && ty != GG_Q5_K && ty != GG_Q6_K)))
                                                                      || (M <= g4r_gv_tight && M >= 3)));
         int rpw = (!gvi8 && M >= 3 && wide) ? 2 : 1;
