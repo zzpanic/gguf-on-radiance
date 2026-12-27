@@ -210,6 +210,12 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [Where a step's time goes with B fastest (26 Dec)](2026-12-27-fast-set.md#where-a-steps-time-goes-with-b-fastest-26-dec) | 13.6 ms with one request, two token rows; experts 3.9, linear attention 2.6 before its output projection, waiting for n-gram rows 0.6 |
 | [Radiance 2.13.0's source, read for what changed under us (27 Dec, read only)](2026-12-27-fast-set.md#radiance-2130s-source-read-for-what-changed-under-us-27-dec-read-only) | Nothing to port. Replay order is as in 2.12.0. `hc_lds_barrier` there waits for local memory explicitly; our copy (`g4r_hc.hip`) leaves it to the compiler |
 
+### [27 December 2026: the accuracy method tried on the Coder, from the exact kernels up](2026-12-27-skill-trial.md)
+
+| Section | Outcome |
+|---|---|
+| [Predictions, before any run](2026-12-27-skill-trial.md#predictions-before-any-run) | Written first; compared with the results in the next section |
+
 ### [Earlier write-offs, and tests that could not measure](earlier-write-offs.md)
 
 | Section | Outcome |
