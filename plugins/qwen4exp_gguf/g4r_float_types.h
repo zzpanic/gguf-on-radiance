@@ -26,8 +26,11 @@ struct FloatTypes {
     int64_t                         layers = 0;
 };
 
+/* One list a thread. Radiance runs a declare for each smaller step size at startup, all at once (Engine::probe_arena_levels), and
+ * each declare loads the list and then reads it. One list shared by all was cleared by one thread while another read it, which can end
+ * in "double free", an endless loop or a wrong type (tests/float_types_check.sh). */
 inline FloatTypes& float_types() {
-    static FloatTypes t;
+    static thread_local FloatTypes t;
     return t;
 }
 

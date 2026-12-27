@@ -4,6 +4,7 @@
 #pragma once
 #include "../g4r_kernels/g4r_inject.h"
 #include <cstdio>
+#include <mutex>
 #include <set>
 #include <utility>
 
@@ -26,7 +27,9 @@ inline rad_op declare(RadBuilder* b, int site, int layer, rad_buf buf, int64_t n
 
 /* Said once a place: a rule names it but this step's path leaves nothing there to change. */
 inline void unreachable(int site, int layer, const char* why) {
+    static std::mutex m;                                    /* Radiance declares for several step sizes at once */
     static std::set<std::pair<int, int>> said;
+    std::lock_guard<std::mutex> lock(m);
     if (!said.insert({ site, layer }).second) return;
     std::fprintf(stderr, "g4r inject: %s, layer %d: not applied, %s\n", g4r_inj::site_name(site), layer, why);
 }

@@ -38,6 +38,7 @@ anything timed: a profiling level that isn't undone properly leaves the card at 
 | `tests/rerank_ref_test.py`, with `--gpu tests/rerank_so_check.sh` | CPU, card | draft rescoring against a double-precision sum, then the card against the CPU |
 | `tools/pack_roundtrip.sh PACK MODELDIR` | SDK image | every tensor of the GGUF rebuilt from the pack, byte for byte ([PACK.md](PACK.md#the-round-trip)) |
 | `tests/manifest_test.sh`, `tests/pack_roundtrip_test.sh` | CPU; SDK image | those tools' own cases |
+| `tests/float_types_check.sh` | CPU (g++) | the model plugin's list of float types, read by three threads at once as Radiance's startup does; the older shared list must fail. Seconds |
 | `tests/cr_check.sh` | CPU (g++, clang++) | `G4R_CR`'s sums against an exact integer sum, in seven orders of summing, with sums placed on and beside a rounding boundary. Seconds |
 | `tests/shortcut_check.cpp` (one `clang++` line at its top), `tests/shortcut_count.sh` | CPU; any clang for gfx1201 | the exact shortcuts of [SHORTCUTS.md](SHORTCUTS.md) against the forms they replace, every input; the byte permute's emulator against the compiler's own folding; instruction counts |
 | `tests/wave_sum_sink.sh` | the cloud compiler (`tools/devcc.sh`) | the wave sums of our kernels' shapes keep every lane exchange outside a narrowed exec (aiter #9613), with a control it must catch |

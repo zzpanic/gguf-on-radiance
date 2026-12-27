@@ -55,6 +55,14 @@ gate = "required"
 scope = "build"
 needs = "the SDK image, CPU"
 
+[checks.float-types]
+# The model plugin's shared list, read by several threads at startup: servers died with "double free" on 28 Dec 2026 (6,144-token chunks).
+command = "tests/float_types_check.sh"
+passed = "^PASS$"
+gate = "warn"
+scope = "build"
+needs = "CPU, g++"
+
 [checks.roundtrip-selftest]
 command = "tests/pack_roundtrip_test.sh"
 passed = "^all passed$"
