@@ -220,6 +220,15 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [Each kernel at each step, first time on the card](2026-12-27-skill-trial.md#each-kernel-at-each-step-first-time-on-the-card) | The exact and pair-sum forms add no error anywhere. The 8-bit form's error is 0.2 to 1.9 % by step, and the steps' prices add up to the whole model's score. At the two output steps 8 bits cost most and save nothing seen |
 | [8-bit dense inputs only where they pay (27 Dec)](2026-12-27-skill-trial.md#8-bit-dense-inputs-only-where-they-pay-27-dec) | Five dense steps exact at no time lost: level with one request, 0.12 ms a step faster with two. Their error is gone at each step; the whole model's score is still to come |
 
+### [28 December 2026: prompts, copied drafts and the linear-attention state](2026-12-28-prompts-and-copies.md)
+
+| Section | Outcome |
+|---|---|
+| [Drafts copied from earlier text, on real agent turns](2026-12-28-prompts-and-copies.md#drafts-copied-from-earlier-text-on-real-agent-turns) | Up to 7 copied drafts gain 6.5 % on ordinary agent turns, half as much again on whole-file rewrites and nothing on chats. Settings only. Not on yet: two requests at once are untested |
+| [Prompts read 3,072 tokens at a time on the packs larger than the card](2026-12-28-prompts-and-copies.md#prompts-read-3072-tokens-at-a-time-on-the-packs-larger-than-the-card) | 31 % faster prompts on IQ3_S and IQ3_XXS, writing no slower, for 0.5 GB of expert space. Settings only. Not on yet: the text can change, so its KL comes first, and 4,096 may be better still |
+| [A prompt's attention in one launch instead of eight](2026-12-28-prompts-and-copies.md#a-prompts-attention-in-one-launch-instead-of-eight) | 1.4 % faster prompts, the KL unchanged, no extra memory. Kept, off by default (`G4R_ATTN_WIDE`, branch `attn-one-launch-20261227`), to go in with the folded prompt kernels |
+| [How much error the linear-attention state can stand](2026-12-28-prompts-and-copies.md#how-much-error-the-linear-attention-state-can-stand) | About seven times less than theory said, but the f16 state's own rounding is far below what shows. The f16 state stays; nothing coarser than 16 bits belongs there |
+
 ### [Earlier write-offs, and tests that could not measure](earlier-write-offs.md)
 
 | Section | Outcome |

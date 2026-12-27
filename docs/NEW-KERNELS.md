@@ -114,7 +114,7 @@ Never carry these settings over on trust: each depends on the shapes, or on how 
 - [ ] **Draft depth,** from 0 up, on greedy and sampled text. Depth 1 was best for the Coder. With experts in system RAM, drafts can cost
       more than they save: each wrong one may pull experts over PCIe.
 - [ ] **Where one kernel takes over from another,** by token rows.
-- [ ] **Prompt batch size.** 3,072 was slower than 2,048 on the Coder, and 4,096 ran out of memory.
+- [ ] **Prompt batch size.** 3,072 was slower than 2,048 on the Coder, and 4,096 ran out of memory. On a pack larger than the card 3,072 reads 31 % faster, because every chunk copies the experts that aren't on it ([record](attempts/2026-12-28-prompts-and-copies.md)).
 - [ ] **Acceptance at each draft depth**, with the time a step beside it. More accepted drafts can still be slower.
 - [ ] **How draft checking does attention.** It should run as decode does, not through the prompt kernel. Already true for Flash-Next
       (tried as one-row queries, no gain); check a model with different attention.

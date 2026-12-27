@@ -1,6 +1,6 @@
 # Where the work stands
 
-Updated 27 December 2026. Rewritten as things change; the history is in [worklog/](worklog/).
+Updated 28 December 2026. Rewritten as things change; the history is in [worklog/](worklog/).
 
 **Goal:** Flash-Next Coder as fast as possible on one R9700. Since 24 December this is an experiment in kernel tuning: how close to the card's limits can
 every kernel of the five models get, within about KL 0.02 of the exact kernels as guidance? No release date; a release happens when there is something worth having.
@@ -19,16 +19,18 @@ Its **B fastest** set is 14-20 % faster than the same build with today's switche
    **What the smaller packs cost:** IQ3_XXS, IQ2_XS and Q2_0 against the full model, never scored; they are the real trade of accuracy for speed on the unpruned model.
 2. **What nobody has measured, in this order** (the maintainer, 27 Dec: all of it). Card scripts in `trial/`, outside the repository.
    - **Reading a prompt:** no score covers it. 30 texts against prompts with every matrix output rounded once (`G4R_CR=2`): harmless changes first, then today's kernels, then 8-bit prompt experts (`G4R_WM_I8`, branch `prompt-i8-20261227`).
-   - **Linear attention's state:** the largest price that rests on theory alone (0.025). It needs an injection point, as do the n-gram layer, attention's output and its choice of blocks, and the experts' sum. Then the own error of Radiance's three: hyper-connections, router, state.
+   - **Steps priced by theory alone:** the n-gram layer, attention's output and its choice of blocks, the experts' sum; each needs an injection point. Linear attention's state is done: f16 is safe, nothing coarser ([record](attempts/2026-12-28-prompts-and-copies.md)).
+     Then the own error of Radiance's three: hyper-connections, router, state.
    - **A prompt trace on today's build:** attention's 4.7 s has no floor, and up to 13 % is waiting.
    - **IQ3_XXS, IQ2_XS, Q2_0:** a step trace each, and the faster settings scored.
 3. **`i8` KV on the 132 short texts again:** 24 December's figure and 27 December's contradict each other ([record](attempts/2026-12-24-injection.md)).
 4. **8-bit dense inputs only at qkv, gate and q** ([record](attempts/2026-12-27-skill-trial.md)): built, no time lost, 0.12 ms a step gained with two requests. When its KL is in: three switches on (`G4R_GV_I8_WIDE`, `G4R_GV_TIGHT=2`,
-   `G4R_GV_TIGHT_RPW`). Then the linear-attention state's price, the largest that rests on theory alone.
+   `G4R_GV_TIGHT_RPW`).
 5. **`hc_lds_barrier` in `g4r_hc.hip`:** an explicit wait for local memory, as stock 2.13.0 writes it. Only `G4R_HC=1`, `2`, `4`, `5` use it.
 6. **IQ3_S's speed is experts copied from RAM, not its kernels** ([SHORTCUTS.md](SHORTCUTS.md)): about 8.5 ms of its 24.2 a step. `G4R_I8_NLP` (exact) is written, not built.
 7. **Expert decode of `iq2_xs`, `iq2_xxs` and `iq1_m`,** never tuned, on the quick bench. `G4R_I8_BITS=1` gained nothing served on the Coder; one more served test on IQ2_XS, or it comes out.
-8. **Deeper drafts: not worth it now** ([drafting push](attempts/2026-12-24-drafting-push.md)). A second draft adds 27 % to a step, so it must be accepted 58 % of the time after the first: easy greedy text 82 %, sampled text 61 % (18 Dec), and with two requests it loses 9 %. Reopen when an extra row costs well under 3.4 ms.
+8. **Copied drafts and bigger prompt chunks: both won, neither is on** ([record](attempts/2026-12-28-prompts-and-copies.md)). Copied drafts on the Coder: two requests at once next. Chunks on IQ3_S and IQ3_XXS: 4,096 timed, then the KL of the better size.
+   Deeper drafts from the head itself stay off: a second one must be accepted 58 % of the time and gets 61 % on sampled text ([drafting push](attempts/2026-12-24-drafting-push.md)).
 9. **Error over a chain of kernels:** the same text through llama.cpp and here, compared layer by layer.
 
 ## Later
@@ -45,7 +47,7 @@ In order of promise, after a pass through the sources in `mined.toml` (22 Decemb
 4. **Kernel arguments in VRAM** (needs resizable BAR: the host has the room, the card's window is 256 MB; left off for now by the maintainer, a known fixed cost): hipfire measured 3.0-3.3 % on an
    R9700 at 512 to 32K of context. Without it, ask upstream to keep a replayed step's arguments in VRAM.
 5. **Prompts:** int8 matrix kernels reached 38-42 of about 55 TOPS on Strix Halo, held back by the scale step, not by memory (RadianceMemory). Work out
-   the same two figures for ours. Bigger chunks only on the packs larger than the card: 3072 was slower on the Coder.
+   the same two figures for ours. Bigger chunks only on the packs larger than the card (Next 8).
 6. **Images:** nothing useful in the sources. Time one, small and full size, before deciding anything.
 
 What the sources rule out is in [22 December's log](worklog/20261222-worklog.md).
