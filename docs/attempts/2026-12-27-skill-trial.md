@@ -81,7 +81,7 @@ Outcome: The exact and pair-sum forms add no error anywhere. The 8-bit form's er
 
 ## 8-bit dense inputs only where they pay (27 Dec)
 
-Outcome: Written before the served run; the result follows below
+Outcome: Five dense steps exact at no time lost: level with one request, 0.12 ms a step faster with two. Their error is gone at each step; the whole model's score is still to come
 
 The maintainer's decision: the five dense steps where 8 bits bought nothing seen go back to the exact form. **The switch:** `G4R_GV_I8_WIDE=1`, 8-bit inputs only at layers with more outputs than inputs: qkv, gate and q. By shape, as one kernel choice; no new kernel.
 
@@ -95,7 +95,7 @@ The maintainer's decision: the five dense steps where 8 bits bought nothing seen
 | K and V, 512 x 2560, `q6_K` | 6.9, 6.2 | 8.5, 6.5 | 9.1, 6.8 | 10.1, 8.1 |
 
 Two requests with a draft each make steps of three and four rows. There the exact form was the general one, not one built for the row count.
-**`G4R_GV_TIGHT=2 G4R_GV_TIGHT_RPW=1`, written on 24 December and never timed, is that form, and it wins:** the same bits in all 20 cases, us a launch:
+**`G4R_GV_TIGHT=2 G4R_GV_TIGHT_RPW=1` is that form, and it wins** ([25 December's bench](2026-12-24-kernel-push.md#the-run-25-dec) saw nothing on the K-quants, because the 8-bit form was taking their rows)**:** the same bits in all 20 cases, us a launch:
 
 | Exact pairs | 3 rows: general, built for it | 4 rows: general, built for it |
 |---|---|---|
@@ -110,3 +110,16 @@ Two requests with a draft each make steps of three and four rows. There the exac
 One weight row a wave (`TIGHT=2` alone) loses to two at `iq4_nl` and `iq4_xs`, and wins by 4 % only at `q6_K` 10240 x 2560 at three rows.
 
 **Predicted, before the served run:** one request 0 to 0.15 ms a step slower (0 to 1 %); two requests 0.1 to 0.3 ms faster than now, the built-for-it form paying for the exact steps and more; KL 0.0033 against 0.0039, which the run can't tell apart.
+
+**Measured, served,** 27 December, three boots an arm, 1,000 tokens, ms a step:
+
+| Arm | One request | Two requests |
+|---|---|---|
+| as served now | 12.82 | 17.85 |
+| `TIGHT=2`, `TIGHT_RPW=1` | 12.83, the same text | 17.63, the same text |
+| those and `I8_WIDE=1` | 12.76 | 17.73 |
+
+- As predicted with two requests, better than predicted with one. The new kernels alone save 0.22 ms with two; making the five steps exact gives back 0.10 of it.
+- With the switches off the new build's bits are the finished build's in 30 of 30 cases.
+- **By step** (the kernel check, 12 places, a planted 3 % error read back at all of them): no error beyond the last rounding at the five steps, the other three as before. The prices add up to KL 0.0006, against 0.0012.
+- Tokens a second with one request read 147 against 149: the text differs and fewer of its drafts were accepted (232 of 267, against 237 of 262). One text says nothing about acceptance.

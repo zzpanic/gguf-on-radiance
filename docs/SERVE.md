@@ -81,9 +81,9 @@ The serve log names each plugin switch that is on.
 | switch | effect |
 |---|---|
 | `G4R_GV_W16=1` | dense layers in blocks of 16 waves, at two or more token rows. About 3 % faster with two requests, 1-2 % slower with one. Same output |
-| `G4R_GV_W16=2` | the same from three token rows on: meant to keep the gain with two requests and leave one alone. Not built or measured yet. Same output |
-| `G4R_GV_TIGHT=2` | `G4R_GV_TIGHT=1`, and kernels built for exactly three and four token rows too: MTP depth 2 and 3, or two requests. Meant to make a deeper draft's extra rows cheaper. Not built or measured yet. Same output |
-| `G4R_GV_TIGHT_RPW=1` | with `G4R_GV_TIGHT=2`, two weight rows a wave at three and four token rows, so each value read from LDS serves both. Not built or measured yet. Same output |
+| `G4R_GV_W16=2` | the same from three token rows on. No gain served ([25 Dec](attempts/2026-12-24-kernel-push.md#the-run-25-dec)). Same output |
+| `G4R_GV_TIGHT=2` | `G4R_GV_TIGHT=1`, and kernels built for exactly three and four token rows too: MTP depth 2 and 3, or two requests with a draft each. Acts only where the 8-bit dense form doesn't take the rows. Same output |
+| `G4R_GV_TIGHT_RPW=1` | with `G4R_GV_TIGHT=2`, two weight rows a wave at three and four token rows, so each value read from LDS serves both: 6-24 % faster than the general exact form on most shapes on the bench, less on the smallest. Same output |
 | `RADIANCE_DF2_TAP=mean` | a DFlash2 drafter reads the mean of the four streams of a layer's finished output, which incoai's Flash-Next drafter was trained on, in place of the next layer's normed input. Only for a pack with the drafter in it. Not built or measured yet. Same output |
 | `G4R_NGRAM_SCALES=1` | the n-gram table's scales (3 GiB) are copied into system RAM, so a row that isn't there costs one read from the drive, not two: 2.5 % faster with one request, 4.6 % on new text. Same output |
 | `RADIANCE_HC_QUANT_E4M3=1` | Radiance's own switch: the hyper-connection weights rounded to 8 bits as they load. With the scales above 11 % faster with one request, 16 % with two. Rounds: KL 0.0039 on WikiText-2 ([record](attempts/2026-12-27-fast-set.md)) |

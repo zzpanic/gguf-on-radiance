@@ -22,18 +22,18 @@ the gains are estimates, the classes are fact where the form is written. tok/s f
 | 1 | Wave-sum result pinned before the one-lane store (aiter #9613) | all ours (correctness) | zero | 0 | **written**, no switch | build; same checksums |
 | 2 | N-gram rows: scales in RAM, then a cache of whole rows | the card waits (0.8; 2.5 new text) | zero | 0.1-0.8 (best 0.4) | scales written; the cache measured first (`G4R_NGRAM_LOG=2`, `ngram_cache_sim.py`) | a served log, then decide |
 | 3 | Hyper-connections in one launch, up loads before the wait, an epoch counter (aiter #9307) | hc, stock (0.9) | zero (its `dot2` form: order) | 0-0.9 (best 0.4) | open | trace stock 2.13.0's hc first: does it already do this? |
-| 4 | Dense token values in registers, R rows a wave (`G4R_GV_HOLD`) | dense (2.0) | zero | -0.1-0.5 (best 0.2) | **written**, compiled | `form_bench.sh`; 200 VGPRs at two rows may lose |
+| 4 | Dense token values in registers, R rows a wave (`G4R_GV_HOLD`) | dense (2.0) | zero | -0.1-0.5 (best 0.2) | **no gain served**, up to 15 % on the bench | `form_bench.sh`; 200 VGPRs at two rows may lose |
 | 5 | Shared expert inside the routed launch at its own type (ExLlamaV3 #627) | glue and dense small (1.0) | order | 0.1-0.5 | open: a mixed-type launch, days | after 3 |
-| 6 | 16-wave dense blocks from two token rows (`G4R_GV_W16=2`) | dense (2.0) | zero | 0-0.3; two requests 0.67 | written | serve |
+| 6 | 16-wave dense blocks from two token rows (`G4R_GV_W16=2`) | dense (2.0) | zero | 0-0.3; two requests 0.67 | no gain served | |
 | 7 | Uniform wave number in `gg_gemv_kernel` (`G4R_GV_UNI`) | dense at 3+ rows | zero | 0; two requests 0-0.5 | **written**, compiled | `form_bench.sh` at 3-4 rows |
 | 8 | Router, top-k and plan in one launch (Strata 10818) | glue, stock (0.7) | zero | 0-0.2 | open | an upstream question first |
 | 9 | One launch for matrices that share an input | dense (2.0) | order | 0-0.45 (best 0.1) | open | |
 | 10 | Expert decode with no barrier in its loop (KTQ) | experts (1.7) | zero | 0-0.1 on the Coder | open | IQ2_XS, whose types are untuned |
-| 11 | SWMMAC, bf16, dense rows | dense at 4-8 rows | order | 0; two requests 0-1.0 | **bench written** | `tests/swmmac_bench.cpp` |
+| 11 | SWMMAC, bf16, dense rows | dense at 4-8 rows | order | 0; two requests 0-1.0 | **lost** below 8 rows | `tests/swmmac_bench.cpp` |
 | 12 | `G4R_I8_BITS` on IQ2_XS | experts | zero | 0 on the Coder | written | one served test, or out |
 | 13 | Server checks: the power level (`high` pins the card at 2,350 MHz: 14-17 % slower, hipfire), a second compute queue, a spinning profiler thread | whole step | zero | 0, or a large step if one is wrong | open, minutes | read them while serving |
 | L1 | Int8 dense rows (`G4R_GV_I8`) | dense inputs | lossy, r 0.24 | 0.47; two requests 1.2 | won, off | the maintainer's call |
-| L2 | SWMMAC, int8, dense rows | dense inputs | lossy as L1 | L1's, and more only from about 8 rows | **bench written** | exact against an int8 form: the bench checks |
+| L2 | SWMMAC, int8, dense rows | dense inputs | lossy as L1 | L1's, and more only from about 8 rows | level at 1-4 rows, 8 % at 8 | exact against an int8 form: the bench checks |
 | L3 | Fewer experts: top 9 or 8 of 10 (`G4R_TOPK`) | the router's choice | lossy, r 2-7 (a guess) | 0.35 at 9, 0.7 at 8; IQ3_S 2.4-3.7 | written | `G4R_ROUTE_LOG` first |
 | L4 | The linear attention's state in f16 (`G4R_GDN_F16`) | a kept state | lossy, r 0.01 (wide) | 0.1, or a loss in acceptance | **written** | served A/B before KL |
 | L5 | Int8 prompt experts | prompts only | lossy as the served int8 experts | 0 decode; prompts +16-20 % (Strata's) | open | after L1 |
@@ -86,7 +86,7 @@ Radiance's own kernels use the same sum: an upstream issue, with this test, is t
 
 ## SWMMAC at 1 to 8 token rows (24 Dec, bench written)
 
-Outcome: It can't give today's dense bits: bf16 SWMMAC is another order (lossy, priced as the pair forms); int8 SWMMAC is exact against an int8 form. By instruction count it pays only from about 8 rows
+Outcome: Lost at 1-4 token rows, wins only at 8 (the run of 25 Dec, below). It can't give today's dense bits either: bf16 SWMMAC is another order; int8 SWMMAC is exact against an int8 form
 
 The sparse matrix core takes a 2:4 sparse A of 16 rows; each token row is two half-rows (positions 0, 1 and 2, 3 of every four), so up to 8 token rows fill one tile against 16 weight
 rows and 32 values (vLLM #45559, #67341). Today's dense rows sum each eight products in a `v_dot2_f32_bf16` chain and then apply the group's scale; the matrix core sums 32 in its own
@@ -112,7 +112,7 @@ Outcome: The ideas that needed only a listing are answered: loads and waits in t
 
 ## Dense rows with the token values in registers (`G4R_GV_HOLD`) (24 Dec, written)
 
-Outcome: Written, compiled, the same bits by construction; untimed
+Outcome: The same bits and up to 15 % faster on the bench, nothing when served (the run of 25 Dec, below)
 
 At two token rows a wave of the pair form reads 12.8 KB of LDS for a weight row of 1.8 KB, and each block stages the rows behind a barrier first. The hold kernel reads a lane's three
 units' token values from memory once, sums each eight as `gg_stage16` does, and runs 2 or 4 rows: no LDS for the token rows, no barrier. `gg_unit_exact`'s arithmetic is split out as
@@ -129,7 +129,7 @@ cost of a cold read (an upper bound: reads overlap). Exact either way; the only 
 
 ## The PC run plan (24 Dec, planned)
 
-Outcome: Planned, not run: seven steps, the expected result of each written before it runs
+Outcome: Steps 1 to 4 run on 25 December (the run of 25 Dec, below); the expected result of each was written before it ran
 
 One job on the card at a time (`tools/card.sh`), in a worktree, a new build directory. Expected results first; anything outside them is a bug to find before going on.
 
@@ -147,3 +147,32 @@ One job on the card at a time (`tools/card.sh`), in a worktree, a new build dire
 
 Not on this branch, and open in the list: hyper-connections in one launch (3), the shared expert in the routed launch (5), the router in one launch (8), shared-input launches (9),
 no-barrier expert decode (10). Number 3 starts with a trace of stock 2.13.0's hc kernels, which this session can't read.
+
+## The run (25 Dec)
+
+Outcome: No single kernel form gained anything served; four exact extras together saved 0.6 ms a step with one request and 0.9 with two, and the matrix core loses below 8 token rows
+
+The switches of the plan above, on the Coder with the switches served then. Written up on 27 December from the logs: until then other pages called these forms untimed.
+
+**On the bench,** all with the same bits:
+
+| Form | Result |
+|---|---|
+| `G4R_GV_HOLD`, 1 and 2 token rows | 10240 x 2560: `iq4_xs` -4.9 and -15.3 %, `iq4_nl` -1.9 and -7.4 %. 2560 x 2560: `iq4_xs` -13.1 and -5.9 %, `iq4_nl` -8.6 and -6.5 % |
+| `G4R_GV_TIGHT=2`, 3 and 4 rows | nothing on `q4_K` to `q6_K`, because the 8-bit form was taking those rows. `iq4_xs` 10240 x 2560 at 4 rows 50.2 to 46.6 us, `iq4_nl` 2560 x 640 at 3 rows 8.7 to 7.3 |
+| `G4R_GV_W16`, 3 and 4 rows | `iq4_xs` 10240 x 2560 at 4 rows 50.2 to 40.2 us; `q4_K` 5 % faster at 3 rows, `q6_K` 4 % slower |
+| SWMMAC, 8192 x 2560 | bf16: 16 % slower than the dot form at 2 rows, 6 % at 4, 37 % faster at 8 (56.3 to 35.4 us). int8: level at 1 to 4 rows, 8 % faster at 8 |
+
+**Served,** three boots an arm, 1,000 tokens, ms a step. Noise is about 0.05 with one request and 0.15 with two:
+
+| Arm | One request | Two requests |
+|---|---|---|
+| as served then | 16.16 | 20.15 |
+| `G4R_GV_HOLD=2` | 16.10 | 20.18 |
+| `G4R_GV_W16=2` | 16.17 | 19.99 |
+| `HOLD=2`, `TIGHT=2`, `TIGHT_RPW=1`, `UNI=1` and `G4R_NGRAM_SCALES=1` together | **15.59** | **19.26** |
+
+- `HOLD` won 15 % on a launch and nothing served: those types are a small part of the Coder's dense rows, and the larger types gained nothing.
+- The bundle's gain can't be split from this run. With one request `TIGHT` and `UNI` change nothing (they act from three rows), so there it is the n-gram scales. They were later served alone and
+  gave 2.5 to 4.6 % ([record](2026-12-27-fast-set.md)).
+- Deeper drafts with the bundle, 500 tokens, one request: 137 tok/s at one draft, 158 at two, 164 at three. At 1,000 tokens 122, 139 and 137; with two requests 194, 176 and 170.
