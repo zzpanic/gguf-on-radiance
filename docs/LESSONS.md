@@ -22,6 +22,9 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
 - **A figure above the possible maximum means the maximum is wrong,** and so are its neighbours: repeated or cached reads make a bench look better than the card.
 - **A bench gain of 1-4 % on some launches is 0-2 % served,** and the first arm of a cycle pays the drive: clear the page cache for each boot (`FRESH=1`).
 - A median hides rare waits. Look at how the steps differ, too.
+- **Lock the memory of a pack larger than the card.** An ordinary shell can't (`ulimit -Hl`), podman says nothing, and at each swap the driver stops the card: 134 s in four minutes on IQ3_S, 2 s with the limit lifted.
+  `evicted_ms` under `/sys/class/kfd/kfd/proc/` counts it. `ab.sh` now says UNLOCKED MEMORY and FROZE.
+- **Read 20 bytes when you need 20.** A script that copied whole tensors to look at their first row pushed gigabytes through memory beside a running test, and stopped it.
 - **Work out the rough answer by hand first** (`tools/inject/budget.py brackets`). A model's figure or a measurement outside it is a warning to look into, not a result.
 
 ## Accuracy
@@ -31,6 +34,9 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
 - **A harmless change moves the text too:** KL about 0.003, and other words in 4 texts of 10. Use several as the yardstick, not one, **of different kinds, and count their own spread in every error:**
   left out, one int8 kernel read 0.0001 and 0.0008 to 0.0010 on the same text, each with an error of 0.0002 to 0.0003.
 - **An explanation found in the data is a guess until it predicts a run it wasn't built from.** "Prompt or decode" split seven harmless runs neatly; a stored run disproved it.
+- **A tolerance belongs to a place in the calculation, not to a kernel.** One dense kernel runs at nine places and an error costs up to four times as much at one as at another. Write the most exact form first; faster ones go where they fit.
+- **Theory gives the shape, experiment the size.** Measured over predicted ran from 0.03 (output layer) to 2 (router): correct each group before ranking places across groups.
+- **A place that chooses has no size of error:** count how often the choice changes.
 - **Follow the order of the calculation:** experts of a layer are blended and forgive most, the output layer forgives nothing.
 - **Parts add up well above the noise floor, not near it:** 5 % errors in two parts came to 0.0117 for 0.0122 expected, but five tiny ones to half their sum. The run with everything on decides.
 - **A switch that did nothing looks perfectly safe,** and so does a control that did nothing. Check that an arm's scores differ from the exact one's.

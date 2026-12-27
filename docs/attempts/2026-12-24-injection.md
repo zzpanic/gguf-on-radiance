@@ -148,3 +148,25 @@ No new runs: the stored ones scored again with `tools/inject/analyse.py`, which 
 - **Not explained:** why the kinds differ. "The prompt's kernels changed too" fits these seven, but the served int8 experts of 24 Dec changed the prompt and read 0.0071. Don't correct figures by it.
 - **For the lossy and exact run sheet:** two of the three arms of `m3-yardstick` would repeat stored runs bit for bit, and the spread hides the answer, so it can't settle the yardstick. The 16-layer split can be seen (0.004 expected between its bands); the router at one unit
   (0.0018) and the token lookup at 2 % (0.0013) are at the edge.
+
+## Theory, measurement and time, side by side (27 Dec)
+
+Outcome: Nothing cheap is left to turn into 8 bits on the Coder. The theory has the structure right and the sizes wrong by 0.03 to 2 times, so each group is corrected by its measurement
+
+`tools/tolerance.py chart --budget 0.006` on the 26 December trace of B fastest (one request, two token rows, 60 steps); a second boot gave the same to 0.1 ms. Nothing new was run. Price: the KL of a 0.6 % error, about what int8 inputs make, at every layer of the place.
+
+| Place | Served as | Price | Time, ms | Floor | Left |
+|---|---|---|---|---|---|
+| Experts: gate and up | int8 | 0.0003 | 2.23 | 1.55 | 0.68 |
+| Experts: down | int8 | 0.0002 | 1.72 | 1.03 | 0.70 |
+| Linear attention: qkv | int8 | 0.0003 | 1.30 | 1.11 | 0.19 |
+| Linear attention: output | int8 | 0.0002 | 1.21 | 0.69 | 0.52 |
+| Linear attention: state update | bf16, f16 state | 0.025, theory only | 0.57 | 0.24 | 0.33 |
+| Router | bf16 | 0.0058 | 0.29 | 0.11 | 0.19 |
+| Activations and the experts' sum | bf16 | 0.006, theory only | 0.43 | 0.32 | 0.12 |
+| Hyper-connections, reading and writing | 8-bit weights, bf16 | 0.0011 and 0.0032 | 1.01 | 1.20 | 0.03 |
+| Output layer | bf16 | 0.00004 | 0.84 | 0.82 | 0.02 |
+
+- **Of 3.7 ms over the floors, 2.4 are at places already in 8 bits:** exact work on the kernels. The largest single one is the wide output projection, 2560 x 6144, known since 22 December (0.72 ms then).
+- **The floor counts bytes only.** Reaching it is not promised: a launch, the arithmetic and the wait for the last wave come on top.
+- **Limits of the prices:** a group's KL is known to about 0.0013; the split inside a group is the theory's; places are added as if independent.

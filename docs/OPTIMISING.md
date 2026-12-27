@@ -52,10 +52,10 @@ Speed comes second, and a change is judged against the accuracy budget, not on i
 
 **Track B, speed: where is there time left that the output won't miss?** Starts when track A's chart is measured, not only predicted.
 
-1. **Side by side, step by step:** the accuracy chart, the weights' accuracy, the time now and the time floor for these weights.
+1. **Side by side, step by step:** the accuracy chart, the weights' accuracy, the time now and the time floor for these weights. `tools/tolerance.py chart` makes it from a saved trace.
 2. **Look where the tolerance is high and time is left** for speedups not tried yet: results kept between steps in fewer bits, fast approximations, steps merged or left out. Same-bits speedups cost
    nothing, so they need no budget and may be taken at any time.
-3. **One kernel, several steps:** where the steps differ in tolerance, consider two variants, a fast one and an accurate one, chosen by the step.
+3. **One kernel, several steps:** the tolerance is the step's, not the kernel's ([KL.md](KL.md#each-places-tolerance)). The first kernel for a weight type is the most exact one; faster variants go only to the steps that can stand them.
 4. **Judge each change by its share of the budget** and the time it saves, beside everything else spent, then the whole set together at the end.
 
 [INJECTION.md](INJECTION.md) has the tool and the error model, [KL.md](KL.md#how-much-may-a-faster-kernel-cost) the scores. The working steps are two skills: `map-accuracy` for track A, `accuracy-budget` for track B. The real limit is the maintainer's to

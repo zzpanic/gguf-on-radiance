@@ -18,7 +18,10 @@ Beside each step's share of the budget put its time now, its time floor and the 
 - **exact only:** time left, but sensitive, or the time is waiting or launches, which no rounding removes;
 - **leave alone:** no time left, whatever its tolerance. List roundings that buy no speed too: accuracy to win back.
 
-A kernel used at several steps may want two forms, a fast one and an accurate one, chosen by the step. **KL per ms saved ranks the candidates,** beside the shortcuts already served. It isn't a pass mark: the
+`tools/tolerance.py chart --trace TRACE.csv --list PACK.list --budget KL` makes this table from a saved trace: price, time, floor and class for each place, and which kernel serves which places.
+
+**The tolerance is the place's, not the kernel's** ([KL.md](../../../docs/KL.md#each-places-tolerance)). A kernel used at several places may want two or more forms; each place takes the cheapest that meets its limit. The first is always the most exact for the
+GGUF's weights. A place that chooses (router, block choice) is judged by how often its choice changes. **KL per ms saved ranks the candidates,** beside the shortcuts already served. It isn't a pass mark: the
 maintainer's total budget decides, and a mark built on one small KL carries all of that KL's error.
 
 The method for any model and engine is the `inference-accuracy` skill; this one adds what is particular here.
@@ -33,7 +36,7 @@ The method for any model and engine is the `inference-accuracy` skill; this one 
 3. **Fake the rounding** in today's kernel, with the model's real numbers (`G4R_INJ` mode `qgrp` or `mant` on the kernel's input), and score it (`score-accuracy`). Check in the scores that the arm differs from the exact one: a
    switch that does nothing looks perfectly safe. Fails: try early, middle and late layers apart, or drop it.
 4. **Long replies:** the same on replies as long as those in use, both arms following the same text.
-5. **Write the kernel** (`try-kernel-form`, `add-kernel`), **hold it to its tolerance in the bench** ([KL.md](../../../docs/KL.md#each-kernels-tolerance)), then a served A/B. No gain there: take it out.
+5. **Write the kernel** (`try-kernel-form`, `add-kernel`), **inspect it at each place it will serve** (`tools/tolerance.sh`; a new form is a `[[variant]]` in `tools/tolerances.toml`), then a served A/B. No gain there: take it out.
 
 ## At the end
 

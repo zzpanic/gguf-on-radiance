@@ -133,6 +133,7 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [The injection runs, planned with their expected results (24 Dec, planned)](2026-12-24-injection.md#the-injection-runs-planned-with-their-expected-results-24-dec-planned) | Planned, not run: eight stages, about 90 arms of 4 minutes; every arm's expected r is below, from tools/inject/model.toml as it stood |
 | [The injection runs, measured (26-27 Dec)](2026-12-24-injection.md#the-injection-runs-measured-26-27-dec) | Laws for dense layers, experts, the router and the stream. Hand predictions were 2 to 5 times too high for int8 inputs and leaning errors, 3 times too low for the router. An `i8` KV cache costs nothing seen on this text |
 | [The error bars were too narrow (27 Dec)](2026-12-24-injection.md#the-error-bars-were-too-narrow-27-dec) | Harmless changes range from KL 0.0067 to 0.0079 on the forced text, and the tool left that out of its error. Costs under about 0.0013 are not told apart; the laws hold, with wider errors |
+| [Theory, measurement and time, side by side (27 Dec)](2026-12-24-injection.md#theory-measurement-and-time-side-by-side-27-dec) | Nothing cheap is left to turn into 8 bits on the Coder. The theory has the structure right and the sizes wrong by 0.03 to 2 times, so each group is corrected by its measurement |
 
 ### [24 December 2026: the kernel experiment](2026-12-24-kernel-experiment.md)
 

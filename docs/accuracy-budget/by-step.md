@@ -2,7 +2,8 @@
 
 > **Theory, unchecked.** Worked out with no card (27 Dec). The accuracy track's injections ([OPTIMISING.md](../OPTIMISING.md#two-tracks-accuracy-first-then-speed)) are to check it; until then its ranking and
 > sizes are predictions, not results. What is already known against it, from the runs of 26 and 27 Dec: the router costs more than the stream at the same error (mean KL above the floor 0.0028 at 0.3 %, against 0.0017 for the
-> stream at 0.33 %), where the table puts it at a fifth; and the pack's token embedding is `iq4_xs`, not `iq4_nl`.
+> stream at 0.33 %), where the table puts it at a fifth; measured over predicted is 0.11 to 0.19 for the dense layers, 0.3 to 0.5 for the experts, 1.8 to 2.0 for the router and 0.03 for the output layer
+> (`tools/tolerance.py chart` corrects each group by it); and the pack's token embedding is `iq4_xs`, not `iq4_nl`.
 
 A theoretical accuracy budget for the Coder, with speed left out. Written 27 December 2026 (Brisbane), from the model's published
 architecture, the project's records and a model of how an error travels to the output. Nothing here was run on the card or sent to the PC.

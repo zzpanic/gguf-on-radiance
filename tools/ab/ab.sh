@@ -83,6 +83,7 @@ PY
     sleep 3
   done
   echo "$tag ($a) booted in $((SECONDS-t0)) s; level $(cat /sys/class/drm/card*/device/power_dpm_force_performance_level | head -1), fclk levels $(tr '\n' ' ' < $(ls -d /sys/class/drm/card*/device/pp_dpm_fclk | head -1))" >> "$L"
+  grep -q 'could not be locked against swap' "$O/serve-$tag.log" && echo "UNLOCKED MEMORY $tag: this shell may lock $(ulimit -Hl) KiB. With little RAM free the card stops at each swap (docs/SERVE.md, If replies freeze)" >> "$L"
   grep -m1 'expert prefetch on' "$O/serve-$tag.log" >> "$L" || echo "NO 'expert prefetch on' LINE $tag" >> "$L"
   grep -m1 'kernel selection' "$O/serve-$tag.log" >> "$L" || true
   off_check "$O/serve-$tag.log" ${ENVS[$a]} >> "$L" || exit 1
@@ -94,7 +95,7 @@ run() { # run TAG ARM
   if [ -n "${KLD_SRC:-}" ]; then   # KLD_SRC=a Radiance checkout: collect tests/kld_decode.py's texts instead of timing
     if [ "${KLD_SRC#ref:}" != "$KLD_SRC" ]; then set -- "$tag" tests/kld_forced.py "${KLD_SRC#ref:}"; elif [ "${KLD_SRC#lcb:}" != "$KLD_SRC" ]; then set -- "$tag" tools/quality/lcb_client.py "${KLD_SRC#lcb:}"; elif [ "$KLD_SRC" = loop ] || [ "$KLD_SRC" = cipher ]; then set -- "$tag" tests/enough.py "" "$KLD_SRC"; elif [ "$KLD_SRC" = enough ]; then set -- "$tag" tests/enough.py; else set -- "$tag" tests/kld_decode.py "$KLD_SRC"; fi
     python3 -I "$here/$2" ${4:-collect} "$O/$tag.json" ${3:+"$3"} >> "$L" 2>&1 || { echo "KLD $tag FAILED" >> "$L"; exit 1; }
-    podman stop -t 60 g4r-ab >/dev/null 2>&1; wait $SP 2>/dev/null; return
+    podman stop -t 60 g4r-ab >/dev/null 2>&1; wait $SP 2>/dev/null; froze "$tag"; return
   fi
   python3 -I "$here/tools/profile/power.py" 3600 > "$O/power-$tag.txt" 2>&1 & PW=$!
   [ "$DEPTHS" = none ] || python3 "$AB/decode.py" "$tag" $DEPTHS > "$O/ctx-$tag.txt" 2>&1 || { echo "CTX $tag FAILED" >> "$L"; tail -3 "$O/ctx-$tag.txt" >> "$L"; exit 1; }
@@ -106,8 +107,10 @@ run() { # run TAG ARM
   fi
   kill $PW 2>/dev/null; wait $PW 2>/dev/null; echo "power $tag: $(tail -1 "$O/power-$tag.txt")" >> "$L"
   [ "$DEPTHS" = none ] || cat "$O/ctx-$tag.txt" >> "$L"; [ "$TWO" = 1 ] && cat "$O/ctx2-$tag.txt" >> "$L"
-  podman stop -t 60 g4r-ab >/dev/null 2>&1; wait $SP 2>/dev/null
+  podman stop -t 60 g4r-ab >/dev/null 2>&1; wait $SP 2>/dev/null; froze "$tag"
 }
+froze() { # the card stood still for 5 s or more: scores hold, times don't
+  local n; n=$(grep -c 'has seen no queue advance' "$O/serve-$1.log"); [ "$n" = 0 ] || echo "FROZE $n time(s) $1: its times don't count" >> "$L"; }
 # Gate (22 Dec): the card's VRAM rate before and after; a capped card times nothing (tests/vram_bw.sh).
 "$here/tests/vram_bw.sh" >> "$L" 2>&1 || { echo "VRAM GATE FAILED: not starting" | tee -a "$L"; exit 1; }
 echo "== $(date +%H:%M:%S) $STEP start: arms ${names[*]}, cycles $CYCLES, depths $DEPTHS, two-request $TWO; level $(cat /sys/class/drm/card*/device/power_dpm_force_performance_level | head -1)" >> "$L"

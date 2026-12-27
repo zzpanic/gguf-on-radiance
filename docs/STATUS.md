@@ -13,17 +13,19 @@ Its **B fastest** set is 14-20 % faster than the same build with today's switche
 - **LiveCodeBench,** B fastest against a zero-loss arm: ready, paused. It is the hold point: a negligible effect means v0.1.6, and nothing after it starts by itself.
 - **May the 8-bit hyper-connections ship** (`RADIANCE_HC_QUANT_E4M3=1`)? They are about 70 % of B fastest's extra drift and most of its speed over set A.
 - **The accuracy plan** ([79 runs, 11 hours](attempts/2026-12-27-accuracy-by-step.md)): after that decision.
+- **The total accuracy budget.** With it, `tools/tolerance.py chart --budget KL` says which places may round and which stay exact ([KL.md](KL.md#where-the-coders-budget-goes)); without it no place has a limit.
 
 ## Next
 
 1. **For v0.1.6, once decided:** `RADIANCE_HC_QUANT_E4M3`, `G4R_NGRAM_SCALES` and `G4R_GDN_F16` into `serve/coder-default.env`, the release checks, the extras on the other four packs, then BetterBench on v0.1.5 and the new build on the same day.
 2. **`i8` KV on the 132 short texts again:** 24 December's figure and 27 December's contradict each other ([record](attempts/2026-12-24-injection.md)).
 3. **The accuracy plan's new injection points:** n-gram layer, linear attention's output, attention's output. Can be written before the plan is run. Two of its runs could test the claim that early layers cost far more than late ones.
-4. **`hc_lds_barrier` in `g4r_hc.hip`:** an explicit wait for local memory, as stock 2.13.0 writes it. Only `G4R_HC=1`, `2`, `4`, `5` use it.
-5. **IQ3_S's speed is experts copied from RAM, not its kernels** ([SHORTCUTS.md](SHORTCUTS.md)): about 8.5 ms of its 24.2 a step. `G4R_I8_NLP` (exact) is written, not built.
-6. **Expert decode of `iq2_xs`, `iq2_xxs` and `iq1_m`,** never tuned, on the quick bench. `G4R_I8_BITS=1` gained nothing served on the Coder; one more served test on IQ2_XS, or it comes out.
-7. **Deeper drafts** ([drafting push](attempts/2026-12-24-drafting-push.md)): two drafts with B fastest gave 149 tok/s with one request, against 137 with one.
-8. **Error over a chain of kernels:** the same text through llama.cpp and here, compared layer by layer.
+4. **`tools/tolerance.sh`, its first run on the card** (two boots, a few minutes): each kernel form's error at each place. Then the linear-attention state's price, the largest that rests on theory alone.
+5. **`hc_lds_barrier` in `g4r_hc.hip`:** an explicit wait for local memory, as stock 2.13.0 writes it. Only `G4R_HC=1`, `2`, `4`, `5` use it.
+6. **IQ3_S's speed is experts copied from RAM, not its kernels** ([SHORTCUTS.md](SHORTCUTS.md)): about 8.5 ms of its 24.2 a step. `G4R_I8_NLP` (exact) is written, not built.
+7. **Expert decode of `iq2_xs`, `iq2_xxs` and `iq1_m`,** never tuned, on the quick bench. `G4R_I8_BITS=1` gained nothing served on the Coder; one more served test on IQ2_XS, or it comes out.
+8. **Deeper drafts** ([drafting push](attempts/2026-12-24-drafting-push.md)): two drafts with B fastest gave 149 tok/s with one request, against 137 with one.
+9. **Error over a chain of kernels:** the same text through llama.cpp and here, compared layer by layer.
 
 ## Later
 

@@ -1,4 +1,4 @@
-/* A stand-in for Radiance's rad_abi.h, for tests/inject_emu.sh only: the few types and helpers g4r_inject.hip and its test use,
+/* A stand-in for Radiance's rad_abi.h, for tests/inject_emu.sh and tests/tolerance_test.py: the few types and helpers they use,
  * shaped as tests/ple_conv_check.cpp uses the real ones. The card build reads the real header from the SDK. */
 #pragma once
 #include <cstddef>
@@ -14,6 +14,7 @@ struct RadTensor { void* data; uint32_t dtype; uint32_t rank; int64_t shape[8]; 
 struct RadArgs { const RadTensor* t; int n_t; const RadParam* p; int n_p; void* scratch; int64_t scratch_bytes; };
 typedef int (*RadLaunchFn)(const RadArgs*, RadStream);
 typedef int64_t (*RadScratchFn)(const RadArgs*);
+struct RadKernelInfo { const char* op; const char* name; RadLaunchFn launch; };      /* tests/tol_rec.hip copies a row whole and changes its launch */
 inline const RadTensor* rad_arg_in(const RadArgs* a, int i) { return a && i < a->n_t && a->t[i].data ? &a->t[i] : nullptr; }
 inline long long rad_tensor_numel(const RadTensor* t) { long long n = 1; for (uint32_t i = 0; i < t->rank; ++i) n *= t->shape[i]; return n; }
 inline int rad_tensor_is_contiguous(const RadTensor* t) {

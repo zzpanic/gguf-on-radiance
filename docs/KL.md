@@ -180,21 +180,55 @@ What each part of the Coder stands, from a known error added to it ([figures and
 
 Nothing carries over: another model, or another pack, is measured again.
 
-### Each kernel's tolerance
+### Each place's tolerance
 
-The maintainer's rule (27 Dec): as in manufacturing, the whole has a limit, each part gets a share, and **every kernel is measured in a microbench, with a minimum number of samples, to show it keeps to its share.**
-It reaches where the text's score can't: a cost under about 0.0013 KL is hidden by harmless changes, but a kernel's own error can be known to a few percent.
+The maintainer's rule (27 Dec), from manufacturing: the finished part has a limit, every step in making it takes a share, and each is inspected against its share. Here the finished part is the next token.
+**The tolerance belongs to a place in the calculation, not to a kernel.** One dense kernel runs at nine places, and the same error costs up to four times as much at one as at another.
 
-1. A step's share of the budget and its law (KL at three or more doses large enough to see) give its largest allowed error.
-2. **Samples:** an rms from 64 outputs is known to 17 %, from 200 to 10 %, from 800 to 5 %. At least 800 outputs over 8 input rows or more, from the model's own activations.
-3. The exact kernel through the same bench gives the bench's floor, and a kernel made bad on purpose must fail.
-4. It passes if its error against a double-precision sum, **plus the uncertainty,** is inside. Lean is judged on its own.
+**The chain, in order:**
 
-**Worked example, int8 dense rows** (calculated): their error of 0.53 to 0.65 % and the law from 1.1, 2.1 and 4.3 % give KL 0.0007 to 0.0010 (0.0004 to 0.0016 with the doses' errors). The direct score could only say
-"at most about 0.0013". It is read back from larger doses, not measured.
+1. **Theory:** what an error at each place should cost, from the model's structure ([by-step.md](accuracy-budget/by-step.md)). It gives the shape of the budget before any run.
+2. **Experiment:** the same known error at a group of places, measured. It corrects the theory's size; the split inside a group stays the theory's until each place has its own run.
+3. **Time:** what each place takes in a traced step, and its floor. Only what lies between them can be bought.
+4. **Sort:** where time is left and an error is cheap, fewer bits; where an error is dear or no time is left, the exact kernel stays.
+5. **Kernels by place.** The first kernel for any weight type is **as exact as it can be made, for the weights the GGUF gives.** Faster forms come after it, one or several, and each place takes the cheapest that meets its limit.
+6. **Inspect** each form at each place in the bench, on the model's own inputs.
+7. **The whole set together** has the last word, by its score.
 
-**Not done yet.** Today's benches print an error and don't judge it. `gemv_bench` with `BENCH_REF=1` takes 64 weight rows on one set of made-up activations, so its figure is good to about 17 %;
-`moe_bench` compares int8 with the exact kernel, not with the true sum; `wmma_check` fails an int8 prompt kernel over 1 %, a round number. None measures lean, and no kernel has a tolerance.
+`tools/tolerance.py chart` does 1 to 4 from a saved trace, with no card. `tools/tolerance.sh` does 6 on the card. The places, laws, limits and forms are in `tools/tolerances.toml`.
+
+**How errors stack over 48 layers** is why size alone isn't enough. Think of a rod with 30 bends that has to end up pointing the right way:
+
+| The error | Over n layers | What to watch |
+|---|---|---|
+| goes either way, like bends that vary around the right angle | root n | its spread |
+| leans the same way each time, like every bend a little short | up to n | its centre; that takes far more samples to know than the spread |
+| leans one way here and the other way there | cancels, wholly or partly | the lean of each layer with its sign, not its size |
+
+The bench reports spread, centre and both sums over the chain. **What was measured is milder than the rod:** at attention's and the output projections, errors leaning one way cost no more than random ones of the same size
+([record](attempts/2026-12-24-injection.md#the-injection-runs-measured-26-27-dec)), because each layer's error points somewhere else in a 2,560-wide space and later layers rescale it. So a lean is reported and priced by its size, and flagged
+where it outweighs the spread.
+
+**Places that choose** (the router's ten experts, attention's blocks) have no size of error: the choice is the same or it isn't. Their measure is how often it changes, and how much weight goes with it (`tools/tolerance.py choice ROUTE.log`).
+
+**Samples:** an rms from 64 outputs is known to 17 %, from 200 to 10 %, from 800 to 5 %. At least 800 outputs over 8 input rows, or the answer is MORE SAMPLES, not PASS. The bench has to read back a 3 % error put in on purpose, or nothing it says counts.
+It reaches where the text's score can't: a cost under about 0.0013 KL is hidden by harmless changes, but a kernel's own error can be known to a few per cent.
+
+### Where the Coder's budget goes
+
+Calculated on 27 December for the B fastest set: theory corrected by the injections, the 26 December trace, floors at 639 GB/s. Prices are the KL of a 0.6 % error, about what int8 inputs make, at every layer of the place.
+
+| What | Places | Time left over the floor |
+|---|---|---|
+| **In 8 bits already** | experts (gate and up 0.68 ms, down 0.70), linear attention's output 0.52, its qkv 0.19, attention's output 0.15, linear attention's gate 0.10 | 2.4 ms: exact work on the kernels, no accuracy to spend |
+| **Keep at peak precision** | the router (KL 0.0058 for at most 0.19 ms), linear attention's state (0.025 by theory, 0.33 ms), the activations and the experts' sum (0.006 by theory, 0.12 ms) | 0.6 ms: too dear |
+| **Exact, nothing to gain** | output layer, writing the stream, the n-gram layer, attention's scores, the final read | under 0.1 ms each |
+
+- **No place is left where 8-bit inputs would buy speed cheaply.** What int8 can buy on the Coder is bought.
+- **The theory is right about the structure, not the sizes.** Measured over predicted: dense 0.11 to 0.19, experts 0.3 to 0.5, router 1.8 to 2.0, output layer 0.03. So a price marked "theory" can be wrong by ten times or more. The state's is
+  the one to measure first: it's the largest, and nothing has tested it.
+
+**Not done yet:** the bench hasn't run on the card, so no kernel has an inspected error; no place has a limit until the maintainer sets the total; and a kernel's form is one switch for all its places, so choosing by place needs plugin code.
 
 ### What a score can and can't say
 
