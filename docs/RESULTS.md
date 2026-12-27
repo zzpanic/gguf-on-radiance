@@ -32,7 +32,7 @@ Measured on:
   keeps out of VRAM (the token embedding and the vision tower in system RAM, the n-gram table on disk) and the draft head. For
   the 27B it is what the engine loaded. Flash-Next's experts don't all fit on one card: the rest of these bytes sit in system RAM.
 - **KL against BF16**: what the quant lost: how far the pack's next-token predictions are from the bf16 model's, in nats; lower is better. ISTA-DASLab's five
-  builds have none, as no recording of the BF16 Flash-Next is public ([KL.md](KL.md#getting-the-reference)). It is the mean over
+  builds have none here, as the public recording of the BF16 Flash-Next is another engine's on another text: [scored separately](#accuracy-against-the-full-model). It is the mean over
   the text the model wrote itself, with Radiance's own tool (`kld-ref`) on StillDeadcode's reference recording, the one
   behind the figures on the Radiance packs' cards. KV cache bf16, no drafts. p99 is the worst 1 % of positions; same top token is how
   often the most likely token is the same. The tool reads documents as prompts, so the int8 expert decode kernels are not in
@@ -83,6 +83,22 @@ the KL against BF16 above.
 
 The faster kernels cost nothing measurable: shipped and plain differ by less than the error on every model. Our KV cache is `i8` and
 llama.cpp's f16; how much of the figure that explains isn't measured.
+
+## Accuracy against the full model
+
+Distance from the full BF16 Flash-Next over 29,043 written steps of code, prose and WikiText-2, each forced, scored on 27 December 2026 with these plugins on Radiance 2.13.0 and with llama.cpp b12738 (Vulkan) on the same GGUF. The reference is
+[jyohukuchan's recording](https://huggingface.co/datasets/jyohukuchan/qwen38-flash-next-bf16-logits), made with exllamav3. KV `i8` here, f16 in llama.cpp; no drafts. Lower is better.
+
+| | Coder IQ1_M: KL | same first choice | IQ3_S: KL | same first choice |
+|---|---|---|---|---|
+| llama.cpp, same GGUF | 0.533 | 72.85 % | 0.141 | 88.53 % |
+| these plugins, exact kernels | 0.534 | 72.87 % | 0.144 | 88.39 % |
+| exact kernels, some sums in another order | 0.538 | 72.68 % | 0.141 | 88.23 % |
+| these plugins, v0.1.5's kernels | 0.535 | 72.69 % | 0.148 | 88.25 % |
+| **these plugins, the faster path (v0.1.6)** | **0.539** | 72.64 % | **0.136** | 88.56 % |
+
+- **What the file loses is far more than what any engine or kernel adds.** The Coder is scored against the model it was pruned from, so its pruning counts.
+- The third row changes nothing that matters, and moves the figure by 0.004 and 0.002. Differences of that size say nothing. IQ3_S's faster path came out nearer the original than its exact kernels, in two runs with identical results; that is this text, not better quality.
 
 ## Flash-Next Coder in detail
 
