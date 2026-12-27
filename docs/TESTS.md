@@ -26,6 +26,7 @@ anything timed: a profiling level that isn't undone properly leaves the card at 
 | `tests/run.sh GGUF` (`make_synthetic.py` or `subset_gguf.py` make a small one), `decoder_check.sh`, `host_check.sh`, `plan_check.sh`, `tokenizer_check.sh` | CPU, llama.cpp, Radiance | import, block decoders bit for bit against llama.cpp, int8 sums, the plan, the tokenizer |
 | `tests/ngram_check.sh` | SDK image, or g++ and `ABI=` Radiance's `abi/` | the decode gather of n-gram rows against its definition, bit for bit |
 | `tests/chain_check.sh PLUGIN.so` | SDK image | each chained kernel empties the scalar cache before it reads; kernels that spill. A minute |
+| `tests/scratch_check.sh PLUGIN.so` | SDK image | kernels that use scratch memory (spills, or a table that didn't fit in registers) against `tests/scratch.expected`: a new one, or one that uses more, fails. Under a minute |
 | `tests/claims_check.sh PLUGIN.so` | SDK image | which operations the plugin takes from Radiance with no switch set, against `tests/claims.expected`. No checksum shows a change here. A change you meant: `--write`, with a served A/B |
 | `tests/so_tests.sh TEST ARGS` | card | `wmma_check` against llama.cpp; `rows_check`, `moe_bench`, `gemv_bench`, `rerank_gpu_check`; `cr_gpu_check` with `G4R_CR=1` on a `-DG4R_CR` build, every output against the exact sum, no tolerance. All on a finished plugin: `SO=PLUGIN.so`. Run it alone first, to build them |
 | `tests/kbench_gpu.sh MODEL --op NAME` | card | an operation in Radiance's own bench against `plugins/g4r_ref`, a plain CPU version |

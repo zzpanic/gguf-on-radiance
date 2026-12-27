@@ -72,16 +72,18 @@ using std::min;
 #define __host__
 #define __builtin_amdgcn_fdot2_f32_bf16 h_dot2
 #define __builtin_amdgcn_perm h_perm
+#define __builtin_amdgcn_sched_barrier(x) ((void)(x))      /* an order for the compiler, no arithmetic */
 #define __builtin_amdgcn_sudot4 h_sudot4
 namespace dev {
 ''' + dev + "template <int T> struct Gg;\n" + r'''template <bool NT = false>
 static inline uint32_t gg_u8(const uint8_t* p) { return *p; }
 ''' + cut(ker, "/* Q4_K: d, dmin", "/* The float logical form: 32 values") \
+  + "__device__ __forceinline__ float gg_h2f_hw(uint32_t h);\n" \
   + cut(ker, "__device__ __forceinline__ int gg_sd4(", "/* OPT: the forms behind") \
   + "static int gg_moe_tok(const int32_t*, int i, int, int, int) { return i; }\n" \
   + cut(ker, "/* Eight bf16 activations widened", "/* CH `r4dchain`: the chained form (r4d_chain.h); no block") \
   + cut(ker, "constexpr int kGvExactUF", "/* One row group a block") \
-  + cut(wm, "__device__ __forceinline__ float gg_wm_fin", "template <int T, int MT, bool MOE, typename OT>\n__global__") + r'''
+  + cut(wm, "__device__ __forceinline__ float gg_wm_fin", "template <int T, int MT, bool MOE, typename OT, bool PF = true>") + r'''
 }
 using namespace dev;
 static std::mt19937 rng(7);

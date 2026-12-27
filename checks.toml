@@ -35,6 +35,14 @@ gate = "required"
 scope = "build"
 needs = "the SDK image, no GPU"
 
+[checks.scratch]
+# Kernels that spill, against the known ones: v0.1.5 had 3, the first v0.1.6 build 54, and the report in chain_check failed nothing.
+command = "tests/scratch_check.sh {so}"
+passed = "^scratch_check: PASS"
+gate = "warn"
+scope = "build"
+needs = "the SDK image, no GPU"
+
 [checks.decoders]
 command = "tests/decoder_check.sh"
 gate = "required"

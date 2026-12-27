@@ -1,0 +1,64 @@
+# Kernels of the served build (-DG4R_I8) that may use scratch memory: bytes, name, by reason. tests/scratch_check.sh fails on any other.
+
+# iq3_s prompt kernels, SERVED: one or two registers over the 256, as in v0.1.5 (docs/NEW-KERNELS.md).
+8 gg_wm_kernel<3, 3, false, float, true>
+8 gg_wm_kernel<3, 3, false, unsigned short, false>
+12 gg_wm_kernel<3, 3, true, unsigned short, false>
+12 gg_wm_kernel<3, 3, true, unsigned short, true>
+
+# The int8 expert kernels before G4R_I8_LEAN. Not served: with LEAN=1 every type at K up to 3072 takes gg_i8_lean_kernel, which uses none.
+# No register is short: an array indexed by a variable went to memory, in the weight loop. Fix it before K over 3072 is served (NemoChonk's 66244 form).
+192 gg_i8_kernel<12, R4dUnchained, 192>
+192 gg_i8_kernel<12, R4dUnchained, 196>
+256 gg_i8_kernel<12, R4dUnchained, 66244>
+192 gg_i8_kernel<12, R4dUnchained, 704>
+192 gg_i8_kernel<12, R4dUnchained, 708>
+192 gg_i8_kernel<12, r4dchain, 192>
+192 gg_i8_kernel<12, r4dchain, 196>
+256 gg_i8_kernel<12, r4dchain, 66244>
+192 gg_i8_kernel<12, r4dchain, 704>
+192 gg_i8_kernel<12, r4dchain, 708>
+192 gg_i8_kernel<13, R4dUnchained, 192>
+192 gg_i8_kernel<13, R4dUnchained, 196>
+192 gg_i8_kernel<13, R4dUnchained, 704>
+192 gg_i8_kernel<13, R4dUnchained, 708>
+192 gg_i8_kernel<13, r4dchain, 192>
+192 gg_i8_kernel<13, r4dchain, 196>
+192 gg_i8_kernel<13, r4dchain, 704>
+192 gg_i8_kernel<13, r4dchain, 708>
+192 gg_i8_kernel<2, R4dUnchained, 192>
+192 gg_i8_kernel<2, R4dUnchained, 196>
+192 gg_i8_kernel<2, R4dUnchained, 704>
+192 gg_i8_kernel<2, R4dUnchained, 708>
+192 gg_i8_kernel<2, r4dchain, 192>
+192 gg_i8_kernel<2, r4dchain, 196>
+192 gg_i8_kernel<2, r4dchain, 704>
+192 gg_i8_kernel<2, r4dchain, 708>
+
+# G4R_GV_HOLD on q4_K, two token rows: about 150 registers spilled in the weight loop. Off.
+212 gg_gemv_hold_kernel<0, 2, 2, float, R4dUnchained>
+228 gg_gemv_hold_kernel<0, 2, 2, float, r4dchain>
+212 gg_gemv_hold_kernel<0, 2, 2, unsigned short, R4dUnchained>
+228 gg_gemv_hold_kernel<0, 2, 2, unsigned short, r4dchain>
+224 gg_gemv_hold_kernel<0, 2, 4, float, R4dUnchained>
+236 gg_gemv_hold_kernel<0, 2, 4, float, r4dchain>
+224 gg_gemv_hold_kernel<0, 2, 4, unsigned short, R4dUnchained>
+236 gg_gemv_hold_kernel<0, 2, 4, unsigned short, r4dchain>
+
+# Our copy of Radiance's linear-attention update (G4R_GDN_RG=1). Off: Radiance's own serves, 24 bytes of its own.
+88 r4d_gdn_recurrent_update_kernel<1, 1, 1, 0, 1, 0, 0, 1, R4dUnchained, 0>
+92 r4d_gdn_recurrent_update_kernel<1, 1, 1, 0, 1, 0, 0, 1, r4dchain, 0>
+88 r4d_gdn_recurrent_update_kernel<1, 1, 1, 0, 1, 0, 0, 2, R4dUnchained, 0>
+92 r4d_gdn_recurrent_update_kernel<1, 1, 1, 0, 1, 0, 0, 2, r4dchain, 0>
+16 r4d_gdn_recurrent_update_kernel<1, 1, 1, 0, 1, 0, 1, 1, R4dUnchained, 0>
+24 r4d_gdn_recurrent_update_kernel<1, 1, 1, 0, 1, 0, 1, 1, r4dchain, 0>
+16 r4d_gdn_recurrent_update_kernel<1, 1, 1, 0, 1, 0, 1, 2, R4dUnchained, 0>
+24 r4d_gdn_recurrent_update_kernel<1, 1, 1, 0, 1, 0, 1, 2, r4dchain, 0>
+88 r4d_gdn_recurrent_update_kernel<1, 1, 1, 1, 1, 0, 0, 1, R4dUnchained, 0>
+92 r4d_gdn_recurrent_update_kernel<1, 1, 1, 1, 1, 0, 0, 1, r4dchain, 0>
+88 r4d_gdn_recurrent_update_kernel<1, 1, 1, 1, 1, 0, 0, 2, R4dUnchained, 0>
+92 r4d_gdn_recurrent_update_kernel<1, 1, 1, 1, 1, 0, 0, 2, r4dchain, 0>
+16 r4d_gdn_recurrent_update_kernel<1, 1, 1, 1, 1, 0, 1, 1, R4dUnchained, 0>
+24 r4d_gdn_recurrent_update_kernel<1, 1, 1, 1, 1, 0, 1, 1, r4dchain, 0>
+16 r4d_gdn_recurrent_update_kernel<1, 1, 1, 1, 1, 0, 1, 2, R4dUnchained, 0>
+24 r4d_gdn_recurrent_update_kernel<1, 1, 1, 1, 1, 0, 1, 2, r4dchain, 0>
