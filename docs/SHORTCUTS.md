@@ -164,7 +164,7 @@ Sorted by gap. "Most" is the part's gap or the share a candidate can reach, whic
 | | | | one launch a chunk instead of eight (`G4R_ATTN_WIDE`, [record](attempts/2026-12-28-prompts-and-copies.md)) | near-exact | won, 1.4 % of a prompt; goes in with the folded prompt kernels |
 | Hyper-connections (stock) | 3.8 | 1.0 | | | open |
 | **IQ3_S: expert copies** | most of the difference to the Coder | | `G4R_TOPK` hardly helps: a 2,048-token chunk touches nearly every expert anyway | lossy | written |
-| | | | IQ3_S, IQ3_XXS: 3,072 tokens at a time, so fewer copies ([record](attempts/2026-12-28-prompts-and-copies.md)) | near-exact | **won, +31 %**; settings only, its KL comes first, 4,096 not tried |
+| | | | bigger chunks, so fewer copies ([record](attempts/2026-12-28-prompts-and-copies.md)) | near-exact | **IQ3_XXS at 4,096: won, +73 %**, into v0.1.6. IQ3_S at 3,072: +31 %, KL not settled; at 4,096 no RAM for the staging ring |
 
 ## Software tricks, by where they stand
 
@@ -240,4 +240,4 @@ From the pull-request pass over the mined sources and the main engines (full lis
 | Server's power level: `high` pins the R9700 at 2,350 MHz | whole step | exact | open, cheap (read the level) | 14-17 % slower decode | hipfire `3f882195f` |
 | Host-device batch copies running as blit kernels on the CUs (HIP 7.16+) | expert copies | exact | open, cheap (trace) | none stated | vLLM #65559 |
 | Prompt kernels compiled for fewer waves, so more registers each (`amdgpu_waves_per_eu`) | dense and expert prompt kernels; dense rows at 9-16 | exact | no room: the main prompt kernels already use 208 to 256 of the 256 registers a wave can have, so fewer waves give no more. The `iq3_s` spill needs a form with fewer live values | +15 % at 9, 12 and 16 rows with 9 or 6 waves, gfx1201; 2-8 % slower for plain kernels at 1-8 rows | boosts #636 (r633) |
-| Drafts copied from earlier text, on text that repeats: file edits, tool calls (`draft-suffix`) | draft | exact | **won with one request** ([record](attempts/2026-12-28-prompts-and-copies.md)): match 12, score 0.8, up to 7 drafts. Not on yet: two requests untested | agent turns +6.5 %, whole-file rewrites +50 %, chats nothing; elsewhere +19 % on a recall prompt | boosts #626 (r624); Maya `efe03544` |
+| Drafts copied from earlier text, on text that repeats: file edits, tool calls (`draft-suffix`) | draft | exact | **won** ([record](attempts/2026-12-28-prompts-and-copies.md)): match 12, score 0.8, up to 3 drafts, into v0.1.6. Up to 7 loses with two requests | agent turns +4 %, one request or two; whole-file rewrites +37 and +12 %, chats nothing; elsewhere +19 % on a recall prompt | boosts #626 (r624); Maya `efe03544` |

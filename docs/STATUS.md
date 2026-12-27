@@ -29,7 +29,7 @@ Its **B fastest** set is 14-20 % faster than the same build with today's switche
 5. **`hc_lds_barrier` in `g4r_hc.hip`:** an explicit wait for local memory, as stock 2.13.0 writes it. Only `G4R_HC=1`, `2`, `4`, `5` use it.
 6. **IQ3_S's speed is experts copied from RAM, not its kernels** ([SHORTCUTS.md](SHORTCUTS.md)): about 8.5 ms of its 24.2 a step. `G4R_I8_NLP` (exact) is written, not built.
 7. **Expert decode of `iq2_xs`, `iq2_xxs` and `iq1_m`,** never tuned, on the quick bench. `G4R_I8_BITS=1` gained nothing served on the Coder; one more served test on IQ2_XS, or it comes out.
-8. **Copied drafts and bigger prompt chunks: both won, neither is on** ([record](attempts/2026-12-28-prompts-and-copies.md)). Copied drafts on the Coder: two requests at once next. Chunks on IQ3_S and IQ3_XXS: 4,096 timed, then the KL of the better size.
+8. **Into v0.1.6's settings** ([record](attempts/2026-12-28-prompts-and-copies.md)): up to 3 copied drafts on the Coder, 4,096-token chunks on IQ3_XXS, and the **start-up crash fix** (branch `startup-race-20261228`; rebuilds the model plugin only, but the release checks run again). On the card first: starts at 6,144 with the fix, 24 more texts for IQ3_S at 3,072.
    Deeper drafts from the head itself stay off: a second one must be accepted 58 % of the time and gets 61 % on sampled text ([drafting push](attempts/2026-12-24-drafting-push.md)).
 9. **Error over a chain of kernels:** the same text through llama.cpp and here, compared layer by layer.
 
