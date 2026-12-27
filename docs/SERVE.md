@@ -85,9 +85,11 @@ The serve log names each plugin switch that is on.
 | `G4R_GV_TIGHT=2` | `G4R_GV_TIGHT=1`, and kernels built for exactly three and four token rows too: MTP depth 2 and 3, or two requests. Meant to make a deeper draft's extra rows cheaper. Not built or measured yet. Same output |
 | `G4R_GV_TIGHT_RPW=1` | with `G4R_GV_TIGHT=2`, two weight rows a wave at three and four token rows, so each value read from LDS serves both. Not built or measured yet. Same output |
 | `RADIANCE_DF2_TAP=mean` | a DFlash2 drafter reads the mean of the four streams of a layer's finished output, which incoai's Flash-Next drafter was trained on, in place of the next layer's normed input. Only for a pack with the drafter in it. Not built or measured yet. Same output |
-| `G4R_NGRAM_SCALES=1` | the n-gram table's scales (3 GiB) are copied into system RAM, so a row that isn't there costs one read from the drive, not two. Not built or measured yet. Same output |
+| `G4R_NGRAM_SCALES=1` | the n-gram table's scales (3 GiB) are copied into system RAM, so a row that isn't there costs one read from the drive, not two: 2.5 % faster with one request, 4.6 % on new text. Same output |
+| `RADIANCE_HC_QUANT_E4M3=1` | Radiance's own switch: the hyper-connection weights rounded to 8 bits as they load. With the scales above 11 % faster with one request, 16 % with two. Rounds: KL 0.0039 on WikiText-2 ([record](attempts/2026-12-27-fast-set.md)) |
+| `G4R_GDN_F16=1` | the linear attention's state in f16: 2.5-3.8 % faster with one request on top of the 8-bit hyper-connections. Rounds: nothing seen on WikiText-2, a little in long sessions |
 | `G4R_NGRAM_LOG=1` | a line in the log for each decode step's n-gram rows, for `tools/profile/ngram_wait.py`. For measuring only |
-| `G4R_WM_PREFETCH=0` | prompts: the iq2_s, iq3_s and iq2_xs experts without early reads of their weights. Same output; 2-4 % faster on a bench, not served yet |
+| `G4R_WM_PREFETCH=0` | prompts: the iq2_s, iq3_s and iq2_xs experts without early reads of their weights. Same output; 2-4 % faster on a bench, nothing served at 128K |
 | `G4R_MOE_SPLIT=1` | each expert gets an equal share of a 256-block grid, so no block waits for a second round. Same output |
 | `G4R_I8_NLP=1` | the int8 `iq4_nl` expert rows look up their values with two byte permutes and no multiply. Same output; not built or measured yet, little expected (those rows already run at memory speed) |
 | `G4R_TOPK=N` | each token runs its N likeliest experts (1 to 9) in place of the pack's 10, the draft head too. Fewer experts copied from system RAM on the packs larger than the card (IQ3_S, IQ3_XXS). **Other text:** a shortcut through the accuracy budget, to be scored ([SHORTCUTS.md](SHORTCUTS.md)). Not built or measured yet |
@@ -234,14 +236,14 @@ wasted: it caches the n-gram table.
 | `G4R_NO_CHAIN=1` | the plugin answers "no chaining" for every row |
 | `G4R_FORCE_DECODE=1` | test only: the decode kernels on prompts too (KLD) |
 | `G4R_HC=1` | test only: the plugin's hc rows with Radiance's kernels copied as they are (HC0); proves the rows, no gain |
-| `G4R_HC=4` | not yet served: Radiance 2.13.0's hyper-connection decode form G with the write folded in, one launch fewer a connection (about 100 a step); same bits as Radiance's. `5` is the copy without the fold, for its byte check |
-| `G4R_GDN_RG=1` | not yet served: the linear attention's decode update stores its heads in the GGUF's order, so the 36 regroup launches a step go; same bits |
+| `G4R_HC=4` | Radiance 2.13.0's hyper-connection decode form G with the write folded in, one launch fewer a connection: 1.1 % faster; same bits as Radiance's. Not with `RADIANCE_HC_QUANT_E4M3=1`. `5` is the copy without the fold, for its byte check |
+| `G4R_GDN_RG=1` | the linear attention's decode update stores its heads in the GGUF's order, so the 36 regroup launches a step go; same bits, no gain served |
 | `max-num-seqs: 2` (YAML) | two requests at once; the default ([CONCURRENCY.md](CONCURRENCY.md)) |
 | `G4R_I8_ROWS=N` | the most token rows a step may have and still take the int8 expert kernels (default: the build's `-DG4R_I8_MAXM`, 8). For S requests at once set 2 S, on a build of at least that ([CONCURRENCY.md](CONCURRENCY.md)) |
 | `G4R_HC_ROWS=N` | the most rows the plugin's hc rows take (default 8; up to 16 on a `-DG4R_HC_MAXM=16` build) |
 | `G4R_MOE_CHAIN_ROWS=N` | the most token rows of an expert step that launch chained (default 8); speed only |
 | `RAD_R4D_TRACE=1` | `tools/serve.sh` passes it through: a row that refuses its operands prints the exact check (`[r4d] FILE:LINE refused`) |
-| `G4R_CR=1` | needs a `-DG4R_CR` build: every dense, expert and output-layer decode row correctly rounded, the true sum rounded once, in place of all the forms above. The same bits at any token-row count. Slower, not measured; for scoring ([EXACT.md](EXACT.md)). `2` sends prompts through the same kernel too (slow, for scoring only) |
+| `G4R_CR=1` | needs a `-DG4R_CR` build: every dense, expert and output-layer decode row correctly rounded, the true sum rounded once, in place of all the forms above. The same bits at any token-row count. A third of the speed with one request, a quarter with two; for scoring ([EXACT.md](EXACT.md)). `2` sends prompts through the same kernel too (slow, for scoring only) |
 
 A switch that isn't here was tried and taken out: `tools/attempts.py find NAME` says how it did.
 

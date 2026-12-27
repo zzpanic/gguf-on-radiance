@@ -105,3 +105,25 @@ when every verdict is settled (nine draws in ten agree) at the budgets asked for
 
 **What this doesn't cover:** Radiance's own kernels from inside (only their nearest buffers of ours); the block index (only past 2,051 tokens);
 types our library doesn't serve; input rules on prompt steps; long context beyond the forced text's length.
+
+## The injection runs, measured (26-27 Dec)
+
+Outcome: Laws for dense layers, experts, the router and the stream. Hand predictions were 2 to 5 times too high for int8 inputs and leaning errors, 3 times too low for the router. An `i8` KV cache costs nothing seen on this text
+
+Reference: exact kernels, `bf16` KV for the KV group and `i8` elsewhere; one WikiText-2 text of 32,000 forced steps; three harmless changes as the floor. r is how much further a typical step moves than with a harmless change,
+less 1: r = A x (error in %)^beta. KL is the mean beyond the floor, +- about 0.0002 to 0.0004.
+
+| Place | A | beta | KL at a dose |
+|---|---|---|---|
+| Router scores | 1.58 | 1.05 | 0.0028 at 0.3 %, 0.0097 at 1 %, 0.034 at 3 % |
+| Main data path (stream) | 0.98 | 1.09 | 0.0017 at 6 bits, 0.0034 at 5, 0.0081 at 4 |
+| Hyper-connection read | | | 0.0009 at 0.5 %, 0.0043 at 2 % |
+| Dense layers' outputs | 0.38 | 1.55 | 0.0023 at 1 %, 0.0061 at 2 %, 0.019 at 4 % |
+| Experts' outputs | 0.16 | 1.55 | 0.0019 at 1.5 %, 0.0056 at 3 %, 0.017 at 6 % |
+
+- **The served int8 inputs cost nothing seen alone:** experts -0.0002, dense layers 0.0001. Made twice as coarse, the dense ones show (0.0024); the experts' only at four times (0.0011).
+- **Errors that lean one way** (attention and output projections, where Radiance cuts off at 0.04 %): nothing at 0.4 and 1.2 %, 0.0027 at 4 %. Random errors at the same places did more: 0.0015 at 1.2 %, 0.014 at 4 %.
+  The model charged leaning errors 20 times too much.
+- **Errors that are kept:** the real `i8` KV cache 0.00001, the same rounding injected on keys and values nothing at one and two times its size, 0.0009 at four. On the query, which isn't kept, four times gave 0.0039.
+- **This contradicts 24 December,** when `i8` KV moved a typical step 3.8 times as far as a harmless change on 132 short texts. Both arms ran what they said (checked in the logs). Not explained; the short texts are to be run again on this build.
+- The output layer can't be read this way: under a forced text an error there reaches nothing, so its arms moved less than the harmless ones.

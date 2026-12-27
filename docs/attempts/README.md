@@ -131,6 +131,7 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 |---|---|
 | [The four sets measured together, added again as excesses (24 Dec, recalculated)](2026-12-24-injection.md#the-four-sets-measured-together-added-again-as-excesses-24-dec-recalculated) | Adding each part's excess over the floor fits all four sets within 1.7 standard errors, the five int8 expert types too: "they don't add up" came from adding ratios that each carry the floor |
 | [The injection runs, planned with their expected results (24 Dec, planned)](2026-12-24-injection.md#the-injection-runs-planned-with-their-expected-results-24-dec-planned) | Planned, not run: eight stages, about 90 arms of 4 minutes; every arm's expected r is below, from tools/inject/model.toml as it stood |
+| [The injection runs, measured (26-27 Dec)](2026-12-24-injection.md#the-injection-runs-measured-26-27-dec) | Laws for dense layers, experts, the router and the stream. Hand predictions were 2 to 5 times too high for int8 inputs and leaning errors, 3 times too low for the router. An `i8` KV cache costs nothing seen on this text |
 
 ### [24 December 2026: the kernel experiment](2026-12-24-kernel-experiment.md)
 
@@ -193,6 +194,19 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | Section | Outcome |
 |---|---|
 | [The run plan (27 Dec, planned)](2026-12-27-accuracy-by-step.md#the-run-plan-27-dec-planned) | Planned, not run: about 79 untimed runs, 11 hours. Held until the maintainer decides after LiveCodeBench |
+
+### [25-27 December 2026: the fast set for the Coder](2026-12-27-fast-set.md)
+
+| Section | Outcome |
+|---|---|
+| [Three sets against today's switches (26 Dec)](2026-12-27-fast-set.md#three-sets-against-todays-switches-26-dec) | B fastest is 14-20 % faster with one request and 16 % with two; its cost is a KL of 0.0039 on WikiText-2 and 0.013 in long sessions. Not on by default: the 8-bit hyper-connections wait for the maintainer |
+| [What the fast set costs in accuracy (26 Dec)](2026-12-27-fast-set.md#what-the-fast-set-costs-in-accuracy-26-dec) | The 8-bit hyper-connections are about 70 % of B fastest's extra drift on WikiText-2, the int8 dense rows 20 %, the int8 experts and the order of sums 10 %, the f16 state about nothing |
+| [Four small exact extras (26-27 Dec)](2026-12-27-fast-set.md#four-small-exact-extras-26-27-dec) | **On for the Coder.** Together about 1.5 % faster with two requests, nothing with one, the same bits: `G4R_GV_PAD=1 G4R_GV_FENCE=1 G4R_GV_XS12=1 G4R_DOWN_RGPI=50` |
+| [Built for a number of waves (26 Dec)](2026-12-27-fast-set.md#built-for-a-number-of-waves-26-dec) | **Served** in the code for `q4_K` at two token rows: 10 waves a SIMD, 7-16 % faster on the wide layers, the same bits. Other types and row counts lose or gain nothing |
+| [Why folded kernels keep losing (27 Dec, from listings)](2026-12-27-fast-set.md#why-folded-kernels-keep-losing-27-dec-from-listings) | A fold removes a cheap launch and adds its work to every block of a costly one; the shape is only part of it |
+| [Tried for prompts and memory, nothing found (26-27 Dec)](2026-12-27-fast-set.md#tried-for-prompts-and-memory-nothing-found-26-27-dec) | No gain |
+| [Where a step's time goes with B fastest (26 Dec)](2026-12-27-fast-set.md#where-a-steps-time-goes-with-b-fastest-26-dec) | 13.6 ms with one request, two token rows; experts 3.9, linear attention 2.6 before its output projection, waiting for n-gram rows 0.6 |
+| [Radiance 2.13.0's source, read for what changed under us (27 Dec, read only)](2026-12-27-fast-set.md#radiance-2130s-source-read-for-what-changed-under-us-27-dec-read-only) | Nothing to port. Replay order is as in 2.12.0. `hc_lds_barrier` there waits for local memory explicitly; our copy (`g4r_hc.hip`) leaves it to the compiler |
 
 ### [Earlier write-offs, and tests that could not measure](earlier-write-offs.md)
 

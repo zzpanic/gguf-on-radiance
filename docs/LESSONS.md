@@ -20,6 +20,7 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
 - **Try an idea in one weight type first:** `tests/quick.sh` and `tests/form_bench.sh` answer in minutes what a full build answers in 40.
 - **Bracket a pack before its kernels:** a pack larger than the card is slow for its copies, not its kernels (IQ3_S: 8.5 ms of copies a step against 5.8 ms of every kernel gap).
 - **A figure above the possible maximum means the maximum is wrong,** and so are its neighbours: repeated or cached reads make a bench look better than the card.
+- **A bench gain of 1-4 % on some launches is 0-2 % served,** and the first arm of a cycle pays the drive: clear the page cache for each boot (`FRESH=1`).
 - A median hides rare waits. Look at how the steps differ, too.
 - **Work out the rough answer by hand first** (`tools/inject/budget.py brackets`). A model's figure or a measurement outside it is a warning to look into, not a result.
 
@@ -36,7 +37,7 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
 - **Give a test something it must catch.** A version with a 5 % error passed our long-reply test, so its passes meant little. A limit holds only for the kind of text it was set on.
 - **Short replies can't show an error that builds up,** and texts drop out as they part. Test at the length in use.
 - **Ask which part of the step an error is in** before chasing it: the largest one found, 9 %, was in the drafter, where it can't reach the text.
-- Errors that lean one way do more harm than larger ones that cancel.
+- **Measure before charging an error extra for leaning one way or for being kept:** both did less than random ones of their size on WikiText-2, and the model had them 20 times too dear.
 - **Zero added error means each output rounded once from the true sum** (`G4R_CR`): then the order of the sum stops mattering, and no form of a kernel can move the text.
   The plain f32 kernel already gets 99.98 % of outputs right on random rows; the rest is what "harmless" changes shuffle.
 - **Add excesses, never ratios:** a typical step "times the harmless change" carries the floor's 1. Five int8 types at 0.7-1.1 times seemed not to add up to 1.2; their excesses add to 0.04 +- 0.18.
@@ -54,7 +55,9 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
 - The dense rows wait for memory, not arithmetic; the table-type expert rows wait for arithmetic: time follows the instructions, not the bytes. A launch costs 5-6 us before it moves a byte.
 - A trick that won in another kernel of the same card is a guess here: signs by arithmetic won in stock's `iq2_xxs`, lost 7 % in our `iq2_s`.
 - **Long prompts run at the 300 W power limit,** so less arithmetic there may pay twice. Look at power before calling a saving useless.
-- A form that needs more registers usually loses, unless it halves the memory reads.
+- A form that needs more registers usually loses, unless it halves the memory reads. A fold loses when its added work repeats in every block of a costly launch.
+- **Bench a change of grid at one token row too:** half-size blocks gained 3 % at two to four rows and lost 36 % at one.
+- `amdgpu_waves_per_eu` ignores a range such as `(1, 10)`; `(10, 10)` works.
 - **The compiler folds a shift and a subtract back into a multiply.** An integer trick to avoid `v_mul_lo_u32` needs an empty asm on its middle value, and a look at the listing.
 - **A wave number from `tid >> 5` is a vector register,** so every test on it becomes an exec-mask region; `readfirstlane` makes it scalar (`G4R_GV_UNI`).
 - A new type needs all five places: `kGgTypes`, `gg_tab_bytes`, the dispatch switches, its row in `g4r_plugin.cpp`, and the tests'
