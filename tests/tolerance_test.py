@@ -182,6 +182,9 @@ def main():
         check("the chart names what to keep exact", rc == 0 and "**keep at peak precision:** costs more than the budget has" in out, out[-900:])
         check("and shows one kernel at several places", re.search(r"`gg_gemv_exact_kernel` \| linear attention: qkv [\d.]+, .*attention: output", out) is not None, out[-2500:])
 
+        rc, out = run("times", "--list", f"{d}/pack.list", f"a={d}/trace.csv", f"b={d}/trace.csv")
+        check("traces side by side", rc == 0 and "| router: which ten experts | 0.11 | 0.48 | 0.48 |" in out, out[-2500:])
+
         with open(f"{d}/route.log", "w") as f:
             for s in range(200):
                 r = random.Random(s)

@@ -6,6 +6,8 @@
     tolerance.py chart --trace KERNEL_TRACE.csv --list PACK.list [--error 0.6] [--budget KL]
         where to spend accuracy and where not to: each place's price for an error, predicted and corrected by what was measured, beside its
         time in a served step, its floor and what is left between them
+    tolerance.py times --list PACK.list NAME=KERNEL_TRACE.csv ...
+        the time of each place in several traces side by side: what a change of kernels saved, and where
     tolerance.py choice ROUTE.log [--error 0.1 0.2 0.5 1 3]
         for the places that choose: how often an error in the scores changes which experts run, and how much weight moves
     tolerance.py names REC.bin --pack PACK.rad --list PACK.list
@@ -384,6 +386,15 @@ def kernel(name):
     return n
 
 
+def is_expert(n):
+    """An expert kernel by its name: the int8 ones, or a plain one whose third template argument says so."""
+    return n.startswith("gg_i8") or re.match(r"gg_gemv_kernel<\d+, \d+, true\b", n) is not None
+
+
+def is_output(n):
+    return re.match(r"gg_gemv(_exact)?_kernel<[^>]*\bfloat\b", n) is not None
+
+
 def block_places(names):
     """The place of each launch of one block, hyper-connection read to write, from the order the model runs them in."""
     has = lambda x: any(x in n for n in names)
@@ -393,10 +404,11 @@ def block_places(names):
     dense = {"gdn": ["linear attention: qkv", "linear attention: gate", "linear attention: output"],
              "attn": ["attention: k", "attention: v", "attention: q and gate", "attention: output"]}.get(kind, [])
     dense = iter(dense)
-    ours = [n for n in names if n.startswith(("gg_gemv_exact", "q8w_"))]
+    is_shared = lambda n: n.startswith("q8w_") or (n.startswith("gg_") and not is_expert(n))
+    ours = [n for n in names if is_shared(n)]
     out, shared, experts = [], 0, 0
     for n in names:
-        if n.startswith("hc_"):
+        if n.startswith(("hc_", "g4r_hc")):                       # g4r_hcg_*: the write before it folded into the read
             out.append("hyper-connections: writing the stream" if n.startswith("hc_write") else "hyper-connections: reading the stream")
         elif kind != "moe":
             if n.startswith("gg_"):
@@ -407,7 +419,7 @@ def block_places(names):
                 out.append("attention: block choice" if n.startswith(("qsa_", "r4dchain_gemm")) else "attention: scores and softmax")
         elif n.startswith("router"):
             out.append("router: which ten experts")
-        elif n.startswith(("gg_gemv_exact", "q8w_")):
+        elif is_shared(n):
             shared += 1
             out.append("shared expert: down" if shared == len(ours) else "shared expert: gate and up")
         elif n.startswith("gg_"):
@@ -416,6 +428,9 @@ def block_places(names):
         else:
             out.append("activations and the experts' sum")
     return kind, out
+
+
+BLOCK = ("hc_read_g", "g4r_hcg_down")        # the launch a block starts with
 
 
 def step_places(names):
@@ -427,8 +442,8 @@ def step_places(names):
     kinds, i = collections.Counter(), start
     while i < len(names):
         n = names[i]
-        if n.startswith("hc_read_g"):
-            j = next((j for j in range(i, len(names)) if names[j].startswith("hc_write")), None)
+        if n.startswith(BLOCK):
+            j = next((j - (not names[j].startswith("hc_write")) for j in range(i + 1, len(names)) if names[j].startswith(("hc_write", "hc_read_fused", *BLOCK))), None)
             kind, got = block_places(names[i:j + 1]) if j else (None, None)
             if not got or None in got:
                 sys.exit(f"launch {i}: a block that isn't linear attention, attention or experts: {names[i:(j or i) + 1]}")
@@ -437,7 +452,7 @@ def step_places(names):
             i = j + 1
             continue
         out.append("hyper-connections: writing the stream" if n.startswith("hc_enter") else "final read" if n.startswith("hc_read_fused") else
-                   "output layer" if n.startswith("gg_gemv_kernel") else "attention: scores and softmax" if n.startswith("gen_qk_rope") else
+                   "output layer" if is_output(n) else "attention: scores and softmax" if n.startswith("gen_qk_rope") else
                    "n-gram layer" if i < len(names) - 4 else "final read")
         i += 1
     if (kinds["gdn"], kinds["attn"], kinds["moe"]) != (36, 12, 48):
@@ -455,7 +470,7 @@ def step_times(path, steps):
             rows.append((int(r["End_Timestamp"]), int(r["Start_Timestamp"]), int(r["Dispatch_Id"]), r["Kernel_Name"]))
     rows.sort()
     short = {n: kernel(n) for n in {r[3] for r in rows}}
-    last = [i for i, r in enumerate(rows) if re.match(r"gg_gemv_kernel<\d+, \d+, false, float", short[r[3]])]
+    last = [i for i, r in enumerate(rows) if is_output(short[r[3]])]
     long = max((rows[i][0] - rows[i][1] for i in last), default=0) / 2          # a prompt's last row is short: its step isn't a decode step
     cuts = [i for i in last if rows[i][0] - rows[i][1] > long][-steps - 1:]
     if len(cuts) < 2:
@@ -483,8 +498,9 @@ def step_times(path, steps):
     return {p: v / used for p, v in us.items()}, {p: v / used for p, v in count.items()}, forms, spans / used, idles / used, used
 
 
-def place_bytes(t, listing):
-    """{place: bytes a step reads}: every tensor once, of the experts DISTINCT a layer. Hyper-connection matrices count at their served 8 bits."""
+def place_bytes(t, listing, exact=False):
+    """{place: bytes a step reads}: every tensor once, of the experts DISTINCT a layer. Hyper-connection matrices count at their served 8 bits, or as
+    the pack has them (exact)."""
     pats = [(p, re.compile(p["match"])) for p in t["place"] if "match" in p]
     out, expert = collections.Counter(), re.compile(r"_exps\.(\d+)\.")
     with open(listing) as f:
@@ -496,7 +512,7 @@ def place_bytes(t, listing):
             size = float(m[4]) * UNITS[m[5]]
             for p, rx in pats:
                 if rx.fullmatch(m[1]):
-                    if "_hc_" in m[1] and m[2] == "bf16" and p["form"] == "8-bit weights":
+                    if "_hc_" in m[1] and m[2] == "bf16" and p["form"] == "8-bit weights" and not exact:
                         size /= 2
                     if p["name"] == "token lookup":
                         size = 0
@@ -506,6 +522,28 @@ def place_bytes(t, listing):
     if not out:
         sys.exit(f"{listing}: no tensors with sizes (it wants rad-info -v)")
     return out
+
+
+def times(a):
+    t = table(a.places)
+    size = place_bytes(t, a.list, exact=True)
+    runs = []
+    for x in a.traces:
+        n, eq, path = x.partition("=")
+        if not eq:
+            sys.exit(f"{x}: NAME=TRACE.csv")
+        runs.append((n, step_times(path, a.steps)))
+    print(f"Own time a step at each place, ms. Floor: the pack's bytes at {SPEED / 1e9:.0f} GB/s, or {LAUNCH} us a launch if that is more.\n")
+    print("| Place | Floor | " + " | ".join(n for n, _ in runs) + " |\n|---|---|" + "---|" * len(runs))
+    for p in t["place"]:
+        name = "draft head and step upkeep" if p["name"] == "draft head" else p["name"]
+        fl = max(size.get(p["name"], 0) / SPEED * 1e3, max(r[1].get(name, 0) for _, r in runs) * LAUNCH / 1e3)
+        print(f"| {p['name']} | {fl:.2f} | " + " | ".join(f"{r[0].get(name, 0) / 1e3:.2f}" for _, r in runs) + " |")
+    print("| **Kernels** | | " + " | ".join(f"**{(r[3] - r[4]) / 1e3:.2f}**" for _, r in runs) + " |")
+    print("| no kernel running | | " + " | ".join(f"{r[4] / 1e3:.2f}" for _, r in runs) + " |")
+    print("| **Step** | | " + " | ".join(f"**{r[3] / 1e3:.2f}**" for _, r in runs) + " |")
+    print("| steps read | | " + " | ".join(str(r[5]) for _, r in runs) + " |")
+    return 0
 
 
 def chart(a):
@@ -627,6 +665,7 @@ def main():
     p.add_argument("--budget", type=float); p.add_argument("--bad"); p.add_argument("--bad-error", type=float, default=3.0); p.add_argument("--boots", type=int, default=300)
     p = sub.add_parser("chart"); p.add_argument("--trace", required=True); p.add_argument("--list", required=True); p.add_argument("--error", type=float, default=0.6)
     p.add_argument("--budget", type=float); p.add_argument("--least", type=float, default=0.1); p.add_argument("--steps", type=int, default=60)
+    p = sub.add_parser("times"); p.add_argument("traces", nargs="+"); p.add_argument("--list", required=True); p.add_argument("--steps", type=int, default=60)
     p = sub.add_parser("choice"); p.add_argument("log"); p.add_argument("--error", type=float, nargs="+", default=[0.1, 0.2, 0.5, 1.0, 3.0])
     p = sub.add_parser("names"); p.add_argument("rec"); p.add_argument("--pack", required=True); p.add_argument("--list", required=True)
     p = sub.add_parser("env"); p.add_argument("variant")
@@ -637,6 +676,8 @@ def main():
         return choice(a)
     if a.cmd == "chart":
         return chart(a)
+    if a.cmd == "times":
+        return times(a)
     if a.cmd == "env":
         v = [v for v in table(a.places)["variant"] if v["name"] == a.variant]
         if not v:

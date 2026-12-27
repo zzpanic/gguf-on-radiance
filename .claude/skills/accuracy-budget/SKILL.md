@@ -8,7 +8,8 @@ description: Spend a measured accuracy budget on speed - choose a shortcut where
 The ideas are in `docs/KL.md` (How much may a faster kernel cost?): calculation is ours to spend, weights and KV format are fixed inputs. The frame is the standard for measurement
 uncertainty (GUM, JCGM 100:2008, clause 8): write the function down, list each source, find how the result answers to it, combine, state the confidence.
 
-This is the speed track (`docs/OPTIMISING.md`, Two tracks). **It needs the model's measured chart** of what each step can stand: no chart, or a step marked "not measured", means `map-accuracy` first.
+This is the speed track (`docs/OPTIMISING.md`, Two tracks). **The short route is the default:** take the no-cost forms, time each lossy option over them, score its real rounding,
+then the whole set. The full map (`map-accuracy`) comes first only when the set is over budget, when there are too many options to score one by one, to rule one out before writing its kernel, or to split a step by layers.
 
 ## Choose where to look
 
@@ -29,7 +30,8 @@ The method for any model and engine is the `inference-accuracy` skill; this one 
 
 ## For each shortcut, in this order; stop at the first no
 
-1. **What could it save, served?** The part's time over its floor, for each pack, then what a stripped kernel saves in a served step (it may write wrong numbers: only the time counts).
+1. **What could it save, served, over the best no-cost form?** Not over the exact kernels: on the Coder's large dense rows the pair sums gave 1.6 of the 2.4 ms that int8 seemed to save. Compare kernel time with "no kernel running" on its own line
+   (`tools/tolerance.py times`), and the first arm again at the end. A tensor held in fewer bytes can save time at a step with none left over its floor, and at its neighbours. Then the part's time over its floor, for each pack, then what a stripped kernel saves in a served step (it may write wrong numbers: only the time counts).
    Bench gains often vanish when served. **Under 0.3 ms a step, 2 %: drop it.** An exact trick may be smaller; rounding has to pay.
    Count the cost of converting between formats.
 2. **Say now what the score will be read against,** before any score: several harmless changes, each checked to change the output's bytes. A pass limit needs a basis, such as the pack run exactly

@@ -36,6 +36,9 @@ The maintainer's method (27 Dec 2026). Until then the two were mixed: each speed
 nobody could say what the whole model could spare or where. They are separate jobs. **Accuracy comes first and ignores speed.
 Speed comes second, and a change is judged against the accuracy budget, not on its own.**
 
+**Two routes** (27 Dec, after the method's [first trial](attempts/2026-12-27-skill-trial.md)). The short one is the default: price the steps by theory, take the no-cost forms, time each lossy option over them, score its real rounding, then the whole set.
+The full track A below, with its injections, comes first when the set is over budget, when there are too many options to score one by one, to rule an option out before its kernel is written, or to split a step by layers.
+
 **Track A, accuracy: where can this model stand error?**
 
 1. **The reference.** Full precision end to end as far as the card allows: our exact kernels and a `bf16` KV cache, on the pack's weights. The original model's recording stands for full-precision

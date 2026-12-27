@@ -14,7 +14,7 @@ model=$(realpath "${MODEL:?set MODEL to the pack}"); home=$(realpath "${G4R_HOME
 [ -f "$so" ] || { echo "tolerance: no $so" >&2; exit 1; }; [ -f "${LLAMA_CPP_DIR:-}/libggml-base.so" ] || { echo "tolerance: set LLAMA_CPP_DIR" >&2; exit 1; }
 mkdir -p "$O"
 "$here/tests/so_tests.sh" > "$O/build.log" 2>&1 && [ -x "$here/build/so/tol_check" ] || { echo "tolerance: the bench didn't build" >&2; tail -5 "$O/build.log" >&2; exit 1; }
-podman run --rm --user 0:0 --network none --entrypoint /opt/radiance/bin/rad-info -v "$(dirname "$model"):/m:ro" $img -v "/m/$(basename "$model")" > "$O/pack.list" || exit 1
+podman run --rm --user 0:0 --network none --entrypoint /opt/radiance/bin/rad-info -v "$(dirname "$model"):/m:ro" docker.io/stilldeadcode/radiance:2.13.0 -v "/m/$(basename "$model")" > "$O/pack.list" || exit 1
 
 if [ -n "${REC:-}" ]; then cp "$REC" "$O/rec.bin" || exit 1
 else
