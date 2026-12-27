@@ -78,3 +78,35 @@ Outcome: The exact and pair-sum forms add no error anywhere. The 8-bit form's er
 - **Not measured here:** the hyper-connections, the router and the linear attention's state (Radiance's kernels).
 - **It took three goes, each a fault of the tool:** it waited for a close call a server never makes, took a row's values for its bytes, and took the down step's 20 input rows for a prompt. The CPU test had passed all three, because its made-up model did what the tool
   expected and not what the engine does. The test now uses the engine's shapes, and the bench stops when its exact answer is no number.
+
+## 8-bit dense inputs only where they pay (27 Dec)
+
+Outcome: Written before the served run; the result follows below
+
+The maintainer's decision: the five dense steps where 8 bits bought nothing seen go back to the exact form. **The switch:** `G4R_GV_I8_WIDE=1`, 8-bit inputs only at layers with more outputs than inputs: qkv, gate and q. By shape, as one kernel choice; no new kernel.
+
+**A correction first.** "No time saved" at the five held for one request only. Benched on the finished build, us a launch, exact pairs then 8 bits:
+
+| | 1 row | 2 rows | 3 rows | 4 rows |
+|---|---|---|---|---|
+| outputs, 2560 x 6144, `q6_K` | 26.7, 25.6 | 27.6, 26.6 | 41.3, 29.0 | 43.9, 32.7 |
+| outputs, `q4_K` | 20.4, 18.7 | 24.6, 21.0 | 34.9, 22.1 | 39.7, 29.1 |
+| shared expert, 640 x 2560, `q6_K` | 7.8, 6.7 | 9.0, 7.1 | 9.9, 7.6 | 10.7, 9.7 |
+| K and V, 512 x 2560, `q6_K` | 6.9, 6.2 | 8.5, 6.5 | 9.1, 6.8 | 10.1, 8.1 |
+
+Two requests with a draft each make steps of three and four rows. There the exact form was the general one, not one built for the row count.
+**`G4R_GV_TIGHT=2 G4R_GV_TIGHT_RPW=1`, written on 24 December and never timed, is that form, and it wins:** the same bits in all 20 cases, us a launch:
+
+| Exact pairs | 3 rows: general, built for it | 4 rows: general, built for it |
+|---|---|---|
+| `q6_K` 2560 x 6144 | 41.7, 33.4 | 44.3, 36.1 |
+| `q5_K` 2560 x 6144 | 37.4, 28.9 | 40.9, 32.8 |
+| `q4_K` 2560 x 6144 | 35.3, 27.4 | 40.4, 30.7 |
+| `iq4_xs` 6144 x 2560 | 27.7, 23.7 | 33.8, 28.0 |
+| `q6_K` 10240 x 2560 | 50.5, 47.4 | 55.8, 50.6 |
+| `iq4_nl` 2560 x 640 | 7.7, 6.7 | 8.3, 7.1 |
+| 640 and 512 x 2560 | 9.3 to 10.2, 7.9 to 9.4 | 9.9 to 11.1, 8.7 to 10.7 |
+
+One weight row a wave (`TIGHT=2` alone) loses to two at `iq4_nl` and `iq4_xs`, and wins by 4 % only at `q6_K` 10240 x 2560 at three rows.
+
+**Predicted, before the served run:** one request 0 to 0.15 ms a step slower (0 to 1 %); two requests 0.1 to 0.3 ms faster than now, the built-for-it form paying for the exact steps and more; KL 0.0033 against 0.0039, which the run can't tell apart.

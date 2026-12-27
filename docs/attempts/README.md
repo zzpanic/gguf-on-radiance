@@ -217,6 +217,7 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [Predictions, before any run](2026-12-27-skill-trial.md#predictions-before-any-run) | Written first; compared with the results in the next section |
 | [What the traces said](2026-12-27-skill-trial.md#what-the-traces-said) | From the exact kernels the method reaches the set we ship, once it prices real options instead of steps. 20.1 ms of kernel time a step comes down to 12.6 |
 | [Each kernel at each step, first time on the card](2026-12-27-skill-trial.md#each-kernel-at-each-step-first-time-on-the-card) | The exact and pair-sum forms add no error anywhere. The 8-bit form's error is 0.2 to 1.9 % by step, and the steps' prices add up to the whole model's score. At the two output steps 8 bits cost most and save nothing seen |
+| [8-bit dense inputs only where they pay (27 Dec)](2026-12-27-skill-trial.md#8-bit-dense-inputs-only-where-they-pay-27-dec) | Written before the served run; the result follows below |
 
 ### [Earlier write-offs, and tests that could not measure](earlier-write-offs.md)
 
