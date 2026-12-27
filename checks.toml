@@ -116,6 +116,15 @@ gate = "required"
 scope = "pack"
 needs = "the SDK image, the plan pass's build/pack files for that pack, no GPU; tools/pack.sh runs it (record its log)"
 
+[checks.tasks]
+# Real tasks, because KL says how far the text moves and not whether it gets worse: GSM8K's maths questions and BFCL's tool calls on the Coder, the served
+# settings beside the exact kernels, the same questions, compared question by question. The maintainer asked for it on 27 Dec 2026. No pass mark:
+# it is recorded as passed when both ran whole and a person has read the difference, which the release notes give with its error.
+# Recorded by hand: tools/checks.py record tasks BUILD --log LOG --passed
+gate = "required"
+scope = "build"
+needs = "the card, a running server, about two hours a side"
+
 [checks.kl]
 # The KL divergence against the unquantised model (docs/KL.md). Recorded by hand: tools/checks.py record kl BUILD --pack NAME
 # --log LOG --passed. Missing is a warning, and the notes must say so (AGENTS.md).
