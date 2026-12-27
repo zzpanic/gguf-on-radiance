@@ -208,6 +208,15 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [Where a step's time goes with B fastest (26 Dec)](2026-12-27-fast-set.md#where-a-steps-time-goes-with-b-fastest-26-dec) | 13.6 ms with one request, two token rows; experts 3.9, linear attention 2.6 before its output projection, waiting for n-gram rows 0.6 |
 | [Radiance 2.13.0's source, read for what changed under us (27 Dec, read only)](2026-12-27-fast-set.md#radiance-2130s-source-read-for-what-changed-under-us-27-dec-read-only) | Nothing to port. Replay order is as in 2.12.0. `hc_lds_barrier` there waits for local memory explicitly; our copy (`g4r_hc.hip`) leaves it to the compiler |
 
+### [28 December 2026: prompts, copied drafts and the linear-attention state](2026-12-28-prompts-and-copies.md)
+
+| Section | Outcome |
+|---|---|
+| [Drafts copied from earlier text, on real agent turns](2026-12-28-prompts-and-copies.md#drafts-copied-from-earlier-text-on-real-agent-turns) | On with up to 3 copied drafts: agent turns gain 4 % with one request and with two, whole-file rewrites 37 and 12 %, chats nothing. Up to 7 is better with one request but loses 4 and 29 % with two. Settings only; goes into v0.1.6 |
+| [Prompts read 3,072 or 4,096 tokens at a time on the packs larger than the card](2026-12-28-prompts-and-copies.md#prompts-read-3072-or-4096-tokens-at-a-time-on-the-packs-larger-than-the-card) | IQ3_XXS takes 4,096: prompts 73 % faster than at 2,048, writing no slower, no KL seen; goes into v0.1.6. IQ3_S reads 31 % faster at 3,072, but its KL missed the mark set beforehand, so it stays at 2,048 until more texts are scored |
+| [A prompt's attention in one launch instead of eight](2026-12-28-prompts-and-copies.md#a-prompts-attention-in-one-launch-instead-of-eight) | 1.4 % faster prompts, the KL unchanged, no extra memory. Kept, off by default (`G4R_ATTN_WIDE`, branch `attn-one-launch-20261227`), to go in with the folded prompt kernels |
+| [How much error the linear-attention state can stand](2026-12-28-prompts-and-copies.md#how-much-error-the-linear-attention-state-can-stand) | About seven times less than theory said, but the f16 state's own rounding is far below what shows. The f16 state stays; nothing coarser than 16 bits belongs there |
+
 ### [Earlier write-offs, and tests that could not measure](earlier-write-offs.md)
 
 | Section | Outcome |

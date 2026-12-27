@@ -21,6 +21,10 @@ models:
     num-speculative-tokens: 1        # MTP depth 1
     reasoning-effort: medium         # for requests that name none; the template takes low, medium, xhigh (high = xhigh; unset = xhigh)
     draft-coupling: on               # the draft is coupled to the target's own sample (same output law): more drafts accepted on sampled requests; needs G4R_DRAFT_RERANK=1
+    draft-suffix: on                 # where the last 12 tokens occurred before, up to 3 drafts are copied from what followed: file edits and rewrites
+    draft-suffix-min-match: 12
+    draft-suffix-min-score: 0.8
+    draft-suffix-max: 3              # 7 is a little faster with one request and much slower with two
     vision-tower-placement: ram      # the 857 MiB vision tower in pinned host RAM, not VRAM
     placement: expert_tiered
     host-pool-mib: 8192              # pinned host pool for the experts that don't fit in VRAM

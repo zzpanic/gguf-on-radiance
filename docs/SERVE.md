@@ -41,6 +41,7 @@ picked, lowered or switched off quietly.
 | context of each request | `max-model-len` | 262144 |
 | MTP depth | `num-speculative-tokens` | 1 |
 | draft coupling | `draft-coupling` | `on`: on sampled requests the draft is coupled to the request's own sample, so more drafts are accepted and the output keeps the same distribution; greedy requests are unaffected. Needs `G4R_DRAFT_RERANK=1`: without it the plugin declares no coupled draft and the server stops at startup (`the architecture declared no coupled MTP planes`) |
+| drafts copied from earlier text | `draft-suffix`, `-min-match`, `-min-score`, `-max` | `on`, 12, 0.8, 3: where the last 12 tokens have occurred before, the tokens that followed them are the draft; elsewhere the draft head's. Agent turns about 4 % faster with one request or two, whole-file rewrites 37 and 12 %, chats no different. A maximum of 7 gains more with one request and loses 4 to 29 % with two |
 | vision tower placement | `vision-tower-placement` | `ram` |
 | KV cache | `kv-cache-dtype` | `i8` |
 | weight placement | `placement` | `expert_tiered`: experts that don't fit in VRAM live in the host pool |
@@ -68,7 +69,8 @@ picked, lowered or switched off quietly.
 | `G4R_GV_DOTX=1` | the same for q3_K, q4_0, q5_0, q2_0 and iq3_s dense layers: the other Flash-Next packs have them, the Coder none |
 | `G4R_GV_LOGITS=1` | the same for the output layer, where its type's switch above is on. The text was the same in every test |
 | `G4R_GV_I8=4` | q4_K, q5_K and q6_K dense layers on int8 inputs, at up to four token rows: 0.47 ms a step faster with one request, 1.2 ms with two. The weights are unchanged; the output differs by KL 0.0008 on WikiText-2, with no change in perplexity seen ([KL.md](KL.md#where-accuracy-has-gone-already)). `1` for one and two rows only, `0` off |
-| `G4R_GV_TIGHT=1` | dense and output layers in kernels built for exactly one or two token rows, where that is faster. Same output |
+| `G4R_GV_I8_WIDE=1` | `G4R_GV_I8`'s int8 inputs only at layers with more outputs than inputs (the attentions' qkv, q and gate); the other five steps keep the exact bf16 pairs. They made 84 % of that switch's error and saved no time |
+| `G4R_GV_TIGHT=2`, `G4R_GV_TIGHT_RPW=1` | dense and output layers in kernels built for exactly one to four token rows, where that is faster (`1`: one and two only); the second switch takes two weight rows a wave at three and four, so each value read from LDS serves both. Same output |
 | `G4R_I8_LEAN=1` | int8 expert kernels with fewer waits before their first weight. Same output |
 | `G4R_GV_PAD=1`, `G4R_GV_FENCE=1`, `G4R_GV_XS12=1`, `G4R_DOWN_RGPI=50` | four small ones tested together: about 1.5 % faster with two requests, nothing with one. In order: an empty block after each dense launch; int8 dense rows' weight loads kept together at three and four token rows; iq4_xs dense rows at two token rows built for 12 waves a SIMD; int8 expert downs (`iq4_nl`, `q2_0`) in blocks half the size (`N` % of the usual) from two token rows up. Same output |
 | `G4R_OVERLAP=1` | launches that don't read each other's output run side by side: about 0.8 ms a step. Same output |
@@ -86,11 +88,8 @@ The serve log names each plugin switch that is on.
 
 | switch | effect |
 |---|---|
-| `G4R_GV_I8_WIDE=1` | `G4R_GV_I8`'s int8 inputs only at layers with more outputs than inputs (the attentions' qkv, q and gate); the other five steps keep the exact bf16 pairs. They made 84 % of that switch's error |
 | `G4R_GV_W16=1` | dense layers in blocks of 16 waves, at two or more token rows. About 3 % faster with two requests, 1-2 % slower with one. Same output |
 | `G4R_GV_W16=2` | the same from three token rows on: meant to keep the gain with two requests and leave one alone. Not built or measured yet. Same output |
-| `G4R_GV_TIGHT=2` | `G4R_GV_TIGHT=1`, and kernels built for exactly three and four token rows too: MTP depth 2 and 3, or two requests. Meant to make a deeper draft's extra rows cheaper. Not built or measured yet. Same output |
-| `G4R_GV_TIGHT_RPW=1` | with `G4R_GV_TIGHT=2`, two weight rows a wave at three and four token rows, so each value read from LDS serves both. Not built or measured yet. Same output |
 | `RADIANCE_DF2_TAP=mean` | a DFlash2 drafter reads the mean of the four streams of a layer's finished output, which incoai's Flash-Next drafter was trained on, in place of the next layer's normed input. Only for a pack with the drafter in it. Not built or measured yet. Same output |
 | `G4R_NGRAM_LOG=1` | a line in the log for each decode step's n-gram rows, for `tools/profile/ngram_wait.py`. For measuring only |
 | `G4R_WM_PREFETCH=0` | prompts: the iq2_s, iq3_s and iq2_xs experts without early reads of their weights. Same output; 2-4 % faster on a bench, nothing served at 128K |
@@ -258,7 +257,14 @@ A switch that isn't here was tried and taken out: `tools/attempts.py find NAME` 
 
 ## Other configs
 
-Each `serve/flash-next-*.yaml` is one Flash-Next pack; they differ only in the pack and the host pool. `serve/nemochonk-iq2_xs.yaml` is
+Each `serve/flash-next-*.yaml` is one Flash-Next pack; they differ in the pack, the host pool and the prompt chunk (`max-num-batched-tokens` with `checkpoint-interval`:
+4,096 for IQ3_XXS, Radiance's 2,048 for the others). A bigger chunk copies the experts in host RAM fewer times: IQ3_XXS reads a 34,000-token prompt at 2,090 tok/s instead of 1,208
+([record](attempts/2026-12-28-prompts-and-copies.md)).
+
+**Look for the line `prefill staging` in the start-up table.** The engine copies those experts in bulk only if the ones it pushes off the card for that buffer fit in `host-pool-mib`; if they don't, it says nothing and prompts take two to
+three times as long. A bigger chunk, a longer context or a smaller host pool can cross that line.
+
+`serve/nemochonk-iq2_xs.yaml` is
 NemoChonk's, not measured yet.
 
 `serve/coder.yaml` is the plainest one: one request, no drafts, no switches. `tools/serve.sh MODEL.rad` serves it with the exact build, and
