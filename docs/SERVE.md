@@ -229,6 +229,11 @@ measured.
 (`host-headroom-mib`, under `memory:`). Anything else running on the machine counts against it. Spare RAM isn't
 wasted: it caches the n-gram table.
 
+**If replies freeze.** With a pack larger than the card (IQ3_S, IQ3_XXS), replies that stop for 5 to 40 seconds, or a server that ends after a minute with "the device has advanced nothing", mean experts
+kept in RAM are being swapped out: the driver stops the card each time. The start-up log then says "could not be locked against swap". Podman without root can't lift the shell's limit (`ulimit -Hl` shows it;
+it has to say `unlimited`). For one shell: `sudo prlimit --pid $$ --memlock=unlimited:unlimited`. For good: a line `YOURNAME - memlock unlimited` in a file under `/etc/security/limits.d/`, then log in again; for a
+systemd service, `LimitMEMLOCK=infinity`. Seen here on 40 GiB of RAM with IQ3_S and about 5 GiB free.
+
 ## Other switches
 
 | switch | effect |
