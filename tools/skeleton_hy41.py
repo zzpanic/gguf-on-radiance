@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The Hy4.1-flash GGUF as a "skeleton" checkpoint that rad-convert can read (tools/skeleton.py's idea, for hy_v4_flash).
 
-    tools/skeleton_hy41.py MODEL.gguf HFDIR OUT --src-path /m/MODEL.gguf --engram-path /e/ENGRAM.gguf [--draft DFLY.gguf]
+    tools/skeleton_hy41.py MODEL.gguf HFDIR OUT --src-path /m/MODEL.gguf --engram-path /e/ENGRAM.gguf [--draft DFLY.gguf] [--vision MMPROJ.gguf]
 
 The names are the original checkpoint's, which plugins/hyv4flash_gguf maps. Block tensors and the lookup tables are holes: the
 ggufimport quantiser reads them from the GGUFs (recipe.txt). Float tensors are the GGUF's own, moved and never rounded, undoing what
@@ -11,8 +11,10 @@ llama.cpp's conversion/hy_v4_flash.py (b13562) rearranged:
   engram_gate          llama.cpp stores norm_key x norm_query, one product. It goes in as norm_key with norm_query 1: the plugin multiplies
                        both into the same dot product
   ple.head_offsets     rows of one joined table there, of each layer's own table here
-HFDIR holds the original model's config.json, tokenizer files and chat template. No pictures yet: their settings are left out.
---draft adds the DFly2.1 draft model, all floats, under model.dfly_layers. Its seven slot scales become seven weights of one number, as the plugin reads them."""
+HFDIR holds the original model's config.json, tokenizer files and chat template.
+--draft adds the DFly2.1 draft model, all floats, under model.dfly_layers. Its seven slot scales become seven weights of one number, as the plugin reads them.
+--vision adds the image tower and its projector under vit., from the BF16 mmproj file. Its F32 tensors hold 16-bit values and go in as BF16, checked bit for bit.
+llama.cpp dropped the position table's row 0, which the tower never reads: it goes back in as zeros."""
 import argparse, array, itertools, json, os, re, shutil, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gguflib  # noqa: E402
@@ -53,6 +55,12 @@ DFLY = {  # the draft GGUF's own names, under model.dfly_layers.
     "dfly_correction_enorm.weight": "logit_correction.embed_norm.weight", "dfly_correction_hnorm.weight": "logit_correction.hidden_norm.weight",
     "dfly_correction_gate.weight": "logit_correction.gate_proj.weight", "dfly_correction_up.weight": "logit_correction.up_proj.weight",
     "dfly_correction_down.weight": "logit_correction.down_proj.weight", "dfly_correction_out.weight": "logit_correction.out_proj.weight"}
+VIT = {  # the mmproj's names, under vit.
+    "v.patch_embd.weight": "embeddings.patch_embedding.weight", "v.patch_embd.bias": "embeddings.patch_embedding.bias",
+    "v.position_embd.weight": "embeddings.position_embedding.weight", "v.image_newline": "perceive.image_newline", "mm.pre_norm.weight": "perceive.norm.weight",
+    "mm.0.weight": "perceive.proj.0.weight", "mm.0.bias": "perceive.proj.0.bias", "mm.2.weight": "perceive.proj.2.weight", "mm.2.bias": "perceive.proj.2.bias"}
+VIT_LAYER = {"ln1": "input_layernorm", "ln2": "post_attention_layernorm", "attn_q": "self_attn.q_proj", "attn_k": "self_attn.k_proj", "attn_v": "self_attn.v_proj",
+             "attn_out": "self_attn.o_proj", "ffn_up": "mlp.dense_h_to_4h", "ffn_down": "mlp.dense_4h_to_h"}
 SIZE = {"F32": 4, "BF16": 2, "I8": 1, "I32": 4, "I64": 8}
 BLOCKS = ("*ffn_gate_up_exps*", "*ffn_down_exps*", "*shexp*", "blk.*attn_gate.weight", "blk.*attn_output.weight", "*attn_q_nope*", "*attn_q_rope*", "output.weight")
 
@@ -167,7 +175,23 @@ def draft_tensors(d):
             yield f"{top}{m[1]}.{LAYER[m[2]]}", dtype, t.shape, data
 
 
-def config(g, hf, d=None):
+def vision_tensors(v):
+    """The image tower's tensors, as tensors() gives the model's."""
+    for name, t in v.tensors.items():
+        dtype, data, shape, m = gguflib.FLOAT_TYPES.get(t.type), v.data(name), list(t.shape), re.fullmatch(r"v\.blk\.(\d+)\.(\w+)\.(weight|bias)", name)
+        if dtype == "F32":
+            h = array.array("H", bytes(data))
+            if any(h[0::2]):
+                raise SystemExit(f"skeleton: the image tower's {name} holds more than 16 bits a value")
+            data = h[1::2].tobytes()
+        elif dtype != "BF16":
+            raise SystemExit(f"skeleton: the image tower's {name} is neither BF16 nor F32; use the BF16 file")
+        if name == "v.position_embd.weight":
+            data, shape = bytes(2 * shape[1]) + bytes(data), [shape[0] + 1, shape[1]]
+        yield "vit." + (f"layers.{m[1]}.{VIT_LAYER[m[2]]}.{m[3]}" if m else VIT[name]), "BF16", shape, data
+
+
+def config(g, hf, d=None, v=None):
     """The original config, checked against the GGUF's own numbers, without the parts not served yet."""
     c = json.load(open(os.path.join(hf, "config.json"), encoding="utf-8"))
     t = c["text_config"]
@@ -181,7 +205,13 @@ def config(g, hf, d=None):
     for l, (_, _, _, vocab, _) in tables(g).items():
         if [p for grp in primes[str(l + 1)] for p in grp] != list(vocab):
             raise SystemExit(f"skeleton: layer {l}'s lookup moduli differ between config.json and the GGUF")
-    c.pop("vision_config", None)
+    if v is None:
+        c.pop("vision_config", None)
+    else:
+        for key, gk in (("hidden_size", "embedding_length"), ("intermediate_size", "feed_forward_length"), ("num_hidden_layers", "block_count"), ("patch_size", "patch_size"),
+                        ("num_attention_heads", "attention.head_count"), ("spatial_merge_size", "spatial_merge_size"), ("max_image_size", "image_size"), ("out_hidden_size", "projection_dim")):
+            if int(c["vision_config"][key]) != int(v.get(f"clip.vision.{gk}")):
+                raise SystemExit(f"skeleton: config.json's vision {key} is {c['vision_config'][key]}, the image file's {gk} {v.get(f'clip.vision.{gk}')}")
     if d is None:
         for k in [k for k in c if k.startswith("dfly_")]:
             c.pop(k)
@@ -200,7 +230,7 @@ def config(g, hf, d=None):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("gguf"); ap.add_argument("hf"); ap.add_argument("out")
-    ap.add_argument("--src-path", required=True); ap.add_argument("--engram-path", required=True); ap.add_argument("--draft")
+    ap.add_argument("--src-path", required=True); ap.add_argument("--engram-path", required=True); ap.add_argument("--draft"); ap.add_argument("--vision")
     a = ap.parse_args()
     g = gguflib.GGUF(a.gguf)
     if g.get("general.architecture") != A:
@@ -208,15 +238,19 @@ def main():
     d = gguflib.GGUF(a.draft) if a.draft else None
     if d and d.get("general.architecture") != DRAFT:
         raise SystemExit(f"skeleton: the draft is {d.get('general.architecture')}, not {DRAFT}")
+    v = gguflib.GGUF(a.vision) if a.vision else None
+    if v and v.get("clip.projector_type") != A:
+        raise SystemExit(f"skeleton: the image file's projector is {v.get('clip.projector_type')}, not {A}")
     os.makedirs(a.out)
-    json.dump(config(g, a.hf, d), open(os.path.join(a.out, "config.json"), "w"), indent=1)
-    for f in ("tokenizer.json", "tokenizer_config.json", "generation_config.json", "chat_template.jinja"):
+    json.dump(config(g, a.hf, d, v), open(os.path.join(a.out, "config.json"), "w"), indent=1)
+    # processor_config.json says how a picture is resized and scaled; without it Radiance falls back to another model family's colours.
+    for f in ("tokenizer.json", "tokenizer_config.json", "generation_config.json", "chat_template.jinja") + (("processor_config.json",) if v else ()):
         shutil.copyfile(os.path.join(a.hf, f), os.path.join(a.out, f))
     # Names and sizes first, then the data one tensor at a time: the whole is 6 GiB.
     head, at, hole, spans = {}, 0, 0, []
     tmp = os.path.join(a.out, "data.tmp")
     with open(tmp, "wb") as f:
-        for name, dtype, shape, data in itertools.chain(tensors(g), draft_tensors(d) if d else ()):
+        for name, dtype, shape, data in itertools.chain(tensors(g), draft_tensors(d) if d else (), vision_tensors(v) if v else ()):
             size = SIZE[dtype]
             for s in shape:
                 size *= s

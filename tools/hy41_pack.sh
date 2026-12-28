@@ -1,12 +1,12 @@
 #!/bin/bash
-# tools/hy41_pack.sh GGUF ENGRAM.gguf HFDIR OUT.rad [DFLY.gguf]: the Hy4.1-flash pack, text only, with the draft model if its BF16 file is given.
+# tools/hy41_pack.sh GGUF ENGRAM.gguf HFDIR OUT.rad [DFLY.gguf [MMPROJ.gguf]]: the Hy4.1-flash pack, with the draft model and the image tower if their BF16 files are given.
 # HFDIR holds the original model's config.json,
-# tokenizer.json, tokenizer_config.json, generation_config.json and chat_template.jinja. PACK_PLAN=1 stops after the plan, before anything large is written.
+# tokenizer.json, tokenizer_config.json, generation_config.json and chat_template.jinja, and with images its processor_config.json. PACK_PLAN=1 stops after the plan, before anything large is written.
 # The scratch folder (PACK_WORK, 3.6 GB) and OUT.rad (about 160 GB) want an SSD.
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd); IMAGE=docker.io/stilldeadcode/radiance:2.13.0
 die() { echo "hy41: $*" >&2; exit 1; }
-[ $# = 4 ] || [ $# = 5 ] || die "usage: tools/hy41_pack.sh GGUF ENGRAM.gguf HFDIR OUT.rad [DFLY.gguf]"
+[ $# -ge 4 ] && [ $# -le 6 ] || die "usage: tools/hy41_pack.sh GGUF ENGRAM.gguf HFDIR OUT.rad [DFLY.gguf [MMPROJ.gguf]]"
 gguf=$(realpath "$1"); eng=$(realpath "$2"); hf=$(realpath "$3"); mkdir -p "$(dirname "$4")"; out=$(realpath "$4")
 [ ! -e "$out" ] || die "$out exists; move it aside first (nothing is overwritten)"
 home=${G4R_CONVERT_HOME:-$here/build/cmake/radiance_home}; stub=${G4R_STUB_HOME:-$here/build/stub_home}
@@ -14,7 +14,7 @@ home=${G4R_CONVERT_HOME:-$here/build/cmake/radiance_home}; stub=${G4R_STUB_HOME:
 work=${PACK_WORK:-$here/build/pack-hy41}; mkdir -p "$work"
 if [ ! -f "$work/skel/recipe.txt" ]; then
   rm -rf "$work/skel"
-  python3 -I "$here/tools/skeleton_hy41.py" "$gguf" "$hf" "$work/skel" --src-path "/m/$(basename "$gguf")" --engram-path "/e/$(basename "$eng")" ${5:+--draft "$5"}
+  python3 -I "$here/tools/skeleton_hy41.py" "$gguf" "$hf" "$work/skel" --src-path "/m/$(basename "$gguf")" --engram-path "/e/$(basename "$eng")" ${5:+--draft "$5"} ${6:+--vision "$6"}
 fi
 spec=0; [ $# = 4 ] || spec=7
 run() {
