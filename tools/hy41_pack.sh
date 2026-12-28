@@ -11,7 +11,7 @@ gguf=$(realpath "$1"); eng=$(realpath "$2"); hf=$(realpath "$3"); mkdir -p "$(di
 [ ! -e "$out" ] || die "$out exists; move it aside first (nothing is overwritten)"
 home=${G4R_CONVERT_HOME:-$here/build/cmake/radiance_home}; stub=${G4R_STUB_HOME:-$here/build/stub_home}
 [ -d "$home" ] && [ -d "$stub" ] || die "run tools/build.sh first"
-work=${PACK_WORK:-$here/build/pack-hy41}; mkdir -p "$work"
+work=${PACK_WORK:-$here/build/pack-hy41-$(basename "$gguf" .gguf)}; mkdir -p "$work"   # one a build: the skeleton is kept and reused
 if [ ! -f "$work/skel/recipe.txt" ]; then
   rm -rf "$work/skel"
   python3 -I "$here/tools/skeleton_hy41.py" "$gguf" "$hf" "$work/skel" --src-path "/m/$(basename "$gguf")" --engram-path "/e/$(basename "$eng")" ${5:+--draft "$5"} ${6:+--vision "$6"}
