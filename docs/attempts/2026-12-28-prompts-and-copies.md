@@ -134,6 +134,64 @@ The n-gram scales in RAM, the 8-bit hyper-connections and the f16 state, off aga
 - Holding was read as within the 0.02 taken as guidance, on the middle of the range, before the last score was in. Q2_0 has the least room: its range ends a little above.
 - IQ2_XS's bigger chunk less 2,048: -0.0057 (-0.0144 to 0.0010), inside its mark.
 
+## Where a step and a prompt go, all five packs
+
+Outcome: The kernels take nearly the same time on every pack; the packs differ by the experts copied from system RAM. IQ3_S spends about 20 of its 30 s on a 34,000-token prompt on them. On the Coder after a long prompt the draft head's own experts are off the card, about 0.6 ms a step
+
+v0.1.6's build and shipped configs, one request, one traced boot a pack (`tools/profile/trace.sh TAG -- 1000 1000 --reads=2 32000`, read by `tools/profile/pack_profile.py`). Tracing costs about 2 %.
+
+| Writing after 34,000 tokens, ms a step | Coder | Q2_0 | IQ2_XS | IQ3_XXS | IQ3_S |
+|---|---|---|---|---|---|
+| experts | 3.64 | 2.47 | 2.70 | 3.23 | 3.63 |
+| waiting for copied experts | 0.24 | 0.68 | 0.88 | 3.19 | 4.01 |
+| dense layers | 4.65 | 4.29 | 4.02 | 4.37 | 4.78 |
+| output layer | 0.83 | 0.86 | 0.67 | 0.84 | 0.84 |
+| hyper-connections | 1.10 | 1.17 | 1.19 | 1.18 | 1.15 |
+| linear attention | 0.48 | 0.45 | 0.46 | 0.47 | 0.49 |
+| attention | 0.52 | 0.52 | 0.52 | 0.52 | 0.52 |
+| expert glue and router | 0.70 | 0.82 | 0.85 | 0.85 | 0.84 |
+| n-gram layer | 0.04 | 0.03 | 0.04 | 0.04 | 0.04 |
+| draft pass | 1.13 | 0.57 | 0.61 | 0.65 | 0.66 |
+| small and other | 0.47 | 0.38 | 0.64 | 0.49 | 0.56 |
+| the card waits | 1.60 | 1.58 | 1.36 | 1.15 | 2.21 |
+| **whole** | 15.41 | 13.82 | 13.92 | 16.98 | 19.72 |
+
+| Writing after 1,000 tokens, text and experts warm, ms a step | Coder | Q2_0 | IQ2_XS | IQ3_XXS | IQ3_S |
+|---|---|---|---|---|---|
+| experts | 3.63 | 2.48 | 2.74 | 3.32 | 3.67 |
+| waiting for copied experts | 0.03 | 0.24 | 0.36 | 1.33 | 2.32 |
+| dense layers | 4.50 | 4.23 | 3.93 | 4.26 | 4.56 |
+| output layer | 0.84 | 0.87 | 0.68 | 0.85 | 0.84 |
+| hyper-connections | 1.12 | 1.17 | 1.17 | 1.15 | 1.11 |
+| linear attention | 0.48 | 0.45 | 0.45 | 0.47 | 0.48 |
+| attention | 0.19 | 0.19 | 0.19 | 0.19 | 0.19 |
+| expert glue and router | 0.69 | 0.83 | 0.85 | 0.82 | 0.80 |
+| n-gram layer | 0.04 | 0.04 | 0.04 | 0.04 | 0.04 |
+| draft pass | 0.50 | 0.54 | 0.58 | 0.62 | 0.60 |
+| small and other | 0.51 | 0.40 | 0.64 | 0.51 | 0.54 |
+| the card waits | 0.65 | 0.49 | 0.49 | 1.52 | 0.79 |
+| **whole** | 13.18 | 11.92 | 12.13 | 15.08 | 15.94 |
+
+| Reading 34,234 tokens, n-gram rows in RAM, s | Coder | Q2_0 | IQ2_XS | IQ3_XXS | IQ3_S |
+|---|---|---|---|---|---|
+| experts | 3.08 | 2.81 | 3.36 | 3.83 | 8.01 |
+| dense layers | 2.94 | 2.71 | 2.77 | 2.83 | 2.89 |
+| hyper-connections | 1.01 | 0.99 | 1.17 | 1.16 | 1.00 |
+| linear attention | 0.48 | 0.47 | 0.53 | 0.52 | 0.51 |
+| attention | 1.07 | 1.02 | 1.06 | 1.04 | 1.06 |
+| expert glue and router | 0.32 | 0.46 | 0.46 | 0.48 | 0.45 |
+| n-gram layer | 0.02 | 0.02 | 0.02 | 0.02 | 0.02 |
+| draft pass | 0.03 | 0.03 | 0.03 | 0.03 | 0.03 |
+| small and other | 0.22 | 0.27 | 0.26 | 0.29 | 0.32 |
+| the card waits | 0.83 | 4.63 | 1.36 | 6.04 | 15.77 |
+| **whole** | 10.01 | 13.40 | 11.02 | 16.25 | 30.06 |
+
+- **Waiting for copied experts** is what an expert launch takes beyond its kernel's usual time, because it starts and then waits for the copy. On the Coder, whose experts are on the card, it is 0.03 ms. In a prompt it can't be split off: the same weight types take 3.1 s on the Coder and 8.0 on IQ3_S,
+  so about 5 s of IQ3_S's experts and nearly all of its 15.8 s of waiting are copies.
+- It falls as a session goes on: IQ3_S 6.2 ms in a fresh server, 2.3 in the second reply, 4.0 after a new 34,000-token prompt. The 8.5 ms worked out on 24 December was the fresh case.
+- **The draft head's experts on the Coder:** its two expert kernels take 55 us a step after a short prompt and 560 to 850 after the long one, over 200 us in 258 of 264 steps, so they are copied on nearly every one. On IQ3_XXS they come back within a reply; here they don't. Keeping them on the card would give
+  about 0.5 ms of 15.4, exact. Who decides it is Radiance's placement; whether a setting reaches it isn't looked into.
+
 ## Are the hyper-connection weights 6-bit integers with a scale?
 
 Outcome: No. Not one group of 16 in the Coder's 290 tensors fits, along rows or columns, and at 8 bits almost none. The idea is closed for the Coder; the 8-bit hyper-connections stay a rounding

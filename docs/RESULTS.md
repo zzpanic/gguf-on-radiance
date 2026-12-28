@@ -86,7 +86,7 @@ llama.cpp's f16; how much of the figure that explains isn't measured.
 
 ## Accuracy against the full model
 
-Distance from the full BF16 Flash-Next over 29,043 written steps of code, prose and WikiText-2, each forced, scored on 27 December 2026 with these plugins on Radiance 2.13.0 and with llama.cpp b12738 (Vulkan) on the same GGUF. The reference is
+Distance from the full BF16 Flash-Next over 29,043 written steps of code, prose and WikiText-2, each forced, scored on 27 and 28 December 2026 with these plugins on Radiance 2.13.0 and with llama.cpp b12738 (Vulkan) on the same GGUF. The reference is
 [jyohukuchan's recording](https://huggingface.co/datasets/jyohukuchan/qwen38-flash-next-bf16-logits), made with exllamav3. KV `i8` here, f16 in llama.cpp; no drafts. Lower is better.
 
 | | Coder IQ1_M: KL | same first choice | IQ3_S: KL | same first choice |
@@ -95,10 +95,11 @@ Distance from the full BF16 Flash-Next over 29,043 written steps of code, prose 
 | these plugins, exact kernels | 0.534 | 72.87 % | 0.144 | 88.39 % |
 | exact kernels, some sums in another order | 0.538 | 72.68 % | 0.141 | 88.23 % |
 | these plugins, v0.1.5's kernels | 0.535 | 72.69 % | 0.148 | 88.25 % |
-| **these plugins, the faster path (v0.1.6)** | **0.539** | 72.64 % | **0.136** | 88.56 % |
+| **these plugins, v0.1.6 as shipped** | **0.536** | 72.70 % | **0.136** | 88.82 % |
 
 - **What the file loses is far more than what any engine or kernel adds.** The Coder is scored against the model it was pruned from, so its pruning counts.
-- The third row changes nothing that matters, and moves the figure by 0.004 and 0.002. Differences of that size say nothing. IQ3_S's faster path came out nearer the original than its exact kernels, in two runs with identical results; that is this text, not better quality.
+- The third row changes nothing that matters, and moves the figure by 0.004 and 0.002. Differences of that size say nothing. IQ3_S as shipped came out nearer the original than its exact kernels; that is this text, not better quality.
+- **The smaller packs,** exact kernels and as shipped: IQ3_XXS 0.202 and 0.212, IQ2_XS 0.300 and 0.300, Q2_0 0.339 and 0.335. A harmless change moved these by 0.001 to 0.005.
 
 ## Flash-Next Coder in detail
 

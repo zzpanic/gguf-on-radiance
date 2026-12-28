@@ -22,7 +22,6 @@ Its **B fastest** set is 14-20 % faster than the same build with today's switche
    - **Steps priced by theory alone:** the n-gram layer, attention's output and its choice of blocks, the experts' sum; each needs an injection point. Linear attention's state is done: f16 is safe, nothing coarser ([record](attempts/2026-12-28-prompts-and-copies.md)).
      Then the own error of Radiance's three: hyper-connections, router, state.
    - **A prompt trace on today's build:** attention's 4.7 s has no floor, and up to 13 % is waiting.
-   - **IQ3_XXS, IQ2_XS, Q2_0:** a step trace each.
 3. **`i8` KV on the 132 short texts again:** 24 December's figure and 27 December's contradict each other ([record](attempts/2026-12-24-injection.md)).
 4. **8-bit dense inputs only at qkv, gate and q** ([record](attempts/2026-12-27-skill-trial.md)): built, no time lost, 0.12 ms a step gained with two requests. On in v0.1.6 (`G4R_GV_I8_WIDE`, `G4R_GV_TIGHT=2`,
    `G4R_GV_TIGHT_RPW`): about 0.010 KL on long sessions instead of 0.0128.
@@ -31,7 +30,8 @@ Its **B fastest** set is 14-20 % faster than the same build with today's switche
 7. **Expert decode of `iq2_xs`, `iq2_xxs` and `iq1_m`,** never tuned, on the quick bench. `G4R_I8_BITS=1` gained nothing served on the Coder; one more served test on IQ2_XS, or it comes out.
 8. **Into v0.1.6's settings** ([record](attempts/2026-12-28-prompts-and-copies.md)): up to 3 copied drafts on the Coder, 4,096-token chunks on IQ3_XXS and IQ2_XS and 3,072 on IQ3_S, and the **start-up crash fix** (30 clean starts of 30). All in branch `startup-race-20261228`; the release checks run again on its build.
    Deeper drafts from the head itself stay off: a second one must be accepted 58 % of the time and gets 61 % on sampled text ([drafting push](attempts/2026-12-24-drafting-push.md)).
-9. **Error over a chain of kernels:** the same text through llama.cpp and here, compared layer by layer.
+9. **The draft head's experts on the card:** on the Coder after a long prompt they are copied on nearly every step, about 0.5 ms ([record](attempts/2026-12-28-prompts-and-copies.md)). First: does a Radiance setting reach it?
+10. **Error over a chain of kernels:** the same text through llama.cpp and here, compared layer by layer.
 
 ## Later
 
