@@ -89,6 +89,7 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
 - Finish every edit before a build starts, and never edit a script while it runs. Neither gives a warning.
 - Try a new script without the card before it takes a turn on it.
 - A test that makes its own git repository must drop the `GIT_*` variables: in a commit hook they name the real one.
+- **Test the settings that ship together, together.** A bigger prompt chunk was tested with the faster path on and committed for a pack that had it off; there the copy buffer didn't fit and prompts took three times as long.
 - **A mark's baseline holds only the form compared with.** One for bigger prompt chunks was set from the slowest boot of either size, so it could not have caught the bigger size writing slower.
 - **Let the script print the table that goes into a record.** A row typed by hand had its two sizes swapped, and read as a slowdown that wasn't there.
 - Settings kept in two places drift: have one check compare them.

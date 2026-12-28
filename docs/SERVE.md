@@ -79,8 +79,8 @@ picked, lowered or switched off quietly.
 | `RADIANCE_HC_QUANT_E4M3=1` | Radiance's own switch: the hyper-connection weights rounded to 8 bits as they load. With the scales above 11 % faster with one request, 16 % with two. Rounds: KL 0.0039 on WikiText-2 ([record](attempts/2026-12-27-fast-set.md)) |
 | `G4R_GDN_F16=1` | the linear attention's state in f16: 2.5-3.8 % faster with one request on top of the 8-bit hyper-connections. Rounds: nothing seen on WikiText-2, a little in long sessions |
 
-The last three are **the faster path**, new in v0.1.6 and scored on the Coder and Flash-Next IQ3_S only. `tools/serve_default.sh` turns them off for Q2_0,
-IQ2_XS and IQ3_XXS. If you start those with podman yourself, add `-e G4R_NGRAM_SCALES=0 -e RADIANCE_HC_QUANT_E4M3=0 -e G4R_GDN_F16=0` after `--env-file`.
+The last three are **the faster path**, new in v0.1.6, for the Coder and every Flash-Next pack; what they cost in accuracy is in [KL.md](KL.md#the-total-about-002-as-guidance). To leave them out, add
+`-e G4R_NGRAM_SCALES=0 -e RADIANCE_HC_QUANT_E4M3=0 -e G4R_GDN_F16=0` after `--env-file`, and take the bigger prompt chunk out of the pack's config ([why](#other-configs)).
 
 The serve log names each plugin switch that is on.
 
@@ -258,11 +258,12 @@ A switch that isn't here was tried and taken out: `tools/attempts.py find NAME` 
 ## Other configs
 
 Each `serve/flash-next-*.yaml` is one Flash-Next pack; they differ in the pack, the host pool and the prompt chunk (`max-num-batched-tokens` with `checkpoint-interval`:
-3,072 for IQ3_S, 4,096 for IQ3_XXS, Radiance's 2,048 for the others). A bigger chunk copies the experts in host RAM fewer times: a 34,000-token prompt is read at 1,126 tok/s instead of 861 on IQ3_S, and at 2,090 instead of 1,208 on IQ3_XXS
+3,072 for IQ3_S, 4,096 for IQ3_XXS and IQ2_XS, Radiance's 2,048 for Q2_0 and the Coder). A bigger chunk copies the experts in host RAM fewer times: a 34,000-token prompt is read at 1,126 tok/s instead of 861 on IQ3_S, 2,090 instead of 1,208 on IQ3_XXS, and 3,068 instead of 2,222 on IQ2_XS
 ([record](attempts/2026-12-28-prompts-and-copies.md)).
 
 **Look for the line `prefill staging` in the start-up table.** The engine copies those experts in bulk only if the ones it pushes off the card for that buffer fit in `host-pool-mib`; if they don't, it says nothing and prompts take two to
-three times as long. A bigger chunk, a longer context or a smaller host pool can cross that line.
+three times as long. A bigger chunk, a longer context, a smaller host pool or **turning the faster path off** can cross that line: its 8-bit hyper-connections leave 0.6 GiB more of the card free. IQ3_XXS without them took 57 s for a 34,000-token prompt
+instead of 16.5, so take `max-num-batched-tokens` and `checkpoint-interval` out as well.
 
 `serve/nemochonk-iq2_xs.yaml` is
 NemoChonk's, not measured yet.

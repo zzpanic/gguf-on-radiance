@@ -96,8 +96,8 @@ podman run --rm --user 0:0 --device /dev/kfd --device /dev/dri --group-add keep-
   copy the tarball's `convert/build` into it as `build`, and run `tools/pack.sh`.
 - `--user 0:0`: the image runs as an unprivileged user, which may not be able to read your files (`cannot read the configuration: Permission
   denied`). With rootless podman, user 0 in the container is your own account.
-- For Flash-Next IQ3_S use `serve/flash-next-iq3s.yaml`, `--memory 37g` and its pack. For Q2_0, IQ2_XS and IQ3_XXS also add
-  `-e G4R_NGRAM_SCALES=0 -e RADIANCE_HC_QUANT_E4M3=0 -e G4R_GDN_F16=0`: the faster path is not scored on those three.
+- For Flash-Next IQ3_S use `serve/flash-next-iq3s.yaml`, `--memory 37g` and its pack. Q2_0, IQ2_XS and IQ3_XXS have
+  their own `serve/flash-next-*.yaml`, with `--memory` 26g, 28g and 34g.
 - To bake the plugins into an image instead, see [docs/BUILD.md](docs/BUILD.md#an-image-with-the-plugins-in-it).
 
 ## What's in it

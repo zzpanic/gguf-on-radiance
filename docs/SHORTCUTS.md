@@ -129,10 +129,10 @@ Sorted by gap. "Most" is the part's gap or the share a candidate can reach, whic
 
 | Kernel | Candidate | Class | Status | Most |
 |---|---|---|---|---|
-| N-gram rows (the card waits) | the table's scales kept in RAM (`G4R_NGRAM_SCALES=1`) | exact | **won** ([record](attempts/2026-12-27-fast-set.md)), on for the Coder and IQ3_S (v0.1.6) | 2.5 % warm, 4.6 % on new text |
+| N-gram rows (the card waits) | the table's scales kept in RAM (`G4R_NGRAM_SCALES=1`) | exact | **won** ([record](attempts/2026-12-27-fast-set.md)), on for every pack (v0.1.6) | 2.5 % warm, 4.6 % on new text |
 | Hyper-connections (stock) | ours in place of stock's | exact | lost (stock faster, `G4R_HC=0` served) | |
 | | 2.13.0's form G copied with `hc_write` folded into it (`G4R_HC=4`): two launches a connection where stock has three | exact | **won** ([record](attempts/2026-12-27-fast-set.md)); can't be combined with the 8-bit weights below | 1.1 % |
-| | stock's 8-bit weights, rounded at load (`RADIANCE_HC_QUANT_E4M3=1`) | lossy | **won**, on for the Coder and IQ3_S (v0.1.6): KL 0.0039 on WikiText-2 for the whole set | the larger part of B's 11-16 % |
+| | stock's 8-bit weights, rounded at load (`RADIANCE_HC_QUANT_E4M3=1`) | lossy | **won**, on for every pack (v0.1.6): KL 0.0039 on WikiText-2 for the whole set on the Coder | the larger part of B's 11-16 % |
 | | the residual kept in f32 instead of bf16 (96 roundings a token) | more exact | open | costs time; an accuracy lever, not a speed one |
 | Router and glue (launches) | folds into neighbours (B3-B5, B13) | exact | lost: every fold added registers | |
 | | kernel arguments in VRAM (needs resizable BAR) | exact | open, off by the maintainer's choice | hipfire: 3.0-3.3 % |
@@ -164,7 +164,7 @@ Sorted by gap. "Most" is the part's gap or the share a candidate can reach, whic
 | | | | one launch a chunk instead of eight (`G4R_ATTN_WIDE`, [record](attempts/2026-12-28-prompts-and-copies.md)) | near-exact | won, 1.4 % of a prompt; goes in with the folded prompt kernels |
 | Hyper-connections (stock) | 3.8 | 1.0 | | | open |
 | **IQ3_S: expert copies** | most of the difference to the Coder | | `G4R_TOPK` hardly helps: a 2,048-token chunk touches nearly every expert anyway | lossy | written |
-| | | | bigger chunks, so fewer copies ([record](attempts/2026-12-28-prompts-and-copies.md)) | near-exact | **won**, into v0.1.6: IQ3_XXS at 4,096, +73 %; IQ3_S at 3,072, +31 % (at 4,096 it has no RAM for the staging ring) |
+| | | | bigger chunks, so fewer copies ([record](attempts/2026-12-28-prompts-and-copies.md)) | near-exact | **won**, into v0.1.6: IQ3_XXS and IQ2_XS at 4,096, +73 and +38 %; IQ3_S at 3,072, +31 % (at 4,096 it has no RAM for the staging ring) |
 
 ## Software tricks, by where they stand
 

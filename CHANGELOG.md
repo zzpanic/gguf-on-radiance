@@ -5,14 +5,17 @@ One entry per release. Each release's notes (what is in it, what was checked, th
 
 ## v0.1.6 (@@ date)
 
-For Radiance 2.13.0 (plugin ABI 53), gfx1201. [Release notes](docs/releases/v0.1.6.md). The faster path for Flash-Next Coder and Flash-Next IQ3_S.
+For Radiance 2.13.0 (plugin ABI 53), gfx1201. [Release notes](docs/releases/v0.1.6.md). A faster path for the Coder and every Flash-Next pack.
 
-- **Faster decode on the Coder and IQ3_S:** @@ to @@ tok/s and @@ to @@ in the published benchmark. 8-bit hyper-connection weights (`RADIANCE_HC_QUANT_E4M3`), the
+- **Faster decode on every pack:** the Coder @@ to @@ tok/s in the published benchmark. 8-bit hyper-connection weights (`RADIANCE_HC_QUANT_E4M3`), the
   linear attention's state in f16 (`G4R_GDN_F16`) and the n-gram table's scales in RAM (`G4R_NGRAM_SCALES`). The first two round: what that costs is in the
-  release notes. Off for Q2_0, IQ2_XS and IQ3_XXS, where they aren't scored.
-- **Int8 inputs for `q4_K`, `q5_K` and `q6_K` dense layers** (`G4R_GV_I8=4`), up to four token rows. Rounds.
+  release notes.
+- **Int8 inputs for `q4_K`, `q5_K` and `q6_K` dense layers** (`G4R_GV_I8=4`), up to four token rows, at the three steps of eight where they save time (`G4R_GV_I8_WIDE`). Rounds.
+- **Drafts copied from earlier text on the Coder** (Radiance's `draft-suffix`, up to 3 after a match of 12): agent turns about 4 % faster, whole-file rewrites 37 %, 12 % with two requests.
+- **Bigger prompt chunks on the packs larger than the card:** 4,096 tokens on IQ3_XXS (73 % faster prompts) and IQ2_XS (38 %), 3,072 on IQ3_S (31 %).
+- **Fixed: a crash at startup** ("double free", "unaligned tcache chunk"), from a list the model plugin shared between Radiance's start-up threads. In v0.1.5 too.
 - **Four small ones that change no output:** `G4R_GV_PAD`, `G4R_GV_FENCE`, `G4R_GV_XS12`, `G4R_DOWN_RGPI`; `q4_K` dense rows at two token rows built for 10 waves.
-- **KL against the full BF16 model,** for our server and for llama.cpp on the same text ([docs/RESULTS.md](docs/RESULTS.md)).
+- **KL against the full BF16 model,** for our server and for llama.cpp on the same text ([docs/RESULTS.md](docs/RESULTS.md)), and tool calls and maths questions against the exact kernels.
 - **An exact mode for checking** (`G4R_CR`): every decode output is the true sum rounded once. About a third of the speed.
 - Radiance 2.13.0's changes to the copied code, and a guard for the block index it fixed in its own kernels.
 

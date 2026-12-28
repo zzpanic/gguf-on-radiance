@@ -108,3 +108,42 @@ A known random error on the state the linear attention keeps from token to token
 - In long sessions a kept error has longer to build up. The f16 state's part there was 0.0008 (five exact steps with it 0.0100, without it 0.0092), not told apart.
 - The bench read its made-up errors back at their size, a run with the error at zero kept every bit, and the 3.2 % version was caught.
 - **Three starts were needed.** Two scripts both used a variable `STEP`, and the reference took on newly served switches from the environment. `plan.py` now builds its reference from a clean list and stops at a switch nobody has classed.
+
+## The faster path on Q2_0, IQ2_XS and IQ3_XXS
+
+Outcome: On for all three in v0.1.6 (the maintainer: if accuracy holds, and it does). Steps run 11-15 % faster on Q2_0 and IQ2_XS, 3-9 % on IQ3_XXS. IQ2_XS also takes 4,096-token chunks; Q2_0 stays at 2,048
+
+The n-gram scales in RAM, the 8-bit hyper-connections and the f16 state, off against on, with the five exact dense steps in both. One text, one request, 500 tokens written; three rounds (two on IQ3_XXS), each arm first once, after a warm-up boot each. No boot of one arm overlaps the other's.
+
+| | Step after 1,000 tokens, off and on | after 34,000 | Prompt of 34,234 tokens | at 4,096 a chunk |
+|---|---|---|---|---|
+| Q2_0 | 16.56, 14.39 ms (+15.1 %) | 14.91, 13.41 ms (+11.1 %) | 2,460, 2,662 tok/s | 3,285 tok/s; step +0.59 and +0.29 ms: not taken |
+| IQ2_XS | 17.84, 15.61 ms (+14.3 %) | 15.10, 13.60 ms (+11.0 %) | 2,056, 2,222 tok/s | 3,068 tok/s; step +0.34 and +0.41 ms: **taken** |
+| IQ3_XXS, both at 4,096 | 24.74, 22.77 ms (+8.7 %) | 19.08, 18.43 ms (+3.5 %) | **604**, 2,079 tok/s | |
+
+- The mark, set beforehand: 3 % at both lengths, beyond the spread. For the chunk: prompts 5 % faster, and no more than 0.5 ms a step over the slowest boot at 2,048.
+- **IQ3_XXS with the path off reads prompts three times slower at 4,096:** without the 8-bit weights 0.57 GiB more of the card is taken and there is no staging ring. The chunk had been tested with the path on and was about to ship with it off. The size needs the path.
+- A pack larger than the card writes faster as a session goes on, when the experts it uses have come to the card: IQ3_XXS took 25 ms a step in a fresh server and 18.4 here, after 1,000 tokens written.
+
+| KL | Against the full model, change from the exact kernels | A harmless change there | On 24 agent texts, beyond a harmless change |
+|---|---|---|---|
+| Q2_0 | -0.0037 (-0.0093 to 0.0013) | +0.0028 | +0.0157 (0.0084 to 0.0235) at 2,048 |
+| IQ2_XS | +0.0008 (-0.0039 to 0.0057) | +0.0007 | +0.0100 (0.0022 to 0.0173) at 4,096; +0.0157 (0.0083 to 0.0237) at 2,048 |
+| IQ3_XXS | +0.0102 (0.0030 to 0.0193) | +0.0048 | +0.0073 (-0.0006 to 0.0155) |
+
+- Holding was read as within the 0.02 taken as guidance, on the middle of the range, before the last score was in. Q2_0 has the least room: its range ends a little above.
+- IQ2_XS's bigger chunk less 2,048: -0.0057 (-0.0144 to 0.0010), inside its mark.
+
+## Are the hyper-connection weights 6-bit integers with a scale?
+
+Outcome: No. Not one group of 16 in the Coder's 290 tensors fits, along rows or columns, and at 8 bits almost none. The idea is closed for the Coder; the 8-bit hyper-connections stay a rounding
+
+Strata ([#11970](https://github.com/Niko1221/Strata/pull/11970)) found that Qwen4's bf16 up weights are exactly such integers, a scale for each 16, and stores them in 6.75 bits without loss. If the Coder's were, the 8-bit rounding (KL about 0.007 on long sessions) could have gone at no cost in speed.
+
+| Groups of 16 that come back bit for bit | 6 bits | 8 bits |
+|---|---|---|
+| 40 million, along rows | 0 | 0.000 % |
+| 40 million, along columns | 0 | up to 0.004 % in a tensor kind |
+
+- The check was written again from Strata's description. It accepts made-up weights on the grid, rejects random ones and finds one wrong last bit in every tenth group. Strata's own function agrees on five tensors, and the values read are ordinary weights (rms 0.05 to 0.12).
+- Not covered: groups in an order other than along rows or columns, and the other four packs.

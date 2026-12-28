@@ -15,20 +15,19 @@
 # build/release/radiance_home, made by tools/build.sh) pick another pack or build.
 set -eu
 . "$(dirname "$0")/../tools/g4r_env.sh"     # old Q4G_* settings still count
-here=$(cd "$(dirname "$0")/.." && pwd); plain=
+here=$(cd "$(dirname "$0")/.." && pwd)
 case ${1:-} in
   flash-next) shift; pack=qwen3.8-flash-next-iq3_s; config=$here/serve/flash-next-iq3s.yaml
               export G4R_MEMORY=${G4R_MEMORY:-37g} ;;
   flash-next-q2_0|flash-next-iq2_xs|flash-next-iq3_xxs)
               b=${1#flash-next-}; shift; pack=qwen3.8-flash-next-$b; config=$here/serve/flash-next-$b.yaml
-              case $b in q2_0) m=22g ;; iq2_xs) m=24g ;; *) m=31g ;; esac; export G4R_MEMORY=${G4R_MEMORY:-$m}
-              plain="-e G4R_NGRAM_SCALES=0 -e RADIANCE_HC_QUANT_E4M3=0 -e G4R_GDN_F16=0" ;;   # the faster path is not scored on these three
+              case $b in q2_0) m=26g ;; iq2_xs) m=28g ;; *) m=34g ;; esac; export G4R_MEMORY=${G4R_MEMORY:-$m} ;;   # room for the n-gram scales too
   *) [ "${1:-}" != coder ] || shift; pack=qwen3.8-flash-next-coder-iq1_m; config=$here/serve/coder-default.yaml ;;
 esac
 model=${MODEL:-$here/build/model/$pack.rad}
 config=${CONFIG:-$config}
 export G4R_HOME=$(realpath "${G4R_HOME:-$here/build/release/radiance_home}")
-export G4R_ENV="--env-file $here/serve/coder-default.env $plain ${G4R_ENV:-}"
+export G4R_ENV="--env-file $here/serve/coder-default.env ${G4R_ENV:-}"
 [ -f "$model" ] || { echo "no pack at $model (tools/pack.sh)"; exit 1; }
 [ -d "$G4R_HOME" ] || { echo "no build at $G4R_HOME (tools/build.sh)"; exit 1; }
 case ${1:-} in

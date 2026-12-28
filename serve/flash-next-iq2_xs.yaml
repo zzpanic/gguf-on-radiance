@@ -20,6 +20,8 @@ models:
     num-speculative-tokens: 1        # MTP depth 1
     reasoning-effort: medium         # for requests that name none
     draft-coupling: on               # needs G4R_DRAFT_RERANK=1
+    max-num-batched-tokens: 4096     # a prompt is read 4,096 tokens at a time: half as many copies of the experts in host RAM
+    checkpoint-interval: 4096
     vision-tower-placement: ram
     placement: expert_tiered
     host-pool-mib: 14848             # pinned: room for the experts that a full 256K-token KV pool pushes out of VRAM
