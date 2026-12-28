@@ -235,3 +235,9 @@ From the pull-request pass over the mined sources and the main engines (full lis
 | Routed down: two column tiles a block, reusing the staged activations | prompt experts | exact | open | down -4.5 % on a 70K prompt | Hy4Flash K-54 |
 | Server's power level: `high` pins the R9700 at 2,350 MHz | whole step | exact | open, cheap (read the level) | 14-17 % slower decode | hipfire `3f882195f` |
 | Host-device batch copies running as blit kernels on the CUs (HIP 7.16+) | expert copies | exact | open, cheap (trace) | none stated | vLLM #65559 |
+| Hyper-connection weights as 6-bit integers and a scale per 16, only where every value gives back its bf16 bits | hyper-connections (stock) | exact | open: first count the Coder's groups that fit (CPU, no card); a narrower form needs the maintainer's rule | Qwen4's up weights fit whole tensors | Strata #11970 |
+| A draft token cut at the first router when it brings in too many new experts | extra rows, expert copies | exact | open, priced from a route log first | 1.06x, Qwen3.6-35B-A3B | HybridSpec, arXiv 2611.04055 |
+| Experts reused across a verify window, core experts kept (CoPrune) | expert copies (IQ3_S) | lossy | open, simulated on a route log first | +19-20 %, 512 experts, one GPU | LuckySpec, arXiv 2612.19204 |
+| Dense one-token rows sharing an input in one persistent launch, activations and scales decoded once | dense rows | exact | open (with "one launch for matrices that share an input") | decode +11 %, KL 0 (CUDA) | project-maya #1413; Strata #11941 |
+| Output-layer screen bounded from the stored `q6_K` high bits, no extra copy | output layer, greedy only | exact | open | none stated | Strata #11966 |
+| Expert combine over more blocks | expert sum | exact | open, cheap (block count) | three times the blocks; SGLang's verify combine 1.2-3.3x | Strata #11923; SGLang #62131 |

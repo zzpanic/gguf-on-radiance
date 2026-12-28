@@ -208,6 +208,15 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [Where a step's time goes with B fastest (26 Dec)](2026-12-27-fast-set.md#where-a-steps-time-goes-with-b-fastest-26-dec) | 13.6 ms with one request, two token rows; experts 3.9, linear attention 2.6 before its output projection, waiting for n-gram rows 0.6 |
 | [Radiance 2.13.0's source, read for what changed under us (27 Dec, read only)](2026-12-27-fast-set.md#radiance-2130s-source-read-for-what-changed-under-us-27-dec-read-only) | Nothing to port. Replay order is as in 2.12.0. `hc_lds_barrier` there waits for local memory explicitly; our copy (`g4r_hc.hip`) leaves it to the compiler |
 
+### [28 December 2026: speedups others found or shipped since the 27 December review](2026-12-28-reference-mining.md)
+
+| Section | Outcome |
+|---|---|
+| [What was read, and how far](2026-12-28-reference-mining.md#what-was-read-and-how-far) | About 1,550 pull-request heads and branch tips that moved between 26 December 17:00 UTC and 28 December 01:30 UTC in 33 repositories, about 45 of them read by message or diff, plus 12 papers and the six sources `mined.toml` lists as moved |
+| [The new speedups, ranked](2026-12-28-reference-mining.md#the-new-speedups-ranked) | One exact lead could give the 8-bit hyper-connections' speed with no loss, if a check of the Coder's own weights finds them on a 6-bit grid; the rest are an exact draft cut by expert count, a lossy expert reuse for IQ3_S, and three smaller exact forms |
+| [Already ours, or no use here](2026-12-28-reference-mining.md#already-ours-or-no-use-here) | The deferred delta-net update is already stock Radiance; the grid tables in LDS, the int8 staging inside the kernel and the 24-bit multiplies are ours already; tree drafts, multi-GPU work and other vendors' kernels don't apply |
+| [For the PC, the maintainer decides](2026-12-28-reference-mining.md#for-the-pc-the-maintainer-decides) | One CPU script decides whether row 1 is worth anything; two route-log readings price rows 2 and 3; none needs the card |
+
 ### [Earlier write-offs, and tests that could not measure](earlier-write-offs.md)
 
 | Section | Outcome |

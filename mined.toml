@@ -17,8 +17,8 @@ next    = "new quants; whether mxfp4 tensors remain"
 [source."fitq"]
 url     = "https://github.com/Morrowmake/fitq"
 kind    = "quant"
-read    = "231bc88"
-date    = "2026-12-21"
+read    = "89054de"
+date    = "2026-12-28"
 why     = "the quant format saber uses; cards ship KL vs BF16"
 took    = "KL beside a BF16 noise floor (0.006-0.023 on recurrent hyper-connection models), a8 and a16 KL, zero-scale rows decode to zeros, E8M0 255 is NaN"
 next    = "a GGUF import, or serving on ROCm (converter only at 231bc88)"
@@ -73,11 +73,11 @@ next    = "DEPRECATED 4 Oct 2026 (README): the maintained libr4d is in Radiance;
 [source."llama-cpp-rdna-boosts"]
 url     = "https://github.com/stew675/llama-cpp-rdna-boosts"
 kind    = "kernels"
-read    = "1693a14"
-date    = "2026-12-24"
+read    = "6d06b03"
+date    = "2026-12-28"
 why     = "RDNA launch tricks for llama.cpp"
 took    = "grid pad, pre-wait L2 touch, int8 grid cap: tested, none kept (docs/attempts); 96-98 % cold matvec; unwritten slot map reads below the table; bounded spin-waits; quantiser inf below amax 3.7e-37; 0x4B400000 accumulator"
-next    = "INVARIANTS.md entries after r611; the K-split mmvq for our dense rows; r601's row concat is the lead (docs/attempts, 24 Dec)"
+next    = "28 Dec: read to 6d06b03 by log and INVARIANTS diff: r669 turned exact int8 WMMA k-quant prompt rows off on RDNA4 (slower than MMQ); verify row concat still RDNA3 Q8_0 only. Still: the K-split mmvq for our dense rows"
 
 [source."llama.cpp-rdna4-gfx1201"]
 url     = "https://github.com/tlee933/llama.cpp-rdna4-gfx1201"
@@ -126,11 +126,11 @@ next    = "docs/rx9070xt notes only"
 [source."project-maya"]
 url     = "https://github.com/mw00/project-maya"
 kind    = "engine"
-read    = "53cb580"
-date    = "2026-12-21"
+read    = "ccad281"
+date    = "2026-12-28"
 why     = "engine with AMD expert kernel notes (IQ2/IQ3 decode, tuned on gfx1100 and gfx1151)"
 took    = "IQ2/IQ3 sign arithmetic instead of tables (gfx1201 untuned there); rotate weight pools past the cache; permlanex16 butterfly"
-next    = "a gfx1201 tuning of its expert kernels (docs/AMD_EXPERT_KERNELS.md)"
+next    = "28 Dec: read to ccad281 by log and PRs; #1413 persistent dense launch is the lead. docs/AMD_EXPERT_KERNELS.md: no gfx1201 tuning since 53cb580 except disabling DS4_IQ1_RDNA_PF on gfx12 (#2031)"
 
 [source."QualityBench"]
 url     = "https://github.com/launch80/QualityBench"
@@ -271,8 +271,8 @@ next    = "KERNELS.md about line 2842: launch floor and read-size curve on an R9
 [source."RadianceTP4-Lab"]
 url     = "https://github.com/Pearcenator/RadianceTP4-Lab"
 kind    = "engine"
-read    = "bf94700"
-date    = "2026-12-22"
+read    = "f49bf1f"
+date    = "2026-12-28"
 why     = "Radiance fork, successor of RadianceDeepSeek41: DeepSeek V4.1 with most experts in host RAM"
 took    = "docs/branches/ds41-place-sched-wave.md only: shadow slots, turnover floor, --expert-fast-adapt, --expert-early-promote, copyless residents; CPU tail also on plain AVX2"
 next    = "read to 58cc495 by OPTIMIZATION_QUEUE.md and e4dd1a2 only. prefill-staging off (PR #1680); core/place/early_tiering.h and the heat changes"
@@ -280,8 +280,8 @@ next    = "read to 58cc495 by OPTIMIZATION_QUEUE.md and e4dd1a2 only. prefill-st
 [source."redgum-inference"]
 url     = "https://github.com/posidon16/redgum-inference"
 kind    = "engine"
-read    = "3314648"
-date    = "2026-12-20"
+read    = "7f1c255"
+date    = "2026-12-28"
 why     = "DeepSeek V4.1 Flash on two R9700s + EPYC"
 took    = "rebuild-the-source check for native precision; page-packed table rows; CPU-computed experts"
 next    = "placement results; CPU expert timings"
@@ -299,11 +299,11 @@ next    = "kernel tricks with measured gfx1201 timings; open pull requests #16, 
 [source."Strata"]
 url     = "https://github.com/Niko1221/Strata"
 kind    = "engine"
-read    = "112694e"
-date    = "2026-12-24"
+read    = "464a7bd"
+date    = "2026-12-28"
 why     = "Strata engine (we evaluated Strata in Oct); R9700 bench reports"
 took    = "R9700 report on ISTA GSQ-RCO Qwen4 (needs IQ2_XXS/XS/S down); microkernel wins didn't pick configs; draft depth: --spec 4 --spec-min-p 0.5 (a further draft only while the head is at least 50 % sure)"
-next    = "read at 112694e: AMD_HIP.md, EXPERTDEC.md, DGX_SPARK_LINUX.md, r9700_q4_draft.hpp. Left: moe_fused_iq.cu comments, kqp_amd.hpp, SETTINGS.md"
+next    = "28 Dec: read 112694e..464a7bd by log and its open PRs to 28 Dec 01:30 UTC (Qwen4 SYCL stack #11966-11973, ncx HIP #11912-12040). Lead: exact 6-bit hc grid (qwen4_hc_up_q6.hpp). Still left: moe_fused_iq.cu comments, kqp_amd.hpp, SETTINGS.md"
 
 [source."strata-engine/Hy4-Flash-Strata"]
 url     = "https://huggingface.co/strata-engine/Hy4-Flash-Strata"

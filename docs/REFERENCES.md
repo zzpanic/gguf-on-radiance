@@ -76,6 +76,17 @@ with the ideas that turned out not to be new. Code repositories are in `mined.to
 | Boldo and Melquiond, *Emulation of FMA and correctly rounded sums: proved algorithms using rounding to odd*, IEEE Trans. Computers 57 (2008) | A sum rounded to odd in a format two or more bits wider, then rounded to nearest, gives the correctly rounded result | `G4R_CR`'s second pass: double precision rounded to odd, then to bf16 or f32 | used | from memory, 25 Dec |
 | [Pretraining with NVFP4](https://arxiv.org/abs/2509.25149), arXiv 2509.25149 | Rounding to nearest for weights and activations; about 15 % of the network, mostly its end, kept finer | Supports looking for errors that lean one way, and at the last layers first | background | search, 24 Dec |
 
+## Drafting on expert models, and lossless weight forms
+
+| Source | What it says | What it means here | Use | Read |
+|---|---|---|---|---|
+| [HybridSpec](https://arxiv.org/abs/2611.04055), arXiv 2611.04055 | On delta-net and expert hybrids (Qwen3.5/3.6-35B-A3B, A100) verification cost rises 71 % from 4 to 16 rows. Length chosen from a measured cost curve (1.19x), a draft token cut at the first router by the new experts it brings (1.06x), one commit kernel for the delta-net state; lossless | The same kind of model. The router cut is new to us ([reference mining](attempts/2026-12-28-reference-mining.md)); the state commit is stock Radiance already | lead | summary of its text, 28 Dec |
+| [Routing the Speculation](https://arxiv.org/abs/2612.32635), arXiv 2612.32635 | A verify step's cost follows the count of distinct experts it activates, not its tokens: fit R² 0.78 to 0.92 on Qwen3-30B-A3B | A draft cost table here needs an expert term | lead | summary of its text, 28 Dec |
+| [LuckySpec](https://arxiv.org/abs/2612.19204), arXiv 2612.19204 | In a verify window each token keeps its core experts and reuses ones already fetched; +19-20 % on a 512-expert model, 86 % fewer PCIe misses with a small expert cache | Lossy; the lead for IQ3_S's expert copies | lead | abstract, 28 Dec |
+| [TreeWY](https://arxiv.org/abs/2608.20961), arXiv 2608.20961 | Delta-net verification without a state per draft row (one triangular solve, the accepted state rebuilt on commit); not bit-identical; trees correct but no throughput win | Radiance keeps update factors and replays the accepted prefix, the same saving | background | summary of its text, 28 Dec |
+| [NyoomFloat12](https://neurips.cc/virtual/2026/poster/153072), NeurIPS 2026 | bf16 weights in a fixed 12 bits with a per-matrix list of verbatim values; up to 1.21x a memory-bound GEMV | An escape path for the hyper-connection repack dropped on 19 December | lead | abstract, 28 Dec |
+| [Unweight](https://research.cloudflare.com/papers/unweight-2026.pdf), Cloudflare | Huffman-coded bf16 exponents, about 68 % of the size; 40.7 % slower decode at one request on an H100 | Variable-length codes don't pay at one request | background | summary of its text, 28 Dec |
+
 ## Power and heat
 
 | Source | What it says | What it means here | Use | Read |
