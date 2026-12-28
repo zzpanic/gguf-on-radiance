@@ -32,7 +32,16 @@ it), and add a line below.
 All on one R9700. Builds and settings differ, so the difference between two rows is no measure of any one change. To see a run's charts,
 download its `results.html` and open it in a browser.
 
-| Folder (v0.1.5, Radiance 2.12.0) | Model | Decode, tok/s | Two requests, tok/s in total | First token | Prompt, tok/s |
+| Folder (v0.1.6, Radiance 2.13.0, resizable BAR on) | Model | Decode, tok/s | Two requests, tok/s in total | First token | Prompt, tok/s |
+|---|---|---|---|---|---|
+| [`2026-12-28-v0.1.6-coder`](runs/2026-12-28-v0.1.6-coder/) | Flash-Next Coder IQ1_M | **139.4** | 186.6 | 110 ms | 3,316-3,350 |
+| [`2026-12-28-v0.1.6-q2_0`](runs/2026-12-28-v0.1.6-q2_0/) | Flash-Next Q2_0 | 140.8 | 175.5 | 182 ms | 1,643-2,487 |
+| [`2026-12-28-v0.1.6-iq2_xs`](runs/2026-12-28-v0.1.6-iq2_xs/) | Flash-Next IQ2_XS | 145.8 | 166.7 | 172 ms | 1,409-3,002 |
+| [`2026-12-28-v0.1.6-iq3_xxs`](runs/2026-12-28-v0.1.6-iq3_xxs/) | Flash-Next IQ3_XXS | 116.4 | 100.4 | 687 ms | 783-1,993 |
+| [`2026-12-28-v0.1.6-iq3_s`](runs/2026-12-28-v0.1.6-iq3_s/) | Flash-Next IQ3_S | 88.0 | 66.4 | 1366 ms | 615-1,193 |
+| [`2026-12-28-v0.1.5-coder`](runs/2026-12-28-v0.1.5-coder/) | the Coder on v0.1.5 (Radiance 2.12.0), the same afternoon | 124.4 | 163.2 | 112 ms | 3,349-3,378 |
+
+| Folder (v0.1.5, Radiance 2.12.0, no resizable BAR) | Model | Decode, tok/s | Two requests, tok/s in total | First token | Prompt, tok/s |
 |---|---|---|---|---|---|
 | [`2026-12-23-v0.1.5-coder`](runs/2026-12-23-v0.1.5-coder/) | Flash-Next Coder IQ1_M | **118.4** | 156.2 | 115 ms | 3,262-3,285 |
 | [`2026-12-23-v0.1.5-q2_0`](runs/2026-12-23-v0.1.5-q2_0/) | Flash-Next Q2_0 | 120.0 | 145.4 | 203 ms | 1,568-2,347 |
@@ -53,4 +62,4 @@ Earlier ones, all Flash-Next Coder:
 | `2026-12-12-direct-vision-vram` | 2.9.0 | one draft token a step; quick run | 74.9 | - | 144 ms | 2,423-3,169 |
 
 A run's folder has `results.json` (raw) and `results.html` (charts, one offline file); most also have `summary.md`, `run.txt` (commits,
-switches, options) and the config served. The v0.1.5 ones also have the server's memory at the end (`memory.txt`).
+switches, options) and the config served. The v0.1.5 and v0.1.6 ones also have the server's memory at the end (`memory.txt`).

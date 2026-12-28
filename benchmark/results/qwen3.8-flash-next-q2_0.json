@@ -14,37 +14,38 @@
  "pack_gib": 64.3,
  "speed": {
   "betterbench": "26.12.2.2",
-  "commit": "f92870f608",
-  "build_commit": "17df1c0c3d",
-  "decode": 120.0,
+  "commit": "82cd5046a1",
+  "build_commit": "9f99d01132",
+  "decode": 140.8,
   "total": {
-   "1": 102.0,
-   "2": 145.4
+   "1": 117.0,
+   "2": 175.5
   },
   "prefill": {
-   "2000": 1568,
-   "8000": 2052,
-   "16000": 2300,
-   "32000": 2293,
-   "64000": 2347
+   "2000": 1643,
+   "8000": 2220,
+   "16000": 2441,
+   "32000": 2487,
+   "64000": 2313
   },
   "kv_tokens": 262208,
   "kv_kib_token": 13.91,
   "kv": "i8",
-  "ram_gib": 18.3,
+  "ram_gib": 20.3,
   "pack_gib": 64.3,
-  "date": "2026-12-23",
-  "plugins": "992d7bb801fb"
+  "date": "2026-12-28",
+  "plugins": "0b2e8557af8f"
  },
  "served": {
-  "held_gib": 18.41,
-  "peak_gib": 22.0,
+  "held_gib": 17.92,
+  "peak_gib": 24.11,
   "contexts": 1,
   "tokens": 262144,
   "snapshots": 20,
   "prefix_gib": 1.0,
-  "date": "2026-12-23",
-  "plugins": "992d7bb801fb"
+  "date": "2026-12-28",
+  "plugins": "0b2e8557af8f",
+  "checked_gib": 18.41
  },
  "llamacpp": {
   "steps": 10413,

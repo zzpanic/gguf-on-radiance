@@ -153,7 +153,7 @@ System RAM for **one request with a 128K context**, by KV cache, with its 20 sna
 | Flash-Next Coder | IQ1_M | 14.1 GiB | 13.6 GiB | 13.2 GiB |
 | Flash-Next | Q2_0 | 22.7 GiB | 22.3 GiB | 21.9 GiB |
 | Flash-Next | IQ2_XS | 24.2 GiB | 23.8 GiB | 23.4 GiB |
-| Flash-Next | IQ3_XXS | 31.2 GiB | 30.8 GiB | 30.3 GiB |
+| Flash-Next | IQ3_XXS | 31.2 GiB | 30.8 GiB | 30.4 GiB |
 | Flash-Next | IQ3_S | 37.6 GiB | 37.2 GiB | 36.8 GiB |
 <!-- end ram-base -->
 
@@ -174,17 +174,20 @@ The formats' effect on quality hasn't been measured.
 
 ### What the shipped configs take
 
-Measured on Radiance 2.12.0. The tables above allow for it:
+Measured with v0.1.6 on Radiance 2.13.0, 28 December 2026. The tables above rest on the 23 December readings, up to 1 GiB higher, because their cells were started with those:
 
 <!-- ram-took: tools/results.py ram -->
 | model | GGUF quant | shipped config | server holds, after a 217,000-token prompt |
 |---|---|---|---|
-| Flash-Next Coder | IQ1_M | 2 x 256K, 30 snapshots | 20.4 GiB |
-| Flash-Next | Q2_0 | 1 x 256K, 20 snapshots | 18.4 GiB |
-| Flash-Next | IQ2_XS | 1 x 256K, 20 snapshots | 20.0 GiB |
-| Flash-Next | IQ3_XXS | 1 x 256K, 20 snapshots | 26.9 GiB |
-| Flash-Next | IQ3_S | 1 x 256K, 20 snapshots | 33.4 GiB |
+| Flash-Next Coder | IQ1_M | 2 x 256K, 30 snapshots | 19.4 GiB |
+| Flash-Next | Q2_0 | 1 x 256K, 20 snapshots | 17.9 GiB |
+| Flash-Next | IQ2_XS | 1 x 256K, 20 snapshots | 19.7 GiB |
+| Flash-Next | IQ3_XXS | 1 x 256K, 20 snapshots | 27.0 GiB |
+| Flash-Next | IQ3_S | 1 x 256K, 20 snapshots | 32.4 GiB |
 <!-- end ram-took -->
+
+The **n-gram scales** (`G4R_NGRAM_SCALES`, 3 GiB more) are left out of every table here: the replies in this test were too short for them to finish loading, and a server without room for them runs without. With them, and
+two requests of 128K, the servers held 15.3 (Coder), 20.3 (Q2_0), 21.8 (IQ2_XS) and 28.9 GiB (IQ3_XXS) at the end of a whole benchmark; IQ3_S leaves them on the drive on 40 GB and held 32.0.
 
 ### What it counts
 

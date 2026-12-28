@@ -36,14 +36,15 @@
   "plugins": "60e5bacab860"
  },
  "served": {
-  "held_gib": 20.41,
-  "peak_gib": 26.33,
+  "held_gib": 19.44,
+  "peak_gib": 25.44,
   "contexts": 2,
   "tokens": 262144,
   "snapshots": 30,
   "prefix_gib": 7.0,
-  "date": "2026-12-23",
-  "plugins": "992d7bb801fb"
+  "date": "2026-12-28",
+  "plugins": "0b2e8557af8f",
+  "checked_gib": 20.41
  },
  "llamacpp": {
   "steps": 11265,

@@ -23,20 +23,21 @@ New here? Start with Flash-Next Coder: it is the main target, and needs the leas
 
 ## Results
 
-One R9700 (measured on 2.12.0), set up for two requests of 128K:
+One R9700 (v0.1.6 on Radiance 2.13.0, resizable BAR on), set up for two requests of 128K:
 
 <!-- results-top: tools/results.py table -->
 | model | GGUF quant | decode, tok/s | concurrency 1, total tok/s | concurrency 2, total tok/s | prefill at 32K, tok/s | KL against llama.cpp, same GGUF | same top token |
 |---|---|---|---|---|---|---|---|
 | Flash-Next Coder | IQ1_M | **139.4** | 134.1 | 186.6 | 3,322 | 0.0110 | 96.75 % |
-| Flash-Next | Q2_0 | **120.0** | 102.0 | 145.4 | 2,293 | 0.0066 | 98.06 % |
-| Flash-Next | IQ2_XS | **127.3** | 102.6 | 139.6 | 2,068 | 0.0109 | 97.42 % |
-| Flash-Next | IQ3_XXS | **98.9** | 72.5 | 89.0 | 1,129 | 0.0107 | 97.36 % |
-| Flash-Next | IQ3_S | **76.6** | 52.8 | 60.8 | 798 | 0.0128 | 97.37 % |
+| Flash-Next | Q2_0 | **140.8** | 117.0 | 175.5 | 2,487 | 0.0066 | 98.06 % |
+| Flash-Next | IQ2_XS | **145.8** | 117.0 | 166.7 | 3,002 | 0.0109 | 97.42 % |
+| Flash-Next | IQ3_XXS | **116.4** | 81.5 | 100.4 | 1,947 | 0.0107 | 97.36 % |
+| Flash-Next | IQ3_S | **88.0** | 57.2 | 66.4 | 1,181 | 0.0128 | 97.37 % |
 <!-- end results-top -->
 
 Decode is how fast one answer is written; concurrency is all tokens over all the time, waits included. KL says how closely we match llama.cpp on the same
-file (0 is identical), not what the quant lost. New text runs somewhat slower than this. How each was measured, and every other figure:
+file (0 is identical), not what the quant lost; those two columns were measured with v0.1.5, and v0.1.6's faster path adds a little
+([how much](docs/RESULTS.md#accuracy-against-the-full-model)). New text runs somewhat slower than this. How each was measured, and every other figure:
 [docs/RESULTS.md](docs/RESULTS.md).
 
 ## What you need
@@ -55,11 +56,11 @@ System RAM the machine needs in all, by requests at once x context of each:
 | Flash-Next Coder | IQ1_M | 14.1 GiB | 15.8 GiB | 22.1 GiB |
 | Flash-Next | Q2_0 | 22.7 GiB | 24.4 GiB | 30.7 GiB |
 | Flash-Next | IQ2_XS | 24.2 GiB | 26.0 GiB | 32.2 GiB |
-| Flash-Next | IQ3_XXS | 31.2 GiB | 32.9 GiB | 39.2 GiB |
+| Flash-Next | IQ3_XXS | 31.2 GiB | 33.0 GiB | 39.2 GiB |
 | Flash-Next | IQ3_S | 37.6 GiB | 39.4 GiB | 45.6 GiB |
 <!-- end ram-top -->
 
-This includes 6 GiB for the rest of the system. Other cache formats and what to set: [docs/SERVE.md](docs/SERVE.md#how-much-system-ram).
+This includes 6 GiB for the rest of the system. The server also puts 3 GiB of n-gram scales in RAM when that much is free, and runs without them when it isn't. Other cache formats and what to set: [docs/SERVE.md](docs/SERVE.md#how-much-system-ram).
 
 ## Quick start
 

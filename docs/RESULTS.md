@@ -4,9 +4,9 @@ One row per pack, every row measured the same way, so a new model or quant is on
 
 Measured on:
 
-- One R9700 (32 GB) in a QEMU guest with a 256 MiB BAR, 40 GB of RAM (39 GiB visible), Linux, rootless
+- One R9700 (32 GB) in a QEMU guest with resizable BAR on, 40 GB of RAM (39 GiB visible), Linux, rootless
   podman, the ROCm kernel driver on the host.
-- Speeds: Radiance 2.12.0, `docker.io/stilldeadcode/radiance:2.12.0`, commit `45bdf76`, with every pack on an SSD.
+- Speeds: v0.1.6 on Radiance 2.13.0, `docker.io/stilldeadcode/radiance:2.13.0`, 28 December 2026, with every pack on an SSD.
 - KL of the StillDeadcode and 27B rows: Radiance 2.10.1.
 
 <!-- table: tools/results.py -->
@@ -14,10 +14,10 @@ Measured on:
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Qwen3.8-Flash-Next (StillDeadcode) | iqr-v4 | 2 | 62.0 | 0.0224 | 0.29 | 94.93 % | - | - | - | - | - | - | - | - | - |
 | Qwen3.8-Flash-Next (StillDeadcode) | fp8-iq4r-moe | 2 | 62.3 | 0.0250 | 0.34 | 94.54 % | - | - | - | - | - | - | - | - | - |
-| Qwen3.8-Flash-Next | GSQ-RCO IQ3_S | 1 | 50.7 | - | - | - | 0.0128 | 97.37 % | 76.6 | 52.8 | 60.8 | 798 | 262,208 (i8) | 46 (48 GB machine) | [`f92870f`](https://github.com/zzpanic/gguf-on-radiance/commit/f92870f608) |
-| Qwen3.8-Flash-Next | GSQ-RCO IQ3_XXS | 1 | 43.5 | - | - | - | 0.0107 | 97.36 % | 98.9 | 72.5 | 89.0 | 1,129 | 262,208 (i8) | 39 (40 GB machine) | [`f92870f`](https://github.com/zzpanic/gguf-on-radiance/commit/f92870f608) |
-| Qwen3.8-Flash-Next | GSQ-RCO IQ2_XS | 1 | 36.2 | - | - | - | 0.0109 | 97.42 % | 127.3 | 102.6 | 139.6 | 2,068 | 262,208 (i8) | 32 (40 GB machine) | [`f92870f`](https://github.com/zzpanic/gguf-on-radiance/commit/f92870f608) |
-| Qwen3.8-Flash-Next | GSQ-RCO Q2_0 | 1 | 34.8 | - | - | - | 0.0066 | 98.06 % | 120.0 | 102.0 | 145.4 | 2,293 | 262,208 (i8) | 31 (32 GB machine) | [`f92870f`](https://github.com/zzpanic/gguf-on-radiance/commit/f92870f608) |
+| Qwen3.8-Flash-Next | GSQ-RCO IQ3_S | 1 | 50.7 | - | - | - | 0.0128 | 97.37 % | 88.0 | 57.2 | 66.4 | 1,181 | 262,208 (i8) | 46 (48 GB machine) | [`82cd504`](https://github.com/zzpanic/gguf-on-radiance/commit/82cd5046a1) |
+| Qwen3.8-Flash-Next | GSQ-RCO IQ3_XXS | 1 | 43.5 | - | - | - | 0.0107 | 97.36 % | 116.4 | 81.5 | 100.4 | 1,947 | 262,208 (i8) | 39 (40 GB machine) | [`82cd504`](https://github.com/zzpanic/gguf-on-radiance/commit/82cd5046a1) |
+| Qwen3.8-Flash-Next | GSQ-RCO IQ2_XS | 1 | 36.2 | - | - | - | 0.0109 | 97.42 % | 145.8 | 117.0 | 166.7 | 3,002 | 262,208 (i8) | 32 (40 GB machine) | [`82cd504`](https://github.com/zzpanic/gguf-on-radiance/commit/82cd5046a1) |
+| Qwen3.8-Flash-Next | GSQ-RCO Q2_0 | 1 | 34.8 | - | - | - | 0.0066 | 98.06 % | 140.8 | 117.0 | 175.5 | 2,487 | 262,208 (i8) | 31 (32 GB machine) | [`82cd504`](https://github.com/zzpanic/gguf-on-radiance/commit/82cd5046a1) |
 | Qwen3.8-Flash-Next Coder | GSQ-RCO IQ1_M | 1 | 27.2 | - | - | - | 0.0110 | 96.75 % | 139.4 | 134.1 | 186.6 | 3,322 | 262,216 (i8) | 22 (24 GB machine) | [`86c5250`](https://github.com/zzpanic/gguf-on-radiance/commit/86c5250a11) |
 | Qwen3.8-27B (StillDeadcode) | iq2r-l-v4 | 1 | 8.4 | 0.0349 | 0.39 | 93.53 % | - | - | - | - | - | - | - | - | - |
 | Qwen3.8-27B (Unsloth) | UD-Q2_K_XL (llama.cpp) | 1 | 8.5 | 0.0598 | 0.63 | 90.93 % | - | - | - | - | - | - | - | - | - |
@@ -38,7 +38,7 @@ Measured on:
   often the most likely token is the same. The tool reads documents as prompts, so the int8 expert decode kernels are not in
   it; `tests/kld.py` measures those. [KL.md](KL.md) says how to do it yourself. Each model has
   its own reference, so compare KL only between quants of one model. Flash-Next Coder is scored against the unpruned model, so its pruning counts.
-- **KL against llama.cpp, same GGUF**: how faithfully we run the file, not what the quant lost ([below](#accuracy-what-the-server-writes-against-llamacpp)). The
+- **KL against llama.cpp, same GGUF**: how faithfully we run the file, not what the quant lost, measured with v0.1.5 ([below](#accuracy-what-the-server-writes-against-llamacpp)). The
   two KLs don't compare.
 - The **Qwen3.8-27B** rows are KL only, on the public set of StillDeadcode's
   [challenge](https://huggingface.co/datasets/StillDeadcode/qwen3.8-27b-quant-challenge): 1,167,650 positions. Its card gives
@@ -71,9 +71,10 @@ tools/results.py sizes PACK FIRST-SHARD.gguf       # for the system RAM column
 
 Our server's own text, scored by llama.cpp b12738 (Vulkan) on the same GGUF: 264 prompts, about 10,000 to 11,000 tokens a model
 ([KL.md](KL.md#what-the-score-leaves-out)). 0 would be identical. It shows how closely we match llama.cpp, **not** what the quant lost, so it doesn't compare with
-the KL against BF16 above.
+the KL against BF16 above. **These are v0.1.5's figures,** of 23 December; they weren't repeated for v0.1.6, because the GGUFs of four of the five are no longer on the test machine. What v0.1.6's
+faster path adds is scored against the exact kernels and the full model instead ([next section](#accuracy-against-the-full-model)).
 
-| model | as shipped: KL mean | median | same top token | with the plain kernels: KL mean |
+| model | v0.1.5 as shipped: KL mean | median | same top token | with the plain kernels: KL mean |
 |---|---|---|---|---|
 | Flash-Next Coder IQ1_M | 0.0110 +- 0.0019 | 0.0003 | 96.75 % | 0.0114 +- 0.0020 |
 | Flash-Next Q2_0 | 0.0066 +- 0.0013 | 0.0002 | 98.06 % | 0.0065 +- 0.0011 |
@@ -100,41 +101,48 @@ Distance from the full BF16 Flash-Next over 29,043 written steps of code, prose 
 - **What the file loses is far more than what any engine or kernel adds.** The Coder is scored against the model it was pruned from, so its pruning counts.
 - The third row changes nothing that matters, and moves the figure by 0.004 and 0.002. Differences of that size say nothing. IQ3_S as shipped came out nearer the original than its exact kernels; that is this text, not better quality.
 - **The smaller packs,** exact kernels and as shipped: IQ3_XXS 0.202 and 0.212, IQ2_XS 0.300 and 0.300, Q2_0 0.339 and 0.335. A harmless change moved these by 0.001 to 0.005.
+- **The faster path alone, on long agent sessions** (prompt and reply, against the exact kernels, beyond what a harmless change gives): Coder 0.010, IQ3_S 0.010, IQ3_XXS 0.007, IQ2_XS 0.010, Q2_0 0.016, each within about 0.008
+  ([record](attempts/2026-12-28-prompts-and-copies.md)).
 
 ## Flash-Next Coder in detail
 
-The v0.1.5 [run](../benchmark/runs/2026-12-23-v0.1.5-coder/summary.md): `reasoning-effort: low`, temperature 0.7.
+The v0.1.6 [run](../benchmark/runs/2026-12-28-v0.1.6-coder/summary.md) beside v0.1.5's of [the same afternoon](../benchmark/runs/2026-12-28-v0.1.5-coder/summary.md): `reasoning-effort: low`, temperature 0.7.
 
-| | |
-|---|---|
-| decode, one request, weighted | 118.4 tok/s |
-| first token, median | 115 ms |
-| gap between updates, worst 1 % | 26.1 ms |
-| prompts of 2K / 8K / 16K / 32K / 64K | 3,277 / 3,285 / 3,280 / 3,262 / 3,270 tok/s |
+| | v0.1.6 | v0.1.5 |
+|---|---|---|
+| decode, one request, weighted | **139.4 tok/s** | 124.4 tok/s |
+| two requests, in total | **186.6 tok/s** | 163.2 tok/s |
+| prompts of 2K / 8K / 16K / 32K / 64K, tok/s | 3,316 / 3,331 / 3,343 / 3,322 / 3,350 | 3,376 / 3,378 / 3,376 / 3,349 / 3,349 |
 
-| requests at once | tok/s in total | tok/s each, median | first token, median |
+v0.1.5 was published at 118.4 and 156.2 on 23 December, before resizable BAR was turned on in this machine: compare versions within one day.
+
+| v0.1.6, requests at once | tok/s in total | tok/s each, median | first token, median |
 |---|---|---|---|
-| 1 | 114.0 | 121.7 | 115 ms |
-| 2 | 156.2 | 83.7 | 137 ms |
+| 1 | 134.1 | 145.7 | 109 ms |
+| 2 | 186.6 | 99.8 | 128 ms |
 
-97 of the 160 decode runs hit the token limit, many still thinking, so the decode figure mostly measures thinking. BetterBench's prompts come
-out shorter than their names: 1.6K, 6.0K, 11.8K, 23.6K and 47.2K tokens.
+The gap between updates is 22.4 ms at its worst 1 %. 111 of the 160 decode runs hit the token limit, many still thinking, so the decode figure mostly measures thinking. BetterBench's prompts come
+out shorter than their names: 1.5K, 6.0K, 11.8K, 23.6K and 47.1K tokens.
 
-**What the text does to speed.** Code 122.2 tok/s, file edits 124.9, JSON 122.6, reasoning 114.6, prose 105.1. The more drafts are accepted, the
+**What the text does to speed.** Code 144.8 tok/s, file edits 147.9, JSON 146.1, reasoning 132.8, prose 123.0. The more drafts are accepted, the
 faster.
 
-**What context does to speed.** A step takes 15.6 ms at 1K tokens (121 tok/s), 17.4 at 32K (109) and 18.4 at 128K (104), because the growing KV cache
+**What context does to speed.** With v0.1.5 a step takes 15.6 ms at 1K tokens (121 tok/s), 17.4 at 32K (109) and 18.4 at 128K (104), because the growing KV cache
 pushes experts out to system RAM. These are from our own greedy test, one request
 ([record](attempts/2026-12-22-radiance-2.12.md#the-v015-defaults-together-the-four-winners-with-g4r_heat_decode2-22-dec)).
 
 ## Flash-Next, the unpruned model
 
 It has 512 experts a layer where the Coder keeps 256, and is otherwise the same model. More of it sits in system RAM, so the bigger builds are slower.
-[BetterBench](../benchmark/README.md#the-runs), v0.1.5:
+[BetterBench](../benchmark/README.md#the-runs), v0.1.6, with v0.1.5's published figures below them. Those are from before resizable BAR was turned on; v0.1.5 itself scored 5 % more on the Coder afterwards, so part of the gain below is probably the machine's:
 
 | build | decode | 1 request, total | 2 requests, total | prompts of 2K / 8K / 16K / 32K / 64K, tok/s |
 |---|---|---|---|---|
-| Q2_0 | 120.0 | 102.0 | 145.4 | 1,568 / 2,052 / 2,300 / 2,293 / 2,347 |
+| **v0.1.6** Q2_0 | **140.8** | 117.0 | 175.5 | 1,643 / 2,220 / 2,441 / 2,487 / 2,313 |
+| IQ2_XS | **145.8** | 117.0 | 166.7 | 1,409 / 2,167 / 2,768 / 3,002 / 2,929 |
+| IQ3_XXS | **116.4** | 81.5 | 100.4 | 783 / 1,493 / 1,993 / 1,947 / 1,919 |
+| IQ3_S | **88.0** | 57.2 | 66.4 | 615 / 1,142 / 1,193 / 1,181 / 1,181 |
+| **v0.1.5** Q2_0 | 120.0 | 102.0 | 145.4 | 1,568 / 2,052 / 2,300 / 2,293 / 2,347 |
 | IQ2_XS | 127.3 | 102.6 | 139.6 | 1,429 / 1,886 / 1,962 / 2,068 / 2,211 |
 | IQ3_XXS | 98.9 | 72.5 | 89.0 | 816 / 1,086 / 1,097 / 1,129 / 1,236 |
 | IQ3_S | 76.6 | 52.8 | 60.8 | 631 / 807 / 794 / 798 / 839 |
@@ -143,8 +151,9 @@ It has 512 experts a layer where the Coder keeps 256, and is otherwise the same 
 
 The shipped config of each, asked for three codes hidden in a prompt of 217,005 tokens. All five found all three:
 
-| Coder | Q2_0 | IQ2_XS | IQ3_XXS | IQ3_S |
-|---|---|---|---|---|
-| 131 s | 160 s | 173 s | 251 s | 330 s |
+| | Coder | Q2_0 | IQ2_XS | IQ3_XXS | IQ3_S |
+|---|---|---|---|---|---|
+| v0.1.6 | 130 s | 162 s | 131 s | 163 s | 246 s |
+| v0.1.5 | 131 s | 160 s | 173 s | 251 s | 330 s |
 
 The time is for reading the prompt and answering, nothing cached before.
