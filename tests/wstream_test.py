@@ -1,0 +1,378 @@
+#!/usr/bin/env python3
+"""tools/wstream.py against a made-up repository on this machine: a small HTTP server that answers byte ranges (and can redirect,
+drop connections and send wrong bytes), small GGUFs, and 1 MiB chunks so a few MB cover many of them.
+
+  python3 tests/wstream_test.py            everything this machine can run; the FUSE parts need /dev/fuse and root or fusermount3
+
+Checked: pinned small files, the mount read whole, through gguflib's mmap and through ggufimport's own reader (gguf_src.h, compiled
+here), a window smaller than the file, dropped connections, a server whose bytes change, the in-order check and the manifests it
+leaves, a manifest checking chunks as they arrive, and `build` keeping or refusing a pack."""
+import hashlib
+import http.server
+import json
+import os
+import random
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TOOLS = os.path.join(HERE, "tools")
+sys.path.insert(0, TOOLS)
+import gguflib  # noqa: E402
+
+CHUNK = 1 << 20
+REPO, REV = "maker/model-GGUF", "0123456789abcdef0123456789abcdef01234567"
+FAILS = []
+
+
+def check(cond, what):
+    print(("ok    " if cond else "FAIL  ") + what, flush=True)
+    if not cond:
+        FAILS.append(what)
+
+
+# ---------------------------------------------------------------- a made-up repository
+
+class Repo(http.server.ThreadingHTTPServer):
+    daemon_threads = True
+
+    def __init__(self, root):
+        super().__init__(("127.0.0.1", 0), Handler)
+        self.root, self.served, self.requests = root, 0, 0
+        self.drop_every = 0          # drop the connection after 300 KB in every Nth answer
+        self.corrupt = {}            # file -> set of byte offsets: the bytes there go out flipped
+        self.redirect = True
+        self.lock = threading.Lock()
+
+    @property
+    def base(self):
+        return f"http://127.0.0.1:{self.server_address[1]}"
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def do_GET(self):
+        srv = self.server
+        prefix = f"/{REPO}/resolve/{REV}/"
+        if self.path.startswith(prefix) and srv.redirect:       # as huggingface.co does: to another place, the Range kept
+            self.send_response(302)
+            self.send_header("Location", "/cdn/" + self.path[len(prefix):])
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        rel = self.path[len("/cdn/"):] if self.path.startswith("/cdn/") else self.path[len(prefix):] if self.path.startswith(prefix) else None
+        path = os.path.join(srv.root, rel) if rel else None
+        if not path or not os.path.isfile(path):
+            self.send_error(404)
+            return
+        size = os.path.getsize(path)
+        rng = self.headers.get("Range")
+        with srv.lock:
+            srv.requests += 1
+            n_req = srv.requests
+        if rng:
+            a, b = rng.split("=")[1].split("-")
+            a, b = int(a), min(int(b), size - 1)
+            self.send_response(206)
+            self.send_header("Content-Range", f"bytes {a}-{b}/{size}")
+        else:
+            a, b = 0, size - 1
+            self.send_response(200)
+        self.send_header("Content-Length", str(b - a + 1))
+        self.end_headers()
+        with open(path, "rb") as f:
+            f.seek(a)
+            data = bytearray(f.read(b - a + 1))
+        for off in srv.corrupt.get(rel, ()):
+            if a <= off <= b:
+                data[off - a] ^= 0xFF
+        if srv.drop_every and n_req % srv.drop_every == 0 and len(data) > 300_000:
+            self.wfile.write(data[:300_000])
+            self.wfile.flush()
+            self.connection.shutdown(2)
+            return
+        self.wfile.write(data)
+        with srv.lock:
+            srv.served += len(data)
+
+
+def make_gguf(path, rng, rows):
+    kv = [gguflib.kv_record("general.architecture", gguflib.STRING, "made_up"),
+          gguflib.kv_record("made_up.vocab", gguflib.ARRAY, [f"tok{i}" for i in range(2000)], gguflib.STRING)]
+    tensors = []
+    for i in range(rows):
+        tensors.append((f"blk.{i}.ffn_down_exps.weight", [256, 2048, 8], 16, rng.randbytes(2048 * 8 * 66)))     # iq2_xxs, 8 experts
+        tensors.append((f"blk.{i}.attn_norm.weight", [4096], 0, rng.randbytes(4096 * 4)))                 # f32
+        tensors.append((f"blk.{i}.attn_q.weight", [1024, 96], 8, rng.randbytes(96 * 32 * 34)))            # q8_0
+    gguflib.write(path, kv, tensors)
+
+
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+def git_oid(data):
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+
+
+def pins(path, files, small, cmd):
+    lines = [f'[repos.m]\nurl = "https://huggingface.co/{REPO}"\nrevision = "{REV}"\n']
+    for name, (rel, size, sha, oid) in files.items():
+        lines.append(f'[files.{name}]\nrepo = "m"\npath = "{rel}"\nsize = {size}\n' + (f'sha256 = "{sha}"\n' if sha else f'git_oid = "{oid}"\n'))
+    lines.append('[packs.t]\nout = "unused.rad"\ncommand = ' + json.dumps(cmd) + '\n[packs.t.stream]\ngguf = "big"\nother = "big2"\n'
+                 '[packs.t.small]\nhf = ' + json.dumps(small) + "\n"
+                 '[packs.t.prepare.donor]\npath = "' + os.path.join(os.path.dirname(path), "donor.bin") + '"\ncommand = '
+                 + json.dumps([sys.executable, "-c", "import sys; open(sys.argv[1], 'w').write('d')", "{donor}"]) + "\n")
+    with open(path, "w") as f:
+        f.write("\n".join(lines))
+
+
+# ---------------------------------------------------------------- the runs
+
+def wstream(tmp, *args, env=None, check_rc=None):
+    e = dict(os.environ, WSTREAM_CHUNK=str(CHUNK), **(env or {}))
+    p = subprocess.run([sys.executable, "-I", os.path.join(TOOLS, "wstream.py"), *args], capture_output=True, text=True, env=e, cwd=tmp)
+    return p
+
+
+def reader_script(tmp):
+    """A stand-in for a pack script: reads both streamed files the ways the real ones do, writes a 'pack' of their digests."""
+    p = os.path.join(tmp, "fake_pack.py")
+    with open(p, "w") as f:
+        f.write(f'''import hashlib, mmap, os, random, sys
+sys.path.insert(0, {TOOLS!r})
+import gguflib
+gguf, other, hf, out, mnt, donor = sys.argv[1:7]
+assert sorted(os.listdir(mnt)) == sorted([os.path.basename(gguf), os.path.basename(other)]), os.listdir(mnt)
+assert open(donor).read() == "d"
+g = gguflib.GGUF(gguf)
+h = hashlib.sha256()
+names = list(g.tensors)
+random.Random(5).shuffle(names)                     # out of order, as a converter may read
+for n in names:
+    h.update(n.encode() + bytes(g.data(n)))
+assert open(os.path.join(hf, "config.json")).read().startswith("{{")
+with open(other, "rb") as f:
+    o = hashlib.sha256(f.read()).hexdigest()
+open(out, "w").write(h.hexdigest() + " " + o)
+''')
+    return p
+
+
+def mount_tests(tmp, srv, files_dir, src, src2):
+    fuse_ok = os.path.exists("/dev/fuse") and (os.geteuid() == 0 or shutil.which("fusermount3"))
+    if not fuse_ok:
+        print("skip  the FUSE parts: no /dev/fuse, or neither root nor fusermount3")
+        return
+    want_pack = None
+
+    def expected():
+        g = gguflib.GGUF(src)
+        h = hashlib.sha256()
+        names = list(g.tensors)
+        random.Random(5).shuffle(names)
+        for n in names:
+            h.update(n.encode() + bytes(g.data(n)))
+        return h.hexdigest() + " " + sha256(src2)
+    want_pack = expected()
+    base = ["--base-url", srv.base, "--pins", os.path.join(tmp, "streams.toml")]
+
+    # 1. build, no manifest: the in-order check and a manifest left behind
+    out = os.path.join(tmp, "a.rad")
+    cache = os.path.join(tmp, "cache1")
+    p = wstream(tmp, "build", "t", "--out", out, "--cache", cache, "--window", "0.012", "--jobs", "3", *base)
+    check(p.returncode == 0 and open(out).read() == want_pack, "build: the pack script reads the streamed files right (no manifest, a window under half the file)")
+    if p.returncode:
+        print(p.stdout[-3000:], p.stderr[-3000:])
+    check("whole file matches its pinned sha256" in p.stdout, "build: the in-order check proves the whole file")
+    man = os.path.join(cache, "manifests", sha256(src) + ".json")
+    m = json.load(open(man)) if os.path.exists(man) else {}
+    g = gguflib.GGUF(src)
+    want_t = {n: hashlib.sha256(bytes(g.data(n))).hexdigest() for n in g.tensors}
+    check(m.get("tensors") == want_t and len(m.get("chunks", [])) == (os.path.getsize(src) + CHUNK - 1) // CHUNK,
+          "build: the manifest left has every chunk and every tensor's sha256")
+    used = sum(os.stat(os.path.join(cache, f)).st_blocks * 512 for f in os.listdir(cache) if f.endswith(".data"))
+    check(used <= 0.012 * 2**30 + 4 * CHUNK, f"build: the cache stayed within its window ({used / 2**20:.1f} MiB on the disk)")
+
+    for line in p.stdout.splitlines():
+        if "downloaded for" in line:
+            print("      " + line.strip())
+
+    # 1b. the same through fusermount3, as an ordinary user mounts it
+    if shutil.which("fusermount3"):
+        out = os.path.join(tmp, "a2.rad")
+        p = wstream(tmp, "build", "t", "--out", out, "--cache", os.path.join(tmp, "cache1b"), "--window", "0.012", *base,
+                    env={"WSTREAM_FUSERMOUNT": "1"})
+        check(p.returncode == 0 and open(out).read() == want_pack, "build: mounted by fusermount3")
+        if p.returncode:
+            print(p.stdout[-2000:], p.stderr[-2000:])
+
+    # 2. the same with a manifest: chunks checked on arrival, no in-order pass
+    out = os.path.join(tmp, "b.rad")
+    p = wstream(tmp, "build", "t", "--out", out, "--cache", os.path.join(tmp, "cache2"), "--manifests", os.path.join(cache, "manifests"),
+                "--window", "0.012", *base)
+    check(p.returncode == 0 and open(out).read() == want_pack and "checked against its manifest" in p.stdout,
+          "build with a manifest: chunks checked as they arrive")
+
+    # 3. dropped connections: every third answer stops after 300 KB
+    srv.drop_every = 3
+    out = os.path.join(tmp, "c.rad")
+    p = wstream(tmp, "build", "t", "--out", out, "--cache", os.path.join(tmp, "cache3"), "--window", "0.012", *base,
+                env={"WSTREAM_RETRY_WAIT": "0"})
+    srv.drop_every = 0
+    check(p.returncode == 0 and open(out).read() == want_pack, "dropped connections go on from the byte reached")
+
+    # 4. wrong bytes, no manifest: the pack is refused, renamed .unverified
+    rel = os.path.relpath(src, files_dir)
+    srv.corrupt = {rel: {os.path.getsize(src) - 5000}}
+    out = os.path.join(tmp, "d.rad")
+    p = wstream(tmp, "build", "t", "--out", out, "--cache", os.path.join(tmp, "cache4"), "--window", "0.012", *base)
+    check(p.returncode == 1 and not os.path.exists(out) and os.path.exists(out + ".unverified") and "the pin says" in p.stdout,
+          "wrong bytes and no manifest: the whole file's sha256 refuses the pack")
+
+    # 5. wrong bytes once, with a manifest: refetched until right
+    srv.corrupt = {rel: {CHUNK * 2 + 17}}
+    hits = [0]
+    orig = Handler.do_GET
+
+    def once(self):
+        if "/cdn/" in self.path and self.headers.get("Range", "").startswith(f"bytes={CHUNK * 2}-"):
+            hits[0] += 1
+            if hits[0] > 1:
+                self.server.corrupt = {}
+        orig(self)
+    Handler.do_GET = once
+    out = os.path.join(tmp, "e.rad")
+    p = wstream(tmp, "build", "t", "--out", out, "--cache", os.path.join(tmp, "cache5"), "--manifests", os.path.join(cache, "manifests"),
+                "--window", "0.012", *base)
+    Handler.do_GET = orig
+    srv.corrupt = {}
+    check(p.returncode == 0 and open(out).read() == want_pack and hits[0] >= 2, "a chunk that arrives wrong is fetched again, checked by its manifest")
+    if p.returncode or hits[0] < 2:
+        print(hits, p.stdout[-2000:], p.stderr[-2000:])
+
+    # 6. mount by hand: read through ggufimport's own reader (C++, mmap) and with plain reads, random places
+    mnt = os.path.join(tmp, "mnt")
+    proc = subprocess.Popen([sys.executable, "-I", os.path.join(TOOLS, "wstream.py"), "mount", "t", mnt, "--cache", os.path.join(tmp, "cache6"),
+                             "--window", "0.012", *base], env=dict(os.environ, WSTREAM_CHUNK=str(CHUNK)), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    for _ in range(100):
+        if os.path.exists(os.path.join(mnt, os.path.basename(src))):
+            break
+        time.sleep(0.1)
+    on = os.path.join(mnt, os.path.basename(src))
+    ok = os.path.exists(on) and os.path.getsize(on) == os.path.getsize(src) and sorted(os.listdir(mnt)) == sorted(
+        [os.path.basename(src), os.path.basename(src2)])
+    check(ok, "mount: the folder lists both files at their full sizes")
+    if ok:
+        r = random.Random(3)
+        good = True
+        with open(src, "rb") as a, open(on, "rb") as b:
+            for _ in range(200):
+                off, n = r.randrange(os.path.getsize(src)), r.randrange(1, 3 * CHUNK)
+                a.seek(off); b.seek(off)
+                good &= a.read(n) == b.read(n)
+        check(good, "mount: 200 reads at random places give the file's bytes")
+        drv = os.path.join(tmp, "src_reader")
+        cc = subprocess.run(["g++", "-std=c++20", "-O1", "-I", os.path.join(HERE, "plugins", "ggufimport"), "-x", "c++", "-", "-o", drv],
+                            input=SRC_READER, text=True, capture_output=True)
+        if cc.returncode:
+            print("skip  ggufimport's reader: it doesn't compile here:", cc.stderr[-500:])
+        else:
+            names = list(gguflib.GGUF(src).tensors)
+            a = subprocess.run([drv, src, *names], capture_output=True, text=True)
+            b = subprocess.run([drv, on, *names], capture_output=True, text=True)
+            check(a.returncode == 0 and a.stdout == b.stdout and len(a.stdout.splitlines()) == len(names),
+                  "mount: ggufimport's own reader (mmap, gguf_src.h) sees the same tensors")
+        p = subprocess.run(["sh", "-c", f"echo x > {on}"], capture_output=True)
+        check(p.returncode != 0, "mount: the files can't be written")
+    subprocess.run(["fusermount3", "-u", mnt] if shutil.which("fusermount3") else ["umount", mnt], capture_output=True)
+    try:
+        o, e = proc.communicate(timeout=120)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        o, e = proc.communicate()
+    check(proc.returncode == 0 and "whole file matches" in o, "mount: unmounted, it completes the in-order check")
+    if proc.returncode:
+        print(o[-2000:], e[-2000:])
+
+
+SRC_READER = r'''
+#include "gguf_src.h"
+#include <cstdio>
+int main(int argc, char** argv) {
+    try {
+        ggufimp::Source s(argv[1]);
+        for (int i = 2; i < argc; ++i) {
+            const ggufimp::Tensor* t = s.find(argv[i]);
+            if (!t || !t->data) { std::printf("%s missing\n", argv[i]); return 1; }
+            const ggufimp::TypeInfo* ti = ggufimp::type_info(t->type);
+            const uint64_t n = (uint64_t)(t->ne[0] * t->ne[1] * t->ne[2] * t->ne[3]) / ti->block * ti->bytes;
+            uint64_t h = 1469598103934665603ull;
+            for (uint64_t k = 0; k < n; ++k) h = (h ^ t->data[k]) * 1099511628211ull;
+            std::printf("%s %llu %016llx\n", argv[i], (unsigned long long)n, (unsigned long long)h);
+        }
+    } catch (const std::exception& e) { std::printf("%s\n", e.what()); return 1; }
+}
+'''
+
+
+def main():
+    tmp = tempfile.mkdtemp(prefix="wstream-")
+    try:
+        files_dir = os.path.join(tmp, "files")
+        os.makedirs(os.path.join(files_dir, "BUILD"))
+        rng = random.Random(1)
+        src = os.path.join(files_dir, "BUILD", "model-IQ9.gguf")
+        make_gguf(src, rng, 24)                    # about 28 MB: 27 chunks, more than the window
+        src2 = os.path.join(files_dir, "other.bin")
+        with open(src2, "wb") as f:
+            f.write(rng.randbytes(3 * CHUNK + 1234))  # not a GGUF: the whole file is still checked
+        cfg = b'{"made_up": true}\n'
+        with open(os.path.join(files_dir, "config.json"), "wb") as f:
+            f.write(cfg)
+        files = {"big": (os.path.relpath(src, files_dir), os.path.getsize(src), sha256(src), None),
+                 "big2": ("other.bin", os.path.getsize(src2), sha256(src2), None),
+                 "cfg": ("config.json", len(cfg), None, git_oid(cfg))}
+        cmd = [sys.executable, "-I", reader_script(tmp), "{gguf}", "{other}", "{hf}", "{out}", "{mnt}", "{donor}"]
+        pins(os.path.join(tmp, "streams.toml"), files, ["cfg"], cmd)
+        srv = Repo(files_dir)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        base = ["--base-url", srv.base, "--pins", os.path.join(tmp, "streams.toml")]
+
+        p = wstream(tmp, "fetch", "t", os.path.join(tmp, "hf"), *base)
+        check(p.returncode == 0 and open(os.path.join(tmp, "hf", "config.json"), "rb").read() == cfg, "fetch: a small file, checked by its git checksum")
+        bad = os.path.join(tmp, "bad.toml")
+        pins(bad, {**files, "cfg": ("config.json", len(cfg), None, "0" * 40)}, ["cfg"], cmd)
+        p = wstream(tmp, "fetch", "t", os.path.join(tmp, "hf2"), "--base-url", srv.base, "--pins", bad)
+        check(p.returncode == 1 and "isn't the pinned file" in p.stderr, "fetch: a file that isn't the pinned one is refused")
+        p = wstream(tmp, "plan", "t", "--pins", os.path.join(tmp, "streams.toml"))
+        check(p.returncode == 0 and "downloads" in p.stdout, "plan: says what a pack downloads")
+        p = wstream(tmp, "manifest", src, os.path.join(tmp, "m.json"), "--sha256", sha256(src))
+        g = gguflib.GGUF(src)
+        m = json.load(open(os.path.join(tmp, "m.json"))) if p.returncode == 0 else {}
+        check(m.get("tensors") == {n: hashlib.sha256(bytes(g.data(n))).hexdigest() for n in g.tensors}, "manifest: a local copy's tensor checksums")
+        mount_tests(tmp, srv, files_dir, src, src2)
+        srv.shutdown()
+    finally:
+        for line in open("/proc/mounts").read().splitlines():
+            mp = line.split()[1]
+            if mp.startswith(tmp):
+                subprocess.run(["umount", "-l", mp], capture_output=True)
+        shutil.rmtree(tmp, ignore_errors=True)
+    print("FAILED: " + "; ".join(FAILS) if FAILS else "all passed")
+    return 1 if FAILS else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
