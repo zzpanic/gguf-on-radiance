@@ -22,6 +22,7 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
 - **A figure above the possible maximum means the maximum is wrong,** and so are its neighbours: repeated or cached reads make a bench look better than the card.
 - **A bench gain of 1-4 % on some launches is 0-2 % served,** and the first arm of a cycle pays the drive: clear the page cache for each boot (`FRESH=1`).
 - A median hides rare waits. Look at how the steps differ, too.
+- **Hold another project's figure against its own floor before taking it as a target:** RadianceDARTree's 1.16 ms an extra row is two cards each reading half the experts, its floor plus 0.2; ours on one card has a floor near 2.
 - **Work out the rough answer by hand first** (`tools/inject/budget.py brackets`). A model's figure or a measurement outside it is a warning to look into, not a result.
 
 ## Accuracy

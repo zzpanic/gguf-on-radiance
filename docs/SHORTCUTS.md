@@ -139,7 +139,8 @@ Sorted by gap. "Most" is the part's gap or the share a candidate can reach, whic
 | | float compares as integers in the top-k | exact | rejected: the same cost here | |
 | Linear attention (stock) | the state in f16 (`G4R_GDN_F16=1`) | lossy | **won** ([record](attempts/2026-12-27-fast-set.md)), with the 8-bit hyper-connections; drafts accepted as before | 2.5-3.8 % with one request |
 | | the update stores its heads in the GGUF's order, so no regroup launch (`G4R_GDN_RG=1`) | exact | no gain served | |
-| | two workgroups a head (Radiance's VS form, today only for rotated int8 codes) | exact if its row-norm partials keep their order | open | up to half the update's 0.6 ms, unmeasured |
+| | two workgroups a head (Radiance's VS form, today only for rotated int8 codes) | exact if its row-norm partials keep their order | open; likely 0: RadianceQwen4 measured it on an R9700 and keeps one workgroup at 32 sequence-heads or more, our size ([outside code](attempts/2026-12-28-outside-code.md)) | about 0 with one request |
+| | the state's address after one dependent load, not three, when the six slot columns match; the next accepted token's k values fetched ahead in the replay | exact | open (our copy, `g4r_gdn_ru.hip`) | 0.05-0.13 ms (est.) |
 | Small bf16 (stock) | `ssm_ab` computed inside the update's prologue (no launch) | order: not stock's tuned split | open | 0.1-0.15 ms |
 | | the regroup folded into `ssm_out` (B5) | exact | lost | |
 | Output layer (ours) | anything that rounds | lossy | rejected: nothing after it softens an error (185 times a harmless change at 5 %) | 0.02 ms gap: finished |
@@ -200,7 +201,7 @@ The steps for a test are in the skills `accuracy-budget` and `score-accuracy`; t
 ## From others' pull requests
 
 From the pull-request pass over the mined sources and the main engines (full list, sources and their figures in
-`pr-mining/ideas.md`). Only ideas not already in the tables above and not tried here. Every figure is the other project's, on its own machine.
+`pr-mining/ideas.md`), and the pass over their code ([outside code](attempts/2026-12-28-outside-code.md)). Only ideas not already in the tables above and not tried here. Every figure is the other project's, on its own machine.
 "Cheap" = a trace, an ISA listing or a sysfs read, no build.
 
 | Candidate | Part | Class | Status | Their figure | Source |
@@ -242,3 +243,10 @@ From the pull-request pass over the mined sources and the main engines (full lis
 | Dense one-token rows sharing an input in one persistent launch, activations and scales decoded once | dense rows | exact | open (with "one launch for matrices that share an input") | decode +11 %, KL 0 (CUDA) | project-maya #1413; Strata #11941 |
 | Output-layer screen bounded from the stored `q6_K` high bits, no extra copy | output layer, greedy only | exact | open | none stated | Strata #11966 |
 | Expert combine over more blocks | expert sum | exact | open, cheap (block count) | three times the blocks; SGLang's verify combine 1.2-3.3x | Strata #11923; SGLang #62131 |
+| Experts' weighted sum done inside the down launch (last block by a counter, or one block per token walking every slot) or inside the hyper-connection write (stock does that only at 2-6 cards) | expert sum | exact if each slot keeps its rounding and the order | open; hipfire's form was level for them | none stated (ours, est.: 0.1-0.25 ms, all packs) | boosts `mmvq-moe.cu`; ExLlamaV3 `exl3_moe_coop`; vLLM `moe_w4a8_down_kernel`; RadianceQwen4 `ar_gather_hc_write_1rank` |
+| Four 16-row tiles a prompt expert block where runs average 48 rows or more (ours: three) | prompt experts | exact | open (ours, est.: up to about 6 % of the prompt expert kernels, 0.8 s of 13.2 at 135K) | stock: a block of four costs about a quarter more than three; used for `iq2_xxs` | stock `gg_wm_mt` |
+| Dense rows from two token rows as one wave a block, one weight row a wave, no LDS, no barrier | dense rows | exact | open (a lighter form of `G4R_GV_HOLD`; ours, est.: 0.1-0.4 ms) | tuned for gfx1201, no figure | llama.cpp `mmvq-config-rdna4.cuh` |
+| An empty block where a launch has 256 blocks (65,536 work-items), off gfx1201's dispatch stall | expert launches at two rows (both at 256 blocks) | exact | open; probably 0 here: `G4R_GV_PAD` gained nothing on dense launches at the same sizes | 14.0 against 3.1 us a launch in a HIP graph, R9700 | boosts `rdna4-grid-stall-pad`; ROCm/TheRock#8634 |
+| The three-word iq types' weights read in 4-block chunks with 8-byte loads, spread through LDS | `iq2_xxs`, `iq1_m` experts | exact | open (ours, est.: 0.1 ms or less, IQ2_XS) | none stated | stock `md_step_stg` |
+| `--expert-early-promote`, `--expert-fast-adapt` | IQ3_S's copies | exact (settings) | open; stock or TP4-Lab's, unchecked | none stated | TP4-Lab `core/config.cpp` |
+| A token's lowest-weight experts run a layer late, off the critical path; for IQ3_S, those not on the card | IQ3_S's copies | lossy | open, parked area | 1-4 deferred advised, 5-7 "noticeable accuracy loss" | KTransformers `select_deferred_experts` |
