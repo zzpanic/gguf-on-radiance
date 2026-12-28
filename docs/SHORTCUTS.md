@@ -164,7 +164,7 @@ Sorted by gap. "Most" is the part's gap or the share a candidate can reach, whic
 | | | | one launch a chunk instead of eight (`G4R_ATTN_WIDE`, [record](attempts/2026-12-28-prompts-and-copies.md)) | near-exact | won, 1.4 % of a prompt; goes in with the folded prompt kernels |
 | Hyper-connections (stock) | 3.8 | 1.0 | | | open |
 | **IQ3_S: expert copies** | most of the difference to the Coder | | `G4R_TOPK` hardly helps: a 2,048-token chunk touches nearly every expert anyway | lossy | written |
-| | | | bigger chunks, so fewer copies ([record](attempts/2026-12-28-prompts-and-copies.md)) | near-exact | **IQ3_XXS at 4,096: won, +73 %**, into v0.1.6. IQ3_S at 3,072: +31 %, KL not settled; at 4,096 no RAM for the staging ring |
+| | | | bigger chunks, so fewer copies ([record](attempts/2026-12-28-prompts-and-copies.md)) | near-exact | **won**, into v0.1.6: IQ3_XXS at 4,096, +73 %; IQ3_S at 3,072, +31 % (at 4,096 it has no RAM for the staging ring) |
 
 ## Software tricks, by where they stand
 

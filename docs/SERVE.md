@@ -258,7 +258,7 @@ A switch that isn't here was tried and taken out: `tools/attempts.py find NAME` 
 ## Other configs
 
 Each `serve/flash-next-*.yaml` is one Flash-Next pack; they differ in the pack, the host pool and the prompt chunk (`max-num-batched-tokens` with `checkpoint-interval`:
-4,096 for IQ3_XXS, Radiance's 2,048 for the others). A bigger chunk copies the experts in host RAM fewer times: IQ3_XXS reads a 34,000-token prompt at 2,090 tok/s instead of 1,208
+3,072 for IQ3_S, 4,096 for IQ3_XXS, Radiance's 2,048 for the others). A bigger chunk copies the experts in host RAM fewer times: a 34,000-token prompt is read at 1,126 tok/s instead of 861 on IQ3_S, and at 2,090 instead of 1,208 on IQ3_XXS
 ([record](attempts/2026-12-28-prompts-and-copies.md)).
 
 **Look for the line `prefill staging` in the start-up table.** The engine copies those experts in bulk only if the ones it pushes off the card for that buffer fit in `host-pool-mib`; if they don't, it says nothing and prompts take two to

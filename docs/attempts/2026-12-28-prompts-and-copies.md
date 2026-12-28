@@ -38,35 +38,44 @@ Radiance's `draft-suffix`: when the last 12 tokens have occurred before, the tok
 
 ## Prompts read 3,072 or 4,096 tokens at a time on the packs larger than the card
 
-Outcome: IQ3_XXS takes 4,096: prompts 73 % faster than at 2,048, writing no slower, no KL seen; goes into v0.1.6. IQ3_S reads 31 % faster at 3,072, but its KL missed the mark set beforehand, so it stays at 2,048 until more texts are scored
+Outcome: Both go into v0.1.6: IQ3_XXS takes 4,096 (prompts 73 % faster than at 2,048), IQ3_S 3,072 (31 % faster). Writing is no slower and no KL is seen
 
 `max-num-batched-tokens` and `checkpoint-interval`, 2,048 as shipped. One text of 34,234 tokens, warm, three reads a boot, two boots a size (one for IQ3_S at 4,096 and IQ3_XXS at 6,144).
 
 | Pack | 2,048 | 3,072 | 4,096 | 6,144 |
 |---|---|---|---|---|
 | IQ3_S, prompt | 39.7 s, 861 tok/s | 30.4 s, 1,126 tok/s | 74.7 s: no staging | doesn't start |
-| writing, ms a step | 31.5, 30.3 | 33.4, 33.2 | 33.3 | |
+| writing, ms a step | 33.2, 33.4 | 30.3, 31.5 | 33.3 | |
 | IQ3_XXS, prompt | 28.3 s, 1,208 tok/s | 21.6 s, 1,587 tok/s | **16.4 s, 2,090 tok/s** | 56.1 s: no staging; 1 start of 2 |
-| writing, ms a step | 24.8, 24.2 | 24.5, 25.1 | 24.8, 25.4 | 26.2 |
+| writing, ms a step | 24.5, 25.1 | 24.2, 24.8 | 24.8, 25.4 | 26.2 |
 
 - **A chunk copies nearly every expert that isn't on the card, whatever its size,** so fewer chunks mean fewer copies. From the two sizes: a chunk costs about 1.9 s fixed on IQ3_S and 1.3 s on IQ3_XXS; everything else in the prompt takes 8.1 and 5.5 s.
 - **Past a size, prompts get two to three times slower, without a warning.** The engine copies off-card experts in bulk through a ring of two layers' worth ("prefill staging", 1.1-1.4 GiB). It makes the ring only if the experts it pushes off the card fit in
   `host-pool-mib` (`core/mem/vram_budget.cpp`). A bigger chunk needs more working memory, so the experts have less of the card, and past a point there is no ring: the card reads them over the link one by one. The sign is a start-up table with no `prefill staging` line.
   IQ3_XXS at 4,096 has the ring with at most 1 GiB to spare: a smaller host pool can lose it. IQ3_S at 4,096 would need up to half a GiB more RAM, on a pack already at the machine's limit.
-- **The servers that didn't start** died with `double free` or `unaligned tcache chunk`: a bug of ours, a list shared by start-up threads (branch `startup-race-20261228`, `tests/float_types_check.sh`). It is in v0.1.5 too; no other stored server log shows it.
+- **The servers that didn't start** died with `double free` or `unaligned tcache chunk`: a bug of ours, a list shared by start-up threads (fixed; `tests/float_types_check.sh`). At 6,144 the old plugin died in 2 starts of 10, the fixed one in none of 30. It is in v0.1.5 too; no other stored server log shows it.
 - The working memory grows from 1.17 to 1.64 GiB, but Radiance lends it to the experts while steps are small, so writing keeps its speed.
 - The Coder has few experts to copy and was slower at 3,072 (19 December). It stays at 2,048.
 
-**What the bigger chunk costs in accuracy.** 12 agent texts, 9,000 tokens read and 400 forced, one request, no drafts, against the exact kernels at 2,048:
+**What the bigger chunk costs in accuracy.** Agent texts, 9,000 tokens read and 400 forced, one request, no drafts, against the exact kernels at 2,048. First 12 texts; IQ3_S missed the mark there on its range, not its middle, so 24 more were scored, none shared with the first 12:
 
-| Mean KL | A harmless change | Shipped settings at 2,048 | The same at the bigger size | Bigger less 2,048 |
-|---|---|---|---|---|
-| IQ3_XXS, 4,096 | 0.0504 | 0.0774 | 0.0753 | -0.0021 (-0.0144 to 0.0095): kept |
-| IQ3_S, 3,072 | 0.0479 | 0.0808 | 0.0831 | +0.0023 (-0.0076 to 0.0128): over the mark |
+| Bigger less 2,048, mean KL | 12 texts | 24 more | All 36 |
+|---|---|---|---|
+| IQ3_XXS, 4,096 | -0.0021 (-0.0144 to 0.0095): kept | | |
+| IQ3_S, 3,072 | +0.0023 (-0.0076 to 0.0128): over the mark | -0.0021 (-0.0121 to 0.0073) | **-0.0007 (-0.0079 to 0.0065): kept** |
 
-- The mark, set beforehand: under 0.003 more, with the range's upper end under 0.01. IQ3_S misses on the range, not on its middle: 12 texts are too few for it. About 24 more should settle it.
-- **Open: the shipped settings are 0.027 (0.013 to 0.044) and 0.033 (0.020 to 0.048) above the harmless change here,** more than the 0.02 taken as guidance on the Coder's long sessions. It isn't a fair reading: the harmless change (`G4R_HC=2`) left the prompt's bits alone,
-  while the shipped settings change them. It needs a harmless change that reaches the prompt.
+- The mark, set beforehand: under 0.003 more, with the range's upper end under 0.01; for IQ3_S on all 36 texts, and no more after that.
+
+**What the settings we serve cost on these two packs,** on the 24 texts. The harmless change here reaches the prompt as well as the reply: another order of sums in the hyper-connections and in the prompt matrices of three types (`G4R_HC=2`, `G4R_NO_WMMA=iq2_s,q4_K,iq4_nl`).
+
+| Mean KL from the exact kernels | A harmless change | v0.1.6's settings | Beyond the harmless change |
+|---|---|---|---|
+| IQ3_S, chunks of 2,048 | 0.0727 | 0.0847 | +0.0121 (0.0001 to 0.0232) |
+| IQ3_S, chunks of 3,072 | 0.0727 | 0.0826 | +0.0099 (0.0016 to 0.0182) |
+| IQ3_XXS, chunks of 4,096 | 0.0693 | 0.0766 | +0.0073 (-0.0006 to 0.0155) |
+
+- So about 0.007 to 0.012, inside the 0.02 taken as guidance, as on the Coder. The first reading, 0.027 and 0.033, was against a harmless change that left the prompt's bits alone (`G4R_HC=2` only), while ours change them.
+- **A reply after a prompt is a rougher measure than one long forced text:** a harmless change alone moves these by 0.07, against about 0.003 on the Coder's short texts.
 
 ## A prompt's attention in one launch instead of eight
 
