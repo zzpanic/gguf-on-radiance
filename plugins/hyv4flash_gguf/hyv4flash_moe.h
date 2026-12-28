@@ -428,7 +428,7 @@ struct Ffn {
                                         act(xf), w.lat.x));
             lat_in.fed_codes = nullptr;
             op_lat_q = 0;
-            if (!src->cfg.expert_bf16 && !src->cfg.expert_rot) {
+            if (!src->cfg.expert_bf16 && !src->cfg.expert_ggml && !src->cfg.expert_rot) {   /* GGUF blocks read the bf16 plane */
                 op_lat_q = decl_quant_act(b, "quant_act_fp8", T, s.latent, RAD_SCALE_GROUP, w.lat.x,
                                           w.lat.q, w.lat.s);
                 HY4_NEED(op_lat_q, "quant_act_fp8");
