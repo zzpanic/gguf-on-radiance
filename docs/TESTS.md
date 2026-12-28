@@ -78,6 +78,7 @@ says where to look:
 | `tests/wmma_peak.cpp` | card | the matrix cores' peak rate |
 | `tools/profile/kernel_static.py`, `tools/profile/kernel_resources.sh` | SDK image | registers, waves and spills of every kernel |
 | `tools/profile/trace.sh TAG -- DEPTH...` | card, SDK image | makes a kernel trace of a served reply |
+| `tools/profile/pack_profile.py NAME=TRACE...` | kernel traces | packs side by side: where a step and a prompt go, part by part, with the wait for experts copied from system RAM on its own line |
 | `tools/profile/trace_excl.py`, `trace_steps.py`, `step_spread.py` | a kernel trace | each kernel's own time a step, and how steps differ |
 | `tools/profile/row_cost.py`, `ngram_wait.py` | a kernel trace | what more token rows cost, part by part; what the n-gram wait is made of |
 

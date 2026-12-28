@@ -1,13 +1,14 @@
 #!/bin/bash
-# tools/profile/trace.sh TAG [VAR=VALUE ...] -- [--two] DEPTH...: a kernel trace of a served decode, one boot. Waits its turn on the card.
+# tools/profile/trace.sh TAG [VAR=VALUE ...] -- [--two | --reads=N] DEPTH...: a kernel trace of a served decode, one boot. Waits its turn on the card.
 # tools/ab/decode.py asks the requests: DEPTH tokens of context each, 500 tokens of reply; the same depth twice repeats the text, so its
-# n-gram rows are in RAM the second time. --two before a depth: two requests at once.
+# n-gram rows are in RAM the second time. --two before a depth: two requests at once. --reads=N before a depth: its text is
+# read N more times afterwards, for a prompt whose n-gram rows are in RAM (pack_profile.py).
 # Needs MODEL and G4R_CORPUS (docs/TESTS.md). Takes G4R_HOME (the build, default build/release/radiance_home), CONFIG, MEM=31g.
 # VAR=VALUE is added to serve/coder-default.env. Writes build/trace/TAG/: the trace (100 MB a 1K reply), serve.log, decode.txt.
-# Tracing costs about 2 %: its times aren't served times. Read it with row_cost.py, ngram_wait.py, trace_excl.py, step_spread.py.
+# Tracing costs about 2 %: its times aren't served times. Read it with pack_profile.py, row_cost.py, ngram_wait.py, trace_excl.py, step_spread.py.
 set -u
 here=$(cd "$(dirname "$0")/../.." && pwd); img=localhost/radiance-sdk:2.13.0
-[ $# -ge 3 ] || { sed -n '2,8p' "$0" >&2; exit 2; }
+[ $# -ge 3 ] || { sed -n '2,9p' "$0" >&2; exit 2; }
 [ -n "${G4R_CARD_HELD:-}" ] || exec "$here/tools/card.sh" -n "trace $1" "$here/tools/profile/trace.sh" "$@"
 tag=$1; shift; O=$here/build/trace/$tag
 [ ! -e "$O" ] || { echo "trace: $O exists; use another TAG" >&2; exit 1; }
@@ -30,7 +31,7 @@ until curl -sf -m 2 127.0.0.1:5810/v1/models >/dev/null; do
 done
 two=; rc=0
 for d in "$@"; do
-  [ "$d" = --two ] && { two=--two; continue; }
+  case $d in --two|--reads=*) two=$d; continue ;; esac
   python3 "$here/tools/ab/decode.py" "$tag" $two "$d" | tee -a "$O/decode.txt"; [ "${PIPESTATUS[0]}" = 0 ] || rc=1; two=; sleep 2
 done
 podman stop -t 120 g4r-trace >/dev/null 2>&1; wait $sp
