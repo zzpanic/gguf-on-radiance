@@ -11,7 +11,7 @@ if [ -n "${RADIANCE_SRC:-}" ]; then   # tools/manifest.py takes a bare clone, th
   rs="-v $(realpath "$RADIANCE_SRC"):/radiance:ro"
 fi
 # shellcheck disable=SC2086
-exec podman run --rm --network none -v "$PWD:/p:ro" -v "$PWD/build/roundtrip-test:/w" $rs localhost/radiance-sdk:2.13.0 sh -ec '
+exec podman run --rm --network none -v "$PWD:/p:ro" -v "$PWD/build/roundtrip-test:/w" $rs localhost/radiance-sdk:2.14.0 sh -ec '
   inc="-I /opt/radiance/include/radiance -I /p/vendor/libquant -I /p/plugins/ggufimport"
   enc=""; [ ! -d /radiance ] || { inc="$inc -I /radiance/core -I /radiance/core/format"; enc=/radiance/core/format/encoding.cpp; }
   lq="/p/vendor/libquant/lq_ggml_planes.cpp /p/vendor/libquant/lq_ggml_tables.cpp"

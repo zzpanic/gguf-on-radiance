@@ -17,7 +17,7 @@ for t in ${1//,/ }; do
 done
 mkdir -p build/ccache build/quick
 start=$SECONDS
-podman run --rm --network none -v "$here:/p" -e CCACHE_DIR=/p/build/ccache localhost/radiance-sdk:2.13.0 sh -c "
+podman run --rm --network none -v "$here:/p" -e CCACHE_DIR=/p/build/ccache localhost/radiance-sdk:2.14.0 sh -c "
   cmake -G Ninja -S /p -B /p/build/cmake-quick -Dradiance_DIR=/opt/radiance/lib/cmake/radiance \
         -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_HIP_COMPILER_LAUNCHER=ccache \
         '-DCMAKE_CXX_FLAGS=-DG4R_I8' '-DCMAKE_HIP_FLAGS=-DG4R_I8 -DG4R_ONLY=$only' > /p/build/quick.configure.log &&

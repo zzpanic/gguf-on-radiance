@@ -604,7 +604,8 @@ void pack_iq2_xxs(const uint8_t* const* row, int64_t nb, void* v) {
                 a0 |= (uint32_t)row[0][32 * i + 4 * ib32 + l] << 8 * l;
                 a1 |= (uint32_t)(row[2][32 * i + 4 * ib32 + l] & 127u) << 7 * l;
             }
-            a1 |= ((s.get(5) - 1u) / 2u) << 28;
+            const uint32_t sc = s.get(5);
+            a1 |= ((sc >= 1u ? (sc - 1u) / 2u : 0u) & 15u) << 28;
             uint16_t* q = b[i].qs + 4 * ib32;
             q[0] = (uint16_t)a0;
             q[1] = (uint16_t)(a0 >> 16);
@@ -624,7 +625,8 @@ void pack_iq3_xxs(const uint8_t* const* row, int64_t nb, void* v) {
             uint32_t a = 0;
             for (int l = 0; l < 4; ++l)
                 a |= (uint32_t)(row[2][32 * i + 4 * ib32 + l] & 127u) << 7 * l;
-            a |= ((s.get(5) - 1u) / 2u) << 28;
+            const uint32_t sc = s.get(5);
+            a |= ((sc >= 1u ? (sc - 1u) / 2u : 0u) & 15u) << 28;
             std::memcpy(b[i].qs + QK_K / 4 + 4 * ib32, &a, sizeof a);
         }
         b[i].d = get16(row[4], i);
@@ -642,7 +644,8 @@ void pack_iq1_s(const uint8_t* const* row, int64_t nb, void* v) {
                 b[i].qs[4 * ib + l] = (uint8_t)code;
                 h |= ((code >> 8) & 7u) << 3 * l;
             }
-            h |= ((s.get(4) - 1u) / 2u & 7u) << 12;
+            const uint32_t sc = s.get(4);
+            h |= ((sc >= 1u ? (sc - 1u) / 2u : 0u) & 7u) << 12;
             if (get16(row[4], (QK_K / 32) * i + ib) == iq1_zero(true)) h |= 0x8000u;
             b[i].qh[ib] = (uint16_t)h;
         }

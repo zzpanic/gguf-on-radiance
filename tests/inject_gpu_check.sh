@@ -5,7 +5,7 @@
 #   tests/inject_gpu_check.sh          compile if needed, then run: it must end "all N passed"
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd); mkdir -p "$here/build"
-img=localhost/radiance-sdk:2.13.0; k=/p/plugins/g4r_kernels; b=$here/build/inject_gpu_check
+img=localhost/radiance-sdk:2.14.0; k=/p/plugins/g4r_kernels; b=$here/build/inject_gpu_check
 if [ ! -x "$b" ] || [ "$here/plugins/g4r_kernels/g4r_inject.hip" -nt "$b" ] || [ "$here/plugins/g4r_kernels/g4r_inject.h" -nt "$b" ] ||
    [ "$here/tests/inject_gpu_check.cpp" -nt "$b" ]; then
   podman run --rm --network none --cpus "${CPUS:-2}" -v "$here:/p" $img hipcc --offload-arch=gfx1201 -O3 -std=c++20 -ffp-contract=off \

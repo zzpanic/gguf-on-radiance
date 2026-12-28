@@ -93,6 +93,7 @@ struct Dfly {
     std::vector<int> idx_set;       /* the distinct Lidx */
     std::vector<int> post;          /* per draft layer: post_proj_norm present */
     bool own_embed = false;         /* model.dfly_layers.embed_tokens.weight */
+    const char* variant_name() const { return v21 ? "DFly2.1" : "DFly2"; }
     bool want = false;              /* the drafter's weights are declared (manifest) */
     bool served = false;            /* ... and its passes are built */
     /* Proposal law temperature for coupled drafting (Q = softmax(top-8 / q_temp)). */
@@ -114,7 +115,7 @@ struct Dfly {
      * Never fails: a drafter that cannot be served is declared as the manifest and says why. */
     void configure(RadBuilder* b, const RadModelMeta* m, const Shape& s, const RadBuildCtx* ctx) {
         layers = s.dfly_layers;
-        want = layers > 0 && ctx->max_spec > 0;
+        want = layers > 0 && rad_ctx_draft_head(ctx);
         served = false;
         block_lo = 0;
         if (!want) return;
@@ -840,7 +841,7 @@ struct Dfly {
              * rotary and the store, byte-identical to the three. It is not the streamed store's,
              * nor the debug taps' (t_row reads the row between the norm and the store), nor the
              * late store's. */
-            if (!taps_on() && rad_op_declared(b, "mla_row_norm_rope_store")) {
+            if (!s.kv_i8 && !taps_on() && rad_op_declared(b, "mla_row_norm_rope_store")) {
                 d.op_row_q = (sec && *sec)
                     ? mk_opt(b, "mla_row_norm_rope_store",
                              { RAD_RANGE("M", 1, Md), RAD_INT("latent", L), RAD_INT("rope_dim", RO),

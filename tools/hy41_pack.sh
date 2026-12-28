@@ -4,7 +4,7 @@
 # tokenizer.json, tokenizer_config.json, generation_config.json and chat_template.jinja, and with images its processor_config.json. PACK_PLAN=1 stops after the plan, before anything large is written.
 # The scratch folder (PACK_WORK, 3.6 GB) and OUT.rad (about 160 GB) want an SSD.
 set -eu
-here=$(cd "$(dirname "$0")/.." && pwd); IMAGE=docker.io/stilldeadcode/radiance:2.13.0
+here=$(cd "$(dirname "$0")/.." && pwd); IMAGE=docker.io/stilldeadcode/radiance:2.14.0
 die() { echo "hy41: $*" >&2; exit 1; }
 [ $# -ge 4 ] && [ $# -le 6 ] || die "usage: tools/hy41_pack.sh GGUF ENGRAM.gguf HFDIR OUT.rad [DFLY.gguf [MMPROJ.gguf]]"
 gguf=$(realpath "$1"); eng=$(realpath "$2"); hf=$(realpath "$3"); mkdir -p "$(dirname "$4")"; out=$(realpath "$4")

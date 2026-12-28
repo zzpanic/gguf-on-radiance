@@ -22,7 +22,7 @@ Everything compiles in a container, so the host needs no ROCm compiler.
 tools/build.sh
 ```
 
-It builds the SDK image from `sdk/Containerfile` if podman doesn't have `localhost/radiance-sdk:2.13.0` yet,
+It builds the SDK image from `sdk/Containerfile` if podman doesn't have `localhost/radiance-sdk:2.14.0` yet,
 then three things, each in that image with the tree mounted at `/p`:
 
 | output | flags | used by |
@@ -77,7 +77,7 @@ The plugins work with one Radiance version only. [ABI-REBASE.md](ABI-REBASE.md) 
 From a clone, pointing at an unpacked release:
 
 ```
-podman build -f Dockerfile.overlay -t gguf-on-radiance:2.13.0 path/to/gguf-on-radiance-*-gfx1201/
+podman build -f Dockerfile.overlay -t gguf-on-radiance:2.14.0 path/to/gguf-on-radiance-*-gfx1201/
 ```
 
 Run that image with the front page's command, without `--env-file`, `-e RADIANCE_HOME` and the `/plugins` mount. The config, the model and the cache

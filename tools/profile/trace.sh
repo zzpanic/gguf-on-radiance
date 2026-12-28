@@ -7,7 +7,7 @@
 # VAR=VALUE is added to serve/coder-default.env. Writes build/trace/TAG/: the trace (100 MB a 1K reply), serve.log, decode.txt.
 # Tracing costs about 2 %: its times aren't served times. Read it with pack_profile.py, row_cost.py, ngram_wait.py, trace_excl.py, step_spread.py.
 set -u
-here=$(cd "$(dirname "$0")/../.." && pwd); img=localhost/radiance-sdk:2.13.0
+here=$(cd "$(dirname "$0")/../.." && pwd); img=localhost/radiance-sdk:2.14.0
 [ $# -ge 3 ] || { sed -n '2,9p' "$0" >&2; exit 2; }
 [ -n "${G4R_CARD_HELD:-}" ] || exec "$here/tools/card.sh" -n "trace $1" "$here/tools/profile/trace.sh" "$@"
 tag=$1; shift; O=$here/build/trace/$tag

@@ -12,7 +12,7 @@ set -eu
 here=$(cd "$(dirname "$0")/../.." && pwd)
 stage=$1; plug=$(realpath "$2"); kind=${3:-forced}; : "${MODEL:?set MODEL to the pack}"
 step=${STEP:-inj-$stage}; o=$here/build/ab/$step-in
-python3 -I "$here/tools/inject/plan.py" write "$stage" "$o" "$plug" "${IMAGE:-docker.io/stilldeadcode/radiance:2.13.0}"
+python3 -I "$here/tools/inject/plan.py" write "$stage" "$o" "$plug" "${IMAGE:-docker.io/stilldeadcode/radiance:2.14.0}"
 # The base config: accuracy.sh's (one request, drafts as served, the KV cache as each arm says).
 DRY=1 KLD_PROMPTS=${KLD_PROMPTS:-/dev/null} "$here/tools/ab/accuracy.sh" "$step-base" "$plug" short >/dev/null
 base=$here/build/ab/$step-base-in/base.yaml

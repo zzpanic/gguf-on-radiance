@@ -1,4 +1,4 @@
-// MODIFIED from Radiance 2.13.0 libgeneric/gen_ple_conv_bf16.hip (Apache-2.0, see third_party/NOTICE.radiance). Changes: see third_party/THIRD_PARTY.md.
+// MODIFIED from Radiance 2.14.0 libgeneric/gen_ple_conv_bf16.hip (Apache-2.0, see third_party/NOTICE.radiance). Changes: see third_party/THIRD_PARTY.md.
 /* g4r_ple_conv.hip -- `g4r_ple_conv`: Radiance's ple_conv for a weight stored in f16.
  *
  * The n-gram layer's depthwise convolution (blk.N.ple_conv1d.weight, 10240 x 4) is f16 in every Flash-Next GGUF, and Radiance's

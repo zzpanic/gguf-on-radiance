@@ -13,7 +13,7 @@ set -eu
 here=$(cd "$(dirname "$0")/../.." && pwd)
 step=$1; plug=$(realpath "$2"); kind=${3:-short}; : "${MODEL:?set MODEL to the pack}"; MODEL=$(realpath "$MODEL"); export MODEL
 o=$here/build/ab/$step-in; mkdir -p "$o"
-python3 -I - "$here" "$plug" "$kind" "$o" "${BASEYAML:-$here/serve/coder-default.yaml}" "${IMAGE:-docker.io/stilldeadcode/radiance:2.13.0}" "$MODEL" "${G4R_CORPUS:-}" "${ARMS:-}" <<'P'
+python3 -I - "$here" "$plug" "$kind" "$o" "${BASEYAML:-$here/serve/coder-default.yaml}" "${IMAGE:-docker.io/stilldeadcode/radiance:2.14.0}" "$MODEL" "${G4R_CORPUS:-}" "${ARMS:-}" <<'P'
 import json, os, random, re, sys
 here, plug, kind, o, base, image, model, corpus, more = sys.argv[1:]
 y = open(base).read()

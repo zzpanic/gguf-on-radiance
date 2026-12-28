@@ -1,4 +1,4 @@
-// MODIFIED from Radiance 2.13.0 arch/hyv4flash/hyv4flash.cpp (Apache-2.0, see third_party/NOTICE.radiance). Changes: see third_party/THIRD_PARTY.md.
+// MODIFIED from Radiance 2.14.0 arch/hyv4flash/hyv4flash.cpp (Apache-2.0, see third_party/NOTICE.radiance). Changes: see third_party/THIRD_PARTY.md.
 /* hyv4flash -- Tencent Hy4-flash (`model_type: hy_v4_flash`, HYV4FlashForConditionalGeneration)
  * from its bf16 checkpoint: the text trunk's serving graph at 1, 2 or 4 ranks, and the weight
  * manifest and checkpoint name map rad-convert needs. docs/ARCHITECTURES.md describes the model and its traps.
@@ -557,8 +557,9 @@ static int drafter(RadBuilder* b, Model& m) {
         RAD_ARCH_TRY(d.f32(fnorm, { s.n_embd }));
         /* The config does not state the drafter's MLP width; the checkpoint's down projection
          * does (9216, three times the hidden size, in the release). */
-        RAD_ARCH_TRY(mlp(d, nm, s, scope, nm.ckpt("%s.mlp", pre), 0, false, 3 * s.n_embd));
-        const int64_t ff = d.extent(nm.f("%s.ffn_down.weight", scope), 1, 3 * s.n_embd);
+        const int64_t ff_dflt = 3 * s.n_embd;
+        RAD_ARCH_TRY(mlp(d, nm, s, scope, nm.ckpt("%s.mlp", pre), 0, false, ff_dflt));
+        const int64_t ff = d.extent(nm.f("%s.ffn_down.weight", scope), 1, ff_dflt);
         if (i == 0) m.df.ff = ff;
         if (ff != m.df.ff || ff % s.world)
             m.df.refuse(ff != m.df.ff ? "the draft layers' MLP widths differ"
@@ -958,7 +959,7 @@ struct TailLayout {
 
 static int declare(RadBuilder* b, const RadModelMeta* meta, const RadBuildCtx* ctx) {
     if (!b || !meta || !ctx || ctx->is_draft || ctx->rank < 0 || ctx->rank >= MAX_RANKS ||
-        rad_build_slot(ctx) >= MAX_SLOTS)
+        rad_build_slot(ctx) < 0 || rad_build_slot(ctx) >= MAX_SLOTS)
         return RAD_E_INVAL;
     if (ctx->kv_dtype != RAD_DT_INVALID && ctx->kv_dtype != RAD_BF16 && ctx->kv_dtype != RAD_I8)
         return refuse("the latent cache is int8 or bf16; run with --kv-cache-dtype i8 or bf16");
@@ -1169,7 +1170,7 @@ static int declare(RadBuilder* b, const RadModelMeta* meta, const RadBuildCtx* c
     /* A container carries what the model can serve, so the drafter and the tower are declared
      * wherever the checkpoint has them and the caller left room (rad-convert's --max-spec 0
      * leaves the drafter out). Neither is served by this build. */
-    const bool dfly = s.dfly_layers > 0 && ctx->max_spec > 0;
+    const bool dfly = s.dfly_layers > 0 && rad_ctx_draft_head(ctx);
     if (dfly) RAD_ARCH_TRY(drafter(b, m));
     if (dfly && m.df.served)
         RAD_ARCH_TRY(m.df.declare(b, nm, s, g, m.token, m.head, m.final_hidden, m.kv_sparse, m.iw));
@@ -1180,8 +1181,8 @@ static int declare(RadBuilder* b, const RadModelMeta* meta, const RadBuildCtx* c
         m.df.defer.clear();
     }
     if (dfly && !m.df.served && ctx->rank == 0 && !sizing)
-        fprintf(stderr, "radiance: hyv4flash: DFly2 is declared and not served: %s; speculation "
-                        "falls back to prompt lookup\n", m.df.why.c_str());
+        fprintf(stderr, "radiance: hyv4flash: %s is declared and not served: %s; speculation "
+                        "falls back to prompt lookup\n", m.df.variant_name(), m.df.why.c_str());
     if (vit_weights) {
         RAD_ARCH_TRY(m.vision.declare(b, nm, s, ctx, (int)(s.n_layer + s.dfly_layers + 1), vit));
         if (why_not) rad_note(b, "the vision tower is declared and not served: %s", why_not);
@@ -1211,12 +1212,13 @@ static int declare(RadBuilder* b, const RadModelMeta* meta, const RadBuildCtx* c
     rad_note(b,
              "Hy4-flash (hyv4flash): %lld layers over %lld streams, %lld sparse + %lld sliding "
              "MLA (window %lld, dense to %lld keys), %lld latent MoE of %lld experts top-%lld, "
-             "%zu Engram tables (eps %g), DFly2 %s, vision %s; TP%d (rank %d: %lld/%lld sparse "
+             "%zu Engram tables (eps %g), %s %s, vision %s; TP%d (rank %d: %lld/%lld sparse "
              "and %lld/%lld sliding heads, experts %s), bf16%s",
              (long long)s.n_layer, (long long)s.hc, (long long)n_sparse,
              (long long)(s.n_layer - n_sparse), (long long)s.window, (long long)s.dense_limit,
              (long long)n_moe, (long long)s.n_expert, (long long)s.top_k, s.engram_layers.size(),
              s.engram_layers.empty() ? 0.0 : engram_eps(),
+             m.df.variant_name(),
              !dfly         ? "left out"
              : m.df.served ? nm.f("served (depth %lld, block %lld, %lld layer(s) over trunk layers "
                                   "%s, %s, %s)",
@@ -1226,7 +1228,7 @@ static int declare(RadBuilder* b, const RadModelMeta* meta, const RadBuildCtx* c
                                       ? "coupled proposals (x~Q, Q the T1 softmax of each chain "
                                         "step's top 8, mtp_couple_propose a step)"
                                       : "greedy proposals",
-                                  m.df.n_quant ? nm.f("%d of its linears int8", m.df.n_quant)
+                                  m.df.n_quant ? nm.f("%d of its linears quantised", m.df.n_quant)
                                                : "bf16 linears")
                            : "declared (not served)",
              vit ? "served" : vit_weights ? "declared (not served)" : "left out",
@@ -1421,7 +1423,7 @@ static void step(RadCtx* c, const RadBatch* batch) {
         if (!l.sliding && !l.ix.step(c, batch, lp, queries, rows, direct ? &so : nullptr)) return;
         if (!rows.n) {
             const auto* kb = kv_batch(batch, l.attn.kv);
-            if (!l.j_mid && kb && kb->stream) kv_stage_next(c, l.attn.kv, l.attn.layer);
+            if (kb && kb->stream) kv_stage_next(c, l.attn.kv, l.attn.layer);
             m.calib.after_step(c, T, /*tap_head=*/false);
             return;
         }
@@ -1501,14 +1503,14 @@ static void step(RadCtx* c, const RadBatch* batch) {
  * The sparse latent group can stream (--kv-resident): the attention declares the streamed store
  * and the resolve (hyv4flash_attn.h).
  *
- * No draft depth: DFly2 serves 1 to 5 (hyv4flash_dfly.h), but what a draft pass costs against a
- * verify row is not measured, so `--num-speculative-tokens auto` keeps
+ * No draft depth: DFly2 serves 1 to 5 and DFly2.1 serves 2 to 7 (hyv4flash_dfly.h), but what a
+ * draft pass costs against a verify row is not measured, so `--num-speculative-tokens auto` keeps
  * speculation off and a deployment asks for the depth it wants.
  *
- * With DFly2 in the container the depth is fixed in the sense the core reads it for
- * `--draft-suffix`: the block is the verify window (block = max_spec + 1), so a suffix chain is
- * cut to num-speculative-tokens rather than widening the window past the block, which DFly2 would
- * decline. With no depth stated, `auto` and rad-convert are unaffected. */
+ * With DFly in the container the depth is fixed in the sense the core reads it for
+ * `--draft-suffix`: a suffix chain is cut to num-speculative-tokens rather than widening the
+ * window past the drafter's block, which DFly would decline. With no depth stated, `auto` and
+ * rad-convert are unaffected. */
 static int probe(const RadModelMeta* meta, RadArchProbe* out) {
     if (!meta || !out) return RAD_E_INVAL;
     out->draft_depth_fixed = top(meta, "dfly_num_hidden_layers", 0) > 0 ? 1 : 0;

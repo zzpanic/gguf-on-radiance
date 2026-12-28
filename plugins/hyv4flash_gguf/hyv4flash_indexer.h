@@ -1,4 +1,4 @@
-// MODIFIED from Radiance 2.13.0 arch/hyv4flash/hyv4flash_indexer.h (Apache-2.0, see third_party/NOTICE.radiance). Changes: see third_party/THIRD_PARTY.md.
+// MODIFIED from Radiance 2.14.0 arch/hyv4flash/hyv4flash_indexer.h (Apache-2.0, see third_party/NOTICE.radiance). Changes: see third_party/THIRD_PARTY.md.
 /* hyv4flash_indexer.h -- the compressed indexer of a sparse layer (HYV4FlashCompressedIndexer,).
  *
  * Every step, for every sequence: the token keys (index_key, its norm), parked in the tail

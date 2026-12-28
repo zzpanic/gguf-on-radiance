@@ -6,7 +6,7 @@
 # The forms are the [[variant]] entries of tools/tolerances.toml. Writes build/tol/TAG/: rec.bin (the inputs), FORM.tsv, report.md.
 # A second TAG with REC=build/tol/TAG/rec.bin checks another build on the same inputs, without a boot.
 set -u
-here=$(cd "$(dirname "$0")/.." && pwd); img=localhost/radiance-sdk:2.13.0
+here=$(cd "$(dirname "$0")/.." && pwd); img=localhost/radiance-sdk:2.14.0
 [ $# = 1 ] || { sed -n '2,8p' "$0" >&2; exit 2; }
 [ -n "${G4R_CARD_HELD:-}" ] || exec "$here/tools/card.sh" -n "tolerance $1" "$here/tools/tolerance.sh" "$@"
 O=$here/build/tol/$1; [ ! -e "$O" ] || { echo "tolerance: $O exists; use another TAG" >&2; exit 1; }
@@ -14,7 +14,7 @@ model=$(realpath "${MODEL:?set MODEL to the pack}"); home=$(realpath "${G4R_HOME
 [ -f "$so" ] || { echo "tolerance: no $so" >&2; exit 1; }; [ -f "${LLAMA_CPP_DIR:-}/libggml-base.so" ] || { echo "tolerance: set LLAMA_CPP_DIR" >&2; exit 1; }
 mkdir -p "$O"
 "$here/tests/so_tests.sh" > "$O/build.log" 2>&1 && [ -x "$here/build/so/tol_check" ] || { echo "tolerance: the bench didn't build" >&2; tail -5 "$O/build.log" >&2; exit 1; }
-podman run --rm --user 0:0 --network none --entrypoint /opt/radiance/bin/rad-info -v "$(dirname "$model"):/m:ro" docker.io/stilldeadcode/radiance:2.13.0 -v "/m/$(basename "$model")" > "$O/pack.list" || exit 1
+podman run --rm --user 0:0 --network none --entrypoint /opt/radiance/bin/rad-info -v "$(dirname "$model"):/m:ro" docker.io/stilldeadcode/radiance:2.14.0 -v "/m/$(basename "$model")" > "$O/pack.list" || exit 1
 
 if [ -n "${REC:-}" ]; then cp "$REC" "$O/rec.bin" || exit 1
 else
@@ -29,7 +29,7 @@ else
     podman run --rm --name g4r-tol --memory "${MEM:-31g}" --user 0:0 --device /dev/kfd --device /dev/dri --group-add keep-groups --ulimit memlock=-1:-1 --ipc=host \
       -p 127.0.0.1:5810:5810 -v "$h:/plugins:ro" -v "$(dirname "$model"):/model:ro" -v "$O/cache:/cache" -v "$O/tune:/opt/radiance/share/radiance/tune" \
       -v "$(realpath "${CONFIG:-$here/serve/coder-default.yaml}"):/config.yaml:ro" -v "$O:/o" -e RADIANCE_HOME=/plugins:/opt/radiance/share/radiance --env-file "$O/env-$n" \
-      docker.io/stilldeadcode/radiance:2.13.0 --config /config.yaml > "$O/serve-$n.log" 2>&1 & local sp=$!
+      docker.io/stilldeadcode/radiance:2.14.0 --config /config.yaml > "$O/serve-$n.log" 2>&1 & local sp=$!
     until curl -sf -m 2 127.0.0.1:5810/v1/models > /dev/null; do
       kill -0 $sp 2>/dev/null || { echo "tolerance: the $n server exited" >&2; tail -5 "$O/serve-$n.log" >&2; return 1; }
       [ $((SECONDS - t0)) -lt 900 ] || { echo "tolerance: no answer after 15 minutes" >&2; podman stop -t 60 g4r-tol > /dev/null 2>&1; return 1; }; sleep 3

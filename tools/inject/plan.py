@@ -17,7 +17,7 @@ import tomllib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import budget  # noqa: E402
 
-IMAGE = "docker.io/stilldeadcode/radiance:2.13.0"
+IMAGE = "docker.io/stilldeadcode/radiance:2.14.0"
 REF_ENV = "G4R_I8=0 G4R_GV_I8=0"      # both int8 kernels, which serve/coder-default.env has on
 
 

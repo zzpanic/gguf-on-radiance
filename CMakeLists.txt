@@ -53,7 +53,7 @@ target_compile_definitions(nemochonk_gguf PRIVATE RAD_ARCH_HAVE_GGML=1)
 target_include_directories(nemochonk_gguf BEFORE PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/plugins/nemochonk_gguf)
 g4r_local_symbols(nemochonk_gguf)
 
-# Hy4.1-flash: Radiance 2.13.0's hyv4flash with GGUF blocks in its dense layers, experts and output layer. The shared blocks are the SDK's own.
+# Hy4.1-flash: Radiance 2.14.0's hyv4flash with GGUF blocks in its dense layers, experts and output layer. The shared blocks are the SDK's own.
 rad_add_plugin(hyv4flash_gguf architectures
   SOURCES
     plugins/hyv4flash_gguf/hyv4flash_gguf.cpp

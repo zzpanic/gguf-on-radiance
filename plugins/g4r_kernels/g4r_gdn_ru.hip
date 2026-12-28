@@ -3,7 +3,7 @@
  * g4r_ssm_regroup launch behind it goes (G4R_GDN_RG=1, qwen4exp_gguf). Same bits as the update and the regroup: the
  * regroup moves whole heads, and every value is computed as before; only the head a value is stored at changes.
  *
- * MODIFIED from Radiance 2.13.0's libr4d/r4d_gdn_recurrent_update_k128_v128_bf16_fp32state.hip (tag v2.13.0, commit
+ * MODIFIED from Radiance 2.14.0's libr4d/r4d_gdn_recurrent_update_k128_v128_bf16_fp32state.hip (tag v2.13.0, commit
  * fdf733d9, Apache-2.0, LICENSES/Apache-2.0.txt). Changes, each marked "g4r:": RuConv carries `rg_ng`, the GGUF group count
  * (0: Radiance's head order), and the bf16 output's stores take the head it names; the entry points are one op, the
  * fold's chain form, without quantised outputs (the fold with codes, the standalone update, the tree and the VS form are

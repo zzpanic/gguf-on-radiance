@@ -1,7 +1,7 @@
 # gguf-on-radiance: Qwen3.8 Flash-Next (GGUF) on one AMD R9700
 
 Runs ISTA-DASLab's **Qwen3.8-Flash-Next** and **Flash-Next Coder** GGUFs on a single 32 GB **Radeon AI PRO R9700**, with up to 256K
-tokens of context. It is a set of plugins for the **Radiance 2.13.0** inference server. Text, tool calls and images work.
+tokens of context. It is a set of plugins for the **Radiance 2.14.0** inference server. Text, tool calls and images work.
 
 **About 118 tokens a second** for Flash-Next Coder, and 156 in total with two requests at once ([all five models](#results)).
 The weights are served exactly as published, and Radiance is not patched.
@@ -23,7 +23,7 @@ New here? Start with Flash-Next Coder: it is the main target, and needs the leas
 
 ## Results
 
-One R9700 (v0.1.6 on Radiance 2.13.0, resizable BAR on), set up for two requests of 128K:
+One R9700 (v0.1.6 on Radiance 2.14.0, resizable BAR on), set up for two requests of 128K:
 
 <!-- results-top: tools/results.py table -->
 | model | GGUF quant | decode, tok/s | concurrency 1, total tok/s | concurrency 2, total tok/s | prefill at 32K, tok/s | KL against llama.cpp, same GGUF | same top token |
@@ -90,7 +90,7 @@ podman run --rm --user 0:0 --device /dev/kfd --device /dev/dri --group-add keep-
     -e RADIANCE_HOME=/plugins:/opt/radiance/share/radiance \
     -v "$PWD/radiance_home:/plugins:ro" -v "$PWD/serve/coder-default.yaml:/config.yaml:ro" \
     -v /path/to/model-dir:/model:ro -v "$PWD/cache:/cache" \
-    docker.io/stilldeadcode/radiance:2.13.0 --config /config.yaml
+    docker.io/stilldeadcode/radiance:2.14.0 --config /config.yaml
 ```
 
 - `model-dir` holds `qwen3.8-flash-next-coder-iq1_m.rad`, which you make ([docs/PACK.md](docs/PACK.md)): clone this repository at the release's tag,
