@@ -640,6 +640,42 @@ template <> struct Gg<GG_Q1_0> {
     }
 };
 
+/* Q2_K (GGUF type 10): scales[16], qs[64], d, dmin. Value v of the block: code (qs[32 (v / 128) + v % 32] >> 2 ((v % 128) / 32)) & 3,
+ * scale byte scales[v / 16] (low nibble the scale, high nibble the min); y = d * sc * code - dmin * m (llama.cpp's
+ * dequantize_row_q2_K: dl = d * sc and ml = dmin * m once a sixteen, then dl * q - ml). A unit is Q3_K's: half j = u >> 2,
+ * l-range l0 = 8 (u & 3), group G the two-bit shift; its scale is scales[8 j + 2 G + (l0 >= 16)]. */
+template <> struct Gg<GG_Q2_K> {
+    static constexpr int QK = 256, BB = 84, UPB = 8, NR = 5, TB = 0;
+    template <bool NT = false>
+    __device__ static __forceinline__ void load(const uint8_t* b, int u, uint32_t* r) {
+        const int j = u >> 2, l0 = 8 * (u & 3);
+        r[0] = gg_d32a2<NT>(b + 16 + 32 * j + l0);
+        r[1] = gg_d32a2<NT>(b + 20 + 32 * j + l0);
+        r[2] = gg_d32a2<NT>(b + 8 * j);
+        r[3] = gg_d32a2<NT>(b + 8 * j + 4);
+        r[4] = gg_d32a2<NT>(b + 80);
+    }
+    __device__ static __forceinline__ int goff(int u, int g) { return 128 * (u >> 2) + 32 * g + 8 * (u & 3); }
+    template <int G>
+    __device__ static __forceinline__ void dec(const uint32_t* r, int u, const void*, float* w) {
+        const int k = 2 * G + ((u & 3) >> 1);
+        const uint32_t sc = gg_byte(r[2 + (k >> 2)], k & 3);
+        const float d1 = gg_h2f(r[4] & 0xffffu) * (float)(sc & 15u), m1 = gg_h2f(r[4] >> 16) * (float)(sc >> 4);
+#pragma unroll
+        for (int t = 0; t < 8; ++t) w[t] = d1 * (float)(int)((gg_byte(r[t / 4], t % 4) >> (2 * G)) & 3u) - m1;
+    }
+    /* As Gg<GG_Q4_K>::fs: the codes as bytes, value = a * code + o. */
+    template <int G>
+    __device__ static __forceinline__ void fs(const uint32_t* r, int u, uint32_t* c, float& a, float& o) {
+        const int k = 2 * G + ((u & 3) >> 1);
+        const uint32_t sc = gg_byte(r[2 + (k >> 2)], k & 3);
+        a = gg_h2f(r[4] & 0xffffu) * (float)(sc & 15u);
+        o = -(gg_h2f(r[4] >> 16) * (float)(sc >> 4));
+#pragma unroll
+        for (int i = 0; i < 2; ++i) c[i] = (r[i] >> (2 * G)) & 0x03030303u;
+    }
+};
+
 /* The float logical form: 32 values a unit, read as they are. */
 template <> struct Gg<GG_F32> {
     static constexpr int QK = 32, BB = 128, UPB = 1, NR = 32, TB = 0;
@@ -2065,6 +2101,7 @@ constexpr GgType kGgTypes[] = {
     { "iq2_xxs", GG_IQ2_XXS, 256, 66, 2048 }, { "iq2_xs", GG_IQ2_XS, 256, 74, 4096 },
     { "iq1_m", GG_IQ1_M, 256, 56, 16384 },    { "q3_K", GG_Q3_K, 256, 110, 0 },
     { "q4_0", GG_Q4_0, 32, 18, 0 },      { "q5_0", GG_Q5_0, 32, 22, 0 },
+    { "q2_K", GG_Q2_K, 256, 84, 0 },
 };
 const GgType* gg_type(const char* s) {
     if (!s) return nullptr;
@@ -2290,6 +2327,7 @@ int gg_launch_gemv(RadStream s, int ty, int rpw, bool moe, bool f32out, const Gg
     case GG_IQ3_S: return GG_CALL_GEMV(GG_IQ3_S);
     case GG_Q2_0: return GG_CALL_GEMV(GG_Q2_0);
     case GG_Q1_0: return GG_CALL_GEMV(GG_Q1_0);
+    case GG_Q2_K: return GG_CALL_GEMV(GG_Q2_K);
     case GG_IQ4_NL: return GG_CALL_GEMV(GG_IQ4_NL);
     case GG_IQ2_XXS: return GG_CALL_GEMV(GG_IQ2_XXS);
     case GG_IQ2_XS: return GG_CALL_GEMV(GG_IQ2_XS);
@@ -2336,6 +2374,8 @@ int gg_launch_tiled(RadStream s, int ty, int bm, bool moe, bool f32out, const Gg
     case GG_IQ3_S: return GG_CALL_TILED(GG_IQ3_S);
     case GG_Q2_0: return GG_CALL_TILED(GG_Q2_0);
     case GG_Q1_0: return GG_CALL_TILED(GG_Q1_0);
+    case GG_Q2_K: return GG_CALL_TILED(GG_Q2_K);
+    case GG_Q5_K: return GG_CALL_TILED(GG_Q5_K);
     case GG_IQ4_NL: return GG_CALL_TILED(GG_IQ4_NL);
     case GG_IQ2_XS: return GG_CALL_TILED(GG_IQ2_XS);
     case GG_IQ1_M: return GG_CALL_TILED(GG_IQ1_M);

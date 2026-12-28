@@ -10,12 +10,13 @@ every kernel of the five models get, within about KL 0.02 of the exact kernels a
 
 ## Waits for the maintainer
 
+- **Streamed packs, the PC run** (the maintainer, 29 Dec: streaming is the usual way a pack is built): `tools/wstream.py build PACK` is written and passes on made-up data in the cloud; its [run sheet](attempts/2026-12-29-streamed-packs.md#run-sheet-for-the-pc) streams Hy4.1-flash IQ2_XXS and compares it with the local pack. No card.
 - **Nothing on accuracy:** about KL 0.02 on long sessions is the maintainer's guidance, not a limit ([KL.md](KL.md#the-total-about-002-as-guidance)). v0.1.6's settings use 0.007 to 0.016, by pack.
 
 ## Next
 
 0. **Hy4.1-flash IQ2_XXS, the next model** (the maintainer, 28 Dec; branch `hy41-20261228`, kept in the private repository): it answers, 20.3 ms a step against a floor of 11.9, a 16,000-token prompt at 1,420 tok/s, KL against llama.cpp 0.0023 on chat, and on raw text no further off than llama.cpp is from itself ([record](attempts/2026-12-28-hy41-flash.md)).
-   Its draft model works (66.8 tok/s with 2 drafts, 51.4 without), and so do pictures, with the tower in RAM. The yardstick is llama.cpp on the same file (the maintainer, 29 Dec). The maintainer skips the hidden-code test (29 Dec). Next: the experts at 3 token rows (8 of the 10.4 ms a draft check adds). On this branch it runs on Radiance 2.14.0 (ABI 54) with the same text and speed, drafting with upstream's own code; released and served models stay where they are.
+   Its draft model works (66.8 tok/s with 2 drafts, 51.4 without), and so do pictures, with the tower in RAM. The yardstick is llama.cpp on the same file (the maintainer, 29 Dec). The maintainer skips the hidden-code test (29 Dec). Next: the experts at 3 token rows (8 of the 10.4 ms a draft check adds). On this branch it runs on Radiance 2.14.0 (ABI 54) with the same text and speed, drafting with upstream's own code; released and served models stay where they are. ISTA's other three builds: only `q2_K` lacked a kernel, now written for Q2_K_XL and Q3_K_S behind `G4R_Q2K=1`, not yet on a card (its [run sheet](attempts/2026-12-28-hy41-flash.md#run-sheet-for-the-card)); RAM for each in [SERVE.md](SERVE.md#hy41-flash-istas-four-builds).
 1. **After v0.1.6: attention in one launch and the folded prompt kernels** (branches `attn-one-launch-20261227`, `prompt-fold-20261227`): written and benched; a full build, a KL score and a served timing are left.
 2. **What nobody has measured, in this order** (the maintainer, 27 Dec: all of it). Card scripts in `trial/`, outside the repository.
    - **Reading a prompt:** no score covers it. 30 texts against prompts with every matrix output rounded once (`G4R_CR=2`): harmless changes first, then today's kernels, then 8-bit prompt experts (`G4R_WM_I8`, branch `prompt-i8-20261227`).
@@ -54,6 +55,5 @@ What the sources rule out is in [22 December's log](worklog/20261222-worklog.md)
 
 - Take out our hyper-connection rows and `G4R_MOE_SPLIT`; the DFlash2 code in `qwen4exp_gguf`; the expert profile on other text; the other three Flash-Next packs, tuned one at a time ([OPTIMISING.md](OPTIMISING.md)).
 
-- NemoChonk-Nano: paused. Its plugin's files aren't ported to 2.12.0, and two of its tensors need a kernel
-  ([record](attempts/2026-12-21-nemochonk-nano.md)).
+- NemoChonk-Nano: paused. Its plugin's files aren't ported to 2.12.0, and two of its tensors need a kernel ([record](attempts/2026-12-21-nemochonk-nano.md)).
 - Read what Radiance changed since 2.9.0 in the kernel files ours came from (`g4r_kernels.hip`, `g4r_hc.hip`): fixes first.

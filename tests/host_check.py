@@ -105,8 +105,9 @@ template <int T> static std::vector<uint8_t> blocks(int n) {
         uint8_t* p = b.data() + i * BB;
         const uint16_t d = half_(), d2 = half_();
         if (T == GG_IQ1_M) { for (int k = 0; k < 4; ++k) p[49 + 2 * k] = (uint8_t)((p[49 + 2 * k] & 15) | ((d >> (4 * k)) & 15) << 4); continue; }
-        std::memcpy(p + (T == GG_Q3_K ? 108 : T == GG_Q6_K ? 208 : 0), &d, 2);
+        std::memcpy(p + (T == GG_Q3_K ? 108 : T == GG_Q6_K ? 208 : T == GG_Q2_K ? 80 : 0), &d, 2);
         if (T == GG_Q4_K || T == GG_Q5_K) std::memcpy(p + 2, &d2, 2);
+        if (T == GG_Q2_K) std::memcpy(p + 82, &d2, 2);
     }
     return b;
 }
@@ -263,9 +264,9 @@ int main() {
     i8<GG_Q2_0U>("q2_0 up"); i8<GG_IQ2_XXS>("iq2_xxs"); i8<GG_IQ2_XS>("iq2_xs"); i8<GG_IQ1_M>("iq1_m"); i8<GG_Q1_0>("q1_0");
     wmq<GG_IQ2_S>("iq2_s"); wmq<GG_IQ3_S>("iq3_s"); wmq<GG_IQ4_NL>("iq4_nl"); wmq<GG_IQ4_XS>("iq4_xs"); wmq<GG_Q2_0>("q2_0");
     wmq<GG_Q4_K>("q4_K"); wmq<GG_IQ2_XS>("iq2_xs"); wmq<GG_IQ1_M>("iq1_m"); wmq<GG_Q3_K>("q3_K"); wmq<GG_Q4_0>("q4_0");
-    wmq<GG_Q5_0>("q5_0"); wmq<GG_Q1_0>("q1_0");
+    wmq<GG_Q5_0>("q5_0"); wmq<GG_Q1_0>("q1_0"); wmq<GG_Q2_K>("q2_K");
     packs<GG_IQ2_XXS>("iq2_xxs", 16); packs<GG_IQ2_XS>("iq2_xs", 17); packs<GG_IQ1_M>("iq1_m", 29); packs<GG_Q3_K>("q3_K", 11);
-    packs<GG_Q4_0>("q4_0", 2); packs<GG_Q5_0>("q5_0", 6); packs<GG_Q2_0>("q2_0", 42); packs<GG_Q1_0>("q1_0", 41); packs<GG_IQ2_S>("iq2_s", 22);
+    packs<GG_Q4_0>("q4_0", 2); packs<GG_Q5_0>("q5_0", 6); packs<GG_Q2_0>("q2_0", 42); packs<GG_Q1_0>("q1_0", 41); packs<GG_Q2_K>("q2_K", 10); packs<GG_IQ2_S>("iq2_s", 22);
     rr<GG_Q5_K, g4r_rr::Q5_K>("q5_K"); rr<GG_IQ4_XS, g4r_rr::IQ4_XS>("iq4_xs"); rr<GG_Q6_K, g4r_rr::Q6_K>("q6_K");
     std::puts(bad ? "FAILED" : "all passed");
     return bad != 0;

@@ -30,5 +30,6 @@ t "injection arithmetic (G4R_INJ)"    tests/inject_check.sh
 t "injection analysis on made-up runs" python3 tests/inject_tools_test.py
 t "accuracy budget by place"           python3 -I tests/tolerance_test.py
 t "stock-kernel folds keep the bits"   python3 -I tests/stock_folds_check.py
+t "streamed packs on a made-up repository" python3 -I tests/wstream_test.py
 wait; for i in $(seq $k); do cat "$T/$i.out"; done
 [ -e "$T/bad" ] && { echo FAILED; exit 1; }; echo "all passed"

@@ -240,6 +240,7 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [The image tower and the staging buffer](2026-12-28-hy41-flash.md#the-image-tower-and-the-staging-buffer) | fixed in the configs: with `vision-tower-placement: ram` new prompts take 40 % less time, and writing is as fast as before |
 | [A drafted step, and what each step can stand](2026-12-28-hy41-flash.md#a-drafted-step-and-what-each-step-can-stand) | checking 3 tokens costs 30.9 ms against 20.5 for one, and 8 of the 10.4 more are experts; the served kernels aren't told apart from a harmless change |
 | [On Radiance 2.14.0](2026-12-28-hy41-flash.md#on-radiance-2140) | Same text, same speed; upstream's own draft model takes over from our port; copied drafts gain nothing on this model |
+| [ISTA's other three builds: types, kernels and memory](2026-12-28-hy41-flash.md#istas-other-three-builds-types-kernels-and-memory) | Written, not run on a card: `q2_K` was the one type nothing served, and now has exact and prompt kernels behind `G4R_Q2K=1`, bit-exact on the CPU. One 256K request needs a machine of 32 GB for IQ2_S, 40 for Q2_K_XL and 48 for Q3_K_S |
 
 ### [28 December 2026: prompts, copied drafts and the linear-attention state](2026-12-28-prompts-and-copies.md)
 
@@ -252,6 +253,12 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [The faster path on Q2_0, IQ2_XS and IQ3_XXS](2026-12-28-prompts-and-copies.md#the-faster-path-on-q2_0-iq2_xs-and-iq3_xxs) | On for all three in v0.1.6 (the maintainer: if accuracy holds, and it does). Steps run 11-15 % faster on Q2_0 and IQ2_XS, 3-9 % on IQ3_XXS. IQ2_XS also takes 4,096-token chunks; Q2_0 stays at 2,048 |
 | [Where a step and a prompt go, all five packs](2026-12-28-prompts-and-copies.md#where-a-step-and-a-prompt-go-all-five-packs) | The kernels take nearly the same time on every pack; the packs differ by the experts copied from system RAM. IQ3_S spends about 20 of its 30 s on a 34,000-token prompt on them. On the Coder after a long prompt the draft head's own experts are off the card, about 0.6 ms a step |
 | [Are the hyper-connection weights 6-bit integers with a scale?](2026-12-28-prompts-and-copies.md#are-the-hyper-connection-weights-6-bit-integers-with-a-scale) | No. Not one group of 16 in the Coder's 290 tensors fits, along rows or columns, and at 8 bits almost none. The idea is closed for the Coder; the 8-bit hyper-connections stay a rounding |
+
+### [29 December 2026: packs built while the weights download](2026-12-29-streamed-packs.md)
+
+| Section | Outcome |
+|---|---|
+| [Streaming the publisher's files into the converter](2026-12-29-streamed-packs.md#streaming-the-publishers-files-into-the-converter) | Written and tested in the cloud on made-up data: `tools/wstream.py build PACK` builds any pack in `streams.toml` from its |
 
 ### [Earlier write-offs, and tests that could not measure](earlier-write-offs.md)
 

@@ -1,0 +1,311 @@
+# Where each pack's inputs come from, pinned: a repository at a full revision, each file's path, size and checksum (the sha256 that
+# Hugging Face keeps for a large file, or the git checksum of a small one). `tools/wstream.py build PACK` builds a pack from them,
+# downloading the large files while the converter reads them (docs/PACK.md). `tools/wstream.py check` compares every pin here with
+# the repository itself: run it on a machine that reaches Hugging Face before trusting a new pin.
+#
+# The pins below were read on 27-28 December 2026 through a fetch tool's stored copies of the Hugging Face API, from a machine that
+# couldn't reach Hugging Face itself: not yet checked by `check`. A wrong pin can't let wrong bytes through; it stops the build.
+#
+# [packs.NAME]: `command` is the pack's own script with {role} replaced: a role under `stream` by the file's path in the streamed
+# folder, under `small` by a folder of those files, under `prepare` by its path (made by its command when it is missing), {out} by
+# the pack, {mnt} by the streamed folder. pack_gb and work_gb are the disk besides the cache window, for `plan`.
+
+[repos.ista-hy41]
+url = "https://huggingface.co/ISTA-DASLab/Hy4.1-flash-GSQ-RCO-GGUF"
+revision = "e19a28a9bebfb9e64c188b22f7bb35fc303815a8"
+
+[repos.tencent-hy41]
+url = "https://huggingface.co/tencent/Hy4.1-flash"
+revision = "e08355106a4203e212bc512c809912a28d2509ff"
+
+[repos.ista-flash-next]
+url = "https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF"
+revision = "ed59f92082b1e93c0e96d60a8b11aab089b52f09"
+
+[repos.ista-flash-next-coder]
+url = "https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF"
+revision = "9f47b00b7e93105076cd26ec6bb67c5c2db96d04"
+
+# ---------------------------------------------------------------- Hy4.1-flash
+
+[files.hy41-iq2_xxs]
+repo = "ista-hy41"
+path = "Hy4.1-flash-GSQ-RCO-IQ2_XXS.gguf"
+size = 44406053824
+sha256 = "b1afd7fb9e3bfcc50945a8dd52e5e706f4a08acaf05372b4da9aa3d7b7971c13"
+
+[files.hy41-iq2_s]
+repo = "ista-hy41"
+path = "Hy4.1-flash-GSQ-RCO-IQ2_S.gguf"
+size = 54102711232
+sha256 = "b3b093420b9c453b904dd09fc6762d2b22be46415f9d75aaff179a60cdff9e4c"
+
+[files.hy41-q2_k_xl]
+repo = "ista-hy41"
+path = "Hy4.1-flash-GSQ-RCO-Q2_K_XL.gguf"
+size = 58929880000
+sha256 = "0ea47dfef878162704df95767803e2f8e0bcfcd368a6f648477e6c75e42fa3fe"
+
+[files.hy41-q3_k_s]
+repo = "ista-hy41"
+path = "Hy4.1-flash-GSQ-RCO-Q3_K_S.gguf"
+size = 68667235264
+sha256 = "a9174ebda6b92deacafd8a234a30793e71ce4594efac8f935b4b16d0234e01e5"
+
+[files.hy41-engram]
+repo = "ista-hy41"
+path = "Hy4.1-flash-Engram-BF16.gguf"
+size = 126721232160
+sha256 = "2062be9cf44f8295d9866d018d7be5da56154895097ddb2ff9807d0e75c3c6e6"
+
+[files.hy41-dfly-bf16]
+repo = "ista-hy41"
+path = "dfly-Hy4.1-flash-BF16.gguf"
+size = 1709316896
+sha256 = "491ba2fef90c7fe9de8a89a898909d687a2b3ce1448a674f61e959f50004f219"
+
+[files.hy41-mmproj-bf16]
+repo = "ista-hy41"
+path = "mmproj-Hy4.1-flash-BF16.gguf"
+size = 1044397760
+sha256 = "f7ae3fbcdf63cd008c3efd672b5b2b53b8d7dc634fd408b896630aad077d6657"
+
+[files.hy41-config]
+repo = "tencent-hy41"
+path = "config.json"
+size = 11257
+git_oid = "e26acdb35368c522d2463e7bd6bc9eaf05693b01"
+
+[files.hy41-tokenizer]
+repo = "tencent-hy41"
+path = "tokenizer.json"
+size = 9359191
+git_oid = "ff6aaf29542a31a718ffc2986100c3ac195f223d"
+
+[files.hy41-tokenizer-config]
+repo = "tencent-hy41"
+path = "tokenizer_config.json"
+size = 1277
+git_oid = "59ac77396a0aa48b3e4192911f76a0160561cb52"
+
+[files.hy41-generation-config]
+repo = "tencent-hy41"
+path = "generation_config.json"
+size = 189
+git_oid = "aa39360634ecaa9bc165a18279aa3200f6e145f9"
+
+[files.hy41-chat-template]
+repo = "tencent-hy41"
+path = "chat_template.jinja"
+size = 17235
+git_oid = "974eeefaa83ee5c1feee3ccd0fdb8328007e2b6d"
+
+[files.hy41-processor-config]
+repo = "tencent-hy41"
+path = "processor_config.json"
+size = 1877
+git_oid = "cccccbf5b0bc0202f11d8c57ffe992dae4d28a76"
+
+# The pack with the draft model and the image tower, as the served configs read it (serve/hy41-flash-iq2_xxs*.yaml).
+[packs."hy4.1-flash-iq2_xxs"]
+out = "build/model/hy4.1-flash-iq2_xxs.rad"
+command = ["tools/hy41_pack.sh", "{gguf}", "{engram}", "{hf}", "{out}", "{draft}", "{vision}"]
+pack_gb = 176
+work_gb = 4
+note = "Served and measured."
+[packs."hy4.1-flash-iq2_xxs".stream]
+gguf = "hy41-iq2_xxs"
+engram = "hy41-engram"
+draft = "hy41-dfly-bf16"
+vision = "hy41-mmproj-bf16"
+[packs."hy4.1-flash-iq2_xxs".small]
+hf = ["hy41-config", "hy41-tokenizer", "hy41-tokenizer-config", "hy41-generation-config", "hy41-chat-template", "hy41-processor-config"]
+
+[packs."hy4.1-flash-iq2_s"]
+out = "build/model/hy4.1-flash-iq2_s.rad"
+command = ["tools/hy41_pack.sh", "{gguf}", "{engram}", "{hf}", "{out}", "{draft}", "{vision}"]
+pack_gb = 186
+work_gb = 4
+note = "Never packed or served: every type has a kernel."
+[packs."hy4.1-flash-iq2_s".stream]
+gguf = "hy41-iq2_s"
+engram = "hy41-engram"
+draft = "hy41-dfly-bf16"
+vision = "hy41-mmproj-bf16"
+[packs."hy4.1-flash-iq2_s".small]
+hf = ["hy41-config", "hy41-tokenizer", "hy41-tokenizer-config", "hy41-generation-config", "hy41-chat-template", "hy41-processor-config"]
+
+[packs."hy4.1-flash-q2_k_xl"]
+out = "build/model/hy4.1-flash-q2_k_xl.rad"
+command = ["tools/hy41_pack.sh", "{gguf}", "{engram}", "{hf}", "{out}", "{draft}", "{vision}"]
+pack_gb = 191
+work_gb = 4
+note = "Never packed or served: its q2_K experts need G4R_Q2K=1 when served."
+[packs."hy4.1-flash-q2_k_xl".stream]
+gguf = "hy41-q2_k_xl"
+engram = "hy41-engram"
+draft = "hy41-dfly-bf16"
+vision = "hy41-mmproj-bf16"
+[packs."hy4.1-flash-q2_k_xl".small]
+hf = ["hy41-config", "hy41-tokenizer", "hy41-tokenizer-config", "hy41-generation-config", "hy41-chat-template", "hy41-processor-config"]
+
+[packs."hy4.1-flash-q3_k_s"]
+out = "build/model/hy4.1-flash-q3_k_s.rad"
+command = ["tools/hy41_pack.sh", "{gguf}", "{engram}", "{hf}", "{out}", "{draft}", "{vision}"]
+pack_gb = 201
+work_gb = 4
+note = "Never packed or served: its q2_K experts need G4R_Q2K=1 when served."
+[packs."hy4.1-flash-q3_k_s".stream]
+gguf = "hy41-q3_k_s"
+engram = "hy41-engram"
+draft = "hy41-dfly-bf16"
+vision = "hy41-mmproj-bf16"
+[packs."hy4.1-flash-q3_k_s".small]
+hf = ["hy41-config", "hy41-tokenizer", "hy41-tokenizer-config", "hy41-generation-config", "hy41-chat-template", "hy41-processor-config"]
+
+# ---------------------------------------------------------------- Flash-Next
+# tools/pack.sh wants the two shards and the mmproj side by side: the streamed folder shows them so. The second shard, the n-gram
+# table, is the same file in every build (one sha256), so it is streamed once per build and one manifest serves all five.
+# tools/pack.sh's last step, the round trip, reads both shards whole again: streamed, that downloads them a second time.
+
+[files.fn-coder-iq1_m-1]
+repo = "ista-flash-next-coder"
+path = "IQ1_M/Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M-00001-of-00002.gguf"
+size = 29608446496
+sha256 = "bfa3644db4adfff072fc946c20994f2909d2cf89879d83f80a4c811d4016c211"
+
+[files.fn-coder-iq1_m-2]
+repo = "ista-flash-next-coder"
+path = "IQ1_M/Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M-00002-of-00002.gguf"
+size = 28800138432
+sha256 = "316b46f3a2dbd68c900f43136ab9449f9dcc3725dfd8c794847c204bc161e113"
+
+[files.fn-coder-mmproj]
+repo = "ista-flash-next-coder"
+path = "mmproj-Qwen3.8-Flash-Next-BF16.gguf"
+size = 907543008
+sha256 = "b1a82259702816a5330d7bd7607cd9676b11780e79ff7348c21103ff3ce49bd0"
+
+[files.fn-iq3_s-1]
+repo = "ista-flash-next"
+path = "IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf"
+size = 54817524224
+sha256 = "4c1eb2ceb4915e1192f4f386021897bde56a97f40a0bb78bb86465e0f7d2aca3"
+
+[files.fn-iq3_s-2]
+repo = "ista-flash-next"
+path = "IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf"
+size = 28800138432
+sha256 = "316b46f3a2dbd68c900f43136ab9449f9dcc3725dfd8c794847c204bc161e113"
+
+[files.fn-iq3_xxs-1]
+repo = "ista-flash-next"
+path = "IQ3_XXS/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf"
+size = 47039860096
+sha256 = "219ea929900dfa9ef091f3aa473fdba6874b65fcb36526d7d851ac9e95856d15"
+
+[files.fn-iq3_xxs-2]
+repo = "ista-flash-next"
+path = "IQ3_XXS/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf"
+size = 28800138432
+sha256 = "316b46f3a2dbd68c900f43136ab9449f9dcc3725dfd8c794847c204bc161e113"
+
+[files.fn-iq2_xs-1]
+repo = "ista-flash-next"
+path = "IQ2_XS/Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf"
+size = 39225954592
+sha256 = "92cee27ae5bbadcd732416a0f7a7f0acc092399dbbe8f5a5efa707c2ec0a49d7"
+
+[files.fn-iq2_xs-2]
+repo = "ista-flash-next"
+path = "IQ2_XS/Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00002-of-00002.gguf"
+size = 28800138432
+sha256 = "316b46f3a2dbd68c900f43136ab9449f9dcc3725dfd8c794847c204bc161e113"
+
+[files.fn-q2_0-1]
+repo = "ista-flash-next"
+path = "Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf"
+size = 37623740192
+sha256 = "69820c02ec7d0b45ef2ebb19d6620299db749fe2aded7f39f93c6b88b199b720"
+
+[files.fn-q2_0-2]
+repo = "ista-flash-next"
+path = "Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf"
+size = 28800138432
+sha256 = "316b46f3a2dbd68c900f43136ab9449f9dcc3725dfd8c794847c204bc161e113"
+
+[files.fn-mmproj]
+repo = "ista-flash-next"
+path = "mmproj-Qwen3.8-Flash-Next-BF16.gguf"
+size = 907543008
+sha256 = "b1a82259702816a5330d7bd7607cd9676b11780e79ff7348c21103ff3ce49bd0"
+
+[packs."qwen3.8-flash-next-coder-iq1_m"]
+out = "build/model/qwen3.8-flash-next-coder-iq1_m.rad"
+command = ["tools/pack.sh", "{mnt}", "{donor}", "{out}"]
+pack_gb = 61
+work_gb = 4
+note = "The round trip reads both shards again: 58 GB more downloaded."
+[packs."qwen3.8-flash-next-coder-iq1_m".stream]
+shard1 = "fn-coder-iq1_m-1"
+shard2 = "fn-coder-iq1_m-2"
+mmproj = "fn-coder-mmproj"
+[packs."qwen3.8-flash-next-coder-iq1_m".prepare.donor]
+path = "build/stream/flash-next-mtp-head.rad"
+command = ["python3", "-I", "tools/fetch_mtp_head.py", "{donor}"]
+
+[packs."qwen3.8-flash-next-iq3_s"]
+out = "build/model/qwen3.8-flash-next-iq3_s.rad"
+command = ["tools/pack.sh", "{mnt}", "{donor}", "{out}"]
+pack_gb = 87
+work_gb = 4
+note = "The round trip reads both shards again: 84 GB more downloaded."
+[packs."qwen3.8-flash-next-iq3_s".stream]
+shard1 = "fn-iq3_s-1"
+shard2 = "fn-iq3_s-2"
+mmproj = "fn-mmproj"
+[packs."qwen3.8-flash-next-iq3_s".prepare.donor]
+path = "build/stream/flash-next-mtp-head.rad"
+command = ["python3", "-I", "tools/fetch_mtp_head.py", "{donor}"]
+
+[packs."qwen3.8-flash-next-iq3_xxs"]
+out = "build/model/qwen3.8-flash-next-iq3_xxs.rad"
+command = ["tools/pack.sh", "{mnt}", "{donor}", "{out}"]
+pack_gb = 80
+work_gb = 4
+note = "The round trip reads both shards again: 76 GB more downloaded."
+[packs."qwen3.8-flash-next-iq3_xxs".stream]
+shard1 = "fn-iq3_xxs-1"
+shard2 = "fn-iq3_xxs-2"
+mmproj = "fn-mmproj"
+[packs."qwen3.8-flash-next-iq3_xxs".prepare.donor]
+path = "build/stream/flash-next-mtp-head.rad"
+command = ["python3", "-I", "tools/fetch_mtp_head.py", "{donor}"]
+
+[packs."qwen3.8-flash-next-iq2_xs"]
+out = "build/model/qwen3.8-flash-next-iq2_xs.rad"
+command = ["tools/pack.sh", "{mnt}", "{donor}", "{out}"]
+pack_gb = 73
+work_gb = 4
+note = "The round trip reads both shards again: 68 GB more downloaded."
+[packs."qwen3.8-flash-next-iq2_xs".stream]
+shard1 = "fn-iq2_xs-1"
+shard2 = "fn-iq2_xs-2"
+mmproj = "fn-mmproj"
+[packs."qwen3.8-flash-next-iq2_xs".prepare.donor]
+path = "build/stream/flash-next-mtp-head.rad"
+command = ["python3", "-I", "tools/fetch_mtp_head.py", "{donor}"]
+
+[packs."qwen3.8-flash-next-q2_0"]
+out = "build/model/qwen3.8-flash-next-q2_0.rad"
+command = ["tools/pack.sh", "{mnt}", "{donor}", "{out}"]
+pack_gb = 69
+work_gb = 4
+note = "The round trip reads both shards again: 66 GB more downloaded."
+[packs."qwen3.8-flash-next-q2_0".stream]
+shard1 = "fn-q2_0-1"
+shard2 = "fn-q2_0-2"
+mmproj = "fn-mmproj"
+[packs."qwen3.8-flash-next-q2_0".prepare.donor]
+path = "build/stream/flash-next-mtp-head.rad"
+command = ["python3", "-I", "tools/fetch_mtp_head.py", "{donor}"]

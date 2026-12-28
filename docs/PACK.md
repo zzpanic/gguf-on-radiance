@@ -9,6 +9,7 @@ The pack is the Radiance container the server reads. One script makes every one:
 | Flash-Next, IQ3_XXS | 76 GB | `qwen3.8-flash-next-iq3_xxs.rad`, 80 GB |
 | Flash-Next, IQ2_XS | 68 GB | `qwen3.8-flash-next-iq2_xs.rad`, 73 GB |
 | Flash-Next, Q2_0 | 66 GB | `qwen3.8-flash-next-q2_0.rad`, 69 GB |
+| Hy4.1-flash, IQ2_XXS, with its draft model and image tower | 44 GB, and the 127 GB lookup table | `hy4.1-flash-iq2_xxs.rad`, 176 GB |
 
 It holds the GGUF's own blocks (nothing is
 requantised), the tokenizer and chat template from the GGUF's metadata, the vision tower from the mmproj,
@@ -16,7 +17,60 @@ a 26.8 GiB n-gram table that the server reads from disk, and the MTP draft head.
 
 Check the model licences in `third_party/THIRD_PARTY.md` first. A pack holds the weights, so it stays on your machine.
 
-## 1. Download
+## Streamed packs: the usual way
+
+```
+tools/wstream.py build hy4.1-flash-iq2_xxs
+```
+
+builds a pack straight from its publisher's files. The large files are downloaded while the converter reads them, so no whole GGUF is
+ever on the disk, and nothing is left to delete afterwards. Every pack in `streams.toml` builds this way: the four Hy4.1-flash builds
+(`hy4.1-flash-iq2_xxs`, `-iq2_s`, `-q2_k_xl`, `-q3_k_s`) and the five Flash-Next ones (`qwen3.8-flash-next-coder-iq1_m`,
+`qwen3.8-flash-next-iq3_s`, `-iq3_xxs`, `-iq2_xs`, `-q2_0`). `tools/wstream.py plan` lists them with what each downloads.
+
+**Needs:** `tools/build.sh` first, as for any pack; `fusermount3` (the `fuse3` package; most Linux systems have it); Python 3.11 or
+later. Nothing to install from Python's package index.
+
+**Disk:** the pack (`plan` gives each size: 176 GB for Hy4.1-flash IQ2_XXS), the pack script's work folder (4 GB), and at most
+`--window` of downloaded pieces at once (8 GiB). Building from local files instead needs the GGUFs as well: 174 GB more for
+Hy4.1-flash IQ2_XXS, of which 127 GB is its lookup table.
+
+**RAM:** under 1 GB for the downloader, besides what the pack script takes.
+
+**Downloads:** every byte at least once (174 GB for Hy4.1-flash IQ2_XXS). A piece read again after it left the window is fetched
+again. Flash-Next's round trip reads both shards a second time, so a Flash-Next pack downloads its GGUF twice.
+
+**What is checked.** Every file is pinned in `streams.toml`: the repository's revision, the file's size and its sha256. Without a
+manifest, a second reader hashes each file in order, and the whole file's sha256 must equal the pin; every piece must arrive the same
+each time it is fetched. A pack built from bytes that fail is renamed `OUT.rad.unverified`, and the build fails. With a manifest (the
+sha256 of every 32 MiB piece and every tensor), each piece is checked as it arrives, before anything reads it. A streamed build leaves
+one in `build/stream/manifests/` for the next; `tools/wstream.py manifest FILE OUT.json` makes one from a local copy; manifests kept
+in `streams/` serve everyone.
+
+How it works: the files appear in a folder (`build/stream/work/PACK/mnt/`) at their full size, through FUSE, and the pack's own script
+(`tools/hy41_pack.sh`, `tools/pack.sh`) reads them as it would read local files. A read waits until its 32 MiB piece is here, fetched
+with an HTTP range request, and the next few pieces are fetched ahead. A dropped connection goes on from the byte reached; a stopped
+build starts its conversion again, reusing the pieces still in the cache.
+
+Options: `--window GIB`, `--jobs N` (downloads at once, 4), `--out PATH`, `--allow-other` (when the converter's container runs as
+another user than you, such as root's podman; needs `user_allow_other` in `/etc/fuse.conf`), `--base-url URL` (a mirror laid out as Hugging Face is). `HF_TOKEN` is sent to
+huggingface.co only. `tools/wstream.py mount PACK DIR` shows a pack's files in DIR for any other tool until it is unmounted, and
+`tools/wstream.py check` compares the pins with the repositories.
+
+The steps below build from files already downloaded: the way to check a streamed pack, and the fallback.
+
+## Building from local files
+
+For Hy4.1-flash, download the four large files that `streams.toml` names for the build, `tools/wstream.py fetch hy4.1-flash-iq2_xxs HFDIR`
+fetches the original model's small files, and then
+
+```
+tools/hy41_pack.sh GGUF ENGRAM.gguf HFDIR OUT.rad DFLY.gguf MMPROJ.gguf
+```
+
+The rest of this part is Flash-Next's.
+
+### 1. Download
 
 For Flash-Next Coder, from <https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF>, into one folder
 (MODELDIR):
@@ -45,7 +99,7 @@ Every tensor keeps the type the GGUF gives it. Where no kernel reads a type, Rad
 
 The n-gram shard (28.8 GB) and the mmproj are the same files in both repositories and for every build.
 
-## 2. The MTP head donor
+### 2. The MTP head donor
 
 The GGUF has no MTP head. The default config drafts with the head from StillDeadcode's Flash-Next IQR-V4
 container (<https://huggingface.co/StillDeadcode/qwen3.8-next-flash-iqr-v4>, Qwen Community License 1.0).
@@ -60,7 +114,7 @@ The result is a sparse file: `ls -l` shows 122 GB, `du` 1.6 GB. Its byte ranges 
 by sha256. Keep it on a filesystem with sparse files (ext4, xfs, btrfs). The whole `.rad` file, or a pack this script
 made earlier, also works as the donor. It can be deleted afterwards.
 
-## 3. Pack
+### 3. Pack
 
 Needs `tools/build.sh` first, or the prebuilt tarball's `convert/build` copied into the clone as `build`. CPU only, in
 the stock runtime image. The converter runs in a 4 GB container and needs well under 1 GB of its own; on the test host
