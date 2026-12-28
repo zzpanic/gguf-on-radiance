@@ -106,3 +106,10 @@ Older computer science with the same shape as our problems. "Not tried" = nothin
 | Branch prediction | Guess ahead, check, throw away wrong guesses | Draft tokens. A processor also tracks how sure it is, as an adaptive draft depth would | used; depth is next | well known |
 | Bounds that rule out most of a search | Skips work that can't win | The output-layer screen ([OPTIMISING.md](OPTIMISING.md), rule 9) | on file | our records |
 | Amdahl's law | A part's speed-up counts only by its share of the total | `iq2_xs` is 21 % faster and the Coder has none; `iq2_s` is 9 % faster and it has 20 layers | used | well known |
+
+## Reading weights while they download
+
+| Source | What it says | What it means here | Use | Read |
+|---|---|---|---|---|
+| [The FUSE protocol](https://www.kernel.org/doc/html/latest/filesystems/fuse.html), and Linux's `include/uapi/linux/fuse.h` | A file system answered by a program: the kernel sends requests (lookup, getattr, open, read) on `/dev/fuse` and the program writes answers; `fusermount3` mounts it for an ordinary user and passes the device back over a socket (`_FUSE_COMMFD`) | `tools/wstream.py` speaks it directly, read-only, so the converter's mmap of a GGUF waits for downloaded bytes with no plugin change and no library to install | used | docs and header, 29 Dec |
+| [HTTP range requests](https://www.rfc-editor.org/rfc/rfc9110#name-range-requests), RFC 9110 | `Range: bytes=a-b` gets a part of a file; `206` and `Content-Range` say which part of how many bytes | Each 32 MiB piece is one request; the total in `Content-Range` must equal the pinned size | used | standard, 29 Dec |

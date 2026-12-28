@@ -10,6 +10,7 @@ every kernel of the five models get, within about KL 0.02 of the exact kernels a
 
 ## Waits for the maintainer
 
+- **Streamed packs, the PC run** (the maintainer, 29 Dec: streaming is the usual way a pack is built): `tools/wstream.py build PACK` is written and passes on made-up data in the cloud; its [run sheet](attempts/2026-12-29-streamed-packs.md#run-sheet-for-the-pc) streams Hy4.1-flash IQ2_XXS and compares it with the local pack. No card.
 - **Nothing on accuracy:** about KL 0.02 on long sessions is the maintainer's guidance, not a limit ([KL.md](KL.md#the-total-about-002-as-guidance)). v0.1.6's settings use 0.007 to 0.016, by pack.
 
 ## Next
@@ -54,6 +55,5 @@ What the sources rule out is in [22 December's log](worklog/20261222-worklog.md)
 
 - Take out our hyper-connection rows and `G4R_MOE_SPLIT`; the DFlash2 code in `qwen4exp_gguf`; the expert profile on other text; the other three Flash-Next packs, tuned one at a time ([OPTIMISING.md](OPTIMISING.md)).
 
-- NemoChonk-Nano: paused. Its plugin's files aren't ported to 2.12.0, and two of its tensors need a kernel
-  ([record](attempts/2026-12-21-nemochonk-nano.md)).
+- NemoChonk-Nano: paused. Its plugin's files aren't ported to 2.12.0, and two of its tensors need a kernel ([record](attempts/2026-12-21-nemochonk-nano.md)).
 - Read what Radiance changed since 2.9.0 in the kernel files ours came from (`g4r_kernels.hip`, `g4r_hc.hip`): fixes first.

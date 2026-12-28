@@ -253,6 +253,12 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [Where a step and a prompt go, all five packs](2026-12-28-prompts-and-copies.md#where-a-step-and-a-prompt-go-all-five-packs) | The kernels take nearly the same time on every pack; the packs differ by the experts copied from system RAM. IQ3_S spends about 20 of its 30 s on a 34,000-token prompt on them. On the Coder after a long prompt the draft head's own experts are off the card, about 0.6 ms a step |
 | [Are the hyper-connection weights 6-bit integers with a scale?](2026-12-28-prompts-and-copies.md#are-the-hyper-connection-weights-6-bit-integers-with-a-scale) | No. Not one group of 16 in the Coder's 290 tensors fits, along rows or columns, and at 8 bits almost none. The idea is closed for the Coder; the 8-bit hyper-connections stay a rounding |
 
+### [29 December 2026: packs built while the weights download](2026-12-29-streamed-packs.md)
+
+| Section | Outcome |
+|---|---|
+| [Streaming the publisher's files into the converter](2026-12-29-streamed-packs.md#streaming-the-publishers-files-into-the-converter) | Written and tested in the cloud on made-up data: `tools/wstream.py build PACK` builds any pack in `streams.toml` from its |
+
 ### [Earlier write-offs, and tests that could not measure](earlier-write-offs.md)
 
 | Section | Outcome |

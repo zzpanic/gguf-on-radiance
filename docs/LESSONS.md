@@ -100,3 +100,4 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
 - **A mark's baseline holds only the form compared with.** One for bigger prompt chunks was set from the slowest boot of either size, so it could not have caught the bigger size writing slower.
 - **Let the script print the table that goes into a record.** A row typed by hand had its two sizes swapped, and read as a slowdown that wasn't there.
 - Settings kept in two places drift: have one check compare them.
+- **A pin read through a stored copy of a web page is a guess until checked at its source:** the cloud reads Hugging Face only through a fetch tool's copies, some days old. `tools/wstream.py check` compares streams.toml with the repositories, and a wrong pin can only stop a build.
