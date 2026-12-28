@@ -239,6 +239,7 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [Pictures](2026-12-28-hy41-flash.md#pictures) | works up to 2,048 x 2,048 with the image tower in RAM; 14 answers of 14 equal llama.cpp's word for word, its two misreadings too |
 | [The image tower and the staging buffer](2026-12-28-hy41-flash.md#the-image-tower-and-the-staging-buffer) | fixed in the configs: with `vision-tower-placement: ram` new prompts take 40 % less time, and writing is as fast as before |
 | [A drafted step, and what each step can stand](2026-12-28-hy41-flash.md#a-drafted-step-and-what-each-step-can-stand) | checking 3 tokens costs 30.9 ms against 20.5 for one, and 8 of the 10.4 more are experts; the served kernels aren't told apart from a harmless change |
+| [On Radiance 2.14.0](2026-12-28-hy41-flash.md#on-radiance-2140) | Same text, same speed; upstream's own draft model takes over from our port; copied drafts gain nothing on this model |
 
 ### [28 December 2026: prompts, copied drafts and the linear-attention state](2026-12-28-prompts-and-copies.md)
 

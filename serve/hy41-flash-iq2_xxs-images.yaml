@@ -19,6 +19,6 @@ models:
     ngram-placement: disk            # the 118 GiB lookup table is read through the page cache
     prefix-cache-mib: 0
     vision-tower-placement: ram      # the image tower (0.9 GiB) is read from system memory; it runs once a picture
-    mm-max-patches: 17408            # the default 16384 refuses a 2048 x 2048 picture: its 64 row-end markers do not fit (Radiance 2.13.0)
+    mm-max-patches: 17408            # the default 16384 refuses a 2048 x 2048 picture: its 64 row-end markers do not fit (Radiance 2.14.0 too)
 defaults:
   temp: 0.0

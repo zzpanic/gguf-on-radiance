@@ -66,4 +66,6 @@ What to tune again afterwards is in [OPTIMISING.md](OPTIMISING.md).
   merged operation had no kernel for its weights. Start the model; don't trust `--check`.
 - **Radiance's own kernels change too.** It serves some types for us (`iq2_xxs` and `iq3_xxs` prompts, for example), so speed and output can move with
   no change in our code.
+- **Upstream's new forms are told apart by what they aren't.** On 2.14.0 "not `bf16` and not rotated" meant its new 4-bit experts, and let our GGUF blocks through: the engine loaded, then ended at the first question.
+  In each ported file, search the new conditions on the weight's form for one that doesn't name `expert_ggml`.
 - **Don't mix the move with anything else.** Renames and new kernels go in separate commits, after the checksums match.
