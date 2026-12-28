@@ -115,17 +115,19 @@ def served(pack, log, config):
     b = {k: int(v) for k, v in re.findall(r"\b(anon|shmem|kernel) (\d+)", t)}
     key = lambda k, d: int(m[1]) if (m := re.search(rf"(?m)^\s+{k}:\s*(\d+)", y)) else d
     n = key("max-num-seqs", 1)
-    save(pack, "served", dict(held_gib=round(sum(b.values()) / 2**30, 2), peak_gib=round(int(re.search(r"peak (\d+) MiB", t)[1]) / 1024, 2),
+    was = json.load(open(os.path.join(ROWS, pack + ".json"))).get("served", {}) if os.path.exists(os.path.join(ROWS, pack + ".json")) else {}
+    save(pack, "served", dict(**{k: was[k] for k in ("checked_gib",) if k in was}, held_gib=round(sum(b.values()) / 2**30, 2), peak_gib=round(int(re.search(r"peak (\d+) MiB", t)[1]) / 1024, 2),
                               contexts=n, tokens=key("max-model-len", 2**18), snapshots=key("checkpoint-slots", 20),
                               prefix_gib=round(key("prefix-cache-mib", 1024) / 1024, 2)))
 
 
 def with_margin(d):
-    """The pack's sizes with `extra`: what its shipped config took beyond the sum below (its expert pool has more room than the least)."""
+    """The pack's sizes with `extra`: what its shipped config took beyond the sum below (its expert pool has more room than the least).
+    `checked_gib` is the reading the cells in SERVE.md were started with; a later, lower one mustn't promise a machine nobody has tried."""
     s, m = dict(d["sizes"]), d.get("served")
     if m:
         need = system_ram(s, m["contexts"], m["snapshots"] / m["contexts"], m["tokens"] * KV[0][1] / 2**20 + STATE, 0) + m["prefix_gib"] - 1
-        s["extra"] = max(0.0, m["held_gib"] - need)
+        s["extra"] = max(0.0, max(m["held_gib"], m.get("checked_gib", 0)) - need)
     return s
 
 

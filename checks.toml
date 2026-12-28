@@ -118,6 +118,7 @@ scope = "build"
 needs = "the card"
 
 [checks.roundtrip]
+# A pack whose file hasn't changed since a release that passed may carry that result over, when the maintainer says so (28 Dec 2026, v0.1.6): its log says so and gives the file's size and date.
 command = "tools/pack_roundtrip.sh {pack} {modeldir} {donor}"
 passed = "^PASS: "
 gate = "required"
@@ -126,10 +127,10 @@ needs = "the SDK image, the plan pass's build/pack files for that pack, no GPU; 
 
 [checks.tasks]
 # Real tasks, because KL says how far the text moves and not whether it gets worse: GSM8K's maths questions and BFCL's tool calls on the Coder, the served
-# settings beside the exact kernels, the same questions, compared question by question. The maintainer asked for it on 27 Dec 2026. No pass mark:
+# settings beside the exact kernels, the same questions, compared question by question. Asked for on 27 Dec 2026, not needed for v0.1.6 (the maintainer, 28 Dec): the KL scores decide, and the notes say it wasn't run. No pass mark:
 # it is recorded as passed when both ran whole and a person has read the difference, which the release notes give with its error.
 # tests/tasks.sh OUT on each of the two servers, then tests/tasks_report.py EXACT SERVED > LOG. Recorded by hand: tools/checks.py record tasks BUILD --log LOG --passed
-gate = "required"
+gate = "warn"
 scope = "build"
 needs = "the card, a running server, about two hours a side"
 
