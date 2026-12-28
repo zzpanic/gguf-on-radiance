@@ -81,6 +81,22 @@ const RadConstraint cMoeTiled64[] = MOE_C(T64, 64, );
 /* Experts only: no pack has a dense q1_0 tensor. */
 const RadConstraint cMoeGemv128[] = MOE_C("q1_0", 128, BAND);
 const RadConstraint cMoeTiled128[] = MOE_C("q1_0", 128, );
+/* Hy4.1-flash's K-quant builds (ISTA's Q2_K_XL and Q3_K_S). Off unless switched on, so a build with them claims what it claimed before:
+ * G4R_Q2K=1, q2_K experts (no kernel anywhere else: Radiance 2.13.0 neither packs nor serves q2_K); G4R_Q5K_MOE=1, q5_K experts
+ * (one tensor in Q2_K_XL; stock's rows may serve it, so ours sit above them only when asked for). Exact decode and matrix-core prompts;
+ * no int8 form yet. Unset, the rows' token cap is 0 and they take no step. */
+static int g4r_kq_rows(const char* var, const char* what) {
+    const char* e = g4r_getenv(var);
+    if (!e || std::strcmp(e, "1")) return 0;
+    std::fprintf(stderr, "g4r: %s=1: %s experts on this plugin's exact and prompt kernels\n", var, what);
+    return 1 << 30;
+}
+static const int g4r_q2k_rows = g4r_kq_rows("G4R_Q2K", "q2_K");
+static const int g4r_q5k_rows = g4r_kq_rows("G4R_Q5K_MOE", "q5_K");
+const RadConstraint cMoeGemvQ2K[] = MOE_C("q2_K", 256, RAD_CLE("M", g4r_q2k_rows < 16 ? g4r_q2k_rows : 16),);
+const RadConstraint cMoeTiledQ2K[] = MOE_C("q2_K", 256, RAD_CLE("M", g4r_q2k_rows),);
+const RadConstraint cMoeGemvQ5K[] = MOE_C("q5_K", 256, RAD_CLE("M", g4r_q5k_rows < 16 ? g4r_q5k_rows : 16),);
+const RadConstraint cMoeTiledQ5K[] = MOE_C("q5_K", 256, RAD_CLE("M", g4r_q5k_rows),);
 /* iq4_nl is a stock type: these rows take only its prompt side (matrix cores), above stock's tiled
  * rows (30) and below its decode rows (58). Same stored blocks and layout tag as stock. */
 const RadConstraint cTiledNl[] = GEMM_C("iq4_nl", 32, );
@@ -208,6 +224,10 @@ const RadKernelInfo kStandard[] = {
     ROW("g4r_moe64_tiled", "moe_gemm_ggml", "moe", 30, cMoeTiled64, g4r_moe_gemm_ggml, g4r::shape_moe),
     ROW("g4r_moe128_gemv", "moe_gemm_ggml", "moe", 58, cMoeGemv128, g4r_moe_gemm_ggml, g4r::shape_moe),
     ROW("g4r_moe128_tiled", "moe_gemm_ggml", "moe", 30, cMoeTiled128, g4r_moe_gemm_ggml, g4r::shape_moe),
+    ROW("g4r_moe_q2k_gemv", "moe_gemm_ggml", "moe", 58, cMoeGemvQ2K, g4r_moe_gemm_ggml, g4r::shape_moe),
+    ROW("g4r_moe_q2k_tiled", "moe_gemm_ggml", "moe", 30, cMoeTiledQ2K, g4r_moe_gemm_ggml, g4r::shape_moe),
+    ROW("g4r_moe_q5k_gemv", "moe_gemm_ggml", "moe", 59, cMoeGemvQ5K, g4r_moe_gemm_ggml, g4r::shape_moe),
+    ROW("g4r_moe_q5k_tiled", "moe_gemm_ggml", "moe", 31, cMoeTiledQ5K, g4r_moe_gemm_ggml, g4r::shape_moe),
     ROW("g4r_gemm_nl_tiled", "gemm_nt_ggml", "gemm", 31, cTiledNl, g4r_gemm_nt_ggml, g4r::shape_gemm),
     ROW("g4r_moe_nl_tiled", "moe_gemm_ggml", "moe", 31, cMoeTiledNl, g4r_moe_gemm_ggml, g4r::shape_moe),
 #ifdef G4R_I8
@@ -293,7 +313,7 @@ const RadKernelInfo kL56[] = {
     ROW("g4r_logits_k56_gemv", "logits_gemm_ggml", "vocab", 59, cLogitsK56, g4r_logits_gemm_ggml, g4r::shape_logits),
 };
 const RadPluginInfo kInfo = { RAD_PLUGIN_KERNEL, "g4r_kernels", "0.1.0",
-                              "GGUF q4_K, iq4_xs, iq2_s, iq3_s, iq2_xs, iq1_m, q3_K, q4_0, q5_0, Q2_0 and Q1_0 blocks", "gfx1201" };
+                              "GGUF q4_K, iq4_xs, iq2_s, iq3_s, iq2_xs, iq1_m, q3_K, q4_0, q5_0, Q2_0 and Q1_0 blocks; q2_K and q5_K experts on a switch", "gfx1201" };
 }  // namespace
 
 extern "C" uint32_t rad_plugin_abi_version(void) { return RAD_ABI_VERSION; }

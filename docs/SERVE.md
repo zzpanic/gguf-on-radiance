@@ -254,6 +254,8 @@ systemd service, `LimitMEMLOCK=infinity`. Seen here on 40 GiB of RAM with IQ3_S 
 | `G4R_HC_ROWS=N` | the most rows the plugin's hc rows take (default 8; up to 16 on a `-DG4R_HC_MAXM=16` build) |
 | `G4R_MOE_CHAIN_ROWS=N` | the most token rows of an expert step that launch chained (default 8); speed only |
 | `RAD_R4D_TRACE=1` | `tools/serve.sh` passes it through: a row that refuses its operands prints the exact check (`[r4d] FILE:LINE refused`) |
+| `G4R_Q2K=1` | Hy4.1-flash's Q2_K_XL and Q3_K_S: their `q2_K` experts on the plugin's exact decode and matrix-core prompt kernels. Nothing else serves `q2_K`, so those builds need it. Not run on a card yet |
+| `G4R_Q5K_MOE=1` | the one `q5_K` expert layer of Q2_K_XL on the plugin's exact kernels, above stock's rows; needed only if stock doesn't take it. Not run on a card yet |
 | `G4R_CR=1` | needs a `-DG4R_CR` build: every dense, expert and output-layer decode row correctly rounded, the true sum rounded once, in place of all the forms above. The same bits at any token-row count. A third of the speed with one request, a quarter with two; for scoring ([EXACT.md](EXACT.md)). `2` sends prompts through the same kernel too (slow, for scoring only) |
 
 A switch that isn't here was tried and taken out: `tools/attempts.py find NAME` says how it did.

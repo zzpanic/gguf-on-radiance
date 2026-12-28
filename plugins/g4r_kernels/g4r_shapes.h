@@ -22,7 +22,7 @@ inline int64_t block_of(const char* t) {
     if (!t) return 0;
     if (!std::strcmp(t, "q2_0")) return 64;
     if (!std::strcmp(t, "q1_0")) return 128;
-    for (const char* s : { "q4_K", "iq4_xs", "iq2_s", "iq3_s", "iq2_xs", "iq1_m", "q3_K" })
+    for (const char* s : { "q4_K", "iq4_xs", "iq2_s", "iq3_s", "iq2_xs", "iq1_m", "q3_K", "q2_K", "q5_K" })
         if (!std::strcmp(t, s)) return 256;
     if (!std::strcmp(t, "q4_0") || !std::strcmp(t, "q5_0")) return 32;
     return 0;

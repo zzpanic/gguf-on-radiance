@@ -226,7 +226,7 @@ int gg_launch_cr(RadStream s, int ty, bool moe, bool f32out, const GgGemvArgs& A
                                            : gg_launch_cr_t<T, R4dUnchained>(s, moe, f32out, A, grid, lds);
     switch (ty) {
     GG_CALL_CR(GG_Q4_K) GG_CALL_CR(GG_IQ4_XS) GG_CALL_CR(GG_IQ2_S) GG_CALL_CR(GG_IQ3_S) GG_CALL_CR(GG_Q2_0)
-    GG_CALL_CR(GG_Q1_0)
+    GG_CALL_CR(GG_Q1_0) GG_CALL_CR(GG_Q2_K)
     GG_CALL_CR(GG_IQ4_NL) GG_CALL_CR(GG_IQ2_XXS) GG_CALL_CR(GG_IQ2_XS) GG_CALL_CR(GG_IQ1_M) GG_CALL_CR(GG_Q3_K)
     GG_CALL_CR(GG_Q4_0) GG_CALL_CR(GG_Q5_0) GG_CALL_CR(GG_Q5_K) GG_CALL_CR(GG_Q6_K) GG_CALL_CR(GG_F32)
 #ifdef G4R_I8
