@@ -655,6 +655,7 @@ void pack_iq1_s(const uint8_t* const* row, int64_t nb, void* v) {
 
 /* Not in this ggml snapshot's enum; the number llama.cpp gives it. */
 constexpr ggml_type kTypeQ2_0 = (ggml_type)42;
+constexpr ggml_type kTypeQ1_0 = (ggml_type)41;
 
 /* A Q2_0 block is { f16 d; u8 qs[16]; }, element j in bits 2(j%4) of qs[j/4]: Radiance's own u2
  * order, so the codes are a byte copy. Planes: codes, the four levels (shared), scale. */
@@ -673,6 +674,11 @@ void pack_q2_0(const uint8_t* const* row, int64_t nb, void* v) {
         std::memcpy(b + 18 * i + 2, row[0] + 16 * i, 16);
     }
 }
+
+/* A Q1_0 block is { f16 d; u8 qs[16]; }, element j in bit j%8 of qs[j/8], the order of Radiance's u1 planes: a byte copy too.
+ * Planes: codes, the two levels (shared), scale. */
+void unpack_q1_0(const void* v, int64_t nb, uint8_t* const* row) { unpack_q2_0(v, nb, row); }
+void pack_q1_0(const uint8_t* const* row, int64_t nb, void* v) { pack_q2_0(row, nb, v); }
 
 void pack_q4_K(const uint8_t* const* row, int64_t nb, void* v) {
     block_q4_K* b = (block_q4_K*)v;
@@ -858,6 +864,7 @@ const PackEntry kPacks[] = {
     { GGML_TYPE_IQ2_S,   pack_iq2_s },
     { GGML_TYPE_IQ3_S,   pack_iq3_s },
     { kTypeQ2_0,         pack_q2_0 },
+    { kTypeQ1_0,         pack_q1_0 },
     { GGML_TYPE_Q4_0,    pack_q4_0 },
     { GGML_TYPE_Q5_0,    pack_q5_0 },
     { GGML_TYPE_Q3_K,    pack_q3_K },
@@ -890,6 +897,7 @@ const PlaneKind kPlaneKinds[] = {
     { "iq1_s",   GGML_TYPE_IQ1_S,   QK_K,   sizeof(block_iq1_s),   unpack_iq1_s },
     { "iq1_m",   GGML_TYPE_IQ1_M,   QK_K,   sizeof(block_iq1_m),   unpack_iq1_m },
     { "q2_0",    kTypeQ2_0,         64,     18,                    unpack_q2_0 },
+    { "q1_0",    kTypeQ1_0,         128,    18,                    unpack_q1_0 },
 };
 
 PackFn pack_of(uint32_t type) {
@@ -915,6 +923,12 @@ RadEncoding encoding_of(ggml_type t) {
         plane("codes", RAD_U2, 1);
         rad_enc_add_table(&e, "table", RAD_I8, 1, 4);
         plane("scale", RAD_F16, 64);
+        return e;
+    }
+    if (t == kTypeQ1_0) {   /* value = code ? d : -d */
+        plane("codes", RAD_U1, 1);
+        rad_enc_add_table(&e, "table", RAD_I8, 1, 2);
+        plane("scale", RAD_F16, 128);
         return e;
     }
     switch (t) {
@@ -1014,6 +1028,9 @@ void write_shared(ggml_type t, const RadEncoding& e, void* const* planes) {
         if (!out) continue;
         if (!std::strcmp(p.role, "table") && t == kTypeQ2_0) {
             static const int8_t levels[4] = { -1, 0, 1, 2 };
+            std::memcpy(out, levels, sizeof levels);
+        } else if (!std::strcmp(p.role, "table") && t == kTypeQ1_0) {
+            static const int8_t levels[2] = { -1, 1 };
             std::memcpy(out, levels, sizeof levels);
         } else if (!std::strcmp(p.role, "table")) {
             std::memcpy(out, kvalues_iq4nl, 16);

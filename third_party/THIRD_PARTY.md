@@ -89,7 +89,7 @@ Each carries a MODIFIED line at its top, or says in its first lines where it cam
 | `plugins/qwen4exp_gguf/rad_block_mtp_hc.h` | Radiance | `arch/qwen4exp_fp8/rad_block_mtp_hc.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 | GGUF block types for the draft head's table and head; over a GGUF head, the draft candidates are rescored only when the plugin asks (`rerank_ggml`, `G4R_DRAFT_RERANK`) |
 | `plugins/qwen4exp_gguf/rad_block_ple.h` | Radiance | `arch/qwen4exp_fp8/rad_block_ple.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 | `--ngram-table` tables in llama.cpp block types read as affine planes |
 | `plugins/qwen4exp_gguf/rad_qsa.h` | Radiance | `arch/qwen4exp_fp8/rad_qsa.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 | the q/k norms declared through `decl_wf`, so they keep their GGUF float type (5e0d843) |
-| `vendor/libquant/lq_ggml_planes.cpp` | Radiance | `libquant/lq_ggml_planes.cpp` | `v2.9.0` (`acd90986`) | Apache-2.0 AND MIT | pack functions for q4_K, iq4_xs, iq2_s and iq3_s, and the whole of Q2_0 (about 120 lines); includes work from llama.cpp / ggml (MIT) |
+| `vendor/libquant/lq_ggml_planes.cpp` | Radiance | `libquant/lq_ggml_planes.cpp` | `v2.9.0` (`acd90986`) | Apache-2.0 AND MIT | pack functions for q4_K, iq4_xs, iq2_s, iq3_s, q4_0, q5_0, q3_K, iq2_xs and iq1_m, and the whole of Q2_0 and Q1_0; includes work from llama.cpp / ggml (MIT) |
 
 ## Pieces split out of a changed copy
 

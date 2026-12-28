@@ -78,6 +78,9 @@ const RadConstraint cMoeGemv256[] = MOE_C(T256P, 256, BAND);
 const RadConstraint cMoeGemv64[] = MOE_C(T64, 64, BAND);
 const RadConstraint cMoeTiled256[] = MOE_C(T256P, 256, );
 const RadConstraint cMoeTiled64[] = MOE_C(T64, 64, );
+/* Experts only: no pack has a dense q1_0 tensor. */
+const RadConstraint cMoeGemv128[] = MOE_C("q1_0", 128, BAND);
+const RadConstraint cMoeTiled128[] = MOE_C("q1_0", 128, );
 /* iq4_nl is a stock type: these rows take only its prompt side (matrix cores), above stock's tiled
  * rows (30) and below its decode rows (58). Same stored blocks and layout tag as stock. */
 const RadConstraint cTiledNl[] = GEMM_C("iq4_nl", 32, );
@@ -198,6 +201,8 @@ const RadKernelInfo kStandard[] = {
     ROW("g4r_moe64_gemv", "moe_gemm_ggml", "moe", 58, cMoeGemv64, g4r_moe_gemm_ggml, g4r::shape_moe),
     ROW("g4r_moe_tiled", "moe_gemm_ggml", "moe", 30, cMoeTiled256, g4r_moe_gemm_ggml, g4r::shape_moe),
     ROW("g4r_moe64_tiled", "moe_gemm_ggml", "moe", 30, cMoeTiled64, g4r_moe_gemm_ggml, g4r::shape_moe),
+    ROW("g4r_moe128_gemv", "moe_gemm_ggml", "moe", 58, cMoeGemv128, g4r_moe_gemm_ggml, g4r::shape_moe),
+    ROW("g4r_moe128_tiled", "moe_gemm_ggml", "moe", 30, cMoeTiled128, g4r_moe_gemm_ggml, g4r::shape_moe),
     ROW("g4r_gemm_nl_tiled", "gemm_nt_ggml", "gemm", 31, cTiledNl, g4r_gemm_nt_ggml, g4r::shape_gemm),
     ROW("g4r_moe_nl_tiled", "moe_gemm_ggml", "moe", 31, cMoeTiledNl, g4r_moe_gemm_ggml, g4r::shape_moe),
 #ifdef G4R_I8
@@ -283,7 +288,7 @@ const RadKernelInfo kL56[] = {
     ROW("g4r_logits_k56_gemv", "logits_gemm_ggml", "vocab", 59, cLogitsK56, g4r_logits_gemm_ggml, g4r::shape_logits),
 };
 const RadPluginInfo kInfo = { RAD_PLUGIN_KERNEL, "g4r_kernels", "0.1.0",
-                              "GGUF q4_K, iq4_xs, iq2_s, iq3_s, iq2_xs, iq1_m, q3_K, q4_0, q5_0 and Q2_0 blocks", "gfx1201" };
+                              "GGUF q4_K, iq4_xs, iq2_s, iq3_s, iq2_xs, iq1_m, q3_K, q4_0, q5_0, Q2_0 and Q1_0 blocks", "gfx1201" };
 }  // namespace
 
 extern "C" uint32_t rad_plugin_abi_version(void) { return RAD_ABI_VERSION; }

@@ -263,14 +263,18 @@ int main() {
     i8<GG_Q2_0U>("q2_0 up"); i8<GG_IQ2_XXS>("iq2_xxs"); i8<GG_IQ2_XS>("iq2_xs"); i8<GG_IQ1_M>("iq1_m");
     wmq<GG_IQ2_S>("iq2_s"); wmq<GG_IQ3_S>("iq3_s"); wmq<GG_IQ4_NL>("iq4_nl"); wmq<GG_IQ4_XS>("iq4_xs"); wmq<GG_Q2_0>("q2_0");
     wmq<GG_Q4_K>("q4_K"); wmq<GG_IQ2_XS>("iq2_xs"); wmq<GG_IQ1_M>("iq1_m"); wmq<GG_Q3_K>("q3_K"); wmq<GG_Q4_0>("q4_0");
-    wmq<GG_Q5_0>("q5_0");
+    wmq<GG_Q5_0>("q5_0"); wmq<GG_Q1_0>("q1_0");
     packs<GG_IQ2_XXS>("iq2_xxs", 16); packs<GG_IQ2_XS>("iq2_xs", 17); packs<GG_IQ1_M>("iq1_m", 29); packs<GG_Q3_K>("q3_K", 11);
-    packs<GG_Q4_0>("q4_0", 2); packs<GG_Q5_0>("q5_0", 6); packs<GG_Q2_0>("q2_0", 42); packs<GG_IQ2_S>("iq2_s", 22);
+    packs<GG_Q4_0>("q4_0", 2); packs<GG_Q5_0>("q5_0", 6); packs<GG_Q2_0>("q2_0", 42); packs<GG_Q1_0>("q1_0", 41); packs<GG_IQ2_S>("iq2_s", 22);
     rr<GG_Q5_K, g4r_rr::Q5_K>("q5_K"); rr<GG_IQ4_XS, g4r_rr::IQ4_XS>("iq4_xs"); rr<GG_Q6_K, g4r_rr::Q6_K>("q6_K");
     std::puts(bad ? "FAILED" : "all passed");
     return bad != 0;
 }
 '''
 src = src.replace("__attribute__((address_space(1))) ", "").replace("__attribute__((address_space(1)))", "")
+# The card tests launch the matrix cores by number, so block_scales.h's numbers must be g4r_dev.h's (they were one low from q5_K on until 28 Dec 2026).
+names = re.findall(r"GG_\w+", re.search(r"enum : int \{ (GG_Q4_K = 0.*?)\};", rd(K + "g4r_dev.h"), re.S)[1])
+for name, num in re.findall(r'\{ "(\w+)", (\d+), \d+, \d+ \}', rd(f"{root}/tests/block_scales.h")):
+    assert names.index("GG_" + name.upper()) == int(num), f"tests/block_scales.h: {name} is {names.index('GG_' + name.upper())} in g4r_dev.h, not {num}"
 os.makedirs(f"{root}/build/dec", exist_ok=True)
 open(f"{root}/build/dec/host.cpp", "w").write(src)

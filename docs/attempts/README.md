@@ -226,6 +226,7 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 |---|---|
 | [What the header asks of the kernels](2026-12-28-hy41-flash.md#what-the-header-asks-of-the-kernels) | Open: one weight type has no kernel (`q1_0`), and the model plugin has to let GGUF blocks through in three places; Radiance 2.13.0 has the model itself |
 | [A template for the model plugin](2026-12-28-hy41-flash.md#a-template-for-the-model-plugin) | Found: stock's own shared blocks already read GGUF weights; `nemotronh` shows all three places, and ktq's version of this model isn't needed as a base |
+| [The `q1_0` kernels](2026-12-28-hy41-flash.md#the-q1_0-kernels) | Open: decode and prompt kernels written and compiled, the values bit for bit llama.cpp's on the CPU; not run on the card yet |
 
 ### [28 December 2026: prompts, copied drafts and the linear-attention state](2026-12-28-prompts-and-copies.md)
 

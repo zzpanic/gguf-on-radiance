@@ -13,7 +13,7 @@ TYPES = {  # name: (our enum, ggml type, values a block, bytes a block)
     "q4_K": (0, 12, 256, 144), "iq4_xs": (1, 23, 256, 136), "iq2_s": (2, 22, 256, 82),
     "iq3_s": (3, 21, 256, 110), "q2_0": (4, 42, 64, 18), "iq3_xxs": (5, 18, 256, 98),
     "iq2_xxs": (6, 16, 256, 66), "iq2_xs": (7, 17, 256, 74), "iq1_m": (8, 29, 256, 56), "q3_K": (9, 11, 256, 110),
-    "q4_0": (10, 2, 32, 18), "q5_0": (11, 6, 32, 22), "iq4_nl": (12, 20, 32, 18), "q5_K": (13, 13, 256, 176),
+    "q4_0": (10, 2, 32, 18), "q5_0": (11, 6, 32, 22), "iq4_nl": (12, 20, 32, 18), "q1_0": (15, 41, 128, 18), "q5_K": (13, 13, 256, 176),
     "q6_K": (14, 14, 256, 210),   # no row serves these two now; their decoders are the rescoring rows' reference
 }
 
@@ -43,7 +43,7 @@ template <bool NT> static inline uint32_t gg_d32a2(const uint8_t* p) { return gg
 template <bool NT> static inline uint32_t gg_d32(const uint8_t* p) { return gg_d32a2(p); }
 static inline int gg_sbyte(uint32_t w, int i) { return (int)(int8_t)(w >> (8 * i)); }
 enum : int { GG_Q4_K = 0, GG_IQ4_XS, GG_IQ2_S, GG_IQ3_S, GG_Q2_0, GG_IQ4_NL, GG_IQ3_XXS, GG_IQ2_S2, GG_Q5_K, GG_Q6_K,
-             GG_IQ2_XXS, GG_IQ2_XS, GG_IQ1_M, GG_Q3_K, GG_Q4_0, GG_Q5_0, GG_Q2_0U };
+             GG_IQ2_XXS, GG_IQ2_XS, GG_IQ1_M, GG_Q3_K, GG_Q4_0, GG_Q5_0, GG_Q2_0U, GG_Q1_0 };
 """ + tables + h2f + "template <int T> struct Gg;\n" + types + """
 template <int T, int G> static void group(const uint32_t* r, int u, const void* tab, float* y) {
     float w[8];
@@ -80,6 +80,7 @@ extern "C" void g4r_decode(int t, const uint8_t* b, long n, float* y) {
     case 12: blocks<GG_IQ4_NL>(b, n, y); break;
     case 13: blocks<GG_Q5_K>(b, n, y); break;
     case 14: blocks<GG_Q6_K>(b, n, y); break;
+    case 15: blocks<GG_Q1_0>(b, n, y); break;
     }
 }
 """

@@ -39,7 +39,8 @@ MIN_SAMPLES, MIN_OUTPUTS = 8, 800
 # bytes a block, where its f16 scale sits, values a block (tests/block_scales.h)
 SCALE = {"q4_K": (144, 0, 256), "q5_K": (176, 0, 256), "q6_K": (210, 208, 256), "q3_K": (110, 108, 256), "iq4_xs": (136, 0, 256),
          "iq2_s": (82, 0, 256), "iq3_s": (110, 0, 256), "iq3_xxs": (98, 0, 256), "iq2_xxs": (66, 0, 256), "iq2_xs": (74, 0, 256),
-         "iq4_nl": (18, 0, 32), "q2_0": (18, 0, 64), "q4_0": (18, 0, 32), "q5_0": (22, 0, 32)}
+         "iq4_nl": (18, 0, 32), "q2_0": (18, 0, 64), "q4_0": (18, 0, 32), "q5_0": (22, 0, 32),
+         "q1_0": (18, 0, 128)}
 KEY = 20        # bytes of scales that name a tensor: ten blocks'
 ENTRY = re.compile(r"^\s+(\S+)\s+(\S+)\s+(\d+(?:x\d+)*)\s+[\d.]+ (?:[KMGT]i)?B\s+@(\d+)")
 PLANE = re.compile(r"^\s+plane\s+(\S+)\s+(\S+).*@(\d+)\s*$")

@@ -622,6 +622,24 @@ template <> struct Gg<GG_Q5_0> {
 };
 template <> struct Gg<GG_Q2_0U> : Gg<GG_Q2_0> {};
 
+/* Q1_0 (GGUF type 41): d, qs[16]; 128 values, value j in bit j % 8 of qs[j / 8]; y = the bit set ? d : -d. The clear bit goes
+ * straight into d's sign: no product, so no rounding. */
+template <> struct Gg<GG_Q1_0> {
+    static constexpr int QK = 128, BB = 18, UPB = 4, NR = 2, TB = 0;
+    template <bool NT = false>
+    __device__ static __forceinline__ void load(const uint8_t* b, int u, uint32_t* r) {
+        r[0] = gg_u16<NT>(b);
+        r[1] = gg_d32a2<NT>(b + 2 + 4 * u);
+    }
+    __device__ static __forceinline__ int goff(int u, int g) { return 32 * u + 8 * g; }
+    template <int G>
+    __device__ static __forceinline__ void dec(const uint32_t* r, int, const void*, float* w) {
+        const uint32_t d = __float_as_uint(gg_h2f(r[0])), neg = ~r[1];
+#pragma unroll
+        for (int t = 0; t < 8; ++t) w[t] = __uint_as_float(d ^ (((neg >> (8 * G + t)) & 1u) << 31));
+    }
+};
+
 /* The float logical form: 32 values a unit, read as they are. */
 template <> struct Gg<GG_F32> {
     static constexpr int QK = 32, BB = 128, UPB = 1, NR = 32, TB = 0;
@@ -2015,7 +2033,7 @@ constexpr GgType kGgTypes[] = {
     { "q4_K", GG_Q4_K, 256, 144, 0 },    { "q5_K", GG_Q5_K, 256, 176, 0 },
     { "q6_K", GG_Q6_K, 256, 210, 0 },    { "iq4_xs", GG_IQ4_XS, 256, 136, 64 },
     { "iq2_s", GG_IQ2_S, 256, 82, 8192 }, { "iq3_s", GG_IQ3_S, 256, 110, 2048 },
-    { "q2_0", GG_Q2_0, 64, 18, 0 },      { "iq4_nl", GG_IQ4_NL, 32, 18, 64 },
+    { "q2_0", GG_Q2_0, 64, 18, 0 },      { "q1_0", GG_Q1_0, 128, 18, 0 },      { "iq4_nl", GG_IQ4_NL, 32, 18, 64 },
 #ifdef G4R_I8
     { "iq3_xxs", GG_IQ3_XXS, 256, 98, 1024 },
 #endif
@@ -2246,6 +2264,7 @@ int gg_launch_gemv(RadStream s, int ty, int rpw, bool moe, bool f32out, const Gg
     case GG_IQ2_S: return GG_CALL_GEMV(GG_IQ2_S);
     case GG_IQ3_S: return GG_CALL_GEMV(GG_IQ3_S);
     case GG_Q2_0: return GG_CALL_GEMV(GG_Q2_0);
+    case GG_Q1_0: return GG_CALL_GEMV(GG_Q1_0);
     case GG_IQ4_NL: return GG_CALL_GEMV(GG_IQ4_NL);
     case GG_IQ2_XXS: return GG_CALL_GEMV(GG_IQ2_XXS);
     case GG_IQ2_XS: return GG_CALL_GEMV(GG_IQ2_XS);
@@ -2291,6 +2310,7 @@ int gg_launch_tiled(RadStream s, int ty, int bm, bool moe, bool f32out, const Gg
     case GG_IQ2_S: return GG_CALL_TILED(GG_IQ2_S);
     case GG_IQ3_S: return GG_CALL_TILED(GG_IQ3_S);
     case GG_Q2_0: return GG_CALL_TILED(GG_Q2_0);
+    case GG_Q1_0: return GG_CALL_TILED(GG_Q1_0);
     case GG_IQ4_NL: return GG_CALL_TILED(GG_IQ4_NL);
     case GG_IQ2_XS: return GG_CALL_TILED(GG_IQ2_XS);
     case GG_IQ1_M: return GG_CALL_TILED(GG_IQ1_M);

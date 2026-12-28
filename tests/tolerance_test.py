@@ -94,7 +94,7 @@ def row_sizes():
     with open(os.path.join(HERE, "tol_case.h")) as f:
         here = {m[1]: (int(m[2]), int(m[3])) for m in re.finditer(r'\{ "(\w+)", (\d+), (\d+) \}', f.read())}
     want = {n: (v, b) for n, v, b in gguflib.TYPES.values()}
-    check("block sizes agree with gguflib", len(here) == 15 and all(want.get(n) == v for n, v in here.items()), here)
+    check("block sizes agree with gguflib", len(here) == 16 and all(want.get(n) == v for n, v in here.items()), here)
 
 
 def bench(d):

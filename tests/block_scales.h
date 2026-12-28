@@ -6,8 +6,9 @@
 struct BlockType { const char* name; int id, qk, bb; };       /* id: g4r_dev.h's enum; -1: not one of the plugin's */
 inline const BlockType kBlockTypes[] = {
     { "q4_K", 0, 256, 144 }, { "iq4_xs", 1, 256, 136 }, { "iq2_s", 2, 256, 82 }, { "iq3_s", 3, 256, 110 }, { "q2_0", 4, 64, 18 },
-    { "iq4_nl", 5, 32, 18 }, { "iq3_xxs", 6, 256, 98 }, { "q5_K", 8, 256, 176 }, { "q6_K", 9, 256, 210 }, { "iq2_xxs", 10, 256, 66 },
-    { "iq2_xs", 11, 256, 74 }, { "iq1_m", 12, 256, 56 }, { "q3_K", 13, 256, 110 }, { "q4_0", 14, 32, 18 }, { "q5_0", 15, 32, 22 } };
+    { "iq4_nl", 5, 32, 18 }, { "iq3_xxs", 6, 256, 98 }, { "q5_K", 9, 256, 176 }, { "q6_K", 10, 256, 210 }, { "iq2_xxs", 11, 256, 66 },
+    { "iq2_xs", 12, 256, 74 }, { "iq1_m", 13, 256, 56 }, { "q3_K", 14, 256, 110 }, { "q4_0", 15, 32, 18 }, { "q5_0", 16, 32, 22 },
+    { "q1_0", 18, 128, 18 } };
 inline const BlockType* block_type(const char* n) {
     for (const BlockType& t : kBlockTypes)
         if (!std::strcmp(t.name, n)) return &t;

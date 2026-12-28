@@ -11,7 +11,7 @@ inline int64_t tol_row_bytes(const char* type, int64_t K) {
     static const struct { const char* name; int values, bytes; } T[] = {
         { "q4_K", 256, 144 }, { "q5_K", 256, 176 }, { "q6_K", 256, 210 }, { "q3_K", 256, 110 }, { "q4_0", 32, 18 }, { "q5_0", 32, 22 },
         { "q2_0", 64, 18 }, { "iq4_xs", 256, 136 }, { "iq4_nl", 32, 18 }, { "iq3_s", 256, 110 }, { "iq3_xxs", 256, 98 }, { "iq2_s", 256, 82 },
-        { "iq2_xs", 256, 74 }, { "iq2_xxs", 256, 66 }, { "iq1_m", 256, 56 } };
+        { "iq2_xs", 256, 74 }, { "iq2_xxs", 256, 66 }, { "iq1_m", 256, 56 }, { "q1_0", 128, 18 } };
     for (const auto& t : T) if (!std::strcmp(t.name, type)) return K % t.values ? 0 : K / t.values * t.bytes;
     return 0;
 }

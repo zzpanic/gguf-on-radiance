@@ -378,7 +378,7 @@ __constant__ __attribute__((aligned(16))) uint32_t kQgIq3xxsGrid[256] = {
  * GG_IQ2_S2 names nothing now (B10's super-blocks lost, docs/attempts); GG_Q5_K and GG_Q6_K only with G4R_GV_K56=1
  * (K56's rows lost on 18 Dec). They keep their places so every other type keeps its number, and every kernel its name. */
 enum : int { GG_Q4_K = 0, GG_IQ4_XS, GG_IQ2_S, GG_IQ3_S, GG_Q2_0, GG_IQ4_NL, GG_IQ3_XXS, GG_F32, GG_IQ2_S2, GG_Q5_K, GG_Q6_K,
-               GG_IQ2_XXS, GG_IQ2_XS, GG_IQ1_M, GG_Q3_K, GG_Q4_0, GG_Q5_0, GG_Q2_0U, GG_NTYPES };
+               GG_IQ2_XXS, GG_IQ2_XS, GG_IQ1_M, GG_Q3_K, GG_Q4_0, GG_Q5_0, GG_Q2_0U, GG_Q1_0, GG_NTYPES };
 
 /* A quick build for one kernel's bench (tests/quick.sh): -DG4R_ONLY=GG_IQ2_S or a list compiles the kernels of those types only.
  * The others' bodies are left out and gg_type() refuses their launches. Never set in a build that ships: every type is in. */

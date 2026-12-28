@@ -10,7 +10,7 @@ here=$(cd "$(dirname "$0")/.." && pwd); cd "$here"
 only=""
 for t in ${1//,/ }; do
   case $t in
-    q4_K|q5_K|q6_K|q3_K|q4_0|q5_0|q2_0|iq4_xs|iq4_nl|iq3_s|iq3_xxs|iq2_s|iq2_xs|iq2_xxs|iq1_m) ;;
+    q4_K|q5_K|q6_K|q3_K|q4_0|q5_0|q2_0|q1_0|iq4_xs|iq4_nl|iq3_s|iq3_xxs|iq2_s|iq2_xs|iq2_xxs|iq1_m) ;;
     *) echo "quick: unknown type $t"; exit 2 ;;
   esac
   only+="${only:+,}GG_${t^^}"
