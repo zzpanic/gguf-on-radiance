@@ -23,7 +23,7 @@ New here? Start with Flash-Next Coder: it is the main target, and needs the leas
 
 ## Results
 
-One R9700 (v0.1.6 on Radiance 2.14.0, resizable BAR on), set up for two requests of 128K:
+One R9700 (v0.1.6, resizable BAR on), set up for two requests of 128K:
 
 <!-- results-top: tools/results.py table -->
 | model | GGUF quant | decode, tok/s | concurrency 1, total tok/s | concurrency 2, total tok/s | prefill at 32K, tok/s | KL against llama.cpp, same GGUF | same top token |
