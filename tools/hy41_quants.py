@@ -341,7 +341,7 @@ def ram():
         for f, kib in KV:
             need = [ram_need(name, c, 2**18, kib, False)[0] for c in (1, 2, 3, 4)]
             n = [sum(x <= m for x in need) for m in MACHINES]
-            fit.append(f"| {name} | `{f}`{' (served)' * (f == 'i8')} | " + " | ".join(f"{c} x 256K" if c else "-" for c in n) + " |")
+            fit.append(f"| {name} | `{f}`{' (default)' * (f == 'i8')} | " + " | ".join(f"{c} x 256K" if c else "-" for c in n) + " |")
     one = ["| GGUF build | all weights, GiB | experts, GiB | experts on the card, 1 x 128K | experts in system RAM | system RAM, 1 x 32K | 1 x 128K | 1 x 256K | 2 x 256K | 1 x 128K with the draft model |",
            "|---|---|---|---|---|---|---|---|---|---|"]
     for name in BUILDS:

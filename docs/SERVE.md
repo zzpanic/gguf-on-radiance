@@ -252,18 +252,19 @@ the engine left 23.17 GiB of the card for experts and cache (measured), with pro
 | Q3_K_S | 64.0 | 57.2 | 22.2 | 35.0 | 44.0 GiB | 44.6 GiB | 45.5 GiB | 47.2 GiB | 46.2 GiB |
 <!-- end ram-hy41-one -->
 
-What fits, requests at once x 256K each, `i8` cache unless named (the table stops at 4; more than one request has not been tried on Hy4.1):
+What fits, requests at once x 256K each, `i8` cache unless named (the table stops at 4; more than one request has not been tried on Hy4.1).
+**Without the draft model, which the drafting config uses:** it takes 1.6 GiB more, so IQ2_XXS at 1 x 256K is then about 24.5 GiB and no longer fits 24 GB:
 
 <!-- ram-hy41-fit: tools/hy41_quants.py ram -->
 | GGUF build | KV cache | 24 GB system RAM | 32 GB | 40 GB | 48 GB | 64 GB | 96 GB |
 |---|---|---|---|---|---|---|---|
-| IQ2_XXS | `i8` (served) | 1 x 256K | 4 x 256K | 4 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
+| IQ2_XXS | `i8` (default) | 1 x 256K | 4 x 256K | 4 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
 | IQ2_XXS | `bf16` | - | 3 x 256K | 4 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
-| IQ2_S | `i8` (served) | - | 1 x 256K | 4 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
+| IQ2_S | `i8` (default) | - | 1 x 256K | 4 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
 | IQ2_S | `bf16` | - | - | 2 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
-| Q2_K_XL | `i8` (served) | - | - | 3 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
+| Q2_K_XL | `i8` (default) | - | - | 3 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
 | Q2_K_XL | `bf16` | - | - | 1 x 256K | 3 x 256K | 4 x 256K | 4 x 256K |
-| Q3_K_S | `i8` (served) | - | - | - | 2 x 256K | 4 x 256K | 4 x 256K |
+| Q3_K_S | `i8` (default) | - | - | - | 2 x 256K | 4 x 256K | 4 x 256K |
 | Q3_K_S | `bf16` | - | - | - | 1 x 256K | 4 x 256K | 4 x 256K |
 <!-- end ram-hy41-fit -->
 
