@@ -5,7 +5,11 @@
 set -e
 cd "$(dirname "$0")/.."
 mkdir -p build/roundtrip-test
-rs=""; [ -z "${RADIANCE_SRC:-}" ] || rs="-v $(realpath "$RADIANCE_SRC"):/radiance:ro"
+rs=""
+if [ -n "${RADIANCE_SRC:-}" ]; then   # tools/manifest.py takes a bare clone, this needs the files
+  [ -f "$RADIANCE_SRC/core/format/encoding.cpp" ] || { echo "RADIANCE_SRC has no core/format/encoding.cpp: give a checkout, or leave it unset"; exit 1; }
+  rs="-v $(realpath "$RADIANCE_SRC"):/radiance:ro"
+fi
 # shellcheck disable=SC2086
 exec podman run --rm --network none -v "$PWD:/p:ro" -v "$PWD/build/roundtrip-test:/w" $rs localhost/radiance-sdk:2.13.0 sh -ec '
   inc="-I /opt/radiance/include/radiance -I /p/vendor/libquant -I /p/plugins/ggufimport"

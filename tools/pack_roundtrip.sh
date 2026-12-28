@@ -33,6 +33,7 @@ mm=$mdir/mmproj-Qwen3.8-Flash-Next-BF16.gguf
 work=${WORK:-$here/build/pack}
 [ -f "$work/sources.jsonl" ] && [ -d "$work/skel" ] || die "no sources.jsonl and skel/ in $work: PACK_PLAN=1 tools/pack.sh writes them"
 podman image exists "$SDK" || die "no $SDK image: tools/build.sh builds it"
+[ -z "${RADIANCE_SRC:-}" ] || [ -f "$RADIANCE_SRC/core/format/encoding.cpp" ] || die "RADIANCE_SRC has no core/format/encoding.cpp: give a checkout, or leave it unset"
 rt=$work/roundtrip; rm -rf "$rt"; mkdir -p "$rt"
 
 echo "== building tools/pack_roundtrip.cpp in the SDK image"
