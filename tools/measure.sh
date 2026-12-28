@@ -17,7 +17,7 @@ read -r model config pack < <(tools/serve_default.sh "$name" --print)
 [ -f "$model" ] || { echo "no pack at $model"; exit 1; }
 if [ "$what" = speed ]; then
   rel=$(dirname "$(realpath "${G4R_HOME:-$here/build/release/radiance_home}")")
-  dirty=$(git status --porcelain --untracked-files=no | grep -v ' benchmark/results/\| docs/RESULTS.md' || true)
+  dirty=$(git status --porcelain --untracked-files=no | grep -v ' benchmark/results/\| docs/RESULTS.md\| README.md' || true)   # what a run writes itself
   [ -z "$dirty" ] || { echo "measure: uncommitted changes, so the figures would belong to no commit:"; echo "$dirty"; exit 1; } >&2
   [ "$(cat "$rel/SOURCES" 2>/dev/null)" = "$(tools/source_id.sh)" ] || { echo "measure: $rel was built from other plugin sources than this commit's" >&2; exit 1; }
   export RUN_COMMIT=$(git rev-parse --short=10 HEAD) BUILD_COMMIT=$(head -c 10 "$rel/COMMIT")
