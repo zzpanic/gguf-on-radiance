@@ -26,7 +26,7 @@ that isn't in this table.
 
 | source | where | licence | copyright | texts kept here | versions copied from |
 |---|---|---|---|---|---|
-| Radiance | <https://codeberg.org/StillDeadcode/radiance> | Apache-2.0 | Copyright 2026 Deadcode and the Radiance contributors | `third_party/NOTICE.radiance`, `LICENSES/Apache-2.0.txt` | `v2.9.0` (`acd90986`), `v2.11.0` (`127f164`), `v2.13.0` (`fdf733d`), `v2.14.0` (`9de96b5`) |
+| Radiance | <https://codeberg.org/StillDeadcode/radiance> | Apache-2.0 | Copyright 2026 Deadcode and the Radiance contributors | `third_party/NOTICE.radiance`, `LICENSES/Apache-2.0.txt` | `v2.9.0` (`acd90986`), `v2.11.0` (`127f164`), `v2.14.0` (`9de96b5`) |
 | llama.cpp / ggml | <https://github.com/ggml-org/llama.cpp> | MIT | Copyright (c) 2023-2026 The ggml authors | `LICENSES/MIT.txt` | copied with no recorded version |
 | mikoskinen/r9700-exact-serving | no address known; named in `third_party/NOTICE.radiance` | Apache-2.0 | Copyright 2026 Mikael Koskinen | `third_party/NOTICE.radiance`, `LICENSES/Apache-2.0.txt` | credited in copies, not copied from directly |
 
@@ -87,7 +87,7 @@ Each carries a MODIFIED line at its top, or says in its first lines where it cam
 | `plugins/g4r_kernels/g4r_wmma.hip` | Radiance | `libr4d/r4d_ds41_ggml.hip` | `v2.9.0` (`acd90986`) | Apache-2.0 | the WMMA kernel, unchanged but for an odd slab count; the per-type decoders are new (says so in its header) |
 | `plugins/g4r_kernels/r4d_chain.h` | Radiance | `libr4d/r4d_chain.h` | `v2.14.0` (`9de96b5`) | Apache-2.0 | `r4d_chain_wait_impl` empties the scalar data cache before it reads the record (matches upstream Radiance PR 1104), and with `-DG4R_CHAIN_TRAP_MS=N` (debug builds only) its wait traps after N ms; otherwise unchanged (says so in its header) |
 | `plugins/hyv4flash_gguf/hyv4flash_common.h` | Radiance | `arch/hyv4flash/hyv4flash_common.h` | `v2.14.0` (`9de96b5`) | Apache-2.0 | a trunk linear in GGUF blocks reads the bf16 plane through gemm_nt_ggml; decl_logits serves the output layer by its stored form |
-| `plugins/hyv4flash_gguf/hyv4flash_dfly.h` | Radiance | `arch/hyv4flash/hyv4flash_dfly.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 | the draft's output layer through decl_logits; DFly2.1 (Hy4.1-flash) |
+| `plugins/hyv4flash_gguf/hyv4flash_dfly.h` | Radiance | `arch/hyv4flash/hyv4flash_dfly.h` | `v2.14.0` (`9de96b5`) | Apache-2.0 | our pack's weight names and one scale a proposal slot; a GGUF-block output layer |
 | `plugins/hyv4flash_gguf/hyv4flash_gguf.cpp` | Radiance | `arch/hyv4flash/hyv4flash.cpp` | `v2.14.0` (`9de96b5`) | Apache-2.0 | a GGUF-block output layer; claims (hyv4flash, gguf); DFly2.1's weights; G4R_INJ's places on the streams and reads |
 | `plugins/hyv4flash_gguf/hyv4flash_indexer.h` | Radiance | `arch/hyv4flash/hyv4flash_indexer.h` | `v2.14.0` (`9de96b5`) | Apache-2.0 | the indexer's head weights as f32, as a GGUF stores them (stock's gemm_nt_f32, then one rounding) |
 | `plugins/hyv4flash_gguf/hyv4flash_moe.h` | Radiance | `arch/hyv4flash/hyv4flash_moe.h` | `v2.14.0` (`9de96b5`) | Apache-2.0 | GGUF-block experts take the bf16 arm; G4R_INJ's places at the router and the experts' sum |
