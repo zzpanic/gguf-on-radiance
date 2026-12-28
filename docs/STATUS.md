@@ -5,12 +5,11 @@ Updated 28 December 2026. Rewritten as things change; the history is in [worklog
 **Goal:** Flash-Next Coder as fast as possible on one R9700. Since 24 December this is an experiment in kernel tuning: how close to the card's limits can
 every kernel of the five models get, within about KL 0.02 of the exact kernels as guidance? No release date; a release happens when there is something worth having.
 
-**Now:** v0.1.6 is ready to publish, on Radiance 2.13.0 (plugin ABI 53), branch `startup-race-20261228`: Coder 139.4 tok/s and 186.6 with two requests in BetterBench, v0.1.5 124.4 and 163.2 the same day ([RESULTS.md](RESULTS.md),
-[notes](releases/v0.1.6.md)). The faster path is on for all five packs, within the guidance on accuracy. v0.1.5 is the released version.
+**Now:** v0.1.6 is released (28 Dec), on Radiance 2.13.0 (plugin ABI 53): Coder 139.4 tok/s and 186.6 with two requests in BetterBench, v0.1.5 124.4 and 163.2 the same day ([RESULTS.md](RESULTS.md),
+[notes](releases/v0.1.6.md)). The faster path is on for all five packs, within the guidance on accuracy.
 
 ## Waits for the maintainer
 
-- **Publishing v0.1.6:** push, tag and release. Its checks have passed; the maintainer took the real-tasks test out (28 Dec), and the notes say so.
 - **Nothing on accuracy:** about KL 0.02 on long sessions is the maintainer's guidance, not a limit ([KL.md](KL.md#the-total-about-002-as-guidance)). v0.1.6's settings use 0.007 to 0.016, by pack.
 
 ## Next
