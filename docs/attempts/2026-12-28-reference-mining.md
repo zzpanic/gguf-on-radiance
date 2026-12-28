@@ -74,6 +74,48 @@ own formats), project-maya beyond #1413 (NemoChonk, Hy4, DeepSeek), ik_llama.cpp
 and calibration tools), redgum (v0.5.0 release notes), the tensorfold repositories (one patch to its own attention). Code000's repositories,
 radiance-gguf-pack, nib, saber-engine, QualityBench and the others didn't move.
 
+## Lossless ways left to speed up experts read from RAM (Patrick's follow-up)
+
+Outcome: Not quite exhausted: three exact levers are left, all in where experts sit and when they are copied (Radiance's code), none in our kernels; the first job is a trace of IQ3_S, whose 8.5 ms of copies is arithmetic, never traced
+
+Patrick's question: is there any lossless way left to speed up the experts read from memory? Answered for the experts **copied from system RAM over
+PCIe** (IQ3_S and the larger packs: about 8.5 ms of IQ3_S's 24.2 ms a step), with a line on the experts read from the card's own memory at the end.
+"Lossless" here means the router's choice of experts is untouched and every expert is computed from its own published bits, so reusing experts
+already on the card in place of the chosen ones (LuckySpec, row 3 above) doesn't count: it changes the choice, as fewer experts does.
+
+**What we already have, tried or ruled out** (SHORTCUTS.md, NEW-KERNELS.md, the 19 and 21 December records): Radiance copies the next layer's two
+likeliest experts ahead on the second DMA engine (on); `expert-profile` placement (served, won at every depth on 2.11.0); prompt chunks kept out of the
+heat (`G4R_HEAT_DECODE=2`, served); hottest experts pinned (lost, 94.75 to 92.89 % hits); more prefetch slots (open, upstream); a cache replayed from
+a logged route with frequency-aware eviction (open); in-place reads over the link (8-64 times slower elsewhere; decode already copies); guessing
+ahead on other forks (mostly lost); CPU compute of missing experts (open, four cores); the pinned-memory limit check (open, from the 25 December review).
+
+**Three exact levers that are new or sharper, ranked:**
+
+| # | Lever | Where it was found | Gain on IQ3_S (rough) | What it takes |
+|---|---|---|---|---|
+| 1 | **Evict by predicted reuse, not by recency or a fixed profile.** A predictor over several future steps feeds a "probabilistic Belady" eviction; experts missed once go to a scratch frame instead of pushing a resident one out | [SeqMoE](https://arxiv.org/abs/2609.12978), arXiv 2609.12978: 96.97 % hits at 45 % of experts on the card against 88.50 % for LRU (RTX 4090/5090, batch 1, 85 % of full-load speed); [Ferry](https://arxiv.org/abs/2612.14885), arXiv 2612.14885: decayed scores, a next-step forecast and scratch frames, lossless, 1.52x llama.cpp at batch 1 (PCIe 4.0) | We sit near 94.75 % with about 38 % of IQ3_S's experts on the card. Each point of hits is about 1.6 ms a step here (8.5 ms over 5.25 points). **Up to about 3 ms if hits reach 97 %** | **No build first:** replay a logged IQ3_S route (`G4R_ROUTE_LOG`) through today's policy and through the ideal one that knows the future (Belady). The ideal is the most any policy can give; if it is under 1 ms, stop. Then an upstream issue, since placement is Radiance's |
+| 2 | **Choose each step's draft length by the experts it would copy.** A draft token that brings in new experts costs copies, and a rejected one wastes them; the verify set is chosen to maximise accepted tokens a ms, with the router untouched | [SpecFit](https://arxiv.org/abs/2610.15417), arXiv 2610.15417: offloaded Qwen3-30B-A3B, 7.0-21.6 % faster than cached EAGLE-3, more as the cache shrinks (A100 PCIe, RTX 4090); HybridSpec (row 2 above) | A two-row step copies more distinct experts than one. **About 5-15 %** on IQ3_S if rejected drafts bring in a share of the copies | The same no-build reading as row 2 above: new experts per draft against its acceptance, from a route log. Then Radiance's depth rule: an upstream issue, or our host |
+| 3 | **Give the experts more room on the card without changing a bit.** Every GiB freed holds about 490 more experts | Our own row 1 above (the 6-bit hyper-connection form, if the weights fit, frees about 0.7 GB) | Perhaps 0.5-1.5 points of hits, **about 1-2 ms**; the experts it adds are the colder ones | Depends on row 1's CPU check; then list what else sits in VRAM on IQ3_S at short context (draft head, prefix cache, snapshots) |
+
+**Before any of them: trace IQ3_S.** Its 8.5 ms is two estimates that agree (arithmetic from another project's hit rate, and the difference to the
+Coder's step), not a trace. A trace says how much copy time is exposed and how much already hides behind other work, and the hit rate on this host.
+In the same boot, read the host's pinned-memory limit (`/sys/module/ttm/parameters/pages_limit`) against the IQ3_S host pool, since a pool that
+falls back to pageable memory copies at about 2 GB/s instead of 11.9.
+
+**Checked and not worth it:**
+
+- **Compressing experts for the link** (Ferry's Huffman-coded exponents, 68 % of bf16): our experts are iq codes, close to random bits; only the small
+  f16 scales would shrink. Expect a few per cent at most. One `zstd` pass over an expert's bytes on the PC would settle it.
+- **More DMA engines or larger copies:** 11.9 GB/s is close to what PCIe 3.0 x16 carries, and a 2 MB expert is past the size where copies are slow.
+- **The host's link:** the R9700 runs PCIe 5.0. A PCIe 4.0 host would halve each copy (about 4 ms on IQ3_S), 5.0 quarter it. It is the largest lossless
+  lever left, and it is hardware.
+- **CPU compute of missing experts** can be made exact (integer dots, then the same float steps in the same order as the card), but with four cores
+  it is unlikely to beat a 0.18 ms copy; time one expert first, as the existing item says.
+
+**Experts read from the card's own memory** (the Coder): they run at 86-100 % of memory speed, and the time left (1.1-1.6 ms) is latency and launch
+shape. The exact items still open are the ones already listed: `G4R_I8_BITS` served on IQ2_XS, 2-byte grid entries, no barrier in the loop for the
+untuned types, and `G4R_I8_NLP`. The references held nothing new there.
+
 ## For the PC, the maintainer decides
 
 Outcome: One CPU script decides whether row 1 is worth anything; two route-log readings price rows 2 and 3; none needs the card
@@ -83,3 +125,5 @@ Outcome: One CPU script decides whether row 1 is worth anything; two route-log r
 2. **From a logged route, no build:** the second row's new experts against its acceptance (row 2), and CoPrune's dropped weight and saved copies on IQ3_S
    (row 3).
 3. **When the dense forms are next on the bench:** the persistent shared-input launch (row 4), with its VGPR count first.
+4. **For the experts read from RAM:** one traced IQ3_S boot with the pinned-memory limit read beside it, then the route log replayed through an ideal
+   cache (the most a better eviction can give).

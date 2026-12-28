@@ -79,6 +79,7 @@ the 32-bit multiply counted as four.
 | Drop only experts in RAM, below a weight | lossy | open | as above | Needs the same residency map |
 | The draft head routes to fewer experts | text-exact | lost on the Coder (14 Dec: no gain, and a head narrower than the routing buffers broke `moe_gather`) | IQ3_S: the head's copies, about 0.05 ms at 1K, 0.75 at 128K | Reopen only for IQ3_S at long context, with the routing rows made the head's own width |
 | Missing experts computed by the CPU | lossy (other bits) | open | Strata: IQ3_S 86 to 95 tok/s at 8K on many cores | Our host has four cores. Time one expert there before anything |
+| Eviction by predicted reuse, missed experts in scratch frames (SeqMoE, Ferry) | exact | open: replay a logged route through an ideal cache first, for the most it can give | up to about 3 ms if hits reach 97 % | Radiance's placement: an upstream issue |
 | More copies ahead: the second DMA engine's slots (`kXpSlots = 2`, set for PCIe 4.0) | exact | open | the share of copies that aren't predicted now | Radiance's own code: an upstream issue, not a plugin |
 | `expert-profile` placement | exact | **served** | | won at every depth on 2.11.0 |
 | Hottest experts pinned on the card | exact | lost (RDNA boosts, IQ3_S on this card: hit rate 94.75 to 92.89 %) | | |
