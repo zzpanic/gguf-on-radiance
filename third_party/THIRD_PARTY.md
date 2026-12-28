@@ -56,7 +56,6 @@ Byte for byte the source's file at that version; `tools/manifest.py check --clon
 | `plugins/hyv4flash_gguf/hyv4flash_attn.h` | Radiance | `arch/hyv4flash/hyv4flash_attn.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 |  |
 | `plugins/hyv4flash_gguf/hyv4flash_calib.h` | Radiance | `arch/hyv4flash/hyv4flash_calib.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 |  |
 | `plugins/hyv4flash_gguf/hyv4flash_engram.h` | Radiance | `arch/hyv4flash/hyv4flash_engram.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 |  |
-| `plugins/hyv4flash_gguf/hyv4flash_indexer.h` | Radiance | `arch/hyv4flash/hyv4flash_indexer.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 |  |
 | `plugins/hyv4flash_gguf/hyv4flash_vision.h` | Radiance | `arch/hyv4flash/hyv4flash_vision.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 |  |
 | `plugins/kernelcommon/rad_gpu_gdn_conv_tap.h` | Radiance | `kernelcommon/rad_gpu_gdn_conv_tap.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 |  |
 | `plugins/nemochonk_gguf/chat.h` | Radiance | `arch/mistrallarge5/chat.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 |  |
@@ -90,6 +89,7 @@ Each carries a MODIFIED line at its top, or says in its first lines where it cam
 | `plugins/hyv4flash_gguf/hyv4flash_common.h` | Radiance | `arch/hyv4flash/hyv4flash_common.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 | a trunk linear in GGUF blocks reads the bf16 plane through gemm_nt_ggml; decl_logits serves the output layer by its stored form |
 | `plugins/hyv4flash_gguf/hyv4flash_dfly.h` | Radiance | `arch/hyv4flash/hyv4flash_dfly.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 | the draft's output layer through decl_logits |
 | `plugins/hyv4flash_gguf/hyv4flash_gguf.cpp` | Radiance | `arch/hyv4flash/hyv4flash.cpp` | `v2.13.0` (`fdf733d`) | Apache-2.0 | a GGUF-block output layer; claims (hyv4flash, gguf) |
+| `plugins/hyv4flash_gguf/hyv4flash_indexer.h` | Radiance | `arch/hyv4flash/hyv4flash_indexer.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 | the indexer's head weights as f32, as a GGUF stores them (stock's gemm_nt_f32, then one rounding) |
 | `plugins/hyv4flash_gguf/hyv4flash_moe.h` | Radiance | `arch/hyv4flash/hyv4flash_moe.h` | `v2.13.0` (`fdf733d`) | Apache-2.0 | GGUF-block experts take the bf16 arm |
 | `plugins/nemochonk_gguf/nemochonk_gguf.cpp` | Radiance | `arch/mistrallarge5/mistrallarge5.cpp` | `v2.11.0` (`127f164`) | Apache-2.0 | GGUF expert blocks (`Config::gguf`) and the claims at the end (says so in its header) |
 | `plugins/nemochonk_gguf/rad_block_latent_moe.h` | Radiance | `arch/mistrallarge5/rad_block_latent_moe.h` | `v2.11.0` (`127f164`) | Apache-2.0 | the expert formats, after Tanguille's patch of 18 Dec 2026 (Apache-2.0) |

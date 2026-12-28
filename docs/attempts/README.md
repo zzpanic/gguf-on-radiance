@@ -228,6 +228,7 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [A template for the model plugin](2026-12-28-hy41-flash.md#a-template-for-the-model-plugin) | Found: stock's own shared blocks already read GGUF weights; `nemotronh` shows all three places, and ktq's version of this model isn't needed as a base |
 | [The `q1_0` kernels](2026-12-28-hy41-flash.md#the-q1_0-kernels) | Won on the bench: right on the card against llama.cpp, and an int8 decode form at 27 us where the exact one takes 87; not served yet |
 | [Two units a lane at 1,536 inputs (`G4R_I8_U2`)](2026-12-28-hy41-flash.md#two-units-a-lane-at-1536-inputs-g4r_i8_u2) | Won on the bench: 22 to 29 % faster on all five expert types of this model, the same bits; on by default, not served yet |
+| [The converter: every weight has a kernel](2026-12-28-hy41-flash.md#the-converter-every-weight-has-a-kernel) | the plan is accepted, 43,242 weights and 161.5 GiB, 118 GiB of it the lookup table. Not served yet. |
 
 ### [28 December 2026: prompts, copied drafts and the linear-attention state](2026-12-28-prompts-and-copies.md)
 

@@ -1,6 +1,6 @@
 /* ggufimport -- a Radiance quantiser that imports a GGUF's blocks as affine planes, bit for bit.
  *
- *   <pattern>  ggufimport src=/path/model.gguf        (or the first shard of a split GGUF) [blk=N]
+ *   <pattern>  ggufimport src=/path/model.gguf        (or the first shard of a split GGUF) [blk=N] [first=N]
  *
  * Nothing is requantised: the f32 rows the converter hands over (decoded from the skeleton
  * checkpoint, tools/skeleton.py) are ignored, and the planes come from `src`.
@@ -16,6 +16,9 @@
  *   blk.L.ffn_gate_shexp.weight       ffn_gate_inp_shexp: in the engine this name is the shared
  *                                     expert's one-row gate, not llama.cpp's SwiGLU gate
  *   blk.L.ple_ngram.weight            per_layer_token_embd
+ *   blk.L.attn_q_nope / attn_q_rope   attn_q_b: each head's plain rows / its rotary rows (hyv4flash)
+ *   blk.L.engram_table.weight         per_layer_token_embd from row first=N on: one layer's part of the joined table (hyv4flash).
+ *                                     bf16, copied as it is: the one float tensor read here, too large to go through a skeleton
  *   anything else                     the GGUF tensor of that name
  *
  * The delta net's value-head rows of attn_qkv and attn_gate are regrouped from llama.cpp's tiled
@@ -27,7 +30,7 @@
  * Every tensor keeps its GGUF type. One with no plane layout here yet (mxfp4) is refused by name, never converted: weights
  * are served as published (AGENTS.md). What it needs is a layout and a kernel, stock Radiance's where it has them.
  *
- * Float tensors are declined, which leaves the skeleton's (real) data in place. A name with no
+ * Other float tensors are declined, which leaves the skeleton's (real) data in place. A name with no
  * source is an error, never a decline: the skeleton's block tensors are zero stubs. */
 #include <algorithm>
 #include <memory>
@@ -83,6 +86,7 @@ struct Plan {
     uint32_t type = 0;       /* the GGUF's */
     int64_t cols = 0, rows = 0;
     int64_t hk = 0, hv = 0;
+    bool copy = false;       /* a bf16 tensor taken as it is */
 };
 
 bool add_whole(const Source& s, const std::string& name, Plan* p) {
@@ -99,6 +103,21 @@ bool add_whole(const Source& s, const std::string& name, Plan* p) {
         if (p->hv > p->hk && p->hk > 0) pc.value_rows = inner;
     }
     p->pieces.push_back(pc);
+    return true;
+}
+
+/* Every head's rows [off, off + width) of attn_q_b, head after head: a head's key_length_mla rows, the last rope.dimension_count rotary. */
+bool add_head_rows(const Source& s, const std::string& name, bool rope, Plan* p) {
+    const Tensor* t = s.find(name);
+    const int64_t qk = s.meta("hy_v4_flash.attention.key_length_mla", 0), R = s.meta("hy_v4_flash.rope.dimension_count", 0);
+    if (!t || t->ne[2] != 1 || t->ne[3] != 1 || R <= 0 || qk <= R || t->ne[1] % qk) return false;
+    for (int64_t h = 0; h < t->ne[1] / qk; ++h) {
+        Piece pc;
+        pc.t = t;
+        pc.first = h * qk + (rope ? qk - R : 0);
+        pc.rows = rope ? R : qk - R;
+        p->pieces.push_back(pc);
+    }
     return true;
 }
 
@@ -120,6 +139,8 @@ int make_plan(const Source& s, const RadParam* o, int n_o, const RadQuantWeight*
     static const std::regex gated_q(R"(^(blk\.\d+\.)attn_qg\.weight$)");
     static const std::regex ple(R"(^blk\.\d+\.ple_ngram\.weight$)");
     static const std::regex shexp_gate(R"(^(blk\.\d+\.)ffn_(swiglu_)?gate_shexp\.weight$)");
+    static const std::regex q_part(R"(^(blk\.\d+\.)attn_q_(nope|rope)\.weight$)");
+    static const std::regex table(R"(^blk\.\d+\.engram_table\.weight$)");
     static const std::regex block(R"(^blk\.\d+\.)");
     std::string name = w->name;
     for (int i = 0; i < n_o; ++i)
@@ -144,6 +165,21 @@ int make_plan(const Source& s, const RadParam* o, int n_o, const RadQuantWeight*
     } else if (std::regex_match(name, m, shexp_gate)) {
         found = add_whole(s, m[1].str() + (m[2].length() ? "ffn_gate_shexp.weight"
                                                          : "ffn_gate_inp_shexp.weight"), p);
+    } else if (std::regex_match(name, m, q_part)) {
+        found = add_head_rows(s, m[1].str() + "attn_q_b.weight", m[2] == "rope", p);
+    } else if (std::regex_match(name, table)) {
+        const Tensor* t = s.find("per_layer_token_embd.weight");
+        int64_t first = -1;
+        for (int i = 0; i < n_o; ++i)
+            if (!std::strcmp(o[i].key, "first") && o[i].kind == RAD_P_INT) first = o[i].ival;
+        if (t && first >= 0 && w->rows > 0 && first + w->rows <= t->ne[1] * t->ne[2] * t->ne[3]) {
+            Piece pc;
+            pc.t = t;
+            pc.first = first;
+            pc.rows = w->rows;
+            p->pieces.push_back(pc);
+            p->copy = found = t->type == 30;   /* bf16 */
+        }
     } else if (std::regex_match(name, ple)) {
         found = add_whole(s, "per_layer_token_embd.weight", p);
     } else {
@@ -170,8 +206,8 @@ int make_plan(const Source& s, const RadParam* o, int n_o, const RadQuantWeight*
                      p->type);
         return RAD_E_INVAL;
     }
-    if (ti->block == 1) return RAD_E_UNSUPPORTED;
-    if (!lq::ggml::plane_kind(p->type)) {
+    if (ti->block == 1 && !p->copy) return RAD_E_UNSUPPORTED;
+    if (!p->copy && !lq::ggml::plane_kind(p->type)) {
         std::fprintf(stderr, "ggufimport: '%s' is GGUF type %s, and there is no plane layout or kernel for it here yet: "
                              "use stock Radiance's where it has one, or write one (docs/NEW-KERNELS.md, Kernels still missing). It is not "
                              "converted to another type\n", w->name, ti->name);
@@ -206,7 +242,7 @@ int q_encoding(const RadParam* o, int n_o, const RadQuantWeight* w, RadEncoding*
     Plan p;
     const int rc = make_plan(*s, o, n_o, w, &p);
     if (rc != RAD_OK) return rc;
-    *out = lq::ggml::encoding_of((lq::ggml::ggml_type)p.type);
+    *out = p.copy ? rad_enc_plain(RAD_BF16) : lq::ggml::encoding_of((lq::ggml::ggml_type)p.type);
     return RAD_OK;
 }
 
@@ -219,6 +255,11 @@ int q_quantize(const RadParam* o, int n_o, const RadQuantWeight* w, float*, int6
     Plan p;
     const int rc = make_plan(*s, o, n_o, w, &p);
     if (rc != RAD_OK) return rc;
+    if (p.copy) {
+        const size_t n = (size_t)p.cols * 2;
+        std::memcpy(planes[0], p.pieces[0].t->data + (size_t)(p.pieces[0].first + row0) * n, (size_t)rows * n);
+        return RAD_OK;
+    }
     const TypeInfo& ti = *type_info(p.type);
     const RadEncoding e = lq::ggml::encoding_of((lq::ggml::ggml_type)p.type);
     const lq::ggml::PlaneKind* kind = lq::ggml::plane_kind(p.type);
@@ -255,12 +296,13 @@ int q_quantize(const RadParam* o, int n_o, const RadQuantWeight* w, float*, int6
 const RadQuantOption kOptions[] = {
     { "src", RAD_P_STR, nullptr, "the GGUF to import from (first shard of a split one)" },
     { "blk", RAD_P_INT, "-1", "the GGUF block to read, where it is not the weight's own number" },
+    { "first", RAD_P_INT, "-1", "engram_table: the first row of the joined lookup table to take" },
 };
 
 const RadQuantizerInfo kQuant = {
     "ggufimport",
     "imports a GGUF's blocks as affine planes, bit for bit (no requantisation)",
-    kOptions, 2, q_encoding, q_row_block, q_quantize, nullptr,
+    kOptions, 3, q_encoding, q_row_block, q_quantize, nullptr,
 };
 
 const RadPluginInfo kInfo = {

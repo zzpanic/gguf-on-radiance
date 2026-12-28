@@ -1,3 +1,4 @@
+// MODIFIED from Radiance 2.13.0 arch/hyv4flash/hyv4flash_indexer.h (Apache-2.0, see third_party/NOTICE.radiance). Changes: see third_party/THIRD_PARTY.md.
 /* hyv4flash_indexer.h -- the compressed indexer of a sparse layer (HYV4FlashCompressedIndexer,).
  *
  * Every step, for every sequence: the token keys (index_key, its norm), parked in the tail
@@ -51,6 +52,7 @@ struct IndexWire {
     rad_buf iqr = 0;      /* [T, Hi * R] */
     rad_buf iq = 0;       /* [T, Hi, D] the rotated query */
     rad_buf iw = 0;       /* [T, Hi] head weights */
+    rad_buf iw32 = 0;     /* the same before their rounding, where the projection is stored f32 (a GGUF's) */
     rad_buf score = 0;    /* [T, blocks] f32 */
     rad_buf sel = 0;      /* [T, group_topk] i32 page table a row */
     rad_buf nsel = 0;     /* [T] i32 */
@@ -89,6 +91,8 @@ struct IndexWire {
         if (!tk || !stage || !page || !bpos || !nc || !iqn || !iqr || !iq || !iw || !score ||
             !sel || !nsel || !len)
             return RAD_E_INVAL;
+        iw32 = decl_b(b, nm.f("ix.head_weights_f32"), RAD_F32, { T, Hi });
+        if (!iw32) return RAD_E_INVAL;
         if (s.ix_fp8) {
             iqf = decl_b(b, nm.f("ix.query_rows"), RAD_BF16, { T * Hi, D });
             qcodes = decl_b(b, nm.f("ix.query_codes"), s.ix_i8 ? RAD_I8 : RAD_F8E4M3, { T * Hi, D });
@@ -116,6 +120,8 @@ struct Indexer {
     rad_buf xa = 0, qa = 0;
     rad_kvgroup index = 0, tail = 0, attn = 0;
     Lin key{}, query_nope{}, query_rope{}, head{};
+    rad_weight head32 = 0;                     /* index_head as f32: stock's f32-weight GEMM, then one rounding to bf16 */
+    rad_op op_head32 = 0, op_head_bf16 = 0;
     rad_weight key_gain = 0, wv = 0, wg = 0, ape = 0, pool_gain = 0;
     rad_op op_key_norm = 0, op_work = 0, op_pool = 0, op_tail = 0;
     /* qsa_work + idx_pool_gated + the tail's store as one op, on the exact path. */
@@ -296,10 +302,26 @@ struct Indexer {
         op_qn_copy = decl_copy(b, T, Hi * (D - R), RAD_BF16, w.iqn, w.iq);
         op_qr_copy = decl_copy(b, T, Hi * R, RAD_BF16, w.iqr, w.iq);
         HY4_NEED(op_q_rope && op_qn_copy && op_qr_copy, "rope / cast");
-        RAD_ARCH_TRY(head.declare(b, nm, g, nm.f("blk.%d.index_head", l), Hi, s.n_embd,
-                                  RAD_SHARD_NONE, grp,
-                                  { nm.ckpt("%s.head_weight_projection.weight", ip) }, act(xa),
-                                  w.iw));
+        const char* hn = nm.f("blk.%d.index_head.weight", l);
+        RAD_ARCH_TRY(map_copy(b, hn, nm.ckpt("%s.head_weight_projection.weight", ip)));
+        RadEncoding he{};
+        if (weight_enc(b, hn, &he) && rad_enc_is(&he, "plain") && he.plane[0].dtype == RAD_F32) {
+            head32 = decl_w(b, hn, RAD_F32, { Hi, s.n_embd }, RAD_ACCESS_PER_TOKEN, RAD_SHARD_NONE, grp);
+            if (!head32 || !w.iw32) return RAD_E_INVAL;
+            op_head32 = mk(b, "gemm_nt_f32",
+                           { RAD_RANGE("M", 1, T), RAD_INT("N", Hi), RAD_INT("K", s.n_embd), RAD_STR("dtype", "bf16") },
+                           { head32 }, { xa }, { w.iw32 });
+            op_head_bf16 = mk(b, "cast",
+                              { RAD_RANGE("M", 1, T), RAD_INT("n", Hi), RAD_STR("from", "f32"), RAD_STR("to", "bf16") },
+                              {}, { w.iw32 }, { w.iw });
+            HY4_NEED(op_head32 && op_head_bf16, "gemm_nt_f32 / cast");
+        } else {
+            head.mapped = true;
+            RAD_ARCH_TRY(head.declare(b, nm, g, nm.f("blk.%d.index_head", l), Hi, s.n_embd,
+                                      RAD_SHARD_NONE, grp,
+                                      { nm.ckpt("%s.head_weight_projection.weight", ip) }, act(xa),
+                                      w.iw));
+        }
         if (s.ix_fp8) {
             /* The rotated query a row a head, its E4M3 codes and scales, the head weights as
              * f32 gates; dsa_score's (heads n)^-0.5 is HF's head weight scale. */
@@ -479,7 +501,12 @@ struct Indexer {
         RAD_ISSUE_N(c, op_qn_copy, M, brows(w.iqn, M), qn);
         RAD_ISSUE_N(c, op_qr_copy, M, brows(w.iqr, M), qr);
         rows.spans([&](int64_t src, int64_t dst, int64_t count) {
-            head.step(c, act(xa), w.iw, T, src, count, dst);
+            if (op_head32) {
+                RAD_ISSUE_N(c, op_head32, count, brow_slice(xa, src, count, s.n_embd), RAD_W(head32), brow_slice(w.iw32, dst, count, s.ix_heads));
+                RAD_ISSUE_N(c, op_head_bf16, count, brow_slice(w.iw32, dst, count, s.ix_heads), brow_slice(w.iw, dst, count, s.ix_heads));
+            } else {
+                head.step(c, act(xa), w.iw, T, src, count, dst);
+            }
         });
         const RadOperand score = bcol_at(w.score, 0, w.blocks, 0, p.live, M);
         if (s.ix_fp8) {

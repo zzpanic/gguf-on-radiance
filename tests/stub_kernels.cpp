@@ -21,7 +21,7 @@ int refuse(const RadArgs*, RadStream) { return RAD_E_UNSUPPORTED; }
 const RadConstraint kGemm[] = { RAD_CIN("type", "q4_K iq4_xs iq2_s iq3_s q2_0 q3_K q4_0 q5_0") };
 const RadConstraint kMoe[] = { RAD_CIN("type", "iq2_s iq3_s iq4_xs q2_0 q1_0 iq2_xs iq1_m") };
 const RadConstraint kEmbed[] = { RAD_CIN("type", "iq4_xs iq3_s q3_K") };
-const RadConstraint kLogits[] = { RAD_CIN("type", "iq4_xs") };
+const RadConstraint kLogits[] = { RAD_CIN("type", "q4_K iq4_xs iq2_s iq3_s iq2_xs iq1_m q3_K") };
 
 #define STUB(nm, opname, c, nc)                                                              \
     { .name = nm, .op = opname, .family = "stub", .computes = "nothing", .shape = "any",     \
