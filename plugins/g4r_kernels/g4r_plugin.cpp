@@ -125,9 +125,13 @@ struct PlainP {
     const RadParam* data() const { return v.data(); }
     int size() const { return (int)v.size(); }
 };
+/* RAD_E_UNSUPPORTED from a layout hook means "read as it is stored", so a plain weight (Hy4.1's bf16 embedding) has to be declined by name:
+ * these ops are stock's too, and stock serves it. */
+inline bool stored_plain(const RadEncoding* e) { return e && rad_enc_is(e, "plain"); }
 #define PLAIN_EMBED(ID, TY)                                                                                              \
     int plain_layout_##ID(const RadParam* p, int n, int op, const RadEncoding* e, const int* sel, const RadTensor* pl,  \
                           int np, RadLayout* out) {                                                                      \
+        if (stored_plain(e)) return RAD_E_DTYPE;                                                                         \
         PlainP q(p, n, TY); return g4r_ggml_layout(q.data(), q.size(), op, e, sel, pl, np, out); }                       \
     int plain_relayout_##ID(const RadParam* p, int n, int op, const RadEncoding* e, const int* sel, const RadTensor* pl, \
                             int np, void* dst, int64_t nb) {                                                             \
@@ -161,6 +165,7 @@ const RadConstraint cEmbedPlain[] = { RAD_CGE("M", 1), RAD_CGE("n_embd", 256), R
 #define RERANK_HOOKS(ID, TY)                                                                                             \
     int rr_layout_##ID(const RadParam* p, int n, int op, const RadEncoding* e, const int* sel, const RadTensor* pl,     \
                        int np, RadLayout* out) {                                                                         \
+        if (stored_plain(e)) return RAD_E_DTYPE;                                                                         \
         PlainP q(p, n, TY); return g4r_ggml_layout(q.data(), q.size(), op, e, sel, pl, np, out); }                       \
     int rr_relayout_##ID(const RadParam* p, int n, int op, const RadEncoding* e, const int* sel, const RadTensor* pl,    \
                          int np, void* dst, int64_t nb) {                                                                \

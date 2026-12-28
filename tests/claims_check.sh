@@ -11,7 +11,7 @@ mkdir -p "$here/build/claims"
 out=$(podman run --rm --network none --cpus 2 -v "$here/tests/claims_check.cpp:/c.cpp:ro" -v "$so:/p.so:ro" \
   localhost/radiance-sdk:2.13.0 sh -ec '
     g++-14 -std=c++20 -O1 -I /opt/radiance/include/radiance /c.cpp -o /tmp/cc -ldl
-    LD_LIBRARY_PATH=/opt/radiance/lib:/opt/rocm/lib /tmp/cc /p.so')
+    LD_LIBRARY_PATH=/opt/radiance/lib:/opt/rocm/lib /tmp/cc /p.so') || { grep 'takes a plain' <<< "$out" >&2; echo "claims_check: FAILED: the check program stopped" >&2; exit 1; }
 if [ "${2:-}" = --write ]; then printf '%s\n' "$out" > "$exp"; echo "claims_check: wrote $exp ($(tail -1 "$exp"))"; exit 0; fi
 [ -f "$exp" ] || { echo "claims_check: no $exp; write it from a reviewed build with --write" >&2; exit 1; }
 if diff -u "$exp" <(printf '%s\n' "$out") > "$here/build/claims/diff.txt"; then

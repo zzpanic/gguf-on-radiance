@@ -42,5 +42,20 @@ int main(int argc, char** argv) {
         std::printf("\n");
     }
     std::printf("rows %d\n", n);
-    return 0;
+    // A row for one of stock's own ops that names no block type tells its weights by their encoding, and must decline a plain one: "stored as is"
+    // (RAD_E_UNSUPPORTED) claims it. 28 Dec: g4r_embed_plain_q4_K took Hy4.1's bf16 embedding that way and refused it at the first prompt.
+    int bad = 0;
+    for (int i = 0; i < n; ++i) {
+        const RadKernelInfo* k = at(i);
+        if (!k || !k->layout || (std::strcmp(k->op, "embed_lookup") && std::strcmp(k->op, "logit_rerank"))) continue;
+        const RadEncoding e = rad_enc_plain(RAD_BF16);
+        const RadParam ps[] = { RAD_INT("M", 1), RAD_INT("R", 8), RAD_INT("n_vocab", 512), RAD_INT("n_embd", 3072), RAD_STR("dtype", "bf16") };
+        const int64_t shape[2] = { 512, 3072 };
+        RadTensor t{}; t.dtype = RAD_BF16; t.rank = 2; t.shape[0] = shape[0]; t.shape[1] = shape[1];
+        const int sel[1] = { 0 };
+        RadLayout out{};
+        const int rc = k->layout(ps, 5, 1, &e, sel, &t, 1, &out);
+        if (rc != RAD_E_DTYPE) { std::printf("%s takes a plain bf16 weight (layout returned %d)\n", k->name, rc); ++bad; }
+    }
+    return bad ? 1 : 0;
 }
