@@ -204,7 +204,7 @@ def table():
             cell(lambda: f"{d['llamacpp']['mean'] + 1e-9:.4f}"), cell(lambda: f"{d['llamacpp']['top1']:.2f} %"),
             cell(lambda: f"{s['decode']:.1f}"), cell(lambda: f"{s['total']['1']:.1f}"), cell(lambda: f"{s['total']['2']:.1f}"),
             cell(lambda: f"{s['prefill']['32000']:,}"),
-            cell(lambda: f"{s['kv_tokens']:,} ({s['kv']})"), "-" if d.get("cards", 1) > 1 else cell(lambda: "{0:.0f} ({1} GB machine)".format(system_ram(with_margin(d)), machine(system_ram(with_margin(d))))),
+            cell(lambda: f"{s['kv_tokens']:,} ({s['kv']})"), "-" if d.get("cards", 1) > 1 else f"{d['ram_2x256_gib']:.0f} ({machine(d['ram_2x256_gib'])} GB machine)" if "ram_2x256_gib" in d else cell(lambda: "{0:.0f} ({1} GB machine)".format(system_ram(with_margin(d)), machine(system_ram(with_margin(d))))),
             cell(lambda: f"[`{s['commit'][:7]}`]({REPO}/commit/{s['commit']})" if s["commit"] else "-")]) + " |")
     p = os.path.join(HERE, "docs", "RESULTS.md")
     t = open(p).read()

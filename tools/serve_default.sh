@@ -7,6 +7,9 @@
 #   flash-next-q2_0, flash-next-iq2_xs, flash-next-iq3_xxs
 #                Flash-Next's smaller builds, serve/flash-next-BUILD.yaml: the same with a smaller host pool
 #
+#   hy41-flash, hy41-flash-q2_k_xl
+#                Hy4.1-flash, serve/hy41-flash-BUILD-draft.yaml: two requests of 131,072 tokens each, a 40 GB machine
+#
 #   (no option)  foreground; stop with Ctrl-C or `podman stop g4r-serve`
 #   --bg         background: log in build/serve-default.log, returns once /health answers (up to 6 minutes)
 #   --check      the engine's own check of the config and model, then exits
@@ -22,6 +25,11 @@ case ${1:-} in
   flash-next-q2_0|flash-next-iq2_xs|flash-next-iq3_xxs)
               b=${1#flash-next-}; shift; pack=qwen3.8-flash-next-$b; config=$here/serve/flash-next-$b.yaml
               case $b in q2_0) m=26g ;; iq2_xs) m=28g ;; *) m=34g ;; esac; export G4R_MEMORY=${G4R_MEMORY:-$m} ;;   # room for the n-gram scales too
+  hy41-flash|hy41-flash-q2_k_xl)
+              b=${1#hy41-flash}; b=${b#-}; b=${b:-iq2_xxs}; shift; pack=hy4.1-flash-$b; config=$here/serve/hy41-flash-$b-draft.yaml
+              # its output layer isn't rescored for drafts, it has no hyper-connections to round, and its lookup table wants io_uring; q2_K experts are ours alone
+              G4R_ENV="-e G4R_DRAFT_RERANK=0 -e RADIANCE_HC_QUANT_E4M3=0 $([ $b != q2_k_xl ] || echo '-e G4R_Q2K=1') ${G4R_ENV:-}"
+              export G4R_IOURING=${G4R_IOURING:-1} G4R_MEMORY=${G4R_MEMORY:-36g} ;;
   *) [ "${1:-}" != coder ] || shift; pack=qwen3.8-flash-next-coder-iq1_m; config=$here/serve/coder-default.yaml ;;
 esac
 model=${MODEL:-$here/build/model/$pack.rad}
