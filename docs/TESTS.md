@@ -24,6 +24,7 @@ anything timed: a profiling level that isn't undone properly leaves the card at 
 | Run | Needs | Checks |
 |---|---|---|
 | `tests/run.sh GGUF` (`make_synthetic.py` or `subset_gguf.py` make a small one), `decoder_check.sh`, `host_check.sh`, `plan_check.sh`, `tokenizer_check.sh` | CPU, llama.cpp, Radiance | import, block decoders bit for bit against llama.cpp, int8 sums, the plan, the tokenizer |
+| `tests/decoder_gguf_py.py`, `host_check.sh --local` | CPU only, no SDK (`pip install gguf numpy`) | where neither llama.cpp nor the SDK image is at hand: the decoders against gguf-py, and host_check with a stand-in header. Stand-ins for the two above, not replacements |
 | `tests/ngram_check.sh` | SDK image, or g++ and `ABI=` Radiance's `abi/` | the decode gather of n-gram rows against its definition, bit for bit |
 | `tests/chain_check.sh PLUGIN.so` | SDK image | each chained kernel empties the scalar cache before it reads; kernels that spill. A minute |
 | `tests/scratch_check.sh PLUGIN.so` | SDK image | kernels that use scratch memory (spills, or a table that didn't fit in registers) against `tests/scratch.expected`: a new one, or one that uses more, fails. Under a minute |
