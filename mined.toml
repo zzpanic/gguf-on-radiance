@@ -34,6 +34,15 @@ why     = "engine with gfx1201 notes in .agent-memory/notes"
 took    = "one-descriptor expert loads clear spills on gfx1201; WMMA token tile padding at verify widths; draft output layer is not the lever"
 next    = ".agent-memory/notes/ tagged gfx1201"
 
+[source."hy-radiance"]
+url     = "https://github.com/TJGreen0211/hy-radiance"
+kind    = "engine"
+read    = "a2af78ef"
+date    = "2026-12-29"
+why     = "Radiance fork tuned for Hy4-flash and Hy4.1-flash on two R9700; the same architecture plugin, draft model and off-card experts as our Hy4.1 port"
+took    = "read 29 Dec: README, the backlog's list, M-03, M-19, D-01 to D-08, D-21 and the W2 prototype's results. In the draft pass a small launch costs 5 us, against 0.3-0.5 in the trunk; prompt chunks of 640 rows and more staged below the full plan (an engine change); resident experts first with copies meanwhile (W2) acts from 16 rows up, so not on our 3"
+next    = "notes/backlog/measurements and closed: read the entry before trying an idea on Hy4.1. D-02 (16 launches fewer in the draft pass) gave only 0.03-0.05 ms there; compare their draft pass, about 4.1 ms for 5 drafts on two cards, with a trace of ours"
+
 [source."inference-optimisation-skill"]
 url     = "https://github.com/sybil-solutions/inference-optimisation-skill"
 kind    = "tool"
