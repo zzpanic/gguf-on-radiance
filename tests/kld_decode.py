@@ -23,7 +23,7 @@ import random
 import sys
 import urllib.request
 
-BASE, MODEL = "http://127.0.0.1:5810", "qwen3.8-flash-next-coder"
+BASE, MODEL = "http://127.0.0.1:5810", os.environ.get("G4R_MODEL_ID", "qwen3.8-flash-next-coder")
 TEXTS, TOKENS, TOP = (int(os.environ.get(k, d)) for k, d in (("KLD_TEXTS", 48), ("KLD_TOKENS", 64), ("KLD_TOP", 20)))
 
 

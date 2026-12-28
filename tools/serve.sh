@@ -4,7 +4,7 @@
 #
 #   tools/serve.sh MODEL.rad [CONFIG.yaml] [--check]
 # G4R_HOME=DIR serves another build of the plugins; G4R_ENV passes extra podman flags,
-# G4R_MEMORY the container's memory limit (31g).
+# G4R_MEMORY the container's memory limit (31g). G4R_IOURING=1 allows io_uring in the container (tools/iouring_profile.py).
 set -eu
 . "$(dirname "$0")/../tools/g4r_env.sh"     # old Q4G_* settings still count
 here=$(cd "$(dirname "$0")/.." && pwd)
@@ -18,7 +18,8 @@ l=$(ulimit -Hl)
 serve.sh: this shell may lock only $((l / 1024)) MiB of memory. A pack larger than the card keeps experts in RAM: unlocked, they can be swapped out, and replies freeze for
 seconds, or the server stops after a minute. To lift it for this shell: sudo prlimit --pid \$\$ --memlock=unlimited:unlimited    (docs/SERVE.md, If replies freeze)
 EOF
-exec podman run --rm --replace --user 0:0 --name g4r-serve --memory "${G4R_MEMORY:-31g}" \
+io=(); [ -z "${G4R_IOURING:-}" ] || { python3 "$here/tools/iouring_profile.py" "$here/build/iouring.json"; io=(--security-opt "seccomp=$here/build/iouring.json"); }
+exec podman run "${io[@]}" --rm --replace --user 0:0 --name g4r-serve --memory "${G4R_MEMORY:-31g}" \
     --device /dev/kfd --device /dev/dri --group-add keep-groups --ulimit memlock=-1:-1 --ipc=host \
     -p 127.0.0.1:5810:5810 \
     -v "${G4R_HOME:-$here/build/cmake/radiance_home}:/plugins:ro" -v "$(dirname "$model"):/model:ro" \

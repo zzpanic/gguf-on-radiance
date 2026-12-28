@@ -3,7 +3,7 @@
 # tools/ab/decode.py asks the requests: DEPTH tokens of context each, 500 tokens of reply; the same depth twice repeats the text, so its
 # n-gram rows are in RAM the second time. --two before a depth: two requests at once. --reads=N before a depth: its text is
 # read N more times afterwards, for a prompt whose n-gram rows are in RAM (pack_profile.py).
-# Needs MODEL and G4R_CORPUS (docs/TESTS.md). Takes G4R_HOME (the build, default build/release/radiance_home), CONFIG, MEM=31g.
+# Needs MODEL and G4R_CORPUS (docs/TESTS.md). Takes G4R_HOME (the build, default build/release/radiance_home), CONFIG, MEM=31g, G4R_IOURING=1.
 # VAR=VALUE is added to serve/coder-default.env. Writes build/trace/TAG/: the trace (100 MB a 1K reply), serve.log, decode.txt.
 # Tracing costs about 2 %: its times aren't served times. Read it with pack_profile.py, row_cost.py, ngram_wait.py, trace_excl.py, step_spread.py.
 set -u
@@ -19,7 +19,8 @@ mkdir -p "$O" "$here/build/trace/cache" "$here/build/trace/tune"; cp "$here/serv
 while [ $# -gt 0 ] && [ "$1" != -- ]; do echo "$1" >> "$O/env"; shift; done; shift
 curl -sf -m 2 127.0.0.1:5810/v1/models >/dev/null && { echo "trace: port 5810 already answers" >&2; exit 1; }
 trap 'podman stop -t 120 g4r-trace >/dev/null 2>&1' EXIT
-podman run --rm --name g4r-trace --memory "${MEM:-31g}" --device /dev/kfd --device /dev/dri --group-add keep-groups --ulimit memlock=-1:-1 \
+io=(); [ -z "${G4R_IOURING:-}" ] || { python3 "$here/tools/iouring_profile.py" "$O/iouring.json"; io=(--security-opt "seccomp=$O/iouring.json"); }
+podman run "${io[@]}" --rm --name g4r-trace --memory "${MEM:-31g}" --device /dev/kfd --device /dev/dri --group-add keep-groups --ulimit memlock=-1:-1 \
   --ipc=host -p 127.0.0.1:5810:5810 -v "$home:/plugins:ro" -v "$(dirname "$model"):/model:ro" -v "$here/build/trace/cache:/cache" \
   -v "$here/build/trace/tune:/opt/radiance/share/radiance/tune" -v "$cfg:/config.yaml:ro" -v "$O:/o" \
   -e RADIANCE_HOME=/plugins:/opt/radiance/share/radiance --env-file "$O/env" --entrypoint /opt/rocm/bin/rocprofv3 $img \

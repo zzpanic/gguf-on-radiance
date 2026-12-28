@@ -1,5 +1,6 @@
 /* llama_score -- llama.cpp's log-probabilities for given tokens at given steps, for tests/kld_decode.py.
  *   llama_score MODEL.gguf SEQS.txt SCORES.txt [CPU_EXPERT_LAYERS=6] [WARM_FILE]
+ * MODEL.gguf,TABLE.gguf: a model whose lookup table is a file of its own (Hy4.1-flash; what llama.cpp calls --ple).
  * SEQS.txt: "S n_prompt n_text", the tokens, then for each text token "n id..." . SCORES.txt: a line a text token, the likeliest token
  * and the log-probability of each id, over the whole vocabulary, given everything before it.
  * The n-gram table stays in mapped host memory, as do the experts of the first CPU_EXPERT_LAYERS layers (the rest must fit on the
@@ -21,7 +22,7 @@ int main(int argc, char** argv) {
     const int cpu_layers = argc > 4 ? std::atoi(argv[4]) : 6;
     ggml_backend_load_all_from_path(std::getenv("LLAMA_LIBS"));      /* unset: beside this program */
     llama_backend_init();
-    std::vector<std::string> pat = { "ngram" };
+    std::vector<std::string> pat = { "ngram", "per_layer_token_embd" };
     for (int i = 0; i < cpu_layers; ++i) pat.push_back("blk\\." + std::to_string(i) + "\\.ffn_.*_exps");
     std::vector<llama_model_tensor_buft_override> ov;
     for (auto& p : pat) ov.push_back({ p.c_str(), ggml_backend_cpu_buffer_type() });
@@ -29,7 +30,10 @@ int main(int argc, char** argv) {
     llama_model_params mp = llama_model_default_params();
     mp.n_gpu_layers = 999;
     mp.tensor_buft_overrides = ov.data();
-    llama_model* lm = llama_model_load_from_file(argv[1], mp);
+    std::vector<std::string> files; std::string list = argv[1];
+    for (size_t a = 0, b; a <= list.size(); a = b + 1) { b = std::min(list.find(',', a), list.size()); files.push_back(list.substr(a, b - a)); }
+    std::vector<const char*> paths; for (auto& f : files) paths.push_back(f.c_str());
+    llama_model* lm = files.size() > 1 ? llama_model_load_from_splits(paths.data(), paths.size(), mp) : llama_model_load_from_file(argv[1], mp);
     if (!lm) { std::fprintf(stderr, "cannot load %s\n", argv[1]); return 1; }
     if (argc > 5) {
         const time_t t = time(nullptr);
