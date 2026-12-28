@@ -1464,13 +1464,13 @@ int g4r_proto_i8 = [] {
 }();
 /* G4R_FORCE_DECODE=1 (test only): iq2_s experts take the decode band at any token count, so a prompt goes through
  * the same kernel as decoding (the exact one, or the int8 one with G4R_I8=1), for the output test. */
-/* G4R_I8_TYPES=iq2_s,iq4_nl,iq3_s,q2_0,iq3_xxs,iq2_xxs,iq2_xs,iq1_m (default all): which types take the int8 kernel when G4R_I8=1. */
+/* G4R_I8_TYPES=iq2_s,iq4_nl,iq3_s,q2_0,iq3_xxs,iq2_xxs,iq2_xs,iq1_m,q1_0 (default all): which types take the int8 kernel when G4R_I8=1. */
 static bool g4r_i8_type(int ty) {
     static const char* const e = g4r_getenv("G4R_I8_TYPES");
     if (!e) return true;
     const char* name = ty == GG_IQ2_S ? "iq2_s" : ty == GG_IQ3_S ? "iq3_s" : ty == GG_Q2_0 ? "q2_0" : ty == GG_IQ3_XXS ? "iq3_xxs"
                      : ty == GG_IQ2_XXS ? "iq2_xxs" : ty == GG_IQ2_XS ? "iq2_xs" : ty == GG_IQ1_M ? "iq1_m"
-                     : ty == GG_IQ4_XS ? "iq4_xs" : "iq4_nl";
+                     : ty == GG_IQ4_XS ? "iq4_xs" : ty == GG_Q1_0 ? "q1_0" : "iq4_nl";
     return std::strstr(e, name) != nullptr;
 }
 /* G4R_I8_MAXM (g4r_rows.h): the most token rows of an expert step the int8 kernels are built for (default 8: four
@@ -1488,8 +1488,10 @@ static const int g4r_i8_rows = [] {
 /* The block types gg_i8_kernel has a dot for. */
 static bool g4r_i8_has(int ty) {
     return ty == GG_IQ2_S || ty == GG_IQ4_NL || ty == GG_IQ3_S || ty == GG_Q2_0 || ty == GG_IQ3_XXS || ty == GG_IQ2_XXS ||
-           ty == GG_IQ2_XS || ty == GG_IQ1_M;
+           ty == GG_IQ2_XS || ty == GG_IQ1_M || ty == GG_Q1_0;
 }
+/* G4R_I8_U2=0: the lean gate_up kernels keep three units a lane at K up to 2048 too, where two do (the same bits). */
+static const bool g4r_i8_u2 = g4r_env_rows("G4R_I8_U2", 1, 0, 1) != 0;
 /* G4R_I8_UPQ2 (default 1, read once at load): q2_0 experts wider than 1024 values (a gate or up) take the int8 kernel's
  * gate_up forms (GG_Q2_0U: rows issued together, activations held); 0 keeps the down form. The same bits. */
 int g4r_i8_upq2 = g4r_getenv("G4R_I8_UPQ2") ? std::atoi(g4r_getenv("G4R_I8_UPQ2")) : 1;
@@ -1569,12 +1571,16 @@ template <int BT> __device__ __forceinline__ void gg_sign7(uint32_t g0, uint32_t
  * f32 with the weight's own scales folded in (the activation scale is applied by the caller). */
 template <int TY> struct I8U;
 /* The types served as an expert's gate and up (K = 2560), which take the gate_up forms below. */
+/* Which of a unit's 32 values the staged dword c holds in byte t: in order, or in the weight's plane order (I8U<T>::PERM). */
+template <int PERM> __device__ __forceinline__ constexpr int gg_i8_src(int c, int t) {
+    return PERM == 1 ? (c >> 2) * 16 + 4 * t + (c & 3) : PERM == 2 ? 8 * t + c : 4 * c + t;
+}
 constexpr bool gg_i8_up(int ty) {
     return ty == GG_IQ2_S || ty == GG_IQ3_S || ty == GG_IQ3_XXS || ty == GG_IQ2_XXS || ty == GG_IQ2_XS ||
-           ty == GG_IQ1_M || ty == GG_Q2_0U;
+           ty == GG_IQ1_M || ty == GG_Q2_0U || ty == GG_Q1_0;
 }
 template <> struct I8U<GG_IQ2_S> {
-    static constexpr bool PERM = false;
+    static constexpr int PERM = 0;
     template <int RM = 2, int BT = 0>
     __device__ static __forceinline__ void dot(const uint32_t* r, int, const uint32_t* grid, const uint32_t* const* xp, const int*, int mc, float* out) {
         const float d = gg_i8_h2f<BT>(r[0]);
@@ -1601,7 +1607,7 @@ template <> struct I8U<GG_IQ2_S> {
 };
 /* iq4_nl: the 16 int8 values sit in four registers; a byte of 4-bit indices becomes int8 by two byte permutes and a select. */
 template <> struct I8U<GG_IQ4_NL> {
-    static constexpr bool PERM = false;
+    static constexpr int PERM = 0;
     /* kvalues_iq4nl = -127 -104 -83 -65 -49 -35 -22 -10 | 1 13 25 38 53 69 89 113 as little-endian dwords: */
     static constexpr uint32_t T0L = 0xBFAD9881u, T0H = 0xF6EADDCFu, T1L = 0x26190D01u, T1H = 0x71594535u;
     __device__ static __forceinline__ uint32_t cv(uint32_t idx4) {
@@ -1638,7 +1644,7 @@ template <> struct I8U<GG_IQ4_NL> {
     }
 };
 template <> struct I8U<GG_IQ3_S> {
-    static constexpr bool PERM = false;
+    static constexpr int PERM = 0;
     template <int RM = 2, int BT = 0>
     __device__ static __forceinline__ void dot(const uint32_t* r, int u, const uint32_t* grid, const uint32_t* const* xp, const int*, int mc, float* out) {
         const uint32_t qh = (r[0] >> 16) & 0xffu;
@@ -1666,7 +1672,7 @@ template <> struct I8U<GG_IQ3_S> {
  * 16 h + 4 k + t, k = 0..3, so a plane of the weight word, (w >> 2t) & 0x03030303, meets it byte for byte. The "-1" is
  * the activation's sum, taken once at staging. */
 template <> struct I8U<GG_Q2_0> {
-    static constexpr bool PERM = true;
+    static constexpr int PERM = 1;
     template <int RM = 2, int BT = 0>
     __device__ static __forceinline__ void dot(const uint32_t* r, int, const uint32_t*, const uint32_t* const* xp, const int* isum, int mc, float* out) {
         const float d = gg_i8_h2f<BT>(r[0]);
@@ -1684,9 +1690,28 @@ template <> struct I8U<GG_Q2_0> {
         for (int m = 0; m < RM; ++m) if (m < mc) out[m] = d * (float)(acc[m] - isum[m]);
     }
 };
+/* q1_0: a bit a value, weight = 2 bit - 1. As q2_0's planes: the staged dword t holds values t, 8 + t, 16 + t and 24 + t, so
+ * (w >> t) & 0x01010101 meets it byte for byte; twice the dot less the activation's sum. Exact in integers. */
+template <> struct I8U<GG_Q1_0> {
+    static constexpr int PERM = 2;
+    template <int RM = 2, int BT = 0>
+    __device__ static __forceinline__ void dot(const uint32_t* r, int, const uint32_t*, const uint32_t* const* xp, const int* isum, int mc, float* out) {
+        const float d = gg_i8_h2f<BT>(r[0]);
+        int acc[RM] = {};
+#pragma unroll
+        for (int t = 0; t < 8; ++t) {
+            const uint32_t pl = (r[1] >> t) & 0x01010101u;
+#pragma unroll
+            for (int m = 0; m < RM; ++m)
+                if (m < mc) acc[m] = gg_sd4(pl, xp[m][t], acc[m]);
+        }
+#pragma unroll
+        for (int m = 0; m < RM; ++m) if (m < mc) out[m] = d * (float)(2 * acc[m] - isum[m]);
+    }
+};
 #ifdef G4R_I8
 template <> struct I8U<GG_IQ3_XXS> {
-    static constexpr bool PERM = false;
+    static constexpr int PERM = 0;
     template <int RM = 2, int BT = 0>
     __device__ static __forceinline__ void dot(const uint32_t* r, int, const uint32_t* grid, const uint32_t* const* xp, const int*, int mc, float* out) {
         const uint32_t aux = r[3];
@@ -1710,7 +1735,7 @@ template <> struct I8U<GG_IQ3_XXS> {
 #endif
 /* iq2_xxs: one scale a sub-block, the signs and their parity as iq3_xxs', iq2's grid bytes (8, 25, 43). */
 template <> struct I8U<GG_IQ2_XXS> {
-    static constexpr bool PERM = false;
+    static constexpr int PERM = 0;
     template <int RM = 2, int BT = 0>
     __device__ static __forceinline__ void dot(const uint32_t* r, int, const uint32_t* grid, const uint32_t* const* xp, const int*, int mc, float* out) {
         const float db = gg_i8_h2f<BT>(r[0]) * (0.5f + (float)(r[2] >> 28)) * 0.25f;
@@ -1730,7 +1755,7 @@ template <> struct I8U<GG_IQ2_XXS> {
 };
 /* iq2_xs: iq2_s' two scales a sub-block. */
 template <> struct I8U<GG_IQ2_XS> {
-    static constexpr bool PERM = false;
+    static constexpr int PERM = 0;
     template <int RM = 2, int BT = 0>
     __device__ static __forceinline__ void dot(const uint32_t* r, int, const uint32_t* grid, const uint32_t* const* xp, const int*, int mc, float* out) {
         const float d = gg_i8_h2f<BT>(r[0] & 0xffffu);
@@ -1757,7 +1782,7 @@ template <> struct I8U<GG_IQ2_XS> {
  * eighth joins the scale. From the table's byte b = g + 1: 8 b - 7 or 8 b - 9 a byte at a time; adding the constant's low
  * seven bits and flipping the top one is that sum with no carry between bytes (8 b + 0x79 <= 0x89). */
 template <> struct I8U<GG_IQ1_M> {
-    static constexpr bool PERM = false;
+    static constexpr int PERM = 0;
     template <int RM = 2, int BT = 0>
     __device__ static __forceinline__ void dot(const uint32_t* r, int u, const uint32_t* grid, const uint32_t* const* xp, const int*, int mc, float* out) {
         using Q = Gg<GG_IQ1_M>;
@@ -2606,8 +2631,9 @@ int gg_moe(const RadArgs* a, RadStream s, bool gemv) {
             const long long items8 = L * ipe;
             const dim3 g8((unsigned)(items8 < 256 ? items8 : 256));
             if (g4r_i8_lean && A.x_al && K <= ((ty == GG_Q2_0 && !g4r_i8_upq2) || ty == GG_IQ4_NL ? 1024 : 3072)) {
-#define GG_I8_LEAN_B(T, BT) { if (chain) return R4D_EMIT(s, (gg_i8_lean_kernel<T, r4dchain, BT>), g8, dim3(kGgThreads), (unsigned)lds8, A); \
-                                return R4D_EMIT(s, (gg_i8_lean_kernel<T, R4dUnchained, BT>), g8, dim3(kGgThreads), (unsigned)lds8, A); }
+#define GG_I8_LEAN_B(T, BT) { if (K <= 2048 && g4r_i8_u2) GG_I8_LEAN_U(T, BT, (gg_i8_up(T) ? 2 : 3)) GG_I8_LEAN_U(T, BT, 3) }
+#define GG_I8_LEAN_U(T, BT, NU) { if (chain) return R4D_EMIT(s, (gg_i8_lean_kernel<T, r4dchain, BT, NU>), g8, dim3(kGgThreads), (unsigned)lds8, A); \
+                                return R4D_EMIT(s, (gg_i8_lean_kernel<T, R4dUnchained, BT, NU>), g8, dim3(kGgThreads), (unsigned)lds8, A); }
 #define GG_I8_LEAN(T) { if (g4r_i8_bits) GG_I8_LEAN_B(T, 1) GG_I8_LEAN_B(T, 0) }
                 if (ty == GG_IQ2_S) GG_I8_LEAN(GG_IQ2_S)
                 if (ty == GG_IQ3_XXS) GG_I8_LEAN(GG_IQ3_XXS)
@@ -2615,12 +2641,14 @@ int gg_moe(const RadArgs* a, RadStream s, bool gemv) {
                 if (ty == GG_IQ2_XXS) GG_I8_LEAN(GG_IQ2_XXS)
                 if (ty == GG_IQ2_XS) GG_I8_LEAN(GG_IQ2_XS)
                 if (ty == GG_IQ1_M) GG_I8_LEAN(GG_IQ1_M)
+                if (ty == GG_Q1_0) GG_I8_LEAN(GG_Q1_0)
                 if (ty == GG_Q2_0 && K > 1024) GG_I8_LEAN(GG_Q2_0U)
                 if (ty == GG_Q2_0) GG_I8_LEAN(GG_Q2_0)
                 if (g4r_i8_nlp) { if (g4r_i8_bits) GG_I8_LEAN_B(GG_IQ4_NL, 3) GG_I8_LEAN_B(GG_IQ4_NL, 2) }
                 GG_I8_LEAN(GG_IQ4_NL)
 #undef GG_I8_LEAN
 #undef GG_I8_LEAN_B
+#undef GG_I8_LEAN_U
             }
 #define GG_I8_EMIT_O(T, O) { if (chain) return gg_i8_emit<T, r4dchain, O>(s, g8, (unsigned)lds8, A); \
                                 return gg_i8_emit<T, R4dUnchained, O>(s, g8, (unsigned)lds8, A); }
@@ -2643,6 +2671,7 @@ int gg_moe(const RadArgs* a, RadStream s, bool gemv) {
             if (ty == GG_IQ2_XXS) GG_I8_EMIT_UP(GG_IQ2_XXS)
             if (ty == GG_IQ2_XS) GG_I8_EMIT_UP(GG_IQ2_XS)
             if (ty == GG_IQ1_M) GG_I8_EMIT_UP(GG_IQ1_M)
+            if (ty == GG_Q1_0) GG_I8_EMIT_UP(GG_Q1_0)
             if (ty == GG_Q2_0 && K > 1024 && g4r_i8_upq2) GG_I8_EMIT_UP(GG_Q2_0U)
             if (ty == GG_Q2_0) GG_I8_EMIT(GG_Q2_0)
             GG_I8_EMIT(GG_IQ4_NL)

@@ -148,7 +148,7 @@ template <int T> static void i8(const char* ty) {
                 for (int k = 0; k < 32; ++k) { x[m][k] = (int8_t)((int)rnd(255) - 127); if (i % 8 == 0) x[m][k] = x[m][k] < 0 ? -127 : 127; isum[m] += x[m][k]; }
                 for (int c = 0; c < 8; ++c) {               /* g4r_i8_body.inc's staging order */
                     uint32_t w = 0;
-                    for (int t = 0; t < 4; ++t) w |= (uint32_t)(uint8_t)x[m][I8U<T>::PERM ? (c >> 2) * 16 + 4 * t + (c & 3) : 4 * c + t] << (8 * t);
+                    for (int t = 0; t < 4; ++t) w |= (uint32_t)(uint8_t)x[m][gg_i8_src<I8U<T>::PERM>(c, t)] << (8 * t);
                     q[m][c] = w;
                 }
                 xp[m] = q[m];
@@ -260,7 +260,7 @@ int main() {
     exact<GG_Q4_K>("q4_K"); exact<GG_Q5_K>("q5_K"); exact<GG_Q6_K>("q6_K"); exact<GG_Q3_K>("q3_K"); exact<GG_IQ3_S>("iq3_s");
     exact<GG_Q2_0>("q2_0"); exact<GG_Q4_0>("q4_0"); exact<GG_Q5_0>("q5_0"); exact<GG_IQ4_XS>("iq4_xs"); exact<GG_IQ4_NL>("iq4_nl");
     i8<GG_IQ2_S>("iq2_s"); i8<GG_IQ3_S>("iq3_s"); i8<GG_IQ3_XXS>("iq3_xxs"); i8<GG_IQ4_NL>("iq4_nl"); i8<GG_Q2_0>("q2_0");
-    i8<GG_Q2_0U>("q2_0 up"); i8<GG_IQ2_XXS>("iq2_xxs"); i8<GG_IQ2_XS>("iq2_xs"); i8<GG_IQ1_M>("iq1_m");
+    i8<GG_Q2_0U>("q2_0 up"); i8<GG_IQ2_XXS>("iq2_xxs"); i8<GG_IQ2_XS>("iq2_xs"); i8<GG_IQ1_M>("iq1_m"); i8<GG_Q1_0>("q1_0");
     wmq<GG_IQ2_S>("iq2_s"); wmq<GG_IQ3_S>("iq3_s"); wmq<GG_IQ4_NL>("iq4_nl"); wmq<GG_IQ4_XS>("iq4_xs"); wmq<GG_Q2_0>("q2_0");
     wmq<GG_Q4_K>("q4_K"); wmq<GG_IQ2_XS>("iq2_xs"); wmq<GG_IQ1_M>("iq1_m"); wmq<GG_Q3_K>("q3_K"); wmq<GG_Q4_0>("q4_0");
     wmq<GG_Q5_0>("q5_0"); wmq<GG_Q1_0>("q1_0");

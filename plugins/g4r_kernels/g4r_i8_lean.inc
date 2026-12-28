@@ -33,16 +33,16 @@ __device__ __forceinline__ void gg_load_table_once(uint8_t* lds) {
 }
 
 /* One pass of MC token rows over the item's row groups. up: one weight row a wave, three units a lane. Else: three rows, one unit. */
-template <int TY, int MC, int BT>
+template <int TY, int MC, int BT, int NU>
 __device__ __forceinline__ void gg_i8_lean_pass(const GgGemvArgs& A, const uint8_t* wb, int rg0, int rg1, int p0, uint32_t livem,
                                                 int lane, int wave, const uint8_t* smem) {
     using Q = Gg<TY>;
     constexpr bool kUp = gg_i8_up(TY);
     /* Two token rows over three units: holding the activations too takes 158 registers (iq2_s), so those are read from LDS and the
      * units decoded one after the other. */
-    constexpr bool kHold = !(kUp && MC > 1);
+    constexpr bool kHold = !(kUp && MC > 1) || NU == 2;
     constexpr bool kSeq = TY == GG_IQ2_S || TY == GG_IQ3_S || TY == GG_IQ1_M;   /* or a decode of all three at once: 156, 121, 131 */
-    constexpr int NF = kUp ? 3 : 1, NJ = kUp ? 1 : 3, NRW = Q::NR > 4 ? Q::NR : 4;
+    constexpr int NF = kUp ? NU : 1, NJ = kUp ? 1 : 3, NRW = Q::NR > 4 ? Q::NR : 4;
     const uint32_t* grid = (const uint32_t*)smem;
     const int ng = A.K / 32, UK = ng;
     const uint8_t* xq = smem + A.x_off;
@@ -127,7 +127,9 @@ __device__ __forceinline__ void gg_i8_lean_pass(const GgGemvArgs& A, const uint8
     }
 }
 
-template <int TY, class CH, int BT = 0>   /* BT: G4R_I8_BITS */
+/* BT: G4R_I8_BITS. NU: units a lane of the gate_up types, 3, or 2 for K up to 2048 (G4R_I8_U2: at K = 1536 the third unit was loaded,
+ * decoded and dropped by every lane; two units also leave room to hold two token rows). The same bits. */
+template <int TY, class CH, int BT = 0, int NU = 3>
 __global__ __launch_bounds__(kGgThreads) void gg_i8_lean_kernel(GgGemvArgs A) {
     if constexpr (g4r_built(TY)) {
     static_assert(gg_i8_lean_type(TY), "a type with an int8 dot and a hold shape");
@@ -222,7 +224,7 @@ __global__ __launch_bounds__(kGgThreads) void gg_i8_lean_kernel(GgGemvArgs A) {
                     uint32_t w = 0;
 #pragma unroll
                     for (int t = 0; t < 4; ++t) {
-                        const int src = I8U<TY>::PERM ? (c >> 2) * 16 + 4 * t + (c & 3) : 4 * c + t;
+                        const int src = gg_i8_src<I8U<TY>::PERM>(c, t);
                         w |= ((uint32_t)qv[src] & 0xffu) << (8 * t);
                     }
                     d[c >> 2][c & 3] = w;
@@ -232,8 +234,8 @@ __global__ __launch_bounds__(kGgThreads) void gg_i8_lean_kernel(GgGemvArgs A) {
                 dst[1] = d[1];
             }
             lds_barrier();
-            if (mc == 2) gg_i8_lean_pass<TY, 2, BT>(A, wb, rg0, rg1, p0, livem, lane, wave, gg_smem);
-            else gg_i8_lean_pass<TY, 1, BT>(A, wb, rg0, rg1, p0, livem, lane, wave, gg_smem);
+            if (mc == 2) gg_i8_lean_pass<TY, 2, BT, NU>(A, wb, rg0, rg1, p0, livem, lane, wave, gg_smem);
+            else gg_i8_lean_pass<TY, 1, BT, NU>(A, wb, rg0, rg1, p0, livem, lane, wave, gg_smem);
         }
     }
     if (CH::on) r4d_chain_done();

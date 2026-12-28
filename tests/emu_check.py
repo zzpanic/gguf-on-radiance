@@ -99,6 +99,9 @@ static float r4d_wave_sum(float v) {
     for (int s = 16; s; s >>= 1) { for (int i = 0; i < 32; ++i) b[i] = a[i] + a[i ^ s]; std::memcpy(a, b, sizeof a); }
     return a[threadIdx.x & 31];
 }
+static float g4r_wave_sum(float v) { return r4d_wave_sum(v); }      /* g4r_wave.h: the same value, pinned for the device compiler */
+static void gg_scalar_flush() {}                                       /* a cache flush on the card; nothing to flush here */
+static const int g4r_gv_fence = 0, g4r_gv_xs12 = 0;                    /* the dispatch test's switches, at their defaults */
 #define __builtin_amdgcn_readfirstlane(x) e_lane((int)(x), 0)
 #define __builtin_amdgcn_readlane(x, l) e_lane((int)(x), (int)(l))
 static inline uint32_t e_perm(uint32_t hi, uint32_t lo, uint32_t sel) {
@@ -290,7 +293,7 @@ template <int T> static void dispatch(const char* ty) {
     say("launch", ty, n, wrong, unset);
 }
 /* E experts, tok token rows with top_k slots each; `share`: how likely a slot takes an expert the row before took. */
-template <int TY, int OLD> static void expert1(int N, int K, int E, int tok, int top_k, int share, bool table, long& n, long& wrong, long& unset) {
+template <int TY, int OLD, int NU> static void expert1(int N, int K, int E, int tok, int top_k, int share, bool table, long& n, long& wrong, long& unset) {
     using Q = Gg<TY>;
     const int T = tok * top_k;
     const long long rb = (long long)(K / Q::QK) * Q::BB;
@@ -325,16 +328,16 @@ template <int TY, int OLD> static void expert1(int N, int K, int E, int tok, int
         A.live_off = (Q::TB + 15) / 16 * 16; A.x_off = A.live_off + (E * 4 + 15) / 16 * 16;
         const int lds = A.x_off + 2 * K + 4 * (K / 32) * 4, items = L * A.ipe;
         if (f == 0) emu_launch(min(items, 32), 256, lds, [=] { gg_i8_kernel<TY, R4dUnchained, OLD>(A); });
-        else emu_launch(min(items, 32), 256, lds, [=] { gg_i8_lean_kernel<TY, r4dchain>(A); });
+        else emu_launch(min(items, 32), 256, lds, [=] { gg_i8_lean_kernel<TY, r4dchain, 0, NU>(A); });
     }
     for (size_t i = 0; i < y[0].size(); ++i) { ++n; wrong += y[0][i] != y[1][i]; unset += y[1][i] == 0x7fc1; }
 }
-template <int TY, int OLD> static void expert(const char* ty, std::initializer_list<int> Ks) {
+template <int TY, int OLD, int NU = 3> static void expert(const char* ty, std::initializer_list<int> Ks) {
     long n = 0, wrong = 0, unset = 0;
     for (int K : Ks) {
-        expert1<TY, OLD>(77, K, 40, 2, 3, 50, false, n, wrong, unset);
-        expert1<TY, OLD>(64, K, 33, 1, 5, 0, true, n, wrong, unset);
-        expert1<TY, OLD>(24, K, 300, 5, 4, 60, true, n, wrong, unset);       /* two rounds of the scan; passes of 2, 2, 1 */
+        expert1<TY, OLD, NU>(77, K, 40, 2, 3, 50, false, n, wrong, unset);
+        expert1<TY, OLD, NU>(64, K, 33, 1, 5, 0, true, n, wrong, unset);
+        expert1<TY, OLD, NU>(24, K, 300, 5, 4, 60, true, n, wrong, unset);       /* two rounds of the scan; passes of 2, 2, 1 */
     }
     say("expert", ty, n, wrong, unset);
 }
@@ -345,7 +348,10 @@ int main() {
     constexpr int UP = 196 | kI8Uni, DN = kI8Tri | kI8Uni;
     expert<GG_IQ2_S, UP>("iq2_s", { 256, 2560, 3072 }); expert<GG_IQ3_S, UP>("iq3_s", { 256, 2560 }); expert<GG_IQ3_XXS, UP>("iq3_xxs", { 256, 2560 });
     expert<GG_IQ2_XXS, UP>("iq2_xxs", { 2560 }); expert<GG_IQ2_XS, UP>("iq2_xs", { 2560 }); expert<GG_IQ1_M, UP>("iq1_m", { 2560 });
-    expert<GG_Q2_0U, UP>("q2_0 up", { 1280, 2560 });
+    expert<GG_Q2_0U, UP>("q2_0 up", { 1280, 2560 }); expert<GG_Q1_0, UP>("q1_0", { 256, 1536, 2560 });
+    /* Two units a lane (G4R_I8_U2), K up to 2048. */
+    expert<GG_Q1_0, UP, 2>("q1_0 u2", { 256, 1536, 2048 }); expert<GG_IQ2_XXS, UP, 2>("iq2_xxs2", { 1536, 2048 }); expert<GG_IQ2_XS, UP, 2>("iq2_xs2", { 1536 });
+    expert<GG_IQ2_S, UP, 2>("iq2_s u2", { 1536 }); expert<GG_IQ3_XXS, UP, 2>("iq3_xxs2", { 1536 }); expert<GG_Q2_0U, UP, 2>("q2_0 u2", { 1536 });
     expert<GG_Q2_0, DN>("q2_0", { 640, 1024 }); expert<GG_IQ4_NL, DN>("iq4_nl", { 96, 640, 1024 });
     std::puts(bad ? "FAILED" : "all passed");
     return bad != 0;

@@ -104,7 +104,7 @@
                     uint32_t w = 0;
 #pragma unroll
                     for (int t = 0; t < 4; ++t) {
-                        const int src = I8U<TY>::PERM ? (c >> 2) * 16 + 4 * t + (c & 3) : 4 * c + t;
+                        const int src = gg_i8_src<I8U<TY>::PERM>(c, t);
                         w |= ((uint32_t)qv[src] & 0xffu) << (8 * t);
                     }
                     dst[c] = w;

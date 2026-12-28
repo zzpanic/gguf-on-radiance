@@ -55,6 +55,14 @@ gate = "required"
 scope = "build"
 needs = "the SDK image, CPU"
 
+[checks.emulator]
+# Whole decode kernels on the CPU, each new form against the old one bit for bit.
+command = "tests/emu_check.sh"
+passed = "^all passed$"
+gate = "required"
+scope = "build"
+needs = "the SDK image, CPU"
+
 [checks.float-types]
 # The model plugin's shared list, read by several threads at startup: servers died with "double free" on 28 Dec 2026 (6,144-token chunks).
 command = "tests/float_types_check.sh"
@@ -71,7 +79,7 @@ scope = "build"
 needs = "the SDK image, CPU"
 
 [checks.wmma]
-command = "SO={so} tests/so_tests.sh wmma_check iq2_s iq3_s iq2_xxs iq2_xs iq1_m iq4_nl q4_K iq4_xs q3_K q4_0 q5_0 q2_0"
+command = "SO={so} tests/so_tests.sh wmma_check iq2_s iq3_s iq2_xxs iq2_xs iq1_m iq4_nl q4_K iq4_xs q3_K q4_0 q5_0 q2_0 q1_0"
 gate = "required"
 scope = "build"
 needs = "the card, LLAMA_CPP_DIR"
