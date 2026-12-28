@@ -220,6 +220,12 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [Each kernel at each step, first time on the card](2026-12-27-skill-trial.md#each-kernel-at-each-step-first-time-on-the-card) | The exact and pair-sum forms add no error anywhere. The 8-bit form's error is 0.2 to 1.9 % by step, and the steps' prices add up to the whole model's score. At the two output steps 8 bits cost most and save nothing seen |
 | [8-bit dense inputs only where they pay (27 Dec)](2026-12-27-skill-trial.md#8-bit-dense-inputs-only-where-they-pay-27-dec) | Five dense steps exact at no time lost: level with one request, 0.12 ms a step faster with two. Their error is gone at each step; the whole model's score is still to come |
 
+### [28 December 2026: Hy4.1-flash IQ2_XXS](2026-12-28-hy41-flash.md)
+
+| Section | Outcome |
+|---|---|
+| [What the header asks of the kernels](2026-12-28-hy41-flash.md#what-the-header-asks-of-the-kernels) | Open: one weight type has no kernel (`q1_0`), and the model plugin has to learn GGUF blocks in its dense layers; Radiance 2.13.0 has the model itself |
+
 ### [28 December 2026: prompts, copied drafts and the linear-attention state](2026-12-28-prompts-and-copies.md)
 
 | Section | Outcome |

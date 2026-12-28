@@ -14,6 +14,8 @@ every kernel of the five models get, within about KL 0.02 of the exact kernels a
 
 ## Next
 
+0. **Hy4.1-flash IQ2_XXS, the next model** (the maintainer, 28 Dec; branch `hy41-20261228`, kept in the private repository): a kernel for `q1_0`, then a copy of stock's `hyv4flash` that reads GGUF blocks in its dense layers
+   ([inventory](attempts/2026-12-28-hy41-flash.md)).
 1. **After v0.1.6: attention in one launch and the folded prompt kernels** (branches `attn-one-launch-20261227`, `prompt-fold-20261227`): written and benched; a full build, a KL score and a served timing are left.
 2. **What nobody has measured, in this order** (the maintainer, 27 Dec: all of it). Card scripts in `trial/`, outside the repository.
    - **Reading a prompt:** no score covers it. 30 texts against prompts with every matrix output rounded once (`G4R_CR=2`): harmless changes first, then today's kernels, then 8-bit prompt experts (`G4R_WM_I8`, branch `prompt-i8-20261227`).
