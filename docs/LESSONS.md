@@ -34,6 +34,7 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
 - **Time a rounding form over the best no-cost form,** not over the exact kernels: pair sums gave 1.6 of the 2.4 ms that 8-bit dense rows seemed to save.
 - **A stand-in for the engine must copy the engine's habits,** not what the tool expects. The recorder passed its CPU test and failed three times on the card: servers never close their plugins, a weight's last size is values and not bytes, and the down step has ten input rows a token.
 - **A test that no release check runs stops working unnoticed:** the CPU emulator of whole kernels hadn't compiled since three helpers moved (found 28 Dec). A test worth keeping is in `checks.toml`.
+- **Read registers with clang 20** (`tools/devcc.sh`): clang 18 spills 576-608 bytes on prompt kernels that ship without spills (Q3_K, IQ4_XS).
 - **Work out the rough answer by hand first** (`tools/inject/budget.py brackets`). A model's figure or a measurement outside it is a warning to look into, not a result.
 
 ## Accuracy
@@ -84,6 +85,7 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
 - **A wave number from `tid >> 5` is a vector register,** so every test on it becomes an exec-mask region; `readfirstlane` makes it scalar (`G4R_GV_UNI`).
 - A new type needs all five places: `kGgTypes`, `gg_tab_bytes`, the dispatch switches, its row in `g4r_plugin.cpp`, and the tests'
   `block_scales.h`. One missing fails quietly.
+- **A decoder can be proven bit for bit in the cloud** against gguf-py's dequantisers (`tests/decoder_gguf_py.py`), where no llama.cpp library is at hand; `decoder_check.sh` stays the check that counts.
 - Checksums can't show which operations the plugin takes from Radiance: `tests/claims_check.sh` does.
 - Radiance and this plugin both have a `gg_gemv_kernel` with different type numbers. Match a traced kernel to the pack by its count and size.
 
