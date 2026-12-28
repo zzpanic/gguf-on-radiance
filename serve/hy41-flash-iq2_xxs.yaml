@@ -16,6 +16,7 @@ models:
     placement: expert_tiered
     host-pool-mib: 14336             # pinned host pool for the experts that don't fit in VRAM
     ngram-placement: disk            # the 118 GiB lookup table is read through the page cache
+    vision-tower-placement: ram      # the image tower (0.9 GiB) is read from system memory; on the card it leaves no room for the prefill staging buffer and new prompts take twice as long
     prefix-cache-mib: 0
 defaults:
   temp: 0.0

@@ -25,6 +25,7 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
 - **The machine's notes are typed, so an old checkout describes the old machine:** v0.1.5's rerun said "no resizable BAR" with it on. Pass the newest file (`HOST_NOTES=`), and believe the server log.
 - **Compare versions within one day.** v0.1.5 scored 5 % above its own published figure after a firmware setting changed.
 - **An empty search proves nothing until it finds a case you know:** a scan of the logs for crashes missed the crash just read.
+- **Time a new prompt, not a repeated one,** even with `prefix-cache-mib: 0`: 4,096 of 4,224 tokens came from the cache and turned a 2 s gain into a 1.5 s loss. Read `prefill_tokens_total` beside the time.
 - A median hides rare waits. Look at how the steps differ, too.
 - **Lock the memory of a pack larger than the card.** An ordinary shell can't (`ulimit -Hl`), podman says nothing, and at each swap the driver stops the card: 134 s in four minutes on IQ3_S, 2 s with the limit lifted.
   `evicted_ms` under `/sys/class/kfd/kfd/proc/` counts it. `ab.sh` now says UNLOCKED MEMORY and FROZE.
