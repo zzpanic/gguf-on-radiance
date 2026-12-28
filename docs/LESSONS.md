@@ -49,6 +49,7 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
 - **A place that chooses has no size of error:** count how often the choice changes.
 - **Follow the order of the calculation:** experts of a layer are blended and forgive most, the output layer forgives nothing.
 - **Parts add up well above the noise floor, not near it:** 5 % errors in two parts came to 0.0117 for 0.0122 expected, but five tiny ones to half their sum. The run with everything on decides.
+- **Score a model with its own chat template too.** On raw text Hy4.1-flash jumps at a few steps in every engine: KL 0.0125 there, 0.0023 on chat.
 - **A switch that did nothing looks perfectly safe,** and so does a control that did nothing. Check that an arm's scores differ from the exact one's.
 - **Work out how many samples a question needs before the run,** and count texts, not steps: 132 show 0.002 in the mean KL, 0.001 takes 500 or more. "No difference seen" is worth only the
   smallest difference the run could have shown.

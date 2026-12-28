@@ -1,6 +1,8 @@
 /* llama_score -- llama.cpp's log-probabilities for given tokens at given steps, for tests/kld_decode.py.
  *   llama_score MODEL.gguf SEQS.txt SCORES.txt [CPU_EXPERT_LAYERS=6] [WARM_FILE]
  * MODEL.gguf,TABLE.gguf: a model whose lookup table is a file of its own (Hy4.1-flash; what llama.cpp calls --ple).
+ * SCORE_STEPS=1: the reply one token at a time, as a server writes it. That is also the control for llama.cpp's own spread: in batches it
+ *   copies experts kept in RAM to the card, so another CPU_EXPERT_LAYERS gives the same bits; a token at a time they run on the CPU.
  * SEQS.txt: "S n_prompt n_text", the tokens, then for each text token "n id..." . SCORES.txt: a line a text token, the likeliest token
  * and the log-probability of each id, over the whole vocabulary, given everything before it.
  * The n-gram table stays in mapped host memory, as do the experts of the first CPU_EXPERT_LAYERS layers (the rest must fit on the
@@ -55,6 +57,7 @@ int main(int argc, char** argv) {
     FILE* out = std::fopen(argv[3], "w");
     if (!in || !out) { std::fprintf(stderr, "cannot open the sequences or the scores\n"); return 1; }
     llama_batch batch = llama_batch_init(kBatch, 0, 1);      /* deprecated for llama_batch_ext_init; still right */
+    const bool steps = std::getenv("SCORE_STEPS") != nullptr;
     std::string s;
     int np, nt, seq = 0;
     long long done = 0;
@@ -70,8 +73,9 @@ int main(int argc, char** argv) {
             for (int& t : v) { in >> t; if (!in || t < 0 || t >= nv) { std::fprintf(stderr, "bad id in sequence %d\n", seq); return 1; } }
         }
         llama_memory_clear(llama_get_memory(ctx), true);
-        for (int p0 = 0; p0 < n - 1; p0 += kBatch) {               /* the last token predicts nothing we score */
-            const int m = std::min(kBatch, n - 1 - p0);
+        for (int p0 = 0, m; p0 < n - 1; p0 += m) {                 /* the last token predicts nothing we score */
+            m = std::min(kBatch, n - 1 - p0);
+            if (steps) m = p0 >= np ? 1 : std::min(m, np - p0);    /* the prompt in batches, then the reply a token at a time */
             batch.n_tokens = m;
             for (int j = 0; j < m; ++j) {
                 batch.token[j] = tok[(size_t)(p0 + j)]; batch.pos[j] = p0 + j;

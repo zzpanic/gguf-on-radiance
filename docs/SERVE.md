@@ -13,7 +13,7 @@ serve the other builds, each with its config in `serve/`.
 The server listens on `127.0.0.1:5810` only and serves the model as `qwen3.8-flash-next-coder` (or `qwen3.8-flash-next`, for every Flash-Next build)
 through Radiance's OpenAI-compatible API. Nothing else may use the card while it runs.
 
-`MODEL=PATH` serves another pack, `G4R_HOME=DIR` another plugin build (`tools/build.sh` makes
+`MODEL=PATH` serves another pack, `G4R_IOURING=1` lets the container read a lookup table in parallel (Hy4.1-flash: more than twice as fast on new text), `G4R_HOME=DIR` another plugin build (`tools/build.sh` makes
 `build/release/radiance_home`). `G4R_ENV` adds `podman` flags.
 
 ## Smoke test
