@@ -80,6 +80,7 @@ the 32-bit multiply counted as four.
 | The draft head routes to fewer experts | text-exact | lost on the Coder (14 Dec: no gain, and a head narrower than the routing buffers broke `moe_gather`) | IQ3_S: the head's copies, about 0.05 ms at 1K, 0.75 at 128K | Reopen only for IQ3_S at long context, with the routing rows made the head's own width |
 | The draft head's own experts always kept on the card | exact | open: settings or an upstream request | **measured on the Coder: about 0.5 ms a step after a 34,000-token prompt** ([record](attempts/2026-12-28-prompts-and-copies.md)), nothing after a short one | TP4-Lab keeps all 512 (`7c0367a`, `83821ac`); its gain is not stated apart. Costs their size in VRAM, which other experts then lose |
 | Missing experts computed by the CPU | lossy (other bits) | open | Strata: IQ3_S 86 to 95 tok/s at 8K on many cores | Our host has four cores. Time one expert there before anything |
+| Eviction by predicted reuse, missed experts in scratch frames (SeqMoE, Ferry) | exact | open: replay a logged route through an ideal cache first, for the most it can give | up to about 3 ms if hits reach 97 % | Radiance's placement: an upstream issue |
 | More copies ahead: the second DMA engine's slots (`kXpSlots = 2`, set for PCIe 4.0) | exact | open | the share of copies that aren't predicted now | Radiance's own code: an upstream issue, not a plugin |
 | `expert-profile` placement | exact | **served** | | won at every depth on 2.11.0 |
 | Hottest experts pinned on the card | exact | lost (RDNA boosts, IQ3_S on this card: hit rate 94.75 to 92.89 %) | | |
@@ -140,7 +141,8 @@ Sorted by gap. "Most" is the part's gap or the share a candidate can reach, whic
 | | float compares as integers in the top-k | exact | rejected: the same cost here | |
 | Linear attention (stock) | the state in f16 (`G4R_GDN_F16=1`) | lossy | **won** ([record](attempts/2026-12-27-fast-set.md)), on with the 8-bit hyper-connections (v0.1.6); drafts accepted as before | 2.5-3.8 % with one request |
 | | the update stores its heads in the GGUF's order, so no regroup launch (`G4R_GDN_RG=1`) | exact | no gain served | |
-| | two workgroups a head (Radiance's VS form, today only for rotated int8 codes) | exact if its row-norm partials keep their order | open | up to half the update's 0.6 ms, unmeasured |
+| | two workgroups a head (Radiance's VS form, today only for rotated int8 codes) | exact if its row-norm partials keep their order | open; likely 0: RadianceQwen4 measured it on an R9700 and keeps one workgroup at 32 sequence-heads or more, our size ([outside code](attempts/2026-12-28-outside-code.md)) | about 0 with one request |
+| | the state's address after one dependent load, not three, when the six slot columns match; the next accepted token's k values fetched ahead in the replay | exact | open (our copy, `g4r_gdn_ru.hip`) | 0.05-0.13 ms (est.) |
 | Small bf16 (stock) | `ssm_ab` computed inside the update's prologue (no launch) | order: not stock's tuned split | open | 0.1-0.15 ms |
 | | the regroup folded into `ssm_out` (B5) | exact | lost | |
 | Output layer (ours) | anything that rounds | lossy | rejected: nothing after it softens an error (185 times a harmless change at 5 %) | 0.02 ms gap: finished |
@@ -203,7 +205,7 @@ The steps for a test are in the skills `accuracy-budget` and `score-accuracy`; t
 ## From others' pull requests
 
 From the pull-request pass over the mined sources and the main engines (full list, sources and their figures in
-`pr-mining/ideas.md`). Only ideas not already in the tables above and not tried here. Every figure is the other project's, on its own machine.
+`pr-mining/ideas.md`), and the pass over their code ([outside code](attempts/2026-12-28-outside-code.md)). Only ideas not already in the tables above and not tried here. Every figure is the other project's, on its own machine.
 "Cheap" = a trace, an ISA listing or a sysfs read, no build.
 
 | Candidate | Part | Class | Status | Their figure | Source |
@@ -241,3 +243,16 @@ From the pull-request pass over the mined sources and the main engines (full lis
 | Host-device batch copies running as blit kernels on the CUs (HIP 7.16+) | expert copies | exact | open, cheap (trace) | none stated | vLLM #65559 |
 | Prompt kernels compiled for fewer waves, so more registers each (`amdgpu_waves_per_eu`) | dense and expert prompt kernels; dense rows at 9-16 | exact | no room: the main prompt kernels already use 208 to 256 of the 256 registers a wave can have, so fewer waves give no more. The `iq3_s` spill needs a form with fewer live values | +15 % at 9, 12 and 16 rows with 9 or 6 waves, gfx1201; 2-8 % slower for plain kernels at 1-8 rows | boosts #636 (r633) |
 | Drafts copied from earlier text, on text that repeats: file edits, tool calls (`draft-suffix`) | draft | exact | **won** ([record](attempts/2026-12-28-prompts-and-copies.md)): match 12, score 0.8, up to 3 drafts, into v0.1.6. Up to 7 loses with two requests | agent turns +4 %, one request or two; whole-file rewrites +37 and +12 %, chats nothing; elsewhere +19 % on a recall prompt | boosts #626 (r624); Maya `efe03544` |
+| Hyper-connection weights as 6-bit integers and a scale per 16, only where every value gives back its bf16 bits | hyper-connections (stock) | exact | open: first count the Coder's groups that fit (CPU, no card); a narrower form needs the maintainer's rule | Qwen4's up weights fit whole tensors | Strata #11970 |
+| A draft token cut at the first router when it brings in too many new experts | extra rows, expert copies | exact | open, priced from a route log first | 1.06x, Qwen3.6-35B-A3B | HybridSpec, arXiv 2611.04055 |
+| Experts reused across a verify window, core experts kept (CoPrune) | expert copies (IQ3_S) | lossy | open, simulated on a route log first | +19-20 %, 512 experts, one GPU | LuckySpec, arXiv 2612.19204 |
+| Dense one-token rows sharing an input in one persistent launch, activations and scales decoded once | dense rows | exact | open (with "one launch for matrices that share an input") | decode +11 %, KL 0 (CUDA) | project-maya #1413; Strata #11941 |
+| Output-layer screen bounded from the stored `q6_K` high bits, no extra copy | output layer, greedy only | exact | open | none stated | Strata #11966 |
+| Expert combine over more blocks | expert sum | exact | open, cheap (block count) | three times the blocks; SGLang's verify combine 1.2-3.3x | Strata #11923; SGLang #62131 |
+| Experts' weighted sum done inside the down launch (last block by a counter, or one block per token walking every slot) or inside the hyper-connection write (stock does that only at 2-6 cards) | expert sum | exact if each slot keeps its rounding and the order | open; hipfire's form was level for them | none stated (ours, est.: 0.1-0.25 ms, all packs) | boosts `mmvq-moe.cu`; ExLlamaV3 `exl3_moe_coop`; vLLM `moe_w4a8_down_kernel`; RadianceQwen4 `ar_gather_hc_write_1rank` |
+| Four 16-row tiles a prompt expert block where runs average 48 rows or more (ours: three) | prompt experts | exact | open (ours, est.: up to about 6 % of the prompt expert kernels, 0.8 s of 13.2 at 135K) | stock: a block of four costs about a quarter more than three; used for `iq2_xxs` | stock `gg_wm_mt` |
+| Dense rows from two token rows as one wave a block, one weight row a wave, no LDS, no barrier | dense rows | exact | open (a lighter form of `G4R_GV_HOLD`; ours, est.: 0.1-0.4 ms) | tuned for gfx1201, no figure | llama.cpp `mmvq-config-rdna4.cuh` |
+| An empty block where a launch has 256 blocks (65,536 work-items), off gfx1201's dispatch stall | expert launches at two rows (both at 256 blocks) | exact | open; probably 0 here: `G4R_GV_PAD` gained nothing on dense launches at the same sizes | 14.0 against 3.1 us a launch in a HIP graph, R9700 | boosts `rdna4-grid-stall-pad`; ROCm/TheRock#8634 |
+| The three-word iq types' weights read in 4-block chunks with 8-byte loads, spread through LDS | `iq2_xxs`, `iq1_m` experts | exact | open (ours, est.: 0.1 ms or less, IQ2_XS) | none stated | stock `md_step_stg` |
+| `--expert-early-promote`, `--expert-fast-adapt` | IQ3_S's copies | exact (settings) | open; stock or TP4-Lab's, unchecked | none stated | TP4-Lab `core/config.cpp` |
+| A token's lowest-weight experts run a layer late, off the critical path; for IQ3_S, those not on the card | IQ3_S's copies | lossy | open, parked area | 1-4 deferred advised, 5-7 "noticeable accuracy loss" | KTransformers `select_deferred_experts` |

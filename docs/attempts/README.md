@@ -259,6 +259,31 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | Section | Outcome |
 |---|---|
 | [Streaming the publisher's files into the converter](2026-12-29-streamed-packs.md#streaming-the-publishers-files-into-the-converter) | Written and tested in the cloud on made-up data: `tools/wstream.py build PACK` builds any pack in `streams.toml` from its |
+### [28 December 2026: kernel time still open on the five packs](2026-12-28-kernel-time-left.md)
+
+| [The short answer (28 Dec)](2026-12-28-kernel-time-left.md#the-short-answer-28-dec) | Some is left, but less than it looks: most of the time above the floors is either already written behind switches waiting for a card run, or has no known cure. New, unwritten kernel work adds up to about 0.4-0.9 ms a step on the Coder and IQ3_S, all exact or near-exact; the biggest single piece is IQ2_XS's dense iq4 rows, up to about 1.8 ms est., and it is written (`claude/project-thread-s79dai`) |
+| [The Coder, and IQ3_S with it (28 Dec)](2026-12-28-kernel-time-left.md#the-coder-and-iq3_s-with-it-28-dec) | About 3.3 ms above the floors in kernels; 0.3-0.6 written, 0.4-0.9 open in small exact pieces, about 1-1.5 without a candidate |
+| [IQ2_XS, Q2_0 and IQ3_XXS (28 Dec)](2026-12-28-kernel-time-left.md#iq2_xs-q2_0-and-iq3_xxs-28-dec) | Each has about 1.5-2.6 ms a step of kernel gaps est., nearly all in dense types the Coder hardly has, and all but the output layers written behind switches never built |
+| [Prompts (28 Dec)](2026-12-28-kernel-time-left.md#prompts-28-dec) | The largest gap by ratio, but the exact items are small; the big lever rounds and may not pay on this card |
+| [What was counted as covered (28 Dec)](2026-12-28-kernel-time-left.md#what-was-counted-as-covered-28-dec) | Served, in v0.1.6, written, or ruled out: listed so the coverage can be checked |
+| [Resizable BAR and the launch cost (28 Dec)](2026-12-28-kernel-time-left.md#resizable-bar-and-the-launch-cost-28-dec) | Never measured on this card: BAR has stayed at 256 MiB in every served run, so nobody knows whether a launch gets cheaper with it. The 0.3-0.5 ms figure is hipfire's 3 % applied to our step, not a measurement |
+| [What it would take (28 Dec)](2026-12-28-kernel-time-left.md#what-it-would-take-28-dec) | One trace each first; then the paused three-pack build, which already holds most of the written forms |
+
+### [28 December 2026: speedups in outside repositories' code](2026-12-28-outside-code.md)
+
+| [What was read, and how far](2026-12-28-outside-code.md#what-was-read-and-how-far) | 18 repositories at their newest commit, read by four readers in parallel, each against our plugin's source, SHORTCUTS.md and attempts/; Codeberg and Hugging Face were refused, so upstream Radiance was read through RadianceTP4-Lab's copy of 2.13 |
+| [The new speedups, ranked](2026-12-28-outside-code.md#the-new-speedups-ranked) | Nothing big: the outside code holds about 0.3-0.7 ms a step of new exact work on all five packs in small pieces, an exact prompt change worth up to about 6 % of the prompt expert kernels, and two no-build checks that could explain the routed experts' missing millisecond, both with evidence against them already on file |
+| [What the code changes in rows we already had](2026-12-28-outside-code.md#what-the-code-changes-in-rows-we-already-had) | Two workgroups a head for the linear-attention update probably gives nothing at our size; the router and its top-k are already one launch; DARTree's cheap extra row is two cards' floor, not a target for one |
+| [Read, and nothing new for us](2026-12-28-outside-code.md#read-and-nothing-new-for-us) | Most of the outside decode code is at or behind ours for these shapes; the int8 and f16 prompt forms are lossy and already listed |
+| [For the PC, the maintainer decides](2026-12-28-outside-code.md#for-the-pc-the-maintainer-decides) | Two trace readings and one bench run need no build; the exact kernel items go into the next build, smallest first |
+
+### [28 December 2026: speedups others found or shipped since the 27 December review](2026-12-28-reference-mining.md)
+
+| [What was read, and how far](2026-12-28-reference-mining.md#what-was-read-and-how-far) | About 1,550 pull-request heads and branch tips that moved between 26 December 17:00 UTC and 28 December 01:30 UTC in 33 repositories, about 45 of them read by message or diff, plus 12 papers and the six sources `mined.toml` lists as moved |
+| [The new speedups, ranked](2026-12-28-reference-mining.md#the-new-speedups-ranked) | One exact lead could give the 8-bit hyper-connections' speed with no loss, if a check of the Coder's own weights finds them on a 6-bit grid; the rest are an exact draft cut by expert count, a lossy expert reuse for IQ3_S, and three smaller exact forms |
+| [Already ours, or no use here](2026-12-28-reference-mining.md#already-ours-or-no-use-here) | The deferred delta-net update is already stock Radiance; the grid tables in LDS, the int8 staging inside the kernel and the 24-bit multiplies are ours already; tree drafts, multi-GPU work and other vendors' kernels don't apply |
+| [Lossless ways left to speed up experts read from RAM (Patrick's follow-up)](2026-12-28-reference-mining.md#lossless-ways-left-to-speed-up-experts-read-from-ram-patricks-follow-up) | Not quite exhausted: three exact levers are left, all in where experts sit and when they are copied (Radiance's code), none in our kernels; the first job is a trace of IQ3_S, whose 8.5 ms of copies is arithmetic, never traced |
+| [For the PC, the maintainer decides](2026-12-28-reference-mining.md#for-the-pc-the-maintainer-decides) | One CPU script decides whether row 1 is worth anything; two route-log readings price rows 2 and 3; none needs the card |
 
 ### [Earlier write-offs, and tests that could not measure](earlier-write-offs.md)
 

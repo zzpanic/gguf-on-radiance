@@ -52,6 +52,7 @@ In order of promise, after a pass through the sources in `mined.toml` (22 Decemb
 6. **Images:** nothing useful in the sources. Time one, small and full size, before deciding anything.
 
 What the sources rule out is in [22 December's log](worklog/20261222-worklog.md).
+Kernel time still open on each pack, with what covers it: [28 December's record](attempts/2026-12-28-kernel-time-left.md). First a trace of each pack.
 
 - Take out our hyper-connection rows and `G4R_MOE_SPLIT`; the DFlash2 code in `qwen4exp_gguf`; the expert profile on other text; the other three Flash-Next packs, tuned one at a time ([OPTIMISING.md](OPTIMISING.md)).
 
