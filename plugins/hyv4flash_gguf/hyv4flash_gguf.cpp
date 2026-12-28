@@ -61,6 +61,7 @@
 #include <arch/rad_block_hc.h>   // HcProject; hyv4flash_common.h imports rad::arch
 
 #include "chat.h"
+#include "../qwen4exp_gguf/g4r_inj_site.h"   // G4R_INJ: a known error at one place, off unless set (docs/INJECTION.md)
 
 #include <functional>
 #include <memory>
@@ -92,6 +93,9 @@ struct Layer {
     /* The same stream a projection would read, for deriving a vector offline
      * (RADIANCE_HY4_TAPS=1 + RADIANCE_DUMP_BUF=dbg.cvec.<l>:<rows>). Off, not declared. */
     Tap t_cvec{};
+    /* G4R_INJ, 0 unless a rule names them: the normed input after each read, the streams after each write. Any rule on a
+     * place of the model leaves the fused junctions out, so that each of these buffers is written before it is read. */
+    rad_op inj_read_a = 0, inj_read_f = 0, inj_stream_a = 0, inj_stream_f = 0;
 };
 
 struct Model {
@@ -747,7 +751,7 @@ static int trunk_layer(RadBuilder* b, Model& m, int l, MoeQ::Src* msrc,
     /* on an Engram layer, fuse engram_gate -> hc_attn.pre -> attn_norm [-> rotated int8 codes]. */
     if (lay.engram >= 0) {
         Engram& eg = m.engrams[(size_t)lay.engram];
-        const bool calib_on = m.calib.on() || calib_dir() != nullptr;
+        const bool calib_on = m.calib.on() || calib_dir() != nullptr || g4r_inj::any_model_rule();
         const Codes::Pair* ep = nullptr;
         if (Engram::can_attn_fuse(b, s, T, calib_on) && E % 128 == 0) {
             const CodeForm f = lay.attn.premap_in(b, nm, s, l, ap);
@@ -760,7 +764,7 @@ static int trunk_layer(RadBuilder* b, Model& m, int l, MoeQ::Src* msrc,
     /* The previous layer's junction into this connection (one with an Engram in front of it,
      * or a steered layer whose projection modifies `m.tr.h` between `j_end` and the next layer,
      * declared its tail 0 form behind the previous layer). */
-    if (l > 0 && lay.engram < 0 && !m.layers[(size_t)l - 1].j_end &&
+    if (l > 0 && !g4r_inj::any_model_rule() && lay.engram < 0 && !m.layers[(size_t)l - 1].j_end &&
         !m.layers[(size_t)l - 1].proj.steered()) {
         Layer& pv = m.layers[(size_t)l - 1];
         const Codes::Pair* jp = nullptr;
@@ -773,6 +777,8 @@ static int trunk_layer(RadBuilder* b, Model& m, int l, MoeQ::Src* msrc,
                                       pv.ffn.post_gain, &lay.hc_attn, lay.attn_gain, m.tr.xn,
                                       pv.ffn.op_join, pv.ffn.op_ar, jp));
     }
+
+    lay.inj_read_a = g4r_inj_site::declare(b, g4r_inj::S_READ, 2 * l, m.tr.xn, E, T, "bf16");
 
     /* The layer's latent group, declared before its first store; a sparse layer's indexer
      * groups before the first pool. */
@@ -836,6 +842,7 @@ static int trunk_layer(RadBuilder* b, Model& m, int l, MoeQ::Src* msrc,
         HY4_NEED(m.pack_h && m.pack_post, "cast (last layer streams and post)");
     }
     RAD_ARCH_TRY(lay.hc_attn.declare_post(b, s, T, m.tr.h, m.tr.post, m.tr.y));
+    lay.inj_stream_a = g4r_inj_site::declare(b, g4r_inj::S_STREAM, 2 * l, m.tr.h, s.hc * E, T, "bf16");
     RAD_ARCH_TRY(lay.t_mid.declare(b, nm, T, "resid_mid", l, RAD_BF16, s.hc * E, m.tr.h));
 
     RAD_ARCH_TRY(lay.hc_ffn.declare(b, nm, s, T, nm.f("blk.%d.hc_ffn", l),
@@ -856,12 +863,15 @@ static int trunk_layer(RadBuilder* b, Model& m, int l, MoeQ::Src* msrc,
         Codes* cs = codes_of(b);
         if (cs && f.i8 && f.rot && f.g8 == RAD_SCALE_GROUP) jq = cs->get(E, f.g8, "junc_ffn_in");
     }
-    RAD_ARCH_TRY(lay.j_mid.declare(b, s, g, T, m.tr, lay.attn.w.o, 0, lay.attn.post_gain,
+    if (!g4r_inj::any_model_rule())
+        RAD_ARCH_TRY(lay.j_mid.declare(b, s, g, T, m.tr, lay.attn.w.o, 0, lay.attn.post_gain,
                                    &lay.hc_ffn, lay.ffn_gain, m.tr.xn, 0, lay.attn.op_ar, jq));
+    lay.inj_read_f = g4r_inj_site::declare(b, g4r_inj::S_READ, 2 * l + 1, m.tr.xn, E, T, "bf16");
     RAD_ARCH_TRY(lay.t_ffn_in.declare(b, nm, T, "ffn_in_norm", l, RAD_BF16, E, m.tr.xn));
     RAD_ARCH_TRY(lay.ffn.declare(b, nm, s, g, l, m.tr.xn, m.tr.y, m.mw, m.dense_gu, &m.dense_ff,
                                  m.dense_out, msrc, lay.j_mid.codes_if(), &m.mw.sff));
     RAD_ARCH_TRY(lay.hc_ffn.declare_post(b, s, T, m.tr.h, m.tr.post, m.tr.y));
+    lay.inj_stream_f = g4r_inj_site::declare(b, g4r_inj::S_STREAM, 2 * l + 1, m.tr.h, s.hc * E, T, "bf16");
     /* An Engram opens the next layer, or a control-vector projection steers this layer's residual
      * streams before the next layer / final head reads them: the junction stops behind the write
      * (tail 0) so `lay.proj` runs on `m.tr.h` before the consumer reads it. */
@@ -870,7 +880,7 @@ static int trunk_layer(RadBuilder* b, Model& m, int l, MoeQ::Src* msrc,
                        (cvec && cvec->mode == RAD_CVEC_MODE_CAST && HcCastAdd::eligible(g, l, cvec)));
     for (int e : s.engram_layers)
         if (e == l + 1) need_tail0 = true;
-    if (need_tail0)
+    if (need_tail0 && !g4r_inj::any_model_rule())
         RAD_ARCH_TRY(lay.j_end.declare(b, s, g, T, m.tr, lay.ffn.junction_a(),
                                        lay.ffn.junction_b(), lay.ffn.post_gain, nullptr, 0, 0,
                                        lay.ffn.op_join, lay.ffn.op_ar, nullptr));
@@ -1368,6 +1378,7 @@ static void step(RadCtx* c, const RadBatch* batch) {
         l.t_attn_post.step(c, brows(m.tr.post, T), T);
         if (!entered_layer)
             RAD_ISSUE_N(c, l.op_attn_norm, T, brows(m.tr.x, T), RAD_W(l.attn_gain), brows(m.tr.xn, T));
+        if (l.inj_read_a) RAD_ISSUE_N(c, l.inj_read_a, T, brows(m.tr.xn, T));
         StepPlan lp = p;
         const int32_t* meta = nullptr;
         const TailLayout tl(p.S, p.P, meta ? meta[0] : 0, batch->rope_pos != nullptr);
@@ -1429,6 +1440,7 @@ static void step(RadCtx* c, const RadBatch* batch) {
         }
         m.calib.after_attn(c, (int)i, rows.n);
         if (!jm) l.hc_attn.post_add(c, m.tr.y, m.tr.post, m.tr.h, rows.n);
+        if (l.inj_stream_a) RAD_ISSUE_N(c, l.inj_stream_a, rows.n, brows(m.tr.h, rows.n));
         l.t_mid.step(c, brows(m.tr.h, rows.n), rows.n);
 
         if (!jm) l.hc_ffn.pre(c, m.tr.h, m.tr.x, m.tr.post, rows.n);
@@ -1436,6 +1448,7 @@ static void step(RadCtx* c, const RadBatch* batch) {
         l.t_ffn_post.step(c, brows(m.tr.post, rows.n), rows.n);
         if (!jm)
             RAD_ISSUE_N(c, l.op_ffn_norm, rows.n, brows(m.tr.x, rows.n), RAD_W(l.ffn_gain), brows(m.tr.xn, rows.n));
+        if (l.inj_read_f) RAD_ISSUE_N(c, l.inj_read_f, rows.n, brows(m.tr.xn, rows.n));
         l.t_ffn_in.step(c, brows(m.tr.xn, rows.n), rows.n);
         m.calib.after_ffn_norm(c, (int)i, rows.n);
         if (!l.ffn.step(c, queries, je)) return;
@@ -1445,6 +1458,7 @@ static void step(RadCtx* c, const RadBatch* batch) {
         }
         m.calib.after_ffn(c, (int)i, rows.n);
         if (!je) l.hc_ffn.post_add(c, m.tr.y, m.tr.post, m.tr.h, rows.n);
+        if (l.inj_stream_f) RAD_ISSUE_N(c, l.inj_stream_f, rows.n, brows(m.tr.h, rows.n));
         l.proj.step(c, batch, 0, rows.n);
         l.t_cvec.step(c, brows(m.tr.h, rows.n), rows.n);
         l.t_resid.step(c, brows(m.tr.h, rows.n), rows.n);

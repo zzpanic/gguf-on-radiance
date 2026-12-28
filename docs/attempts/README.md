@@ -238,6 +238,7 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [Against the full-precision model](2026-12-28-hy41-flash.md#against-the-full-precision-model) | on raw text the 2-bit weights are far from the original: KL 0.85, the same likeliest word 71.9 % of the time. It is the published file's loss, not the server's; not measured on chat |
 | [Pictures](2026-12-28-hy41-flash.md#pictures) | works up to 2,048 x 2,048 with the image tower in RAM; 14 answers of 14 equal llama.cpp's word for word, its two misreadings too |
 | [The image tower and the staging buffer](2026-12-28-hy41-flash.md#the-image-tower-and-the-staging-buffer) | fixed in the configs: with `vision-tower-placement: ram` new prompts take 40 % less time, and writing is as fast as before |
+| [A drafted step, and what each step can stand](2026-12-28-hy41-flash.md#a-drafted-step-and-what-each-step-can-stand) | checking 3 tokens costs 30.9 ms against 20.5 for one, and 8 of the 10.4 more are experts; the served kernels aren't told apart from a harmless change |
 
 ### [28 December 2026: prompts, copied drafts and the linear-attention state](2026-12-28-prompts-and-copies.md)
 

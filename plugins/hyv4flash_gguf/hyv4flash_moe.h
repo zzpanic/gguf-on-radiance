@@ -18,6 +18,7 @@
 #include <arch/rad_block_moe_q.h>
 
 #include "hyv4flash_common.h"
+#include "../qwen4exp_gguf/g4r_inj_site.h"
 
 namespace hyv4flash {
 
@@ -208,6 +209,7 @@ struct MoeWire {
     rad_buf sgu = 0;       /* [T, 2 * ff_shared] */
     rad_buf sff = 0;       /* [T, ff_shared]; 0 while every shared arm folds (GatedMlp::declare) */
     rad_buf sout = 0;      /* [T, n] */
+    rad_buf inj_route = 0; /* [T, n], only while G4R_INJ names a place of the model */
     MoeQ::Wire moe{};
     /* The routed arm's activation codes, by the experts' format (Ffn::arm): none for bf16
      * experts; for the codebook forms (w4nl64a8h, w5nl64a8h, w6nl64a8h) the rotated E4M3 pairs of
@@ -230,6 +232,7 @@ struct MoeWire {
          * it at the first layer that needs it. Declared on the wire it was charged for the whole
          * program, and the fixed region carried it at every step size. */
         sout = bf("moe.shared_out", { T, s.n_embd });
+        if (g4r_inj::any_model_rule()) inj_route = bf("moe.inj_route", { T, s.n_embd });
         auto& w = moe;
         w.logits = decl_b(b, nm.f("moe.router_logits"), RAD_F32, { T, s.n_expert });
         w.ids = decl_b(b, nm.f("moe.expert_ids"), RAD_I32, { T, k });
@@ -299,6 +302,8 @@ struct Ffn {
     rad_op op_join = 0, op_ar = 0;
     rad_weight post_gain = 0;
     rad_op op_post_norm = 0;
+    rad_buf inj_route = 0;                                       /* G4R_INJ, 0 unless a rule names them */
+    rad_op op_inj_copy = 0, op_inj_router = 0, op_inj_block = 0;
     Tap t_logits{}, t_ids{}, t_w{}, t_routed_in{}, t_experts_out{}, t_routed_out{}, t_shared{},
         t_out{};
 
@@ -450,6 +455,15 @@ struct Ffn {
             MoeQ::Wire mw = w.moe;
             mw.h = w.lat;
             mw.route = xf;
+            /* G4R_INJ on the router: the choice is one launch, scores included, so the error goes on a copy of its input
+             * that nothing else reads. */
+            if (g4r_inj::model_wants(g4r_inj::S_ROUTER, l)) {
+                inj_route = w.inj_route;
+                op_inj_copy = decl_copy(b, T, s.n_embd, RAD_BF16, xf, inj_route);
+                HY4_NEED(inj_route && op_inj_copy, "cast (G4R_INJ, the router's input)");
+                op_inj_router = g4r_inj_site::declare(b, g4r_inj::S_ROUTER, l, inj_route, s.n_embd, T, "bf16");
+                mw.route = inj_route;
+            }
             /* the gather writes the sum's rotated int8 codes in the launch that sums it, and
              * ffn_latent_out reads them in place of its own quantiser, where that linear's weight is
              * rotated int8 at a group the latent divides (probed here, as lat_in's is above; the
@@ -463,6 +477,7 @@ struct Ffn {
                                          { nm.ckpt("%s.routed_expert_up_proj.weight", mp) }, w.lat,
                                          w.routed));
             lat_out.fed_codes = nullptr;
+            op_inj_block = g4r_inj_site::declare(b, g4r_inj::S_MOE_BLOCK, l, w.routed, s.n_embd, T, "bf16");
             RAD_ARCH_TRY(shared.declare(b, nm, g, s, l, nm.f("blk.%d.ffn_gate_up_shexp", l),
                                         nm.f("blk.%d.ffn_down_shexp", l),
                                         nm.ckpt("%s.shared_experts", mp), s.n_ff_shared_r, xf,
@@ -560,6 +575,8 @@ struct Ffn {
         } else {
             lat_in.step(c, act(xf), w.lat.x, T);
             t_routed_in.step(c, brows(w.lat.x, T), T);
+            if (op_inj_copy) RAD_ISSUE_N(c, op_inj_copy, T, brows(xf, T), brows(inj_route, T));
+            if (op_inj_router) RAD_ISSUE_N(c, op_inj_router, T, brows(inj_route, T));
             if (shared_side) {
                 /* The shared arm behind the router's and the routed GEMMs' launches. */
                 moe.step(c, batch);
@@ -572,6 +589,7 @@ struct Ffn {
             t_w.step(c, brows(w.moe.ew, T), T);
             t_experts_out.step(c, brows(w.lat.x, T), T);
             lat_out.step(c, w.lat, w.routed, T);
+            if (op_inj_block) RAD_ISSUE_N(c, op_inj_block, T, brows(w.routed, T));
             t_routed_out.step(c, brows(w.routed, T), T);
             if (!shared_side) shared.step(c, xf, w.sout, T);
             t_shared.step(c, brows(w.sout, T), T);

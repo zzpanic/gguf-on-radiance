@@ -15,7 +15,7 @@ every kernel of the five models get, within about KL 0.02 of the exact kernels a
 ## Next
 
 0. **Hy4.1-flash IQ2_XXS, the next model** (the maintainer, 28 Dec; branch `hy41-20261228`, kept in the private repository): it answers, 20.3 ms a step against a floor of 11.9, a 16,000-token prompt at 1,420 tok/s, KL against llama.cpp 0.0023 on chat, and on raw text no further off than llama.cpp is from itself ([record](attempts/2026-12-28-hy41-flash.md)).
-   Its draft model works (66.8 tok/s with 2 drafts, 51.4 without), and so do pictures, with the tower in RAM. The yardstick is llama.cpp on the same file (the maintainer, 29 Dec). The maintainer skips the hidden-code test (29 Dec). Next: what a drafted row costs; an accuracy map before any kernel is chosen.
+   Its draft model works (66.8 tok/s with 2 drafts, 51.4 without), and so do pictures, with the tower in RAM. The yardstick is llama.cpp on the same file (the maintainer, 29 Dec). The maintainer skips the hidden-code test (29 Dec). Next: the experts at 3 token rows (8 of the 10.4 ms a draft check adds). Upstream's next version, 2.14.0 (ABI 54), is out and runs this draft model itself; the move waits for the maintainer.
 1. **After v0.1.6: attention in one launch and the folded prompt kernels** (branches `attn-one-launch-20261227`, `prompt-fold-20261227`): written and benched; a full build, a KL score and a served timing are left.
 2. **What nobody has measured, in this order** (the maintainer, 27 Dec: all of it). Card scripts in `trial/`, outside the repository.
    - **Reading a prompt:** no score covers it. 30 texts against prompts with every matrix output rounded once (`G4R_CR=2`): harmless changes first, then today's kernels, then 8-bit prompt experts (`G4R_WM_I8`, branch `prompt-i8-20261227`).
