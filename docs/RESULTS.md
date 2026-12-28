@@ -71,7 +71,7 @@ tools/results.py sizes PACK FIRST-SHARD.gguf       # for the system RAM column
 
 Our server's own text, scored by llama.cpp b12738 (Vulkan) on the same GGUF: 264 prompts, about 10,000 to 11,000 tokens a model
 ([KL.md](KL.md#what-the-score-leaves-out)). 0 would be identical. It shows how closely we match llama.cpp, **not** what the quant lost, so it doesn't compare with
-the KL against BF16 above. **These are v0.1.5's figures,** of 23 December; they weren't repeated for v0.1.6, because the GGUFs of four of the five are no longer on the test machine. What v0.1.6's
+the KL against BF16 above. **These are v0.1.5's figures,** of 23 December; they weren't repeated for v0.1.6. The GGUFs of Q2_0, IQ2_XS and IQ3_XXS are no longer on the test machine; those of the Coder and IQ3_S are. What v0.1.6's
 faster path adds is scored against the exact kernels and the full model instead ([next section](#accuracy-against-the-full-model)).
 
 | model | v0.1.5 as shipped: KL mean | median | same top token | with the plain kernels: KL mean |
