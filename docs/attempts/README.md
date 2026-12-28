@@ -233,6 +233,7 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [Where a step goes, and its floor](2026-12-28-hy41-flash.md#where-a-step-goes-and-its-floor) | 20.3 ms a step for text whose table rows are loaded, against a floor of 11.9 ms (84 tok/s). New text was slow for the lookup table's reads, one after another: with `io_uring` allowed, 16 tok/s becomes 40. |
 | [Accuracy against llama.cpp](2026-12-28-hy41-flash.md#accuracy-against-llamacpp) | the port agrees with llama.cpp as well as llama.cpp agrees with itself; the fast kernels cost nothing this test can see |
 | [Where a long prompt goes](2026-12-28-hy41-flash.md#where-a-long-prompt-goes) | 1,407 and 1,426 tok/s at 16,072 tokens with the rows loaded, 883 the first time; a fifth of it is waiting |
+| [Bigger prompt chunks](2026-12-28-hy41-flash.md#bigger-prompt-chunks) | lost; 2,048 stays. 3,072 is three times slower and 4,096 doesn't start |
 
 ### [28 December 2026: prompts, copied drafts and the linear-attention state](2026-12-28-prompts-and-copies.md)
 
