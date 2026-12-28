@@ -237,6 +237,43 @@ kept in RAM are being swapped out: the driver stops the card each time. The star
 it has to say `unlimited`). For one shell: `sudo prlimit --pid $$ --memlock=unlimited:unlimited`. For good: a line `YOURNAME - memlock unlimited` in a file under `/etc/security/limits.d/`, then log in again; for a
 systemd service, `LimitMEMLOCK=infinity`. Seen here on 40 GiB of RAM with IQ3_S and about 5 GiB free.
 
+### Hy4.1-flash, ISTA's four builds
+
+Worked out, not measured, except where marked; `tools/hy41_quants.py ram` writes both tables. Only IQ2_XXS has been served. The card holds the dense part (about 6 GiB in every build), the cache
+and as many experts as fit; the rest of the experts, the embedding and the image tower go to system RAM. The sum is calibrated on IQ2_XXS served on Radiance 2.13.0: at 65,536 tokens of `i8` cache
+the engine left 23.17 GiB of the card for experts and cache (measured), with prompt chunks of 2,048, the image tower in RAM and no draft model.
+
+<!-- ram-hy41-one: tools/hy41_quants.py ram -->
+| GGUF build | all weights, GiB | experts, GiB | experts on the card, 1 x 128K | experts in system RAM | system RAM, 1 x 32K | 1 x 128K | 1 x 256K | 2 x 256K | 1 x 128K with the draft model |
+|---|---|---|---|---|---|---|---|---|---|
+| IQ2_XXS | 41.4 | 34.7 | 22.3 | 12.4 | 21.4 GiB | 22.0 GiB | 22.9 GiB | 24.6 GiB | 23.6 GiB |
+| IQ2_S | 50.4 | 43.7 | 22.2 | 21.4 | 30.4 GiB | 31.1 GiB | 31.9 GiB | 33.7 GiB | 32.7 GiB |
+| Q2_K_XL | 54.9 | 48.2 | 22.3 | 25.9 | 34.9 GiB | 35.6 GiB | 36.4 GiB | 38.2 GiB | 37.2 GiB |
+| Q3_K_S | 64.0 | 57.2 | 22.2 | 35.0 | 44.0 GiB | 44.6 GiB | 45.5 GiB | 47.2 GiB | 46.2 GiB |
+<!-- end ram-hy41-one -->
+
+What fits, requests at once x 256K each, `i8` cache unless named (the table stops at 4; more than one request has not been tried on Hy4.1):
+
+<!-- ram-hy41-fit: tools/hy41_quants.py ram -->
+| GGUF build | KV cache | 24 GB system RAM | 32 GB | 40 GB | 48 GB | 64 GB | 96 GB |
+|---|---|---|---|---|---|---|---|
+| IQ2_XXS | `i8` (served) | 1 x 256K | 4 x 256K | 4 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
+| IQ2_XXS | `bf16` | - | 3 x 256K | 4 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
+| IQ2_S | `i8` (served) | - | 1 x 256K | 4 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
+| IQ2_S | `bf16` | - | - | 2 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
+| Q2_K_XL | `i8` (served) | - | - | 3 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
+| Q2_K_XL | `bf16` | - | - | 1 x 256K | 3 x 256K | 4 x 256K | 4 x 256K |
+| Q3_K_S | `i8` (served) | - | - | - | 2 x 256K | 4 x 256K | 4 x 256K |
+| Q3_K_S | `bf16` | - | - | - | 1 x 256K | 4 x 256K | 4 x 256K |
+<!-- end ram-hy41-fit -->
+
+- **The file sizes check the sum:** the same shapes and the publisher's type lists give each build's file size to 0.01 GB (`tools/hy41_quants.py sizes`).
+- **The cache:** 6.8 KiB a token as `i8` and 13.5 as `bf16`; only the 12 sparse layers keep the whole context. Hy4.1 has no linear attention, so no snapshots. Every GiB of cache moves a GiB of experts to RAM.
+- **The draft model** takes 1.6 GiB of the card (measured on IQ2_XXS: the host pool had to grow from 14,336 to 16,384 MiB), so 1.6 GiB more experts go to RAM.
+- **Not counted:** the 118 GiB lookup table, read from the drive through the page cache. Whatever RAM is left over caches it, and new text waits less (40 tok/s with `io_uring` on IQ2_XXS, 16 without).
+  6 GiB is left for the system, as for Flash-Next, and 1 GiB of room in the pool.
+- **Speed follows what sits in RAM:** IQ2_XXS keeps about 12 GiB there; Q3_K_S would keep about 35, three times the copies each step. None of the other three builds has been timed.
+
 ## Other switches
 
 | switch | effect |
