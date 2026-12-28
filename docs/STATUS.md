@@ -5,18 +5,17 @@ Updated 28 December 2026. Rewritten as things change; the history is in [worklog
 **Goal:** Flash-Next Coder as fast as possible on one R9700. Since 24 December this is an experiment in kernel tuning: how close to the card's limits can
 every kernel of the five models get, within about KL 0.02 of the exact kernels as guidance? No release date; a release happens when there is something worth having.
 
-**Now:** v0.1.5 is released, made on 2.12.0 (it runs on 2.12.1 too): Coder 118.4 tok/s and 156.2 with two requests in BetterBench ([RESULTS.md](RESULTS.md)). Branch `final-20261226` is the candidate for v0.1.6, on Radiance 2.13.0 (plugin ABI 53).
-Its **B fastest** set is 14-20 % faster than the same build with today's switches with one request, 16 % with two, for a KL of 0.0039 on WikiText-2 ([record](attempts/2026-12-27-fast-set.md)). Four exact extras are on for the Coder.
+**Now:** v0.1.6 is ready to publish, on Radiance 2.13.0 (plugin ABI 53), branch `startup-race-20261228`: Coder 139.4 tok/s and 186.6 with two requests in BetterBench, v0.1.5 124.4 and 163.2 the same day ([RESULTS.md](RESULTS.md),
+[notes](releases/v0.1.6.md)). The faster path is on for all five packs, within the guidance on accuracy. v0.1.5 is the released version.
 
 ## Waits for the maintainer
 
-- **Publishing v0.1.6,** once its checks have passed. LiveCodeBench is dropped (27 Dec): the KL scores and a shorter test on real tasks decide.
+- **Publishing v0.1.6:** push, tag and release. Its checks have passed; the maintainer took the real-tasks test out (28 Dec), and the notes say so.
 - **Nothing on accuracy:** about KL 0.02 on long sessions is the maintainer's guidance, not a limit ([KL.md](KL.md#the-total-about-002-as-guidance)). v0.1.6's settings use 0.007 to 0.016, by pack.
 
 ## Next
 
-1. **v0.1.6** (branch `release-v0.1.6`): the five exact dense steps into its served settings, the release checks that need the card, maths questions and tool calls against the exact kernels (`checks.toml`, `tasks`), then BetterBench on v0.1.5 and the new build on the same day.
-   **The faster path is on for all five packs** (the maintainer, 28 Dec, if accuracy holds: [it does](attempts/2026-12-28-prompts-and-copies.md)).
+1. **After v0.1.6: attention in one launch and the folded prompt kernels** (branches `attn-one-launch-20261227`, `prompt-fold-20261227`): written and benched; a full build, a KL score and a served timing are left.
 2. **What nobody has measured, in this order** (the maintainer, 27 Dec: all of it). Card scripts in `trial/`, outside the repository.
    - **Reading a prompt:** no score covers it. 30 texts against prompts with every matrix output rounded once (`G4R_CR=2`): harmless changes first, then today's kernels, then 8-bit prompt experts (`G4R_WM_I8`, branch `prompt-i8-20261227`).
    - **Steps priced by theory alone:** the n-gram layer, attention's output and its choice of blocks, the experts' sum; each needs an injection point. Linear attention's state is done: f16 is safe, nothing coarser ([record](attempts/2026-12-28-prompts-and-copies.md)).
@@ -28,7 +27,7 @@ Its **B fastest** set is 14-20 % faster than the same build with today's switche
 5. **`hc_lds_barrier` in `g4r_hc.hip`:** an explicit wait for local memory, as stock 2.13.0 writes it. Only `G4R_HC=1`, `2`, `4`, `5` use it.
 6. **IQ3_S's speed is experts copied from RAM, not its kernels** ([SHORTCUTS.md](SHORTCUTS.md)): about 8.5 ms of its 24.2 a step. `G4R_I8_NLP` (exact) is written, not built. The copies themselves are parked: the maintainer sees little left to gain on this hardware (28 Dec).
 7. **Expert decode of `iq2_xs`, `iq2_xxs` and `iq1_m`,** never tuned, on the quick bench. `G4R_I8_BITS=1` gained nothing served on the Coder; one more served test on IQ2_XS, or it comes out.
-8. **Into v0.1.6's settings** ([record](attempts/2026-12-28-prompts-and-copies.md)): up to 3 copied drafts on the Coder, 4,096-token chunks on IQ3_XXS and IQ2_XS and 3,072 on IQ3_S, and the **start-up crash fix** (30 clean starts of 30). All in branch `startup-race-20261228`; the release checks run again on its build.
+8. **Copied drafts are on for the Coder** (up to 3, [record](attempts/2026-12-28-prompts-and-copies.md)), not tried on the other four.
    Deeper drafts from the head itself stay off: a second one must be accepted 58 % of the time and gets 61 % on sampled text ([drafting push](attempts/2026-12-24-drafting-push.md)).
 9. **The draft head's experts on the card:** on the Coder after a long prompt they are copied on nearly every step, about 0.5 ms ([record](attempts/2026-12-28-prompts-and-copies.md)). First: does a Radiance setting reach it?
 10. **Error over a chain of kernels:** the same text through llama.cpp and here, compared layer by layer.

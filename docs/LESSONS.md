@@ -22,6 +22,8 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
 - **A figure above the possible maximum means the maximum is wrong,** and so are its neighbours: repeated or cached reads make a bench look better than the card.
 - **A bench gain of 1-4 % on some launches is 0-2 % served,** and the first arm of a cycle pays the drive: clear the page cache for each boot (`FRESH=1`).
 - **The first boot of a round is 2-6 % slow** (n-gram rows from the drive): `ORDER=rotate` gives each arm that place once.
+- **The machine's notes are typed, so an old checkout describes the old machine:** v0.1.5's rerun said "no resizable BAR" with it on. Pass the newest file (`HOST_NOTES=`), and believe the server log.
+- **Compare versions within one day.** v0.1.5 scored 5 % above its own published figure after a firmware setting changed.
 - **An empty search proves nothing until it finds a case you know:** a scan of the logs for crashes missed the crash just read.
 - A median hides rare waits. Look at how the steps differ, too.
 - **Lock the memory of a pack larger than the card.** An ordinary shell can't (`ulimit -Hl`), podman says nothing, and at each swap the driver stops the card: 134 s in four minutes on IQ3_S, 2 s with the limit lifted.

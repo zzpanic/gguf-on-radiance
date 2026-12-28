@@ -233,7 +233,7 @@ What the Coder's faster settings have used, before the five dense steps went bac
 - With the five dense steps exact, as v0.1.6 serves them, the long sessions come to about 0.010.
 - **The other packs, on 24 agent texts of 9,000 tokens,** prompt and reply together, beyond a harmless change ([record](attempts/2026-12-28-prompts-and-copies.md)): IQ3_XXS about 0.007, IQ3_S and IQ2_XS 0.010, Q2_0 0.016 (0.008 to 0.024). A rougher measure
   than the Coder's: each range is about 0.015 wide.
-- KL says how far the text moves, not whether it gets worse, so the release also runs real tasks: maths questions and tool calls (`checks.toml`, `tasks`).
+- KL says how far the text moves, not whether it gets worse, which real tasks would show: maths questions and tool calls (`checks.toml`, `tasks`), not run for v0.1.6.
 
 ### Where the Coder's budget goes
 
