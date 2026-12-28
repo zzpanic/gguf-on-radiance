@@ -579,18 +579,37 @@ static int drafter(RadBuilder* b, Model& m) {
         { "dfly.correct_hidden_norm.weight", "hidden_correction.hidden_norm.weight", true, E, 0, false, RAD_SHARD_NONE },
         { "dfly.correct_gate.weight", "hidden_correction.gate_proj.weight", false, E, 2 * E, true, chain_row },
         { "dfly.correct_up.weight", "hidden_correction.up_proj.weight", false, E, 2 * E, true, chain_row },
-        { "dfly.correct_down.weight", "hidden_correction.down_proj.weight", false, E, E, true, chain_col },
+        { "dfly.correct_down.weight", "hidden_correction.down_proj.weight", false, m.df.v21 ? m.df.rank : E, E, true, chain_col },
         { "dfly.output_norm.weight", "final_norm.weight", true, E, 0, false, RAD_SHARD_NONE },
-        { "dfly.confidence.weight", "confidence_head.proj.weight", false, 1, E, false, RAD_SHARD_NONE },
+        { "dfly.confidence.weight", "confidence_head.proj.weight", false, 1, E + m.df.rank, false, RAD_SHARD_NONE },
         { "dfly.confidence.bias", "confidence_head.proj.bias", true, 1, 0, false, RAD_SHARD_NONE },
     };
     for (const auto& w : one) {
         const char* name = nm.f("%s", w.name);
-        RAD_ARCH_TRY(map_copy(b, name, nm.ckpt("%s.%s", dp, w.src)));
+        /* DFly2.1 calls the same block logit_correction. */
+        const char* src = m.df.v21 && !std::strncmp(w.src, "hidden_correction.", 18)
+                              ? nm.ckpt("%s.logit_correction.%s", dp, w.src + 18) : nm.ckpt("%s.%s", dp, w.src);
+        RAD_ARCH_TRY(map_copy(b, name, src));
         Decl& dd = w.shard == RAD_SHARD_NONE ? d : ds;
         if (w.gain) RAD_ARCH_TRY(dd.f32(name, { w.rows }));
         else RAD_ARCH_TRY(w.linear ? dd.linear(name, { w.rows, w.cols }, w.shard)
                                    : dd.mat(name, { w.rows, w.cols }, w.shard));
+    }
+    if (m.df.v21) {
+        for (int j = 1; j < Dfly::kFused; ++j) {
+            const char* name = nm.f("dfly.fusion_gate%d", j);
+            RAD_ARCH_TRY(map_copy(b, name, nm.ckpt("%s.mtp_fusion.gate%d", dp, j)));
+            RAD_ARCH_TRY(d.f32(name, { E }));
+        }
+        const char* out = nm.f("dfly.correct_out.weight");
+        RAD_ARCH_TRY(map_copy(b, out, nm.ckpt("%s.logit_correction.out_proj.weight", dp)));
+        RAD_ARCH_TRY(d.mat(out, { s.n_vocab, m.df.rank }));
+        /* One number a proposal slot, each a weight of its own: mul_weight's scalar form reads one element. */
+        for (int64_t k = 0; k < m.df.slots; ++k) {
+            const char* name = nm.f("dfly.correct_scale.%lld", (long long)k);
+            RAD_ARCH_TRY(map_copy(b, name, nm.ckpt("%s.logit_correction.slot_scale.%lld", dp, (long long)k)));
+            RAD_ARCH_TRY(d.f32(name, { 1 }));
+        }
     }
     /* A draft-owned embedding (vLLM loads `dfly_layers.embed_tokens` where the checkpoint has
      * one, else shares the target's). Declared only where the model has it. */

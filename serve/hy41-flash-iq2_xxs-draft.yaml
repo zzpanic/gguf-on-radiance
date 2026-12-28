@@ -1,0 +1,22 @@
+# Hy4.1-flash GSQ-RCO IQ2_XXS with its draft model, two drafts a step: one request, a short context, i8 KV (docs/attempts/2026-12-28-hy41-flash.md, The draft model).
+server:
+  host: 0.0.0.0      # inside the container; tools/serve.sh publishes it on 127.0.0.1 only
+  port: 5810
+  download-dir: /cache
+memory:
+  gpu-headroom-mib: 96
+models:
+  hy4.1-flash:
+    model: /model/hy4.1-flash-iq2_xxs.rad
+    tp: 1
+    max-model-len: 32768
+    max-num-seqs: 1
+    kv-cache-dtype: i8
+    num-speculative-tokens: 2        # 3 and more lose: a drafted token costs about 5 ms
+    draft-coupling: on               # more drafts accepted on sampled requests; changes nothing at temperature 0
+    placement: expert_tiered
+    host-pool-mib: 16384             # 14336 is too small once the draft model takes 1.6 GiB of the card
+    ngram-placement: disk            # the 118 GiB lookup table is read through the page cache
+    prefix-cache-mib: 0
+defaults:
+  temp: 0.0

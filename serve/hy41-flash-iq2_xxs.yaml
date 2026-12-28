@@ -12,7 +12,7 @@ models:
     max-model-len: 32768
     max-num-seqs: 1
     kv-cache-dtype: bf16             # the exact one; i8 comes with tuning
-    num-speculative-tokens: 0
+    num-speculative-tokens: 0        # exact and undrafted, for scoring; hy41-flash-iq2_xxs-draft.yaml drafts
     placement: expert_tiered
     host-pool-mib: 14336             # pinned host pool for the experts that don't fit in VRAM
     ngram-placement: disk            # the 118 GiB lookup table is read through the page cache
