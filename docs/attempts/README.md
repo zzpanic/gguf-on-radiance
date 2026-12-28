@@ -208,6 +208,17 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [Where a step's time goes with B fastest (26 Dec)](2026-12-27-fast-set.md#where-a-steps-time-goes-with-b-fastest-26-dec) | 13.6 ms with one request, two token rows; experts 3.9, linear attention 2.6 before its output projection, waiting for n-gram rows 0.6 |
 | [Radiance 2.13.0's source, read for what changed under us (27 Dec, read only)](2026-12-27-fast-set.md#radiance-2130s-source-read-for-what-changed-under-us-27-dec-read-only) | Nothing to port. Replay order is as in 2.12.0. `hc_lds_barrier` there waits for local memory explicitly; our copy (`g4r_hc.hip`) leaves it to the compiler |
 
+### [28 December 2026: kernel time still open on the five packs](2026-12-28-kernel-time-left.md)
+
+| Section | Outcome |
+|---|---|
+| [The short answer (28 Dec)](2026-12-28-kernel-time-left.md#the-short-answer-28-dec) | Some is left, but less than it looks: most of the time above the floors is either already written behind switches waiting for a card run, or has no known cure. New, unwritten kernel work adds up to about 0.4-0.9 ms a step on the Coder and IQ3_S, all exact or near-exact; the biggest single piece is IQ2_XS's dense iq4 rows, up to about 1.8 ms est., and it is written (`claude/project-thread-s79dai`) |
+| [The Coder, and IQ3_S with it (28 Dec)](2026-12-28-kernel-time-left.md#the-coder-and-iq3_s-with-it-28-dec) | About 3.3 ms above the floors in kernels; 0.3-0.6 written, 0.4-0.9 open in small exact pieces, about 1-1.5 without a candidate |
+| [IQ2_XS, Q2_0 and IQ3_XXS (28 Dec)](2026-12-28-kernel-time-left.md#iq2_xs-q2_0-and-iq3_xxs-28-dec) | Each has about 1.5-2.6 ms a step of kernel gaps est., nearly all in dense types the Coder hardly has, and all but the output layers written behind switches never built |
+| [Prompts (28 Dec)](2026-12-28-kernel-time-left.md#prompts-28-dec) | The largest gap by ratio, but the exact items are small; the big lever rounds and may not pay on this card |
+| [What was counted as covered (28 Dec)](2026-12-28-kernel-time-left.md#what-was-counted-as-covered-28-dec) | Served, in v0.1.6, written, or ruled out: listed so the coverage can be checked |
+| [What it would take (28 Dec)](2026-12-28-kernel-time-left.md#what-it-would-take-28-dec) | One trace each first; then the paused three-pack build, which already holds most of the written forms |
+
 ### [28 December 2026: speedups others found or shipped since the 27 December review](2026-12-28-reference-mining.md)
 
 | Section | Outcome |
