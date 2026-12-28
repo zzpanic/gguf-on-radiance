@@ -28,7 +28,7 @@ One R9700 (measured on 2.12.0), set up for two requests of 128K:
 <!-- results-top: tools/results.py table -->
 | model | GGUF quant | decode, tok/s | concurrency 1, total tok/s | concurrency 2, total tok/s | prefill at 32K, tok/s | KL against llama.cpp, same GGUF | same top token |
 |---|---|---|---|---|---|---|---|
-| Flash-Next Coder | IQ1_M | **118.4** | 114.0 | 156.2 | 3,262 | 0.0110 | 96.75 % |
+| Flash-Next Coder | IQ1_M | **139.4** | 134.1 | 186.6 | 3,322 | 0.0110 | 96.75 % |
 | Flash-Next | Q2_0 | **120.0** | 102.0 | 145.4 | 2,293 | 0.0066 | 98.06 % |
 | Flash-Next | IQ2_XS | **127.3** | 102.6 | 139.6 | 2,068 | 0.0109 | 97.42 % |
 | Flash-Next | IQ3_XXS | **98.9** | 72.5 | 89.0 | 1,129 | 0.0107 | 97.36 % |

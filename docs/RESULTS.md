@@ -18,7 +18,7 @@ Measured on:
 | Qwen3.8-Flash-Next | GSQ-RCO IQ3_XXS | 1 | 43.5 | - | - | - | 0.0107 | 97.36 % | 98.9 | 72.5 | 89.0 | 1,129 | 262,208 (i8) | 39 (40 GB machine) | [`f92870f`](https://github.com/zzpanic/gguf-on-radiance/commit/f92870f608) |
 | Qwen3.8-Flash-Next | GSQ-RCO IQ2_XS | 1 | 36.2 | - | - | - | 0.0109 | 97.42 % | 127.3 | 102.6 | 139.6 | 2,068 | 262,208 (i8) | 32 (40 GB machine) | [`f92870f`](https://github.com/zzpanic/gguf-on-radiance/commit/f92870f608) |
 | Qwen3.8-Flash-Next | GSQ-RCO Q2_0 | 1 | 34.8 | - | - | - | 0.0066 | 98.06 % | 120.0 | 102.0 | 145.4 | 2,293 | 262,208 (i8) | 31 (32 GB machine) | [`f92870f`](https://github.com/zzpanic/gguf-on-radiance/commit/f92870f608) |
-| Qwen3.8-Flash-Next Coder | GSQ-RCO IQ1_M | 1 | 27.2 | - | - | - | 0.0110 | 96.75 % | 118.4 | 114.0 | 156.2 | 3,262 | 262,208 (i8) | 22 (24 GB machine) | [`f92870f`](https://github.com/zzpanic/gguf-on-radiance/commit/f92870f608) |
+| Qwen3.8-Flash-Next Coder | GSQ-RCO IQ1_M | 1 | 27.2 | - | - | - | 0.0110 | 96.75 % | 139.4 | 134.1 | 186.6 | 3,322 | 262,216 (i8) | 22 (24 GB machine) | [`86c5250`](https://github.com/zzpanic/gguf-on-radiance/commit/86c5250a11) |
 | Qwen3.8-27B (StillDeadcode) | iq2r-l-v4 | 1 | 8.4 | 0.0349 | 0.39 | 93.53 % | - | - | - | - | - | - | - | - | - |
 | Qwen3.8-27B (Unsloth) | UD-Q2_K_XL (llama.cpp) | 1 | 8.5 | 0.0598 | 0.63 | 90.93 % | - | - | - | - | - | - | - | - | - |
 | Qwen3.8-27B (ByteShape) | IQ3_XS 3.01 bpw (llama.cpp) | 1 | 8.8 | 0.0842 | 0.91 | 89.63 % | - | - | - | - | - | - | - | - | - |
