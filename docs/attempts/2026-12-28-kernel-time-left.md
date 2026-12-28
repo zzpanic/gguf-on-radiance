@@ -69,7 +69,7 @@ three and four rows, five dense steps back to exact, *PC, 28 Dec*); none has bee
 ([drafting push](2026-12-24-drafting-push.md)). `G4R_GV_TIGHT=2` and `RPW` are in v0.1.6; `G4R_GV_W16=2` is written. Nothing else is open there.
 
 **Sum:** about 12.6 ms of kernels against about 9.3 of floors, so about 3.3 ms. Written: 0.3-0.6. Open: about 0.4-0.9 (the column above, likely
-ends). Without a candidate: the routed experts' 1 ms, and about 0.5 of launch costs that need resizable BAR or Radiance's code.
+ends). Without a candidate: the routed experts' 1 ms, and about 0.5 of launch costs, of which resizable BAR might take 0.3-0.5 (est., never measured here; below).
 
 ## IQ2_XS, Q2_0 and IQ3_XXS (28 Dec)
 
@@ -130,6 +130,32 @@ Outcome: Served, in v0.1.6, written, or ruled out: listed so the coverage can be
   24-bit multiplies; several wave sums at once; anything that rounds in the output layer; narrower inputs for experts and output projections (they wait
   on memory); the tricks listed under "Software tricks" in [SHORTCUTS.md](../SHORTCUTS.md).
 - **Out of scope here:** expert copies from RAM and everything about placement and prefetch; fewer or reused experts; the n-gram wait; resizable BAR.
+
+## Resizable BAR and the launch cost (28 Dec)
+
+Outcome: Never measured on this card: BAR has stayed at 256 MiB in every served run, so nobody knows whether a launch gets cheaper with it. The 0.3-0.5 ms figure is hipfire's 3 % applied to our step, not a measurement
+
+Patrick's follow-up: is the kernel launch penalty the same with resizable BAR as before?
+
+- **Served today:** no BAR. Every recorded run is in a QEMU guest with a 256 MiB window ([RESULTS.md](../RESULTS.md)), and Radiance then keeps kernel
+  arguments in host memory and leaves chaining off; we force chaining on with `RADIANCE_AQL_HOST_CHAIN=1` (served, 11 % faster at depth 0, 12 Dec).
+  The host was looked at on 23 December, read only: it boots UEFI and the card offers a 32 GB BAR, but Above 4G Decoding and the VM's window were
+  never changed (worklog of 23 Dec); the maintainer has left it off since. Nothing in the PC's messages of 28 December says it changed.
+- **What was measured, all with BAR off:** a launch costs 5-6 us before it moves a byte ([LESSONS.md](../LESSONS.md)); dependent tiny kernels 2.9 us
+  apart in a HIP microbench, the same with `HIP_FORCE_DEV_KERNARG` 0 or 1, and 0.85 us more a kernel when its arguments are fetched again after a flush
+  ([levers, R1](2026-12-19-levers.md)). That microbench used HIP's own launch path, not Radiance's, and forcing device arguments through a 256 MiB window
+  is not the same as resizable BAR, so it doesn't answer the question.
+- **What the 0.3-0.5 ms rests on:** hipfire measured 3.0-3.3 % on an R9700 at 512 to 32K of context with arguments in VRAM (theirs); 3 % of 13.6-15.5 ms
+  is 0.4-0.5 ms. Spread over about 1,048 launches a step, that would be about 0.3-0.5 us less a launch: less than a tenth of the 5-6 us. So **expected:
+  the launch penalty mostly stays; only the argument fetch over PCIe goes.** An estimate, not a result.
+- **What it does to the figures above:** of the Coder's 1-1.5 ms "no candidate", about 0.5 is launch cost. Resizable BAR would be the candidate for
+  0.3-0.5 of it (est.), a host setting with no accuracy cost and no kernel work; the rest of the launch cost stays, and the routed experts' 1 ms is untouched.
+  The same holds for every pack: they launch the same kernels.
+- **The run that settles it:** with Above 4G Decoding on and the VM's window enlarged (the maintainer's step), one boot of the Coder with arguments in
+  VRAM against `RADIANCE_AQL_HOST_KARGS=1` (arguments back in host memory), as an A/B of several rounds, plus one trace of each to read the gap between
+  launches. Before that boot: read stock 2.13's `aql.cpp` for the HDP flush readback and the order of replayed packet headers (RadianceTP4-Lab's fixes),
+  and note the host's amdgpu version, since resizable BAR on amdgpu older than 7.3.8 has a stale-TLB bug (Strata #11835; 27 Dec review). A replayed step
+  that reads arguments before they land would show as rare wrong text, so the A/B checks text as well as time.
 
 ## What it would take (28 Dec)
 

@@ -217,6 +217,7 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [IQ2_XS, Q2_0 and IQ3_XXS (28 Dec)](2026-12-28-kernel-time-left.md#iq2_xs-q2_0-and-iq3_xxs-28-dec) | Each has about 1.5-2.6 ms a step of kernel gaps est., nearly all in dense types the Coder hardly has, and all but the output layers written behind switches never built |
 | [Prompts (28 Dec)](2026-12-28-kernel-time-left.md#prompts-28-dec) | The largest gap by ratio, but the exact items are small; the big lever rounds and may not pay on this card |
 | [What was counted as covered (28 Dec)](2026-12-28-kernel-time-left.md#what-was-counted-as-covered-28-dec) | Served, in v0.1.6, written, or ruled out: listed so the coverage can be checked |
+| [Resizable BAR and the launch cost (28 Dec)](2026-12-28-kernel-time-left.md#resizable-bar-and-the-launch-cost-28-dec) | Never measured on this card: BAR has stayed at 256 MiB in every served run, so nobody knows whether a launch gets cheaper with it. The 0.3-0.5 ms figure is hipfire's 3 % applied to our step, not a measurement |
 | [What it would take (28 Dec)](2026-12-28-kernel-time-left.md#what-it-would-take-28-dec) | One trace each first; then the paused three-pack build, which already holds most of the written forms |
 
 ### [28 December 2026: speedups others found or shipped since the 27 December review](2026-12-28-reference-mining.md)
