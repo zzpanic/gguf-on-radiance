@@ -51,7 +51,7 @@ In order of promise, after a pass through the sources in `mined.toml` (22 Decemb
    the same two figures for ours. Bigger chunks only on the packs larger than the card (Next 8).
 6. **Images:** nothing useful in the sources. Time one, small and full size, before deciding anything.
 
-What the sources rule out is in [22 December's log](worklog/20261222-worklog.md). Mined since: [kernel time left on each pack](attempts/2026-12-28-kernel-time-left.md) (first a trace of each), and small exact ideas from [others' code](attempts/2026-12-28-outside-code.md), 0.3-0.7 ms a step together. Check in a saved trace first: do launches of exactly 256 blocks stall 6-11 us? The fair target for a further token row is about 2 ms on one card, not 1.16.
+What the sources rule out is in [22 December's log](worklog/20261222-worklog.md). Mined since: [kernel time left on each pack](attempts/2026-12-28-kernel-time-left.md) (first a trace of each), and small exact ideas from [others' code](attempts/2026-12-28-outside-code.md), 0.3-0.7 ms a step together. Bench first: do launches of exactly 256 blocks stall 6-11 us? Every int8 expert launch of Hy4.1-flash has that size in both saved traces, so a trace can't tell; two tests on the Coder say no. The fair target for a further token row is about 2 ms on one card, not 1.16.
 
 - Take out our hyper-connection rows and `G4R_MOE_SPLIT`; the DFlash2 code in `qwen4exp_gguf`; the expert profile on other text; the other three Flash-Next packs, tuned one at a time ([OPTIMISING.md](OPTIMISING.md)).
 

@@ -59,6 +59,8 @@ Ranked by what each could give back against what it costs to find out. *Exact* =
 **New together:** items 1, 3, 5, 6, 7 and 10 come to about 0.3-0.7 ms a step on the Coder if each reaches its middle figure, nearly all exact; item 2 is
 prompts only; 4a and 4b are checks; 8 and 9 sit in the parked area of expert copies.
 
+**4a on Hy4.1-flash's saved traces (29 Dec, Radiance 2.13.0):** all 32,964 int8 expert launches in the trace with 2 drafts, and all 59,389 in the first 900,000 launches of the one without, have exactly 256 blocks. With no other size to compare, a trace can't show the stall. It takes `moe_bench` with one block more or fewer.
+
 ## What the code changes in rows we already had
 
 Outcome: Two workgroups a head for the linear-attention update probably gives nothing at our size; the router and its top-k are already one launch; DARTree's cheap extra row is two cards' floor, not a target for one
