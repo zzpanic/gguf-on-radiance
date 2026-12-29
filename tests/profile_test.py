@@ -40,7 +40,7 @@ for arm, ms, tok, txt in (("d1", 15.0, 1.8, "a"), ("d2", 18.0, 2.4, "b"), ("d0",
         open(f"{A}/ctx-{arm}-{b}.txt", "w").write(json.dumps(dict(depth_target=1000, ms_step=ms + b / 100, tok_step=tok, text=[txt])) + "\n")
 open(A + "/ctx-w-d1-1.txt", "w").write(json.dumps(dict(depth_target=1000, ms_step=99, tok_step=1, text=["w"])) + "\n")
 o = run(P + "depth_table.py", A)
-case("depth table from an A/B: a2 = 0.6 / 0.8, warm-up boots left out", "a1 0.800, a2 0.750" in o and "99" not in o, o)
+case("depth table from an A/B: a2 = 0.6 / 0.8, warm-up boots left out", "a1 0.800, a2 0.750" in o and "99" not in o.replace(T, ""), o)   # T is a random name: some hold "99"
 case("depth table: says which depth's text differs from depth 0", "depth 1: text the same" in o and "depth 2: text DIFFERS" in o, o)
 open(T + "/k.dis", "w").write("""<good>:
 \tv_permlanex16_b32 v1, v0, -1, -1
