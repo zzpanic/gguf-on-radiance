@@ -200,7 +200,7 @@ def table():
     rows.sort(key=lambda d: (d.get("order", 99), d["pack"]))
     ours = sorted((d for d in rows if "speed" in d and "llamacpp" in d), key=lambda d: ("Coder" not in d["model"], -d["order"] if "order" in d else 0))
     who = lambda d: d["model"].replace("Qwen3.8-Flash", "Flash") + " | " + d["quant"].replace("GSQ-RCO ", "")
-    speeds = ["| model | GGUF quant | one answer | 1 request, total | 2 requests, total | prompts of 2K / 8K / 16K / 32K / 64K | measured at |", "|" + "---|" * 7]
+    speeds = ["| model | GGUF quant | decode, weighted | 1 request, total | 2 requests, total | prompts of 2K / 8K / 16K / 32K / 64K | measured at |", "|" + "---|" * 7]
     memory = ["| model | GGUF quant | weights the card works with, GiB | system RAM for 2 x 256K, GiB | cache in the speed run, tokens |", "|" + "---|" * 5]
     for d in ours:
         s = d["speed"]

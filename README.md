@@ -32,7 +32,7 @@ New here? Start with Flash-Next Coder: it is the main target, and needs the leas
 
 ## Results
 
-One R9700 (resizable BAR on), set up for two requests of 128K. Flash-Next was timed with v0.1.6, on the Radiance before this one; Hy4.1-flash with v0.1.7:
+Speeds are measured with [BetterBench](https://github.com/GGZ14/BetterBench) on one R9700 (resizable BAR on), set up for two requests of 128K. Flash-Next was timed with v0.1.6, on the Radiance before this one; Hy4.1-flash with v0.1.7:
 
 <!-- results-top: tools/results.py table -->
 | model | GGUF quant | decode, tok/s | concurrency 1, total tok/s | concurrency 2, total tok/s | prefill at 32K, tok/s | KL against llama.cpp, same GGUF | same top token |
@@ -45,7 +45,8 @@ One R9700 (resizable BAR on), set up for two requests of 128K. Flash-Next was ti
 | Hy4.1-flash | IQ2_XXS | **56.9** | 43.8 | 54.0 | 1,108 | 0.0138 | 97.19 % |
 <!-- end results-top -->
 
-Decode is how fast one answer is written; concurrency is all tokens over all the time, waits included. KL says how closely we match llama.cpp on the same
+Decode is BetterBench's own combined figure for one request at a time: the speed on each kind of text, weighted code 30 %, reasoning 20 %, prose 15 %, JSON 15 %, file edits 10 %, summaries 10 %.
+Concurrency is all tokens over all the time, waits included. The two KL columns aren't BetterBench's: KL says how closely we match llama.cpp on the same
 file (0 is identical), not what the quant lost; those two columns were measured with v0.1.5 for Flash-Next, and v0.1.6's faster path adds a little
 ([how much](docs/RESULTS.md#what-did-the-small-file-lose)). New text runs somewhat slower than this. How each was measured, and every other figure:
 [docs/RESULTS.md](docs/RESULTS.md).

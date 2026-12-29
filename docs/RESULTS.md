@@ -4,10 +4,10 @@ How fast each model runs on one R9700, what memory it takes, and how accurate it
 
 ## Speed
 
-Tokens a second; higher is better. Two requests of 128K are set up, and a draft model is on.
+Tokens a second, measured with [BetterBench](https://github.com/GGZ14/BetterBench); higher is better. Two requests of 128K are set up, and a draft model is on.
 
 <!-- speed: tools/results.py table -->
-| model | GGUF quant | one answer | 1 request, total | 2 requests, total | prompts of 2K / 8K / 16K / 32K / 64K | measured at |
+| model | GGUF quant | decode, weighted | 1 request, total | 2 requests, total | prompts of 2K / 8K / 16K / 32K / 64K | measured at |
 |---|---|---|---|---|---|---|
 | Flash-Next Coder | IQ1_M | **139.4** | 134.1 | 186.6 | 3,316 / 3,331 / 3,343 / 3,322 / 3,350 | [`86c5250`](https://github.com/zzpanic/gguf-on-radiance/commit/86c5250a11) |
 | Flash-Next | Q2_0 | **140.8** | 117.0 | 175.5 | 1,643 / 2,220 / 2,441 / 2,487 / 2,313 | [`82cd504`](https://github.com/zzpanic/gguf-on-radiance/commit/82cd5046a1) |
@@ -17,7 +17,8 @@ Tokens a second; higher is better. Two requests of 128K are set up, and a draft 
 | Hy4.1-flash | IQ2_XXS | **56.9** | 43.8 | 54.0 | 746 / 934 / 1,088 / 1,108 / 1,229 | [`f1c9151`](https://github.com/zzpanic/gguf-on-radiance/commit/f1c9151dec) |
 <!-- end speed -->
 
-- **One answer** is how fast a single reply is written once it starts. **Total** counts everything, waits for the first word included, over a whole test; compare the two totals with each other, not with the first column.
+- **Decode** is the combined figure BetterBench works out itself, for one request at a time: how fast a reply is written once it starts, on each kind of text, weighted code 30 %, reasoning 20 %, prose 15 %, JSON 15 %, file edits 10 %, summaries 10 %. It is not a plain average, and chat and maths are measured but not in it.
+- **Total** counts everything, waits for the first word included, over a whole test; compare the two totals with each other, not with the first column.
 - **The bigger the build, the more of its experts sit in system RAM,** and copying them to the card costs time. Flash-Next has twice the Coder's experts; Hy4.1-flash keeps a third of its own in RAM and reads a 118 GiB table from the drive as it writes.
 - **When:** Flash-Next with v0.1.6 on Radiance 2.13.0, 28 December 2026; it hasn't been timed on 2.14.0. Hy4.1-flash with v0.1.7 on 2.14.0, 29 December.
 - **Most of this is thinking speed.** Many replies reached the length limit still thinking: 111 of 160 on the Coder, 155 on Hy4.1-flash. Flash-Next ran at reasoning effort `low`, Hy4.1-flash at `high`, as its template has no `low`.
@@ -45,7 +46,7 @@ Seconds to read a very long prompt, nothing cached, and give back the three code
 
 ### Against the version before
 
-| tok/s | one answer: v0.1.6 | v0.1.5 | 2 requests, total: v0.1.6 | v0.1.5 | prompt of 32K: v0.1.6 | v0.1.5 |
+| tok/s | decode, weighted: v0.1.6 | v0.1.5 | 2 requests, total: v0.1.6 | v0.1.5 | prompt of 32K: v0.1.6 | v0.1.5 |
 |---|---|---|---|---|---|---|
 | Flash-Next Coder IQ1_M | **139.4** | 124.4 | 186.6 | 163.2 | 3,322 | 3,349 |
 | Flash-Next Q2_0 | **140.8** | 120.0 | 175.5 | 145.4 | 2,487 | 2,293 |
@@ -137,7 +138,7 @@ For comparison: accuracy only, scored with Radiance's own tool against StillDead
 ## How it was measured
 
 - **Machine:** one R9700 (32 GB) in a virtual machine with 40 GB of RAM and resizable BAR on, Linux, rootless podman, every pack on an SSD.
-- **Speed:** [BetterBench](../benchmark/README.md), 20 passes a category, after a quick pass that is thrown away, so most table rows are already in RAM. Its prompts come out shorter than their names: about 1.5K, 6K, 12K, 23.5K and 47K tokens. Flash-Next drafts one token a step, copied drafts beside it on the Coder; Hy4.1-flash two.
+- **Speed:** BetterBench, 20 passes for each kind of text ([how it is run, and every raw run](../benchmark/README.md)), after a quick pass that is thrown away, so most table rows are already in RAM. Its prompts come out shorter than their names: about 1.5K, 6K, 12K, 23.5K and 47K tokens. Flash-Next drafts one token a step, copied drafts beside it on the Coder; Hy4.1-flash two.
 - **To repeat a speed:** check out the commit in its row, run `tools/build.sh`, then `tools/measure.sh`. Compare versions within one day: a changed firmware setting once moved a figure by 5 %.
 
 To add a row:
