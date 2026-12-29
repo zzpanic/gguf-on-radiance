@@ -29,6 +29,7 @@ One R9700 (v0.1.6, resizable BAR on), set up for two requests of 128K:
 | model | GGUF quant | decode, tok/s | concurrency 1, total tok/s | concurrency 2, total tok/s | prefill at 32K, tok/s | KL against llama.cpp, same GGUF | same top token |
 |---|---|---|---|---|---|---|---|
 | Flash-Next Coder | IQ1_M | **139.4** | 134.1 | 186.6 | 3,322 | 0.0110 | 96.75 % |
+| Hy4.1-flash | IQ2_XXS | **56.9** | 43.8 | 54.0 | 1,108 | 0.0138 | 97.19 % |
 | Flash-Next | Q2_0 | **140.8** | 117.0 | 175.5 | 2,487 | 0.0066 | 98.06 % |
 | Flash-Next | IQ2_XS | **145.8** | 117.0 | 166.7 | 3,002 | 0.0109 | 97.42 % |
 | Flash-Next | IQ3_XXS | **116.4** | 81.5 | 100.4 | 1,947 | 0.0107 | 97.36 % |
