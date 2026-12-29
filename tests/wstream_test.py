@@ -170,6 +170,34 @@ open(out, "w").write(h.hexdigest() + " " + o)
     return p
 
 
+WINDOW_TEST = r"""
+import os, sys, threading, time
+sys.path.insert(0, sys.argv[1])
+import wstream as w
+def fake(url, start, length, size, sink, timeout=60, stop=None): sink(bytes([start // w.CHUNK % 251]) * length)
+w.get_range = fake
+N = 400
+c = w.Cache(sys.argv[2], 64 * w.CHUNK, 3)
+s = w.Store(c, "f", "u", N * w.CHUNK, "0" * 64, None); c.add(s)
+chk = w.InOrder(c, s, 16); chk.start()
+for i in range(100, 400, 4): c.read(s, i * w.CHUNK, 10)          # every layer looked at once, as the converter's first pass does
+for k in range(600):                                             # then one layer's three tensors, a slice of each in turn
+    for t in (10, 22, 35): c.read(s, (t + k // 200) * w.CHUNK + k, 10)
+    time.sleep(0.0005)
+print(s.fetched // w.CHUNK)
+c.shutdown()
+"""
+
+
+def window_test(tmp):
+    """The reads of a conversion: a look at every layer, then one layer's tensors by turns. The pieces in use have to stay."""
+    d = os.path.join(tmp, "window")
+    p = subprocess.run([sys.executable, "-c", WINDOW_TEST, os.path.join(HERE, "tools"), d], env=dict(os.environ, WSTREAM_CHUNK="4096"),
+                       capture_output=True, text=True, timeout=100)
+    n = int(p.stdout.split()[-1]) if p.returncode == 0 and p.stdout.split() else -1
+    check(0 < n < 700, f"window: pieces in use stay when old ones fill it ({n} fetched, 400 in the file)" + p.stderr[-600:])
+
+
 def mount_tests(tmp, srv, files_dir, src, src2):
     fuse_ok = os.path.exists("/dev/fuse") and (os.geteuid() == 0 or shutil.which("fusermount3"))
     if not fuse_ok:
@@ -362,6 +390,7 @@ def main():
         g = gguflib.GGUF(src)
         m = json.load(open(os.path.join(tmp, "m.json"))) if p.returncode == 0 else {}
         check(m.get("tensors") == {n: hashlib.sha256(bytes(g.data(n))).hexdigest() for n in g.tensors}, "manifest: a local copy's tensor checksums")
+        window_test(tmp)
         mount_tests(tmp, srv, files_dir, src, src2)
         srv.shutdown()
     finally:
