@@ -35,6 +35,7 @@ download its `results.html` and open it in a browser.
 | Folder (v0.1.7, Radiance 2.14.0, resizable BAR on) | Model | Decode, tok/s | Two requests, tok/s in total | First token | Prompt, tok/s |
 |---|---|---|---|---|---|
 | [`2026-12-29-v0.1.7-hy41-iq2_xxs`](runs/2026-12-29-v0.1.7-hy41-iq2_xxs/) | Hy4.1-flash IQ2_XXS, two drafts | **56.9** | 54.0 | 1,699 ms | 746-1,229 |
+| [`2026-12-29-v0.1.7-hy41-q2_k_xl`](runs/2026-12-29-v0.1.7-hy41-q2_k_xl/) | Hy4.1-flash Q2_K_XL, two drafts, two requests of 56K instead of 128K | **33.1** | 27.8 | 3,091 ms | 272-446 |
 
 | Folder (v0.1.6, Radiance 2.13.0, resizable BAR on) | Model | Decode, tok/s | Two requests, tok/s in total | First token | Prompt, tok/s |
 |---|---|---|---|---|---|
