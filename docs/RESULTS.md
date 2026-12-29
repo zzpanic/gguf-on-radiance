@@ -2,7 +2,7 @@
 
 One row per pack, every row measured the same way, so a new model or quant is one more row. A dash: not measured that way. ISTA-DASLab's packs have no **KL against BF16** in the table because it needs a recording
 of the full model made with the same tool on the same text, and none is public. What was measured on other recordings: the Coder 0.536, IQ3_S 0.136 ([below](#accuracy-against-the-full-model)) and
-Hy4.1-flash IQ2_XXS 0.85 ([record](attempts/2026-12-28-hy41-flash.md)). Each is on its own text, so they don't compare with each other's or the table's. The other builds haven't been scored against a full model.
+Hy4.1-flash IQ2_XXS 0.85 ([record](attempts/2026-12-28-hy41-flash.md)). The Coder and IQ3_S share a recording, so those two compare; Hy4.1-flash's is another, and none compares with the table's. The other builds haven't been scored against a full model.
 
 Measured on:
 
