@@ -1,9 +1,9 @@
-# gguf-on-radiance: Qwen3.8 Flash-Next (GGUF) on one AMD R9700
+# gguf-on-radiance: Qwen3.8 Flash-Next and Hy4.1-flash (GGUF) on one AMD R9700
 
-Runs ISTA-DASLab's **Qwen3.8-Flash-Next** and **Flash-Next Coder** GGUFs on a single 32 GB **Radeon AI PRO R9700**, with up to 256K
-tokens of context. It is a set of plugins for the **Radiance 2.14.0** inference server. Text, tool calls and images work.
+Runs ISTA-DASLab's **Qwen3.8-Flash-Next**, **Flash-Next Coder** and **Hy4.1-flash** GGUFs on a single 32 GB **Radeon AI PRO R9700**, with up to 256K
+tokens of context (128K so far on Hy4.1-flash). It is a set of plugins for the **Radiance 2.14.0** inference server. Text and images work on all of them, tool calls on Flash-Next (not tried on Hy4.1-flash).
 
-**About 118 tokens a second** for Flash-Next Coder, and 156 in total with two requests at once ([all five models](#results)).
+**About 139 tokens a second** for Flash-Next Coder, and 187 in total with two requests at once; @@ for Hy4.1-flash ([every model](#results)).
 The weights are served exactly as published, and Radiance is not patched.
 
 [What you need](#what-you-need) · [Quick start](#quick-start) · [Prebuilt plugins](#install-the-prebuilt-plugins) · [Results](#results) ·
@@ -18,12 +18,15 @@ The weights are served exactly as published, and Radiance is not patched.
 | | IQ3_XXS | 75.8 GB | 99.4 % of the original's task average |
 | | IQ2_XS | 68.0 GB | 95.7 %; smallest at equal quality |
 | | Q2_0 | 66.4 GB | 95.7 %; fastest |
+| [Hy4.1-flash](https://huggingface.co/ISTA-DASLab/Hy4.1-flash-GSQ-RCO-GGUF) | IQ2_XXS | 173.9 GB | 220B parameters, 12B used a token; within 2.3 points of the original on five benchmarks |
+| | Q2_K_XL | 188.4 GB | within 4.5 points, most of it on one agent test run once |
 
-New here? Start with Flash-Next Coder: it is the main target, and needs the least memory.
+New here? Start with Flash-Next Coder: it is the main target, and needs the least memory. Hy4.1-flash's downloads include its 127 GB lookup table, the same file for every build.
+Its other two builds are IQ2_S, which needs nothing new, and Q3_K_S, which needs a machine with 48 GB of RAM; neither has been tried.
 
 ## Results
 
-One R9700 (v0.1.6, resizable BAR on), set up for two requests of 128K:
+One R9700 (resizable BAR on), set up for two requests of 128K. Flash-Next was timed with v0.1.6, on the Radiance before this one; Hy4.1-flash with v0.1.7:
 
 <!-- results-top: tools/results.py table -->
 | model | GGUF quant | decode, tok/s | concurrency 1, total tok/s | concurrency 2, total tok/s | prefill at 32K, tok/s | KL against llama.cpp, same GGUF | same top token |
@@ -36,14 +39,14 @@ One R9700 (v0.1.6, resizable BAR on), set up for two requests of 128K:
 <!-- end results-top -->
 
 Decode is how fast one answer is written; concurrency is all tokens over all the time, waits included. KL says how closely we match llama.cpp on the same
-file (0 is identical), not what the quant lost; those two columns were measured with v0.1.5, and v0.1.6's faster path adds a little
+file (0 is identical), not what the quant lost; those two columns were measured with v0.1.5 for Flash-Next, and v0.1.6's faster path adds a little
 ([how much](docs/RESULTS.md#accuracy-against-the-full-model)). New text runs somewhat slower than this. How each was measured, and every other figure:
 [docs/RESULTS.md](docs/RESULTS.md).
 
 ## What you need
 
 - A Radeon AI PRO R9700 (gfx1201; no other card works), Linux with the ROCm kernel driver, and podman.
-- An SSD. You make the model pack yourself: about 160 GB of disk while Flash-Next Coder's is made and 65 GB to serve it; 210 and 90 for Flash-Next.
+- An SSD. You make the model pack yourself: about 160 GB of disk while Flash-Next Coder's is made and 65 GB to serve it; 210 and 90 for Flash-Next; 188 and 176 for Hy4.1-flash IQ2_XXS, streamed.
 - Enough system RAM, because the experts that don't fit on the card live there:
 
 ### What fits in your system RAM
@@ -60,6 +63,8 @@ System RAM the machine needs in all, by requests at once x context of each:
 | Flash-Next | IQ3_S | 37.6 GiB | 39.4 GiB | 45.6 GiB |
 <!-- end ram-top -->
 
+**Hy4.1-flash** with its draft model: IQ2_XXS 23.6 GiB for 1 x 128K, 24.5 for 1 x 256K and 26.2 for 2 x 256K; Q2_K_XL 37.2, 38.1 and 39.8. Worked out, not measured ([all four builds](docs/SERVE.md#hy41-flash-istas-four-builds)).
+
 This includes 6 GiB for the rest of the system. The server also puts 3 GiB of n-gram scales in RAM when that much is free, and runs without them when it isn't. Other cache formats and what to set: [docs/SERVE.md](docs/SERVE.md#how-much-system-ram).
 
 ## Quick start
@@ -73,13 +78,20 @@ tools/serve_default.sh --bg            # Flash-Next Coder on 127.0.0.1:5810; `fl
 curl -s http://127.0.0.1:5810/health
 ```
 
+For Hy4.1-flash, the pack is built while its files download, and there is no donor:
+
+```
+tools/wstream.py build hy4.1-flash-iq2_xxs
+tools/serve_default.sh hy41-flash --bg
+```
+
 The server speaks the OpenAI API. By default Flash-Next Coder takes two requests at once with up to 256K tokens of context each, drafts one token a
 step, and keeps an int8 KV cache. [docs/SERVE.md](docs/SERVE.md) explains each setting.
 
 ## Install the prebuilt plugins
 
 This saves the build, not the pack. Download the tarball and its `.sha256` from
-[Releases](https://github.com/zzpanic/gguf-on-radiance/releases). v0.1.6 needs the 2.13.0 image, v0.1.5 the 2.12.0 or 2.12.1 image, releases up to v0.1.4 the 2.10.1 image.
+[Releases](https://github.com/zzpanic/gguf-on-radiance/releases). v0.1.7 needs the 2.14.0 image, v0.1.6 the 2.13.0 image, v0.1.5 the 2.12.0 or 2.12.1 image, releases up to v0.1.4 the 2.10.1 image.
 
 ```
 sha256sum -c gguf-on-radiance-*.tar.gz.sha256
@@ -99,6 +111,8 @@ podman run --rm --user 0:0 --device /dev/kfd --device /dev/dri --group-add keep-
   denied`). With rootless podman, user 0 in the container is your own account.
 - For Flash-Next IQ3_S use `serve/flash-next-iq3s.yaml`, `--memory 37g` and its pack. Q2_0, IQ2_XS and IQ3_XXS have
   their own `serve/flash-next-*.yaml`, with `--memory` 26g, 28g and 34g.
+- For Hy4.1-flash, use `tools/serve_default.sh hy41-flash` from the clone with `G4R_HOME` set to the tarball's `radiance_home`: it needs three switches and a permission that the command
+  above doesn't give ([docs/SERVE.md](docs/SERVE.md#hy41-flash)).
 - To bake the plugins into an image instead, see [docs/BUILD.md](docs/BUILD.md#an-image-with-the-plugins-in-it).
 
 ## What's in it
@@ -106,7 +120,8 @@ podman run --rm --user 0:0 --device /dev/kfd --device /dev/dri --group-add keep-
 | plugin | does |
 |---|---|
 | `plugins/ggufimport` | reads the GGUF's blocks during conversion |
-| `plugins/qwen4exp_gguf` | the architecture: serves the GGUF's own blocks, with the MTP draft head |
+| `plugins/hyv4flash_gguf` | Hy4.1-flash's architecture, with its DFly2.1 draft model |
+| `plugins/qwen4exp_gguf` | Flash-Next's architecture: serves the GGUF's own blocks, with the MTP draft head |
 | `plugins/g4r_kernels` | the GPU kernels for the GGUF types: prompt, decode and int8 expert kernels, chained launches |
 | `plugins/g4r_ref` | CPU reference rows, used only by the checks |
 | `plugins/nemochonk_gguf` | unfinished: NemoChonk-Nano, written for Radiance 2.11.0, not supported and not in the releases ([record](docs/attempts/2026-12-21-nemochonk-nano.md)) |

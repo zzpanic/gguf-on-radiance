@@ -33,6 +33,8 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
 - **Compare kernel time, not the whole step,** in a trace: the time with nothing running moved 0.7 ms between traces that differed in no kernel that waits. Two traces of one set agree to 0.1 ms a step.
 - **Time a rounding form over the best no-cost form,** not over the exact kernels: pair sums gave 1.6 of the 2.4 ms that 8-bit dense rows seemed to save.
 - **A stand-in for the engine must copy the engine's habits,** not what the tool expects. The recorder passed its CPU test and failed three times on the card: servers never close their plugins, a weight's last size is values and not bytes, and the down step has ten input rows a token.
+- **A benchmark can finish in 44 seconds with every request refused.** Hy4.1-flash's template has no `low` effort: count the answers before reading a speed (`tools/measure.sh` now stops after a failed warm-up).
+- **Random test blocks need their scales set where that type keeps them** (`tests/block_scales.h`): left random, they are "not a number" and a right kernel fails. `q2_K` keeps them last.
 - **A test that no release check runs stops working unnoticed:** the CPU emulator of whole kernels hadn't compiled since three helpers moved (found 28 Dec). A test worth keeping is in `checks.toml`.
 - **Read registers with clang 20** (`tools/devcc.sh`): clang 18 spills 576-608 bytes on prompt kernels that ship without spills (Q3_K, IQ4_XS).
 - **Hold another project's figure against its own floor before taking it as a target:** RadianceDARTree's 1.16 ms an extra row is two cards each reading half the experts, its floor plus 0.2; ours on one card has a floor near 2.

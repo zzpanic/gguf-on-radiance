@@ -25,7 +25,7 @@ cp -r "$b/release/radiance_home" "$t/"
 cp -r "$b/cmake/radiance_home" "$t/convert/build/cmake/"
 find "$t" -name "nemochonk_gguf*" -delete          # unfinished and unsupported: built, not shipped
 cp -r "$b/stub_home" "$t/convert/build/"
-cp serve/coder-default.yaml serve/flash-next-iq3s.yaml serve/flash-next-q2_0.yaml serve/flash-next-iq2_xs.yaml serve/flash-next-iq3_xxs.yaml serve/coder-default.env "$t/serve/"
+cp serve/coder-default.yaml serve/flash-next-iq3s.yaml serve/flash-next-q2_0.yaml serve/flash-next-iq2_xs.yaml serve/flash-next-iq3_xxs.yaml serve/hy41-flash-*.yaml serve/coder-default.env "$t/serve/"
 cp -r LICENSES "$t/"
 cp LICENSE NOTICE "$t/"; cp -r third_party "$t/"
 cp "docs/releases/$ver.md" "$t/RELEASE-NOTES.md"

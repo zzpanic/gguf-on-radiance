@@ -3,7 +3,7 @@
  "model": "Hy4.1-flash",
  "quant": "GSQ-RCO IQ2_XXS",
  "cards": 1,
- "order": 15,
+ "order": 9,
  "vram_gib": 41.4,
  "ram_2x256_gib": 26.2
 }

@@ -4,7 +4,7 @@
 
 | You want | Read |
 |---|---|
-| to run a model | the [front page](../README.md) |
+| to run a model | the [front page](../README.md); for Hy4.1-flash also [SERVE.md](SERVE.md#hy41-flash) |
 | settings, switches and memory | [SERVE.md](SERVE.md) |
 | several requests at once | [CONCURRENCY.md](CONCURRENCY.md) |
 | speed and quality figures | [RESULTS.md](RESULTS.md) |

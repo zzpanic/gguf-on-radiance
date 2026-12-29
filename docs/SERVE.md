@@ -8,9 +8,9 @@ tools/serve_default.sh --check    # the engine checks the config and the pack, t
 
 `tools/serve_default.sh flash-next` serves Flash-Next IQ3_S instead of Flash-Next Coder, with the same options; its config is
 `serve/flash-next-iq3s.yaml`. `flash-next-q2_0`, `flash-next-iq2_xs` and `flash-next-iq3_xxs`
-serve the other builds, each with its config in `serve/`.
+serve the other builds, each with its config in `serve/`. `hy41-flash` and `hy41-flash-q2_k_xl` serve [Hy4.1-flash](#hy41-flash).
 
-The server listens on `127.0.0.1:5810` only and serves the model as `qwen3.8-flash-next-coder` (or `qwen3.8-flash-next`, for every Flash-Next build)
+The server listens on `127.0.0.1:5810` only and serves the model as `qwen3.8-flash-next-coder` (or `qwen3.8-flash-next`, for every Flash-Next build, and `hy4.1-flash`)
 through Radiance's OpenAI-compatible API. Nothing else may use the card while it runs.
 
 `MODEL=PATH` serves another pack, `G4R_IOURING=1` lets the container read a lookup table in parallel (Hy4.1-flash: more than twice as fast on new text), `G4R_HOME=DIR` another plugin build (`tools/build.sh` makes
@@ -109,9 +109,28 @@ The serve log names each plugin switch that is on.
   26.8 GiB n-gram table as fits. Pinning more leaves less page cache: with a 20 GiB expert pool, prompts ran 10-20 %
   slower. On a host with less RAM, lower `prefix-cache-mib` first (3563 holds one full session).
 
+## Hy4.1-flash
+
+`tools/serve_default.sh hy41-flash` serves IQ2_XXS with `serve/hy41-flash-iq2_xxs-draft.yaml`, `hy41-flash-q2_k_xl` Q2_K_XL. Where they differ from the Coder's config:
+
+| setting | value | why |
+|---|---|---|
+| `max-num-seqs`, `max-model-len` | 2, 131072 | two requests of 128K; longer hasn't been tried |
+| `num-speculative-tokens` | 2 | its DFly2.1 draft model: 51 to 67 tok/s on four short texts. Three and more lose, a drafted token costs about 5 ms |
+| `host-pool-mib` | 18432 (IQ2_XXS), 31744 (Q2_K_XL) | the experts that don't fit on the card. Too small, and new prompts lose the buffer they copy experts through |
+| `vision-tower-placement` | `ram` | on the card the image tower leaves no room for that buffer, and new prompts take 1.6 times as long |
+| `reasoning-effort` | not set | the template takes `high` (its default) and `no_think`, and answers 400 to anything else |
+| `defaults` | temp 0.9, top-p 1.0 | Tencent's own recommendation |
+| draft copies (`draft-suffix`) | off | no gain on this model |
+
+Three switches differ from `serve/coder-default.env`, and the launcher sets them: `G4R_DRAFT_RERANK=0` (its draft model shares the output layer already), `RADIANCE_HC_QUANT_E4M3=0` (its hyper-connections are small and stay exact)
+and, for Q2_K_XL, `G4R_Q2K=1`. It also allows `io_uring` in the container (`G4R_IOURING=1`): the 118 GiB lookup table is read from the drive, and without it new text ran at 16 tok/s instead of 40.
+
+`serve/hy41-flash-iq2_xxs.yaml` is the exact, undrafted form for scoring; `-images.yaml` raises the picture limit so that 2,048 x 2,048 is accepted.
+
 ## How much system RAM
 
-The README gives the system RAM for one and two contexts with the default `i8` KV cache. Here is the rest.
+The README gives the system RAM for one and two contexts with the default `i8` KV cache. Here is the rest, for Flash-Next; Hy4.1-flash has [its own tables](#hy41-flash-istas-four-builds).
 
 ### What fits
 
@@ -292,7 +311,7 @@ What fits, requests at once x 256K each, `i8` cache unless named (the table stop
 | `G4R_HC_ROWS=N` | the most rows the plugin's hc rows take (default 8; up to 16 on a `-DG4R_HC_MAXM=16` build) |
 | `G4R_MOE_CHAIN_ROWS=N` | the most token rows of an expert step that launch chained (default 8); speed only |
 | `RAD_R4D_TRACE=1` | `tools/serve.sh` passes it through: a row that refuses its operands prints the exact check (`[r4d] FILE:LINE refused`) |
-| `G4R_Q2K=1` | Hy4.1-flash's Q2_K_XL and Q3_K_S: their `q2_K` experts on the plugin's exact decode and matrix-core prompt kernels. Nothing else serves `q2_K`, so those builds need it. Not run on a card yet |
+| `G4R_Q2K=1` | Hy4.1-flash's Q2_K_XL and Q3_K_S: their `q2_K` experts on the plugin's exact decode and matrix-core prompt kernels. Nothing else serves `q2_K`, so those builds need it. Right on the card against llama.cpp's decoder, exact and without an int8 form |
 | `G4R_Q5K_MOE=1` | the one `q5_K` expert layer of Q2_K_XL on the plugin's exact kernels, above stock's rows; needed only if stock doesn't take it. Not run on a card yet |
 | `G4R_CR=1` | needs a `-DG4R_CR` build: every dense, expert and output-layer decode row correctly rounded, the true sum rounded once, in place of all the forms above. The same bits at any token-row count. A third of the speed with one request, a quarter with two; for scoring ([EXACT.md](EXACT.md)). `2` sends prompts through the same kernel too (slow, for scoring only) |
 

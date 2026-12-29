@@ -3,6 +3,17 @@
 One entry per release. Each release's notes (what is in it, what was checked, the known limits) are in
 `docs/releases/`; what was tried and dropped along the way is in [docs/attempts/README.md](docs/attempts/README.md).
 
+## v0.1.7 (not released yet)
+
+For Radiance 2.14.0 (plugin ABI 54), gfx1201. [Release notes](docs/releases/v0.1.7.md). A second model family, and packs built while they download.
+
+- **Hy4.1-flash GSQ-RCO** (`plugins/hyv4flash_gguf`): text, images, and its DFly2.1 draft model with two drafts a step. IQ2_XXS is measured; `serve/hy41-flash-*.yaml`, `tools/serve_default.sh hy41-flash`.
+- **New expert types:** `q1_0` for every Hy4.1-flash IQ build, and `q2_K` for Q2_K_XL and Q3_K_S (`G4R_Q2K=1`). `G4R_Q5K_MOE=1` puts Q2_K_XL's one `q5_K` expert layer on our kernels.
+- **Streamed packs:** `tools/wstream.py build PACK` downloads the publisher's files while the converter reads them, checks each against a pinned sha256, and never holds more than 8 GiB of them. All nine packs are in `streams.toml`.
+- **Radiance 2.14.0's changes** to the copied code.
+- **The launcher stops at once** when the server refuses its config, with the reason, instead of waiting six minutes. A benchmark whose warm-up requests fail stops too.
+- **System RAM for all four Hy4.1-flash builds** in [docs/SERVE.md](docs/SERVE.md#hy41-flash-istas-four-builds), worked out.
+
 ## v0.1.6 (28 Dec 2026)
 
 For Radiance 2.13.0 (plugin ABI 53), gfx1201. [Release notes](docs/releases/v0.1.6.md). A faster path for the Coder and every Flash-Next pack.

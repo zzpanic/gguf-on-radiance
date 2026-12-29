@@ -1,6 +1,6 @@
 # Building the model pack
 
-The pack is the Radiance container the server reads. One script makes every one:
+The pack is the Radiance container the server reads:
 
 | model | GGUF | pack, in `build/model/` |
 |---|---|---|
@@ -10,10 +10,11 @@ The pack is the Radiance container the server reads. One script makes every one:
 | Flash-Next, IQ2_XS | 68 GB | `qwen3.8-flash-next-iq2_xs.rad`, 73 GB |
 | Flash-Next, Q2_0 | 66 GB | `qwen3.8-flash-next-q2_0.rad`, 69 GB |
 | Hy4.1-flash, IQ2_XXS, with its draft model and image tower | 44 GB, and the 127 GB lookup table | `hy4.1-flash-iq2_xxs.rad`, 176 GB |
+| Hy4.1-flash, Q2_K_XL, the same | 59 GB, and the same table | `hy4.1-flash-q2_k_xl.rad`, 191 GB |
 
 It holds the GGUF's own blocks (nothing is
 requantised), the tokenizer and chat template from the GGUF's metadata, the vision tower from the mmproj,
-a 26.8 GiB n-gram table that the server reads from disk, and the MTP draft head.
+the n-gram or lookup table that the server reads from disk (26.8 GiB on Flash-Next, 118 on Hy4.1-flash), and the draft head or model.
 
 Check the model licences in `third_party/THIRD_PARTY.md` first. A pack holds the weights, so it stays on your machine.
 

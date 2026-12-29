@@ -6,7 +6,7 @@ Measured on:
 
 - One R9700 (32 GB) in a QEMU guest with resizable BAR on, 40 GB of RAM (39 GiB visible), Linux, rootless
   podman, the ROCm kernel driver on the host.
-- Speeds: v0.1.6 on Radiance 2.13.0, `docker.io/stilldeadcode/radiance:2.13.0`, 28 December 2026, with every pack on an SSD.
+- Speeds: Flash-Next with v0.1.6 on Radiance 2.13.0, 28 December 2026; Hy4.1-flash with v0.1.7 on 2.14.0, 29 December. Every pack on an SSD. Flash-Next hasn't been timed on 2.14.0.
 - KL of the StillDeadcode and 27B rows: Radiance 2.10.1.
 
 <!-- table: tools/results.py -->
@@ -45,17 +45,17 @@ Measured on:
   [challenge](https://huggingface.co/datasets/StillDeadcode/qwen3.8-27b-quant-challenge): 1,167,650 positions. Its card gives
   iq4r-v4 0.0044 on the private set, so the two sets agree to about 5 %.
 - **Speed**: [BetterBench](../benchmark/README.md), 20 passes a category, on one R9700, with two requests of 128K tokens
-  each configured and MTP depth 1. Decode is the weighted single-stream figure: how fast one answer is written.
+  each configured, Flash-Next with one draft a step and Hy4.1-flash with two. Flash-Next at reasoning effort `low`; Hy4.1-flash at `high`, as its template has no `low`. Decode is the weighted single-stream figure: how fast one answer is written.
   **Concurrency 1 and 2** are the aggregate of its concurrency test: all tokens written over all the time taken, waits for the first token included. Compare
   those two with each other, not with decode: the prompts differ too. A quick pass runs first and is thrown away, so most n-gram rows
   are in RAM. **New text is slower:** in a kernel trace of the Coder, waiting for rows from the SSD took 1.7 ms more a step the first time a
   reply was written than when it was repeated, and 2.5 more with two requests. From a hard disk it is far slower still.
-- **Raw runs** of all five: [benchmark/](../benchmark/README.md#the-runs).
+- **Raw runs** of every model: [benchmark/](../benchmark/README.md#the-runs).
 - **Commit**: the code and settings the speed was measured with. Check it out, run `tools/build.sh`, then `tools/measure.sh` to repeat it.
 - **KV tokens**: what the KV pool holds in the speed run, and its format.
 - **System RAM**: worked out, not measured: the least a machine needs for two requests of 256K each with an `i8` KV cache, 20 GDN
   snapshots a request, a 1 GiB prefix cache and 6 GiB for the rest of the system, and the next usual size up. It comes
-  from the sizes in the GGUF and Radiance's startup figures (`system_ram` in `tools/results.py`).
+  from the sizes in the GGUF and Radiance's startup figures (`system_ram` in `tools/results.py`; for Hy4.1-flash, `tools/hy41_quants.py`, with the draft model).
 
 ## Add a row
 
@@ -70,6 +70,7 @@ tools/results.py sizes PACK FIRST-SHARD.gguf       # for the system RAM column
 
 ## Accuracy: what the server writes, against llama.cpp
 
+**Flash-Next.** 
 Our server's own text, scored by llama.cpp b12738 (Vulkan) on the same GGUF: 264 prompts, about 10,000 to 11,000 tokens a model
 ([KL.md](KL.md#what-the-score-leaves-out)). 0 would be identical. It shows how closely we match llama.cpp, **not** what the quant lost, so it doesn't compare with
 the KL against BF16 above. **These are v0.1.5's figures,** of 23 December; they weren't repeated for v0.1.6. The GGUFs of Q2_0, IQ2_XS and IQ3_XXS are no longer on the test machine; those of the Coder and IQ3_S are. What v0.1.6's
@@ -85,6 +86,17 @@ faster path adds is scored against the exact kernels and the full model instead 
 
 The faster kernels cost nothing measurable: shipped and plain differ by less than the error on every model. Our KV cache is `i8` and
 llama.cpp's f16; how much of the figure that explains isn't measured.
+
+**Hy4.1-flash IQ2_XXS,** v0.1.7 on Radiance 2.14.0, against llama.cpp b13562 (Vulkan, f16 KV) on the same GGUF and lookup table, as shipped but undrafted:
+
+| text | steps | as shipped: KL mean | median | same top token | with the exact kernels and `bf16` KV: KL mean |
+|---|---|---|---|---|---|
+| 66 chat questions in the model's own template | 4,157 | 0.0025 +- 0.0004 | 0.0001 | 97.79 % | 0.0023 +- 0.0003 |
+| 132 plain texts (HumanEval, WikiText-2), the table's figure | 8,173 | 0.0138 +- 0.0045 | 0.0002 | 97.19 % | 0.0125 +- 0.0043 |
+
+On plain text 1 % of the steps hold about half of the KL, and llama.cpp does the same against itself: 0.022 on 40 of these texts, a reply read in one batch or a token at a time
+([record](attempts/2026-12-28-hy41-flash.md#accuracy-against-llamacpp)). **What the 2-bit weights lost** was scored with llama.cpp alone, against a recording of the full model: KL 0.85 on plain text, the same likeliest word 71.9 % of the time.
+Not measured on chat.
 
 ## Accuracy against the full model
 
@@ -148,9 +160,20 @@ It has 512 experts a layer where the Coder keeps 256, and is otherwise the same 
 | IQ3_XXS | 98.9 | 72.5 | 89.0 | 816 / 1,086 / 1,097 / 1,129 / 1,236 |
 | IQ3_S | 76.6 | 52.8 | 60.8 | 631 / 807 / 794 / 798 / 839 |
 
+## Hy4.1-flash
+
+IQ2_XXS, [BetterBench](../benchmark/README.md#the-runs), v0.1.7:
+
+| build | decode | 1 request, total | 2 requests, total | prompts of 2K / 8K / 16K / 32K / 64K, tok/s |
+|---|---|---|---|---|
+| IQ2_XXS | @@ | @@ | @@ | @@ |
+
+A third of its experts sit in system RAM, and each token looks up rows in a 118 GiB table on the drive. A step that checks two drafts takes 30.9 ms against 20.5 for one token
+([record](attempts/2026-12-28-hy41-flash.md#a-drafted-step-and-what-each-step-can-stand)).
+
 ## A nearly full context
 
-The shipped config of each, asked for three codes hidden in a prompt of 217,005 tokens. All five found all three:
+Flash-Next's shipped configs, asked for three codes hidden in a prompt of 217,005 tokens. All five found all three (not run on Hy4.1-flash):
 
 | | Coder | Q2_0 | IQ2_XS | IQ3_XXS | IQ3_S |
 |---|---|---|---|---|---|

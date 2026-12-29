@@ -7,7 +7,7 @@ Everything compiles in a container, so the host needs no ROCm compiler.
 - Linux with the ROCm kernel driver for the R9700. Your user must be able to open `/dev/kfd` and `/dev/dri`.
 - `podman` (rootless works), `git`, `python3`, `curl`. `numpy` only for some checks.
 - Disk: about 160 GB free while making Flash-Next Coder's pack, about 210 GB for Flash-Next (an 84 GB GGUF and an 87 GB
-  pack). For Flash-Next Coder the GGUF is 59 GB, the MTP head 1.6 GB, the pack 61 GB, and the
+  pack), and 188 GB for Hy4.1-flash IQ2_XXS built [as it downloads](PACK.md#streamed-packs-the-usual-way). For Flash-Next Coder the GGUF is 59 GB, the MTP head 1.6 GB, the pack 61 GB, and the
   container images about 26 GB (the SDK image is 25 GB and shares its layers with the 22 GB ROCm image it is built
   on), plus the compiler cache and scratch. Once the pack is made you can delete the GGUF and the head: serving needs
   the pack and the 1.3 GB runtime image. `--no-mtp` packs without the head, but the default config then can't draft.
@@ -56,11 +56,11 @@ The plugins work with one Radiance version only. [ABI-REBASE.md](ABI-REBASE.md) 
 
 | path | holds |
 |---|---|
-| `plugins/` | the four plugins |
+| `plugins/` | the plugins |
 | `vendor/libquant/` | block-plane code adapted from Radiance |
 | `sdk/Containerfile` | the build image |
 | `LICENSES/` | the licence texts of copied code, one file a licence ([third_party/THIRD_PARTY.md](../third_party/THIRD_PARTY.md)) |
-| `serve/` | serve configs; `coder-default.yaml` and `coder-default.env` are the default, `flash-next-iq3s.yaml` Flash-Next's |
+| `serve/` | serve configs; `coder-default.yaml` and `coder-default.env` are the default, `flash-next-iq3s.yaml` Flash-Next's, `hy41-flash-*.yaml` Hy4.1-flash's |
 | `tools/` | build, pack, serve and bench scripts, and the conversion helpers |
 | `tests/` | the checks and benches ([docs/TESTS.md](TESTS.md)) |
 | `benchmark/` | BetterBench results |
@@ -68,6 +68,7 @@ The plugins work with one Radiance version only. [ABI-REBASE.md](ABI-REBASE.md) 
 | `tools/ab/`, `tools/profile/`, `tools/card.sh` | served A/Bs; traces and registers; the queue for the graphics card |
 | `checks.toml` | the checks a release must pass |
 | `sources.toml` | where each copied file comes from (`sources.schema.json` is its format) |
+| `streams.toml` | the publisher's files each pack is built from, pinned by revision and checksum |
 | `rewrites.toml` | GGUF tensors allowed to be stored in another format: none |
 | `mined.toml` | outside projects read for ideas, and what each gave |
 | `exports.map` | the symbols a plugin shows to Radiance |

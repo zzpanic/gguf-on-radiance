@@ -9,7 +9,7 @@ The default serves **two requests at once**, each with up to 256K tokens of cont
 | 3 | 148-154 | about 50 |
 | 4 | 158-160 | 40 |
 
-Three and four were measured with 128K of context each; more than four was never tried.
+Three and four were measured with 128K of context each; more than four was never tried. Hy4.1-flash also serves two, of 128K each: @@ tok/s in total against @@ with one.
 
 ## To serve three or four
 
