@@ -19,10 +19,13 @@ The weights are served exactly as published, and Radiance is not patched.
 | | IQ2_XS | 68.0 GB | 95.7 %; smallest at equal quality |
 | | Q2_0 | 66.4 GB | 95.7 %; fastest |
 | [Hy4.1-flash](https://huggingface.co/ISTA-DASLab/Hy4.1-flash-GSQ-RCO-GGUF) | IQ2_XXS | 173.9 GB | 220B parameters, 12B used a token; within 2.3 points of the original on five benchmarks |
-| | Q2_K_XL (untested) | 188.4 GB | within 4.5 points, most of it on one agent test run once |
+| | IQ2_S * | 183.6 GB | within 4.5 points, most of it on one agent test |
+| | Q2_K_XL * | 188.4 GB | within 4.5 points, most of it on one agent test |
+| | Q3_K_S * | 198.1 GB | within 5.7 points, most of it on one agent test; needs a machine with more than 48 GB of RAM |
+
+\* Not run here yet. Every weight type in these builds has a kernel, so we expect them to work; their settings and memory needs are worked out from IQ2_XXS, not measured.
 
 New here? Start with Flash-Next Coder: it is the main target, and needs the least memory. Hy4.1-flash's downloads include its 127 GB lookup table, the same file for every build.
-Its other two builds are IQ2_S, which needs nothing new, and Q3_K_S, which needs a machine with 48 GB of RAM; neither has been tried.
 
 ## Results
 

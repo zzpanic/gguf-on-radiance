@@ -8,7 +8,7 @@ tools/serve_default.sh --check    # the engine checks the config and the pack, t
 
 `tools/serve_default.sh flash-next` serves Flash-Next IQ3_S instead of Flash-Next Coder, with the same options; its config is
 `serve/flash-next-iq3s.yaml`. `flash-next-q2_0`, `flash-next-iq2_xs` and `flash-next-iq3_xxs`
-serve the other builds, each with its config in `serve/`. `hy41-flash` and `hy41-flash-q2_k_xl` serve [Hy4.1-flash](#hy41-flash).
+serve the other builds, each with its config in `serve/`. `hy41-flash` (IQ2_XXS), `hy41-flash-iq2_s`, `hy41-flash-q2_k_xl` and `hy41-flash-q3_k_s` serve [Hy4.1-flash](#hy41-flash).
 
 The server listens on `127.0.0.1:5810` only and serves the model as `qwen3.8-flash-next-coder` (or `qwen3.8-flash-next`, for every Flash-Next build, and `hy4.1-flash`)
 through Radiance's OpenAI-compatible API. Nothing else may use the card while it runs.
@@ -113,20 +113,20 @@ The serve log names each plugin switch that is on.
 
 ## Hy4.1-flash
 
-`tools/serve_default.sh hy41-flash` serves IQ2_XXS with `serve/hy41-flash-iq2_xxs-draft.yaml`, `hy41-flash-q2_k_xl` Q2_K_XL (untested: never packed or served). Where they differ from the Coder's config:
+`tools/serve_default.sh hy41-flash` serves IQ2_XXS with `serve/hy41-flash-iq2_xxs-draft.yaml`, and `hy41-flash-iq2_s`, `-q2_k_xl` and `-q3_k_s` the other builds, each with its own `-draft.yaml`. **Those three have not been served here yet:** every weight type in them has a kernel, but their pools and memory are worked out. Where they differ from the Coder's config:
 
 | setting | value | why |
 |---|---|---|
 | `max-num-seqs`, `max-model-len` | 2, 131072 | two requests of 128K; longer hasn't been tried |
 | `num-speculative-tokens` | 2 | its DFly2.1 draft model: 51 to 67 tok/s on four short texts. Three and more lose, a drafted token costs about 5 ms |
-| `host-pool-mib` | 18432 (IQ2_XXS), 31744 (Q2_K_XL) | the experts that don't fit on the card. Too small, and new prompts lose the buffer they copy experts through |
+| `host-pool-mib` | 18432 (IQ2_XXS), 27136 (IQ2_S), 31744 (Q2_K_XL), 41088 (Q3_K_S) | the experts that don't fit on the card. Too small, and new prompts lose the buffer they copy experts through |
 | `vision-tower-placement` | `ram` | on the card the image tower leaves no room for that buffer, and new prompts take 1.6 times as long |
 | `reasoning-effort` | not set | the template takes `high` (its default) and `no_think`, and answers 400 to anything else |
 | `defaults` | temp 0.9, top-p 1.0 | Tencent's own recommendation |
 | draft copies (`draft-suffix`) | off | no gain on this model |
 
 Three switches differ from `serve/coder-default.env`, and the launcher sets them: `G4R_DRAFT_RERANK=0` (its draft model shares the output layer already), `RADIANCE_HC_QUANT_E4M3=0` (its hyper-connections are small and stay exact)
-and, for Q2_K_XL, `G4R_Q2K=1`. It also allows `io_uring` in the container (`G4R_IOURING=1`): the 118 GiB lookup table is read from the drive, and without it new text ran at 16 tok/s instead of 40.
+and, for Q2_K_XL and Q3_K_S, `G4R_Q2K=1`. It also allows `io_uring` in the container (`G4R_IOURING=1`): the 118 GiB lookup table is read from the drive, and without it new text ran at 16 tok/s instead of 40.
 
 `serve/hy41-flash-iq2_xxs.yaml` is the exact, undrafted form for scoring; `-images.yaml` raises the picture limit so that 2,048 x 2,048 is accepted.
 
@@ -274,7 +274,7 @@ the engine left 23.17 GiB of the card for experts and cache (measured), with pro
 <!-- end ram-hy41-one -->
 
 What fits, requests at once x 256K each, `i8` cache unless named (the table stops at 4; more than one request has not been tried on Hy4.1).
-**Without the draft model, which the drafting config uses:** it takes 1.6 GiB more, so IQ2_XXS at 1 x 256K is then about 24.5 GiB and no longer fits 24 GB:
+**Without the draft model, which the drafting config uses:** it takes 1.6 GiB more, so IQ2_XXS at 1 x 256K is then about 24.5 GiB and no longer fits 24 GB. The benchmark took 3 GiB more than these sums, so where a build only just fits, count on the next larger machine; Q3_K_S then wants 64 GB:
 
 <!-- ram-hy41-fit: tools/hy41_quants.py ram -->
 | GGUF build | KV cache | 24 GB system RAM | 32 GB | 40 GB | 48 GB | 64 GB | 96 GB |

@@ -1,5 +1,5 @@
 #!/bin/bash
-# tools/serve_default.sh [coder | flash-next[-BUILD] | hy41-flash[-q2_k_xl]] [--bg | --check]: serve a model's default config on the served build, with
+# tools/serve_default.sh [coder | flash-next[-BUILD] | hy41-flash[-BUILD]] [--bg | --check]: serve a model's default config on the served build, with
 # the switches in serve/coder-default.env. Listens on 127.0.0.1:5810; nothing else may use the card.
 #
 #   coder        (default) Flash-Next Coder, serve/coder-default.yaml: two requests at once, 262,144 tokens of context each
@@ -7,8 +7,8 @@
 #   flash-next-q2_0, flash-next-iq2_xs, flash-next-iq3_xxs
 #                Flash-Next's smaller builds, serve/flash-next-BUILD.yaml: the same with a smaller host pool
 #
-#   hy41-flash, hy41-flash-q2_k_xl
-#                Hy4.1-flash, serve/hy41-flash-BUILD-draft.yaml: two requests of 131,072 tokens each, a 40 GB machine
+#   hy41-flash (IQ2_XXS), hy41-flash-iq2_s, hy41-flash-q2_k_xl, hy41-flash-q3_k_s
+#                Hy4.1-flash, serve/hy41-flash-BUILD-draft.yaml: two requests of 131,072 tokens each, a 40 GB machine (Q3_K_S: 64 GB)
 #
 #   (no option)  foreground; stop with Ctrl-C or `podman stop g4r-serve`
 #   --bg         background: log in build/serve-default.log, returns once /health answers (up to 6 minutes)
@@ -25,11 +25,11 @@ case ${1:-} in
   flash-next-q2_0|flash-next-iq2_xs|flash-next-iq3_xxs)
               b=${1#flash-next-}; shift; pack=qwen3.8-flash-next-$b; config=$here/serve/flash-next-$b.yaml
               case $b in q2_0) m=26g ;; iq2_xs) m=28g ;; *) m=34g ;; esac; export G4R_MEMORY=${G4R_MEMORY:-$m} ;;   # room for the n-gram scales too
-  hy41-flash|hy41-flash-q2_k_xl)
+  hy41-flash|hy41-flash-iq2_s|hy41-flash-q2_k_xl|hy41-flash-q3_k_s)
               b=${1#hy41-flash}; b=${b#-}; b=${b:-iq2_xxs}; shift; pack=hy4.1-flash-$b; config=$here/serve/hy41-flash-$b-draft.yaml
               # its output layer isn't rescored for drafts, its hyper-connections are small and stay exact, and its lookup table wants io_uring; q2_K experts are ours alone
-              G4R_ENV="-e G4R_DRAFT_RERANK=0 -e RADIANCE_HC_QUANT_E4M3=0 $([ $b != q2_k_xl ] || echo '-e G4R_Q2K=1') ${G4R_ENV:-}"
-              export G4R_IOURING=${G4R_IOURING:-1} G4R_MEMORY=${G4R_MEMORY:-36g} ;;
+              G4R_ENV="-e G4R_DRAFT_RERANK=0 -e RADIANCE_HC_QUANT_E4M3=0 $(case $b in q2_k_xl|q3_k_s) echo '-e G4R_Q2K=1' ;; esac) ${G4R_ENV:-}"
+              export G4R_IOURING=${G4R_IOURING:-1} G4R_MEMORY=${G4R_MEMORY:-$([ $b = q3_k_s ] && echo 48g || echo 36g)} ;;
   *) [ "${1:-}" != coder ] || shift; pack=qwen3.8-flash-next-coder-iq1_m; config=$here/serve/coder-default.yaml ;;
 esac
 model=${MODEL:-$here/build/model/$pack.rad}
@@ -53,5 +53,5 @@ case ${1:-} in
     done
     echo "NOT READY after 6 minutes; see $log"; exit 1 ;;
   "") exec "$here/tools/serve.sh" "$model" "$config" ;;
-  *) echo "usage: tools/serve_default.sh [coder | flash-next[-q2_0 | -iq2_xs | -iq3_xxs] | hy41-flash[-q2_k_xl]] [--bg | --check]"; exit 1 ;;
+  *) echo "usage: tools/serve_default.sh [coder | flash-next[-q2_0 | -iq2_xs | -iq3_xxs] | hy41-flash[-iq2_s | -q2_k_xl | -q3_k_s]] [--bg | --check]"; exit 1 ;;
 esac
