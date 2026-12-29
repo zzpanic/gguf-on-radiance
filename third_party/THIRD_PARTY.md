@@ -10,7 +10,7 @@ Anyone's open-source code may be used here, as long as it is cited this way: a `
 copyright and notice texts, and a row per copied file. Ideas without code are cited in `mined.toml` and beside the code instead.
 
 Radiance itself carries code from llama.cpp / ggml and from mikoskinen's r9700-exact-serving; where a file we copied from Radiance
-carries their work, its row says so. `NOTICE.radiance`, beside this page, is Radiance's whole NOTICE at v2.13.0 (Apache-2.0
+carries their work, its row says so. `NOTICE.radiance`, beside this page, is Radiance's whole NOTICE at v2.14.0 (Apache-2.0
 section 4(d)); take the new one at each move to a new Radiance.
 
 `LICENSES/` holds each licence's text once, named by its SPDX identifier as in the [REUSE](https://reuse.software/spec/) convention:
@@ -128,7 +128,7 @@ against Radiance's plugin ABI and use its names, and the decoders follow llama.c
 | thing | source | licence | note |
 |---|---|---|---|
 | ROCm dev image | `docker.io/rocm/dev-ubuntu-24.04:10.1.0-full` | various (AMD ROCm, Ubuntu) | pulled at build |
-| llama.cpp `libggml-base.so` | llama.cpp release builds, tested with b12738 | MIT | reference decoder for the checks; you supply it |
+| llama.cpp `libggml-base.so` | llama.cpp release builds, tested with b12738 and b13562 | MIT | reference decoder for the checks; you supply it |
 | Qwen3.8-Flash-Next GSQ-RCO Coder GGUF | <https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF> | the card says **Apache-2.0**; its base model `Qwen/Qwen3.8-Flash-Next` is under the **Qwen Community License 1.0** | link only. The two do not obviously agree: read both cards before redistributing anything derived from the weights, including a converted `.rad` |
 | Hy4.1-flash GSQ-RCO GGUFs, with the lookup table, draft model and image tower | <https://huggingface.co/ISTA-DASLab/Hy4.1-flash-GSQ-RCO-GGUF> | **Tencent Hy License 1.0** (`license: other`), derived from Apache-2.0 and not the same | link only. Its section 10 adds commercial terms for large Model-as-a-Service businesses, and it counts quantised versions as derivative works: read it before using or passing on the weights or a converted `.rad` |
 | MTP draft head | `StillDeadcode/qwen3.8-next-flash-iqr-v4` (<https://huggingface.co/StillDeadcode/qwen3.8-next-flash-iqr-v4>) | **Qwen Community License 1.0** (`license: other`) | link only. Its condition on Model-as-a-Service / AI-work-assistant businesses applies to the head and to any `.rad` that contains it. A `.rad` converted from either model must not be published from here |

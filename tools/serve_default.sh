@@ -1,5 +1,5 @@
 #!/bin/bash
-# tools/serve_default.sh [coder | flash-next[-BUILD]] [--bg | --check]: serve a model's default config on the served build, with
+# tools/serve_default.sh [coder | flash-next[-BUILD] | hy41-flash[-q2_k_xl]] [--bg | --check]: serve a model's default config on the served build, with
 # the switches in serve/coder-default.env. Listens on 127.0.0.1:5810; nothing else may use the card.
 #
 #   coder        (default) Flash-Next Coder, serve/coder-default.yaml: two requests at once, 262,144 tokens of context each
@@ -14,7 +14,7 @@
 #   --bg         background: log in build/serve-default.log, returns once /health answers (up to 6 minutes)
 #   --check      the engine's own check of the config and model, then exits
 #
-# MODEL (default: tools/pack.sh's output for that model, in build/model/) and G4R_HOME (default
+# MODEL (default: that model's pack in build/model/, where tools/pack.sh and tools/wstream.py write it) and G4R_HOME (default
 # build/release/radiance_home, made by tools/build.sh) pick another pack or build.
 set -eu
 . "$(dirname "$0")/../tools/g4r_env.sh"     # old Q4G_* settings still count
@@ -53,5 +53,5 @@ case ${1:-} in
     done
     echo "NOT READY after 6 minutes; see $log"; exit 1 ;;
   "") exec "$here/tools/serve.sh" "$model" "$config" ;;
-  *) echo "usage: tools/serve_default.sh [coder | flash-next[-q2_0 | -iq2_xs | -iq3_xxs]] [--bg | --check]"; exit 1 ;;
+  *) echo "usage: tools/serve_default.sh [coder | flash-next[-q2_0 | -iq2_xs | -iq3_xxs] | hy41-flash[-q2_k_xl]] [--bg | --check]"; exit 1 ;;
 esac

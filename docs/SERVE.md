@@ -24,6 +24,8 @@ curl -s http://127.0.0.1:5810/v1/chat/completions -H 'Content-Type: application/
   -d '{"model":"qwen3.8-flash-next-coder","messages":[{"role":"user","content":"Say hello."}],"max_tokens":40}'
 ```
 
+For another model put its name from above in place of `qwen3.8-flash-next-coder`; `curl -s http://127.0.0.1:5810/v1/models` shows the one being served. A model that thinks first may use up 40 tokens before it answers.
+
 ## The default config
 
 Two files. `serve/coder-default.yaml` is the engine's config; `serve/coder-default.env` holds the switches,

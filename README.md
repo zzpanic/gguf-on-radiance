@@ -74,7 +74,7 @@ From a clone of this repository:
 
 ```
 tools/build.sh                         # the SDK image and the plugins (long the first time)
-tools/pack.sh MODELDIR DONOR.rad       # the model pack; docs/PACK.md says what the two are
+tools/pack.sh MODELDIR DONOR.rad       # the model pack, from files you downloaded; docs/PACK.md says what the two are
 tools/serve_default.sh --bg            # Flash-Next Coder on 127.0.0.1:5810; `flash-next --bg` for Flash-Next
 curl -s http://127.0.0.1:5810/health
 ```
@@ -107,7 +107,7 @@ podman run --rm --user 0:0 --device /dev/kfd --device /dev/dri --group-add keep-
 ```
 
 - `model-dir` holds `qwen3.8-flash-next-coder-iq1_m.rad`, which you make ([docs/PACK.md](docs/PACK.md)): clone this repository at the release's tag,
-  copy the tarball's `convert/build` into it as `build`, and run `tools/pack.sh`.
+  copy the tarball's `convert/build` into it as `build`, and run `tools/pack.sh`, or `tools/wstream.py build PACK` to build it as it downloads.
 - `--user 0:0`: the image runs as an unprivileged user, which may not be able to read your files (`cannot read the configuration: Permission
   denied`). With rootless podman, user 0 in the container is your own account.
 - For Flash-Next IQ3_S use `serve/flash-next-iq3s.yaml`, `--memory 37g` and its pack. Q2_0, IQ2_XS and IQ3_XXS have

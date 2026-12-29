@@ -29,12 +29,13 @@ ever on the disk, and nothing is left to delete afterwards. **New in v0.1.7: its
 (`hy4.1-flash-iq2_xxs`, `-iq2_s`, `-q2_k_xl`, `-q3_k_s`) and the five Flash-Next ones (`qwen3.8-flash-next-coder-iq1_m`,
 `qwen3.8-flash-next-iq3_s`, `-iq3_xxs`, `-iq2_xs`, `-q2_0`). `tools/wstream.py plan` lists them with what each downloads.
 
-**Needs:** `tools/build.sh` first, as for any pack; `fusermount3` (the `fuse3` package; most Linux systems have it); Python 3.11 or
+**Needs:** `tools/build.sh` first, or the prebuilt tarball's `convert/build` copied into the clone as `build`; `fusermount3` (the `fuse3` package; most Linux systems have it); Python 3.11 or
 later. Nothing to install from Python's package index.
 
 **Disk:** the pack (`plan` gives each size: 176 GB for Hy4.1-flash IQ2_XXS), the pack script's work folder (4 GB), and at most
 `--window` of downloaded pieces at once (8 GiB). Building from local files instead needs the GGUFs as well: 174 GB more for
-Hy4.1-flash IQ2_XXS, of which 127 GB is its lookup table.
+Hy4.1-flash IQ2_XXS, of which 127 GB is its lookup table. The pieces and the work folder go in `build/stream/`, the pack in `build/model/`; put both on an SSD, or give `--cache DIR` and `--out PATH`. A pack
+written elsewhere is served with `MODEL=PATH`.
 
 **RAM:** under 1 GB for the downloader, besides what the pack script takes.
 
@@ -53,6 +54,8 @@ How it works: the files appear in a folder (`build/stream/work/PACK/mnt/`) at th
 with an HTTP range request, and the next few pieces are fetched ahead. A dropped connection goes on from the byte reached; a stopped
 build starts its conversion again, reusing the pieces still in the cache.
 
+A build that was killed can be started again with the same command.
+
 Options: `--window GIB`, `--jobs N` (downloads at once, 4), `--out PATH`, `--allow-other` (when the converter's container runs as
 another user than you, such as root's podman; needs `user_allow_other` in `/etc/fuse.conf`), `--base-url URL` (a mirror laid out as Hugging Face is). `HF_TOKEN` is sent to
 huggingface.co only. `tools/wstream.py mount PACK DIR` shows a pack's files in DIR for any other tool until it is unmounted, and
@@ -61,6 +64,8 @@ huggingface.co only. `tools/wstream.py mount PACK DIR` shows a pack's files in D
 The steps below build from files already downloaded: the way to check a streamed pack, and the fallback.
 
 ## Building from local files
+
+As with streaming, `tools/build.sh` comes first, or the prebuilt tarball's `convert/build` copied into the clone as `build`.
 
 For Hy4.1-flash, download the four large files that `streams.toml` names for the build, `tools/wstream.py fetch hy4.1-flash-iq2_xxs HFDIR`
 fetches the original model's small files, and then
@@ -170,7 +175,8 @@ disks take to read 120 GB. The report is `build/pack/roundtrip/report.jsonl`, a 
 ## Check the pack
 
 ```
-tools/serve_default.sh --check
+tools/serve_default.sh --check               # Flash-Next Coder
+tools/serve_default.sh hy41-flash --check    # any other model: its name, from SERVE.md
 ```
 
 (It looks for the plugins in `build/release/radiance_home`. With the prebuilt tarball, set `G4R_HOME` to its

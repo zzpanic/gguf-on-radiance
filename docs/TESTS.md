@@ -3,7 +3,7 @@
 None of this is needed to build, pack or serve. Each script's header has its options.
 
 Some need things you supply: a Radiance checkout (`RADIANCE_SRC`), and a prebuilt llama.cpp with `libggml-base.so` (`LLAMA_CPP_DIR`,
-tested with b12738).
+tested with b12738 and b13562).
 
 ## Every commit
 
