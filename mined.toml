@@ -197,14 +197,14 @@ took    = "one-row Q4_K/Q6_K GEMV: scale applied once to each sub-block's sum, b
 next    = "a form for 2+ token rows (ef9237c is only the 2.12.1 port)"
 
 [source."radiance-ktq"]
-url     = "https://codeberg.org/keptn42/radiance-ktq"
+url     = "https://git.stilldeadco.de/ktquant/radiance-ktq"
 kind    = "kernels"
 primary = true
-read    = "d264ef9"
-date    = "2026-12-27"
+read    = "ba42621"
+date    = "2026-12-29"
 why     = "KTQ quants as Radiance plugins"
 took    = "chain rule 2 (now in chain_check.py); release gate shape (0 spill/scratch/waterfall, ISA audit); host seqlock; non-temporal >24 MiB; flat draft-head norm is an accuracy fix"
-next    = "read to d264ef9 (27 Dec): changelog, the one- and two-row expert decode (7b529b8: all inputs staged before the loop, which our lean kernel already does), the router type fix for sigmoid routers (5b55705: not us). Its server limits downloads. Left: ktqi_8a8, nt_pass at 65-128 rows. 29 Dec: archived on Codeberg, moved to git.radiance.stilldeadco.de (not reachable from the cloud session). Read by single PR pages and TP4-Lab's ports: ktq_eblock 11-bit lossless table codec, multi-block sample_topk (#549), chained dsa_score (#550). Next: the new home's PRs since 24 Dec"
+next    = "read to ba42621 (29 Dec): changelog, PR titles #480-692 and the Hy4, crash-fix and sampler diffs. No speedup for us. Moved from Codeberg (archived) to git.stilldeadco.de; readable from the PC, not from the cloud. Next: releases after r0.7.15; card faults blamed on interrupted kernels"
 
 [source."radiance-rdna4-isa-suite"]
 url     = "https://github.com/Code000-211/radiance-rdna4-isa-suite"

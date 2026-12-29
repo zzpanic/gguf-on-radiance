@@ -262,6 +262,32 @@ place we sit exactly on 2,048, but ktq's evidence points to nothing served.
 reach that host. It can be allowed for this session, or the PC can clone it. Until then, RadianceTP4-Lab's commits are the readable copy of what it
 takes from ktq.
 
+## Fifth run (29 December): radiance-ktq's own repository
+
+Outcome: Their 109.9 tok/s is Muse Glimmer 1.5 30B, a model we don't serve, so it says nothing about our kernels. No speedup carries over: the one that looked new for Hy4.1-flash works on kernels our setup never launches. Two crash fixes were checked against our release and don't touch what we serve
+
+The repository was cloned from its new home (`git.stilldeadco.de/ktquant/radiance-ktq`, no sign-in) and read from `d264ef9` to `ba42621`: 444 commits, the changelog's
+four newest releases, the pull-request titles from #480 to #692, and the diffs named below. Nothing was built or run on the card, and nothing was copied. Figures are theirs unless marked *ours*.
+
+**The figure, settled.** Release 0.7.13 lists the run: Muse Glimmer 1.5 30B, 5.45 bits, one R9700 at 230 W, BetterBench 26.12.2.2: 109.9 tok/s decode, 262.5 in total at 8 requests, prompts 2,459 to 2,684. The fourth
+run's guess of Qwen4-35B-A3B was wrong. No figure for Flash-Next or Hy4.1-flash on one card was found.
+
+| Topic | What they did | For us |
+|---|---|---|
+| Hy4.1 attention | `dsa_query_i8` and `dsa_score` can follow the launch before them without a wait on the host (`833914e`) | **closed, from a saved trace.** Stock 2.14.0 has no chained form, but these run only with `RADIANCE_HY4_INDEXER=int8`; we serve the exact scores (`idx_score_tile_kernel`). That ran 57 times in 1,235,005 launches (28 December, two 16,000-token prompts and the decode after them), with 13 us of waiting each: nothing to save. This closes row 3 of the fourth run too |
+| Hy4.1 attention | weights asked for before the wait in `r4d_mla_kv_bf16` (`52763c5`) | stock 2.14.0 has it already |
+| Lookup table | a lossless 11-bit form of the bf16 table, read by the card itself from card memory or RAM (`dd915c7`, `b42b01a`) | a re-encoding of published weights, which the maintainer has ruled out; the table doesn't fit our RAM either way |
+| Experts read from RAM | nothing beyond a data-type fix for one router | no lead |
+| Draft checks | an int8 pass for 18 to 128 rows of Muse Glimmer at 8 requests | our checks have 2 to 4 rows; no lead |
+| Sampler for draft checks | a row's scores cut into 16 slices (#549) | that pull request isn't merged as it stands; still at most 0.08 ms, as the fourth run says |
+
+**Two crash fixes, checked on our release build.**
+
+- **The second launch dimension** (`902d60f`; stock 2.12.1 and 2.14.0 say the same): after the driver interrupts a kernel, the register with the block's second index can hold stray upper bits. Our kernels read it through
+  `g4r_block_y()`, which masks them. **Four lines of `g4r_hc.hip` don't** (`g4r_hcg_down_kernel`, `g4r_hcg_write_kernel`). Only `G4R_HC=4` and `5` use those two, and no served setting does. Mask them in the next kernel build, with a check that fails on a bare `blockIdx.y`.
+- **More than 192 registers** (`d7bbaff`, `c46fe72`): they blame interrupted kernels of that size for page faults and removed theirs. 155 of our 1,641 kernels are over, and so are 5,238 of stock 2.14.0's 23,626, so the size alone can't be the cause. This machine's
+  kernel log holds no card fault in 30 days. If one appears, look here first.
+
 ## For the PC, the maintainer decides
 
 Outcome: One CPU script decides whether row 1 is worth anything; two route-log readings price rows 2 and 3; none needs the card
