@@ -1,6 +1,6 @@
 # 24 December 2026: our own kernels for the Coder's stock parts
 
-Patrick's ask: plugin kernels for the three parts of a Coder decode step that still run on Radiance's own kernels, hyper-connections, linear attention with
+The maintainer's ask: plugin kernels for the three parts of a Coder decode step that still run on Radiance's own kernels, hyper-connections, linear attention with
 its regroup, and the small bf16 matrices, with the same bits as stock first, ready for the card's queue. Branch `claude/project-thread-1cf2oc` of the private
 repository, on `card-20261224` (the PC's merge of the kernel, injection and drafting pushes).
 

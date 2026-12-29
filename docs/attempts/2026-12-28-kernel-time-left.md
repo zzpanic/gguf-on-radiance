@@ -1,7 +1,7 @@
 # 28 December 2026: kernel time still open on the five packs
 
-Patrick's ask: are there any savings still to be had in the kernel space, on any of the five models? Worked out in the cloud from the records, with no
-card and no build. Out of scope, by Patrick's decision of 28 December: the experts copied from system RAM over PCIe (parked as hardware-bound), and
+The maintainer's ask: are there any savings still to be had in the kernel space, on any of the five models? Worked out in the cloud from the records, with no
+card and no build. Out of scope, by the maintainer's decision of 28 December: the experts copied from system RAM over PCIe (parked as hardware-bound), and
 fewer or reused experts (turned down). The n-gram rows' wait on the drive and the host's time between steps aren't kernel time either; they are named
 once and left out of the sums.
 
@@ -15,7 +15,7 @@ once and left out of the sums.
 - *Map, 27 Dec:* the Coder's steps sorted into exact-only and lossy-allowed (`docs/attempts/2026-12-27-lossy-and-exact.md` on branch
   `claude/project-thread-fcky5r`). It is the Coder's map; the other packs' roles by type aren't recorded, so it is carried over to them as a guess.
 - *Packs, 27 Dec:* the coverage review of the other four packs (`quant-coverage/kernel-coverage-by-quant.md` in the shared folder) and the switches
-  written for them (`docs/attempts/2026-12-27-other-packs.md` on branch `claude/project-thread-s79dai`, paused by Patrick). Its per-pack figures
+  written for them (`docs/attempts/2026-12-27-other-packs.md` on branch `claude/project-thread-s79dai`, paused by the maintainer). Its per-pack figures
   are **est.** from the Coder's benches, before `G4R_GV_TIGHT` and the faster path, and none of the three packs has been traced.
 - [SHORTCUTS.md](../SHORTCUTS.md) and [the reference mining of today](2026-12-28-reference-mining.md) for every candidate's status.
 
@@ -29,7 +29,7 @@ Outcome: Some is left, but less than it looks: most of the time above the floors
 - **The Coder and IQ3_S** (the same kernels): about 3.3 ms a step of kernel time sits above the floors. About 0.3-0.6 ms of it is covered by
   written switches (`G4R_GV_HOLD`, `G4R_GV_W16=2`). Ideas not yet written add about 0.4-0.9 ms between them, each 0.05-0.3 ms. About 1-1.5 ms more,
   mostly in the routed experts at two token rows and in launch costs, has no candidate today: the first needs a trace to say why, the second resizable
-  BAR (parked by Patrick) or Radiance's own code.
+  BAR (parked by the maintainer) or Radiance's own code.
 - **IQ2_XS, Q2_0 and IQ3_XXS:** their biggest kernel gaps are the dense types the Coder hardly has (iq4_xs and iq4_nl, q3_K, iq3_s) and their output
   layers. All but the output layers are covered by the five switches written on 27 December, never built. About 1.5-2.6 ms a step each, est.
 - **Biggest single piece:** IQ2_XS's 1,216 MiB of dense iq4 rows, up to about 1.8 ms of a 15.6 ms step (est.). Then Q2_0's 476 MiB of dense q3_K,
@@ -38,7 +38,7 @@ Outcome: Some is left, but less than it looks: most of the time above the floors
   4.5. The exact items there are small (2-4 %, part-full tiles up to about 2.6 s); the big one, int8 matrix cores, rounds, and another project found
   its exact form slower on this card.
 - **The first step for all of it is a trace,** one boot each of IQ2_XS, Q2_0 and IQ3_XXS with v0.1.6, and one of the Coder's routed experts at two
-  token rows. No build, no score; Patrick's call.
+  token rows. No build, no score; the maintainer's call.
 
 ## The Coder, and IQ3_S with it (28 Dec)
 
@@ -135,7 +135,7 @@ Outcome: Served, in v0.1.6, written, or ruled out: listed so the coverage can be
 
 Outcome: Never measured on this card: BAR has stayed at 256 MiB in every served run, so nobody knows whether a launch gets cheaper with it. The 0.3-0.5 ms figure is hipfire's 3 % applied to our step, not a measurement
 
-Patrick's follow-up: is the kernel launch penalty the same with resizable BAR as before?
+The maintainer's follow-up: is the kernel launch penalty the same with resizable BAR as before?
 
 - **Served today:** no BAR. Every recorded run is in a QEMU guest with a 256 MiB window ([RESULTS.md](../RESULTS.md)), and Radiance then keeps kernel
   arguments in host memory and leaves chaining off; we force chaining on with `RADIANCE_AQL_HOST_CHAIN=1` (served, 11 % faster at depth 0, 12 Dec).

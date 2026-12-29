@@ -1,6 +1,6 @@
 # 27 December 2026: which steps of the Coder take only exact speedups, which can take a lossy one, and the runs that prove it
 
-Patrick's asks: which kernels need lossless work and which can take a lossy faster path, which lossy steps haven't been tried, what each would
+The maintainer's asks: which kernels need lossless work and which can take a lossy faster path, which lossy steps haven't been tried, what each would
 cost and save, and a run sheet for the PC that checks all of it. Worked out in the cloud on branch `final-20261226` (67c2e66), with no card.
 **Every figure here is a prediction unless it says *measured*.** The measurements quoted are the PC's: the B fastest trace and the fast set
 ([fast-set record](2026-12-27-fast-set.md)) and the injection runs of 26-27 December ([injection record](2026-12-24-injection.md)). The

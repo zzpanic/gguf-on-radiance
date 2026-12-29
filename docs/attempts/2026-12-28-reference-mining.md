@@ -1,6 +1,6 @@
 # 28 December 2026: speedups others found or shipped since the 27 December review
 
-Patrick's ask: mine the references for speedups people have found or implemented that are new to us. Read in the cloud, with no card and no build.
+The maintainer's ask: mine the references for speedups people have found or implemented that are new to us. Read in the cloud, with no card and no build.
 **Every figure here is the other project's or paper's, on its own model and machine, unless it says otherwise.** None was run here: a figure is a reason
 to test, not a result. Our own times are the PC's B fastest trace of 26 December (13.6 ms a step, one request, two token rows) and the step table of the
 lossy-and-exact record of 27 December (`docs/attempts/2026-12-27-lossy-and-exact.md` on branch `claude/project-thread-fcky5r`).
@@ -74,11 +74,11 @@ own formats), project-maya beyond #1413 (NemoChonk, Hy4, DeepSeek), ik_llama.cpp
 and calibration tools), redgum (v0.5.0 release notes), the tensorfold repositories (one patch to its own attention). Code000's repositories,
 radiance-gguf-pack, nib, saber-engine, QualityBench and the others didn't move.
 
-## Lossless ways left to speed up experts read from RAM (Patrick's follow-up)
+## Lossless ways left to speed up experts read from RAM (the maintainer's follow-up)
 
 Outcome: Not quite exhausted: three exact levers are left, all in where experts sit and when they are copied (Radiance's code), none in our kernels; the first job is a trace of IQ3_S, whose 8.5 ms of copies is arithmetic, never traced
 
-Patrick's question: is there any lossless way left to speed up the experts read from memory? Answered for the experts **copied from system RAM over
+The maintainer's question: is there any lossless way left to speed up the experts read from memory? Answered for the experts **copied from system RAM over
 PCIe** (IQ3_S and the larger packs: about 8.5 ms of IQ3_S's 24.2 ms a step), with a line on the experts read from the card's own memory at the end.
 "Lossless" here means the router's choice of experts is untouched and every expert is computed from its own published bits, so reusing experts
 already on the card in place of the chosen ones (LuckySpec, row 3 above) doesn't count: it changes the choice, as fewer experts does.
@@ -120,7 +120,7 @@ untuned types, and `G4R_I8_NLP`. The references held nothing new there.
 
 Outcome: Seven new items, five exact: the n-gram reads made parallel and a preloaded set of hot rows for the cold table, the experts already on the card computed before the copied ones and the draft count chosen by its copies for draft checks, and copied drafts on Hy4.1 skipping its 4.2 ms draft pass; AMD's own one-launch-a-layer Flash-Next decode is the big structural source
 
-Patrick's ask: another mining run, wider, weighted to the three costs both model families share (Flash-Next packs and Hy4.1-flash): **experts read
+The maintainer's ask: another mining run, wider, weighted to the three costs both model families share (Flash-Next packs and Hy4.1-flash): **experts read
 from system RAM**, the **lookup (n-gram) table read cold from the drive**, and **checking drafts**. Read in the cloud, no card, no build. Every figure
 is the other project's or paper's unless it says *ours*.
 
@@ -181,7 +181,7 @@ page whether 32 or 64 were asked for together**, so the reads are served one aft
 
 Outcome: Redline serves a Qwen4 MoE with our n-gram layer on one R9700, with every expert on the card. Two things are new to us: a draft count chosen by expected tokens a millisecond, which would let copied drafts go to 7 with one request and stay at 3 with two, and the drafter's weights in 8 bits, which leaves the text exact but needs the maintainer's say. Its n-gram answer is to read the whole table into RAM, which doesn't fit our 39 GiB host
 
-Patrick's ask: mine [meefik/redline](https://github.com/meefik/redline) (Apache-2.0, version 0.1.0, 11 commits, the newest `235e2e3` of 27 December), weighted
+The maintainer's ask: mine [meefik/redline](https://github.com/meefik/redline) (Apache-2.0, version 0.1.0, 11 commits, the newest `235e2e3` of 27 December), weighted
 to the three shared costs. Read in the cloud from a clone: the README, `AGENTS.md`, and the source of the drafted loop (`src/engine/spec.c`,
 `ngram_draft.h`), the n-gram layer (`src/models/qwen4-35b-a3b/ple.c`, `run.c`) and the Qwen4 MoE and hyper-connection kernels (`kernels/moe.hip`,
 `exp.hip`, `hc.hip`). Nothing was run or copied. Every figure is redline's, on its own R9700 at 300 W, unless it says *ours*.

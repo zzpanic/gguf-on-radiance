@@ -129,3 +129,165 @@ Older computer science with the same shape as our problems. "Not tried" = nothin
 |---|---|---|---|---|
 | [The FUSE protocol](https://www.kernel.org/doc/html/latest/filesystems/fuse.html), and Linux's `include/uapi/linux/fuse.h` | A file system answered by a program: the kernel sends requests (lookup, getattr, open, read) on `/dev/fuse` and the program writes answers; `fusermount3` mounts it for an ordinary user and passes the device back over a socket (`_FUSE_COMMFD`) | `tools/wstream.py` speaks it directly, read-only, so the converter's mmap of a GGUF waits for downloaded bytes with no plugin change and no library to install | used | docs and header, 29 Dec |
 | [HTTP range requests](https://www.rfc-editor.org/rfc/rfc9110#name-range-requests), RFC 9110 | `Range: bytes=a-b` gets a part of a file; `206` and `Content-Range` say which part of how many bytes | Each 32 MiB piece is one request; the total in `Content-Range` must equal the pinned size | used | standard, 29 Dec |
+## Named in the research reports, not read here yet
+
+The papers that the reports and research notes in [attempts/history/reports/](attempts/history/reports/README.md) cite and that have no line above. How far each
+was read, and what it says, is in the report that names it; nobody has read them here. Before relying on one, read it and give it a line in its section above.
+
+| Source | Named in |
+|---|---|
+| [Verificarlo](https://arxiv.org/abs/1509.01347), arXiv 1509.01347 | moe-error-budget-and-speed.md, moe-budget notes/metrology-injection.md |
+| [Iooss & Prieur](https://arxiv.org/abs/1707.01334), arXiv 1707.01334 | moe-error-budget-and-speed.md, moe-budget notes/metrology-injection.md |
+| [arXiv 1712.01048](https://arxiv.org/abs/1712.01048) | moe-error-budget-and-speed.md, moe-budget notes/metrology-injection.md |
+| [Moroz et al.](https://arxiv.org/abs/1802.06302), arXiv 1802.06302 | moe-error-budget-and-speed.md, moe-budget notes/number-tricks.md |
+| [arXiv 1807.09655](https://arxiv.org/abs/1807.09655) | moe-error-budget-and-speed.md, moe-budget notes/metrology-injection.md |
+| [ALWANN](https://arxiv.org/abs/1907.07229), arXiv 1907.07229 | accuracy-floor-per-calculation-step.md, accuracy-floor notes/per_site_kernel_precision_prior_art.md |
+| [HAWQ-V2](https://arxiv.org/abs/1911.03852), arXiv 1911.03852 | accuracy-floor notes/budget_allocation_methods.md |
+| [ZeroQ](https://arxiv.org/abs/2001.00281), arXiv 2001.00281 | accuracy-floor-per-calculation-step.md, accuracy-floor notes/budget_allocation_methods.md |
+| [Nagel et al.](https://arxiv.org/abs/2106.08295), arXiv 2106.08295 | moe-error-budget-and-speed.md, moe-budget notes/accuracy-tolerance-perplexity.md |
+| [MPQCO](https://arxiv.org/abs/2110.06554), arXiv 2110.06554 | accuracy-floor notes/budget_allocation_methods.md |
+| [El Arar et al., Stochastic Rounding Variance and Probabilistic Bounds (SISC)](https://arxiv.org/abs/2207.10321), arXiv 2207.10321 | accuracy-floor notes/numeric_floor.md |
+| [Dettmers et al.](https://arxiv.org/abs/2208.07339), arXiv 2208.07339 | accuracy-floor notes/sensitivity_studies.md |
+| [FIT](https://arxiv.org/abs/2210.08502), arXiv 2210.08502 | accuracy-floor-per-calculation-step.md, accuracy-floor notes/budget_allocation_methods.md |
+| [Kim et al., "Who Says Elephants Can't Run"](https://arxiv.org/abs/2211.10017), arXiv 2211.10017 | moe-error-budget-and-speed.md, moe-budget notes/number-tricks.md |
+| [Walking Noise](https://arxiv.org/abs/2212.10430), arXiv 2212.10430 | accuracy-floor-per-calculation-step.md, accuracy-floor notes/per_site_kernel_precision_prior_art.md |
+| [arXiv 2302.01382](https://arxiv.org/abs/2302.01382) | accuracy-floor-per-calculation-step.md, accuracy-floor notes/budget_allocation_methods.md |
+| [arXiv 2302.05397](https://arxiv.org/abs/2302.05397) | accuracy-floor notes/budget_allocation_methods.md |
+| [arXiv 2304.06441](https://arxiv.org/abs/2304.06441) | accuracy-floor notes/per_site_kernel_precision_prior_art.md |
+| [CLADO](https://arxiv.org/abs/2307.05657), arXiv 2307.05657 | accuracy-floor-per-calculation-step.md, accuracy-floor notes/budget_allocation_methods.md |
+| [arXiv 2307.11128](https://arxiv.org/abs/2307.11128) | accuracy-floor notes/per_site_kernel_precision_prior_art.md |
+| [arXiv 2307.15600](https://arxiv.org/abs/2307.15600) | moe-budget notes/number-tricks.md |
+| [arXiv 2308.12066](https://arxiv.org/abs/2308.12066) | moe-error-budget-and-speed.md, moe-budget notes/gap-pass-placement-state.md |
+| [MoQE](https://arxiv.org/abs/2310.02410), arXiv 2310.02410 | moe-error-budget-and-speed.md, moe-budget notes/accuracy-tolerance-perplexity.md |
+| [arXiv 2310.16795](https://arxiv.org/abs/2310.16795) | accuracy-floor notes/sensitivity_studies.md |
+| [Eliseev & Mazur 2312.17238](https://arxiv.org/abs/2312.17238), arXiv 2312.17238 | moe-error-budget-and-speed.md, moe-budget notes/expert-placement.md |
+| [MoE-Infinity 2401.14361](https://arxiv.org/abs/2401.14361), arXiv 2401.14361 | moe-error-budget-and-speed.md, moe-budget notes/expert-placement.md |
+| [KVQuant](https://arxiv.org/abs/2401.18079), arXiv 2401.18079 | moe-error-budget-and-speed.md, moe-budget notes/error-classes-propagation.md and 1 more |
+| [Fiddler 2402.07033](https://arxiv.org/abs/2402.07033), arXiv 2402.07033 | moe-error-budget-and-speed.md, moe-budget notes/expert-placement.md |
+| [TransAxx](https://arxiv.org/abs/2402.07545), arXiv 2402.07545 | accuracy-floor-per-calculation-step.md, accuracy-floor notes/per_site_kernel_precision_prior_art.md |
+| [WKVQuant, arXiv 2402.12065 html](https://arxiv.org/abs/2402.12065), arXiv 2402.12065 | moe-error-budget-and-speed.md, moe-budget notes/accuracy-tolerance-perplexity.md |
+| [Massive Activations](https://arxiv.org/abs/2402.17762), arXiv 2402.17762 | accuracy-floor-per-calculation-step.md, accuracy-floor notes/sensitivity_studies.md |
+| [QuaRot, arXiv 2404.00456v2](https://arxiv.org/abs/2404.00456), arXiv 2404.00456 | moe-error-budget-and-speed.md, moe-budget notes/error-classes-propagation.md |
+| [arXiv 2404.12556](https://arxiv.org/abs/2404.12556) | moe-error-budget-and-speed.md, moe-budget notes/accuracy-tolerance-perplexity.md and 1 more |
+| [ar5iv](https://arxiv.org/abs/2405.16406), arXiv 2405.16406 | moe-error-budget-and-speed.md, moe-budget notes/error-classes-propagation.md |
+| [SpecDec++ (2405.19715)](https://arxiv.org/abs/2405.19715), arXiv 2405.19715 | moe-error-budget-and-speed.md, moe-budget notes/drafting-moe.md |
+| [QuantMoE-Bench](https://arxiv.org/abs/2406.08155), arXiv 2406.08155 | accuracy-floor-per-calculation-step.md, accuracy-floor notes/sensitivity_studies.md |
+| [QTIP 2406.11235v4](https://arxiv.org/abs/2406.11235), arXiv 2406.11235 | moe-error-budget-and-speed.md, moe-budget notes/gap-pass-rdna4-engines.md |
+| [FlashNorm](https://arxiv.org/abs/2407.09577), arXiv 2407.09577 | moe-error-budget-and-speed.md, moe-budget notes/number-tricks.md |
+| [FLUTE 2407.10960](https://arxiv.org/abs/2407.10960), arXiv 2407.10960 | moe-error-budget-and-speed.md, moe-budget notes/kernel-shortcuts.md |
+| [Mamba-PTQ](https://arxiv.org/abs/2407.12397), arXiv 2407.12397 | accuracy-floor notes/sensitivity_studies.md |
+| [Atil et al.](https://arxiv.org/abs/2408.04667), arXiv 2408.04667 | accuracy-floor-per-calculation-step.md, accuracy-floor notes/numeric_floor.md |
+| [AdapMoE 2408.10284](https://arxiv.org/abs/2408.10284), arXiv 2408.10284 | moe-error-budget-and-speed.md, moe-budget notes/expert-placement.md and 1 more |
+| [arXiv 2408.11743](https://arxiv.org/abs/2408.11743) | moe-error-budget-and-speed.md, moe-budget notes/kernel-shortcuts.md |
+| [SageAttention](https://arxiv.org/abs/2410.02367), arXiv 2410.02367 | accuracy-floor-per-calculation-step.md, accuracy-floor notes/sensitivity_studies.md |
+| [Ada-K 2410.10456](https://arxiv.org/abs/2410.10456), arXiv 2410.10456 | moe-budget notes/gap-pass-placement-state.md |
+| [QSpec](https://arxiv.org/abs/2410.11305), arXiv 2410.11305 | accuracy-floor-per-calculation-step.md, accuracy-floor notes/per_site_kernel_precision_prior_art.md |
+| [Quamba](https://arxiv.org/abs/2410.13229), arXiv 2410.13229 | accuracy-floor-per-calculation-step.md, accuracy-floor notes/sensitivity_studies.md |
+| [arXiv 2410.17954](https://arxiv.org/abs/2410.17954) | moe-error-budget-and-speed.md, moe-budget notes/gap-pass-placement-state.md |
+| [ProMoE 2410.22134](https://arxiv.org/abs/2410.22134), arXiv 2410.22134 | moe-error-budget-and-speed.md, moe-budget notes/expert-placement.md |
+| [HOBBIT](https://arxiv.org/abs/2411.01433), arXiv 2411.01433 | moe-error-budget-and-speed.md, moe-budget notes/expert-placement.md |
+| [v3](https://arxiv.org/abs/2411.02355), arXiv 2411.02355 | moe-error-budget-and-speed.md, moe-budget notes/accuracy-tolerance-perplexity.md and 1 more |
+| [Super Weight](https://arxiv.org/abs/2411.07191), arXiv 2411.07191 | accuracy-floor-per-calculation-step.md, accuracy-floor notes/sensitivity_studies.md |
+| [arXiv 2411.10958](https://arxiv.org/abs/2411.10958) | moe-error-budget-and-speed.md, moe-budget notes/kernel-shortcuts.md |
+| [MoE-Lightning 2411.11217](https://arxiv.org/abs/2411.11217), arXiv 2411.11217 | moe-error-budget-and-speed.md, moe-budget notes/expert-placement.md |
+| [Low-Bit Quantization Favors Undertrained LLMs, arXiv 2411.17691 html](https://arxiv.org/abs/2411.17691), arXiv 2411.17691 | moe-error-budget-and-speed.md, moe-budget notes/accuracy-tolerance-perplexity.md |
+| [arXiv 2412.00099](https://arxiv.org/abs/2412.00099) | shortcuts/test-list.md |
+| [DeepSeek-V3 technical report](https://arxiv.org/abs/2412.19437), arXiv 2412.19437 | moe-error-budget-and-speed.md, accuracy-floor notes/numeric_floor.md and 4 more |
+| [MambaQuant](https://arxiv.org/abs/2501.13484), arXiv 2501.13484 | accuracy-floor notes/sensitivity_studies.md |
+| [PASA](https://arxiv.org/abs/2503.01873), arXiv 2503.01873 | moe-error-budget-and-speed.md, moe-budget notes/error-classes-propagation.md |
+| [Budzinskiy et al.](https://arxiv.org/abs/2503.10251), arXiv 2503.10251 | accuracy-floor-per-calculation-step.md, accuracy-floor notes/numeric_floor.md and 1 more |
+| [Quamba2](https://arxiv.org/abs/2503.22879), arXiv 2503.22879 | accuracy-floor notes/sensitivity_studies.md |
+| [Nemotron-H](https://arxiv.org/abs/2504.03624), arXiv 2504.03624 | accuracy-floor notes/sensitivity_studies.md |
+| [HybriMoE 2504.05897](https://arxiv.org/abs/2504.05897), arXiv 2504.05897 | moe-error-budget-and-speed.md, moe-budget notes/expert-placement.md |
+| [arXiv 2505.03531](https://arxiv.org/abs/2505.03531) | moe-error-budget-and-speed.md, moe-budget notes/gap-pass-placement-state.md |
+| [MxMoE](https://arxiv.org/abs/2505.05799), arXiv 2505.05799 | accuracy-floor-per-calculation-step.md, accuracy-floor notes/budget_allocation_methods.md and 1 more |
+| [arXiv 2505.16056](https://arxiv.org/abs/2505.16056) | moe-error-budget-and-speed.md, moe-budget notes/expert-placement.md |
+| [MoESD (2505.19645v4)](https://arxiv.org/abs/2505.19645), arXiv 2505.19645 | moe-error-budget-and-speed.md, moe-budget notes/drafting-moe.md |
+| [Does quantization affect models' performance on long-context tasks?](https://arxiv.org/abs/2505.20276), arXiv 2505.20276 | moe-error-budget-and-speed.md, moe-budget notes/kv-cache.md |
+| [EAQuant](https://arxiv.org/abs/2506.13329), arXiv 2506.13329 | accuracy-floor notes/sensitivity_studies.md |
+| [Utility-Driven Speculative Decoding for MoE (2506.20675)](https://arxiv.org/abs/2506.20675), arXiv 2506.20675 | moe-error-budget-and-speed.md, moe-budget notes/drafting-moe.md |
+| [KVSink](https://arxiv.org/abs/2508.04257), arXiv 2508.04257 | accuracy-floor-per-calculation-step.md, accuracy-floor notes/sensitivity_studies.md |
+| [arXiv 2508.10925](https://arxiv.org/abs/2508.10925) | accuracy-floor notes/publishers_official_releases.md |
+| [arXiv 2508.13144](https://arxiv.org/abs/2508.13144) | accuracy-floor notes/numeric_floor.md |
+| [MoPEQ](https://arxiv.org/abs/2509.02512), arXiv 2509.02512 | accuracy-floor notes/budget_allocation_methods.md, accuracy-floor notes/sensitivity_studies.md |
+| [Ban&Pick](https://arxiv.org/abs/2509.06346), arXiv 2509.06346 | moe-error-budget-and-speed.md, moe-budget notes/expert-placement.md |
+| [IMPQ](https://arxiv.org/abs/2509.15455), arXiv 2509.15455 | moe-error-budget-and-speed.md, moe-budget notes/error-classes-propagation.md |
+| [arXiv 2510.05497](https://arxiv.org/abs/2510.05497) | moe-error-budget-and-speed.md, moe-budget notes/gap-pass-placement-state.md |
+| [Ma et al., Stabilizing MoE RL by Aligning Routers, arXiv 2510.11370v2](https://arxiv.org/abs/2510.11370), arXiv 2510.11370 | accuracy-floor-per-calculation-step.md, moe-error-budget-and-speed.md and 1 more |
+| [arXiv 2510.21770, via its Pith page](https://arxiv.org/abs/2510.21770), arXiv 2510.21770 | accuracy-floor notes/sensitivity_studies.md |
+| [arXiv 2510.26730](https://arxiv.org/abs/2510.26730) | moe-error-budget-and-speed.md, moe-budget notes/gap-pass-placement-state.md |
+| [arXiv 2511.13778](https://arxiv.org/abs/2511.13778) | accuracy-floor-per-calculation-step.md, accuracy-floor notes/per_site_kernel_precision_prior_art.md |
+| [arXiv 2511.22972](https://arxiv.org/abs/2511.22972) | pr-mining/parts/C-hipfire-maya.md |
+| [DeepSeek-V3.2](https://arxiv.org/abs/2512.02556), arXiv 2512.02556 | moe-error-budget-and-speed.md, moe-budget notes/kv-cache.md |
+| [arXiv 2512.03494](https://arxiv.org/abs/2512.03494) | moe-error-budget-and-speed.md, moe-budget notes/gap-pass-placement-state.md |
+| [Nemotron 3](https://arxiv.org/abs/2512.20848), arXiv 2512.20848 | accuracy-floor-per-calculation-step.md, accuracy-floor notes/publishers_official_releases.md |
+| [Measuring All the Noises of LLM Evals](https://arxiv.org/abs/2512.21326), arXiv 2512.21326 | accuracy-floor-per-calculation-step.md, accuracy-floor notes/numeric_floor.md |
+| [mHC](https://arxiv.org/abs/2512.24880), arXiv 2512.24880 | accuracy-floor-per-calculation-step.md, accuracy-floor notes/sensitivity_studies.md |
+| [Liu et al., Speculative Decoding: Performance or Illusion? (2601.11580)](https://arxiv.org/abs/2601.11580), arXiv 2601.11580 | moe-error-budget-and-speed.md, moe-budget notes/drafting-moe.md |
+| [Expert-Sample, "Certain Head, Uncertain Tail"](https://arxiv.org/abs/2602.02443), arXiv 2602.02443 | moe-error-budget-and-speed.md, moe-budget notes/error-classes-propagation.md |
+| [arXiv 2602.03495](https://arxiv.org/abs/2602.03495) | moe-error-budget-and-speed.md |
+| [SpecMD](https://arxiv.org/abs/2602.03921), arXiv 2602.03921 | moe-error-budget-and-speed.md, moe-budget notes/expert-placement.md |
+| [MoE-Spec](https://arxiv.org/abs/2602.16052), arXiv 2602.16052 | moe-error-budget-and-speed.md, moe-budget notes/drafting-moe.md |
+| [FA4 paper](https://arxiv.org/abs/2603.05451), arXiv 2603.05451 | moe-error-budget-and-speed.md, moe-budget notes/number-tricks.md |
+| [arXiv 2604.15409](https://arxiv.org/abs/2604.15409) | moe-error-budget-and-speed.md, moe-budget notes/gap-pass-rdna4-engines.md |
+| [arXiv 2604.19884](https://arxiv.org/abs/2604.19884) | moe-error-budget-and-speed.md |
+| [TRAM](https://arxiv.org/abs/2605.08231), arXiv 2605.08231 | accuracy-floor-per-calculation-step.md, accuracy-floor notes/per_site_kernel_precision_prior_art.md |
+| [arXiv 2606.00206](https://arxiv.org/abs/2606.00206) | moe-error-budget-and-speed.md, moe-budget notes/accuracy-tolerance-perplexity.md |
+| [VSRAQ](https://arxiv.org/abs/2606.05688), arXiv 2606.05688 | moe-error-budget-and-speed.md, moe-budget notes/error-classes-propagation.md |
+| [arXiv 2606.10493](https://arxiv.org/abs/2606.10493) | moe-error-budget-and-speed.md, moe-budget notes/expert-placement.md and 1 more |
+| [DeepSeek-V4](https://arxiv.org/abs/2606.19348), arXiv 2606.19348 | accuracy-floor-per-calculation-step.md, accuracy-floor notes/sensitivity_studies.md |
+| [HEAL](https://arxiv.org/abs/2606.21023), arXiv 2606.21023 | accuracy-floor-per-calculation-step.md, moe-error-budget-and-speed.md and 1 more |
+| [arXiv 2606.25453](https://arxiv.org/abs/2606.25453) | accuracy-floor notes/per_site_kernel_precision_prior_art.md |
+| [arXiv 2607.05775](https://arxiv.org/abs/2607.05775) | moe-error-budget-and-speed.md, moe-budget notes/accuracy-tolerance-perplexity.md |
+| [v1](https://arxiv.org/abs/2607.12266), arXiv 2607.12266 | moe-error-budget-and-speed.md, moe-budget notes/00-first-pass-and-brief.md and 4 more |
+| [MXSens](https://arxiv.org/abs/2607.17733), arXiv 2607.17733 | accuracy-floor notes/per_site_kernel_precision_prior_art.md |
+| [Flat Score, Amplified Failures, arXiv 2607.27275 html](https://arxiv.org/abs/2607.27275), arXiv 2607.27275 | moe-error-budget-and-speed.md, moe-budget notes/accuracy-tolerance-perplexity.md |
+| [arXiv 2608.04401](https://arxiv.org/abs/2608.04401) | moe-error-budget-and-speed.md, moe-budget notes/gap-pass-placement-state.md |
+| [Which Decisions Low-Bit Quantization Breaks, arXiv 2608.06564 html](https://arxiv.org/abs/2608.06564), arXiv 2608.06564 | moe-error-budget-and-speed.md, moe-budget notes/accuracy-tolerance-perplexity.md |
+| [Quantization Degradation in LLMs: A Signal-Noise Perspective](https://arxiv.org/abs/2608.08188), arXiv 2608.08188 | moe-error-budget-and-speed.md, moe-budget notes/metrology-injection.md |
+| [arXiv 2608.18261](https://arxiv.org/abs/2608.18261) | moe-error-budget-and-speed.md, moe-budget notes/expert-placement.md |
+| [arXiv 2608.20988](https://arxiv.org/abs/2608.20988) | moe-error-budget-and-speed.md, moe-budget notes/metrology-injection.md |
+| [arXiv 2608.26612](https://arxiv.org/abs/2608.26612) | moe-error-budget-and-speed.md |
+| [DAMP](https://arxiv.org/abs/2608.27513), arXiv 2608.27513 | accuracy-floor-per-calculation-step.md, accuracy-floor notes/budget_allocation_methods.md and 1 more |
+| [arXiv 2608.28003](https://arxiv.org/abs/2608.28003) | accuracy-floor-per-calculation-step.md, accuracy-floor notes/per_site_kernel_precision_prior_art.md and 1 more |
+| [arXiv 2609.01660](https://arxiv.org/abs/2609.01660) | moe-error-budget-and-speed.md, moe-budget notes/accuracy-tolerance-perplexity.md |
+| [Scalable Kronecker-Fisher](https://arxiv.org/abs/2609.02451), arXiv 2609.02451 | accuracy-floor-per-calculation-step.md, accuracy-floor notes/sensitivity_studies.md |
+| [Why Gated DeltaNet Survives 4-Bit Quantization](https://arxiv.org/abs/2609.04098), arXiv 2609.04098 | accuracy-floor-per-calculation-step.md, accuracy-floor notes/sensitivity_studies.md |
+| [KBBQ](https://arxiv.org/abs/2609.08135), arXiv 2609.08135 | moe-error-budget-and-speed.md, moe-budget notes/metrology-injection.md |
+| [Accurate Models of AMD Matrix Cores](https://arxiv.org/abs/2609.14845), arXiv 2609.14845 | accuracy-floor-per-calculation-step.md, accuracy-floor notes/numeric_floor.md |
+| [Cooper et al.](https://arxiv.org/abs/2609.25624), arXiv 2609.25624 | accuracy-floor-per-calculation-step.md, accuracy-floor notes/numeric_floor.md |
+| [arXiv 2609.26621](https://arxiv.org/abs/2609.26621) | accuracy-floor-per-calculation-step.md, moe-error-budget-and-speed.md and 1 more |
+| [The KV Cache Is the New Memory Wall](https://arxiv.org/abs/2609.30854), arXiv 2609.30854 | moe-error-budget-and-speed.md, moe-budget notes/kv-cache.md |
+| [arXiv 2609.32042](https://arxiv.org/abs/2609.32042) | moe-error-budget-and-speed.md, moe-budget notes/accuracy-tolerance-perplexity.md and 1 more |
+| [arXiv 2609.33586](https://arxiv.org/abs/2609.33586) | moe-error-budget-and-speed.md, moe-budget notes/kernel-shortcuts.md |
+| [alphaXiv abs](https://arxiv.org/abs/2609.33923), arXiv 2609.33923 | moe-error-budget-and-speed.md, accuracy-floor notes/budget_allocation_methods.md and 4 more |
+| [arXiv 2609.34866](https://arxiv.org/abs/2609.34866) | accuracy-floor notes/budget_allocation_methods.md |
+| [STEPQuant](https://arxiv.org/abs/2609.38169), arXiv 2609.38169 | moe-error-budget-and-speed.md, moe-budget notes/gap-pass-placement-state.md and 1 more |
+| [arXiv 2610.00049](https://arxiv.org/abs/2610.00049) | moe-error-budget-and-speed.md, moe-budget notes/kernel-shortcuts.md |
+| [Stochastic Rounding in Low-Precision Transformer Inference](https://arxiv.org/abs/2610.01889), arXiv 2610.01889 | accuracy-floor-per-calculation-step.md, accuracy-floor notes/numeric_floor.md |
+| [ReplaySSM](https://arxiv.org/abs/2610.13778), arXiv 2610.13778 | moe-error-budget-and-speed.md, moe-budget notes/error-classes-propagation.md and 1 more |
+| [arXiv 2610.15139](https://arxiv.org/abs/2610.15139) | moe-error-budget-and-speed.md, moe-budget notes/gap-pass-placement-state.md and 1 more |
+| [arXiv 2610.20826](https://arxiv.org/abs/2610.20826) | accuracy-floor-per-calculation-step.md, accuracy-floor notes/sensitivity_studies.md |
+| [arXiv 2610.28369](https://arxiv.org/abs/2610.28369) | moe-error-budget-and-speed.md, moe-budget notes/gap-pass-placement-state.md |
+| [CertMoE](https://arxiv.org/abs/2610.29395), arXiv 2610.29395 | moe-error-budget-and-speed.md, moe-budget notes/error-classes-propagation.md |
+| [Lan](https://arxiv.org/abs/2610.34440), arXiv 2610.34440 | moe-error-budget-and-speed.md, moe-budget notes/drafting-moe.md and 1 more |
+| [Cohere](https://arxiv.org/abs/2610.38981), arXiv 2610.38981 | moe-error-budget-and-speed.md, moe-budget notes/drafting-moe.md |
+| [arXiv 2610.38983](https://arxiv.org/abs/2610.38983) | moe-error-budget-and-speed.md |
+| [LinQuant](https://arxiv.org/abs/2610.39418), arXiv 2610.39418 | moe-error-budget-and-speed.md, moe-budget notes/error-classes-propagation.md |
+| [arXiv 2611.07487](https://arxiv.org/abs/2611.07487) | accuracy-floor-per-calculation-step.md, accuracy-floor notes/budget_allocation_methods.md |
+| [arXiv 2611.10165](https://arxiv.org/abs/2611.10165) | accuracy-floor-per-calculation-step.md, accuracy-floor notes/per_site_kernel_precision_prior_art.md |
+| [Detent](https://arxiv.org/abs/2611.10611), arXiv 2611.10611 | moe-error-budget-and-speed.md, moe-budget notes/error-classes-propagation.md |
+| [Ostinato](https://arxiv.org/abs/2611.11533), arXiv 2611.11533 | moe-error-budget-and-speed.md, moe-budget notes/expert-placement.md |
+| [arXiv 2611.12127](https://arxiv.org/abs/2611.12127) | moe-error-budget-and-speed.md, moe-budget notes/gap-pass-placement-state.md |
+| [arXiv 2611.13413](https://arxiv.org/abs/2611.13413) | pr-mining/parts/B-radiance-forks.md |
+| [arXiv 2611.22019](https://arxiv.org/abs/2611.22019) | moe-budget notes/gap-pass-rdna4-engines.md |
+| [NariQ](https://arxiv.org/abs/2611.26157), arXiv 2611.26157 | moe-error-budget-and-speed.md, moe-budget notes/accuracy-tolerance-perplexity.md |
+| [Vega-Fafnir](https://arxiv.org/abs/2611.27554), arXiv 2611.27554 | moe-error-budget-and-speed.md, moe-budget notes/drafting-moe.md |
+| [arXiv 2611.38324](https://arxiv.org/abs/2611.38324) | accuracy-floor notes/per_site_kernel_precision_prior_art.md |
+| [Certunda](https://arxiv.org/abs/2612.12468), arXiv 2612.12468 | moe-error-budget-and-speed.md, moe-budget notes/kernel-shortcuts.md |
+| [arXiv 2612.13752](https://arxiv.org/abs/2612.13752) | moe-error-budget-and-speed.md, moe-budget notes/accuracy-tolerance-perplexity.md and 1 more |
+| [arXiv 2612.13774](https://arxiv.org/abs/2612.13774) | accuracy-floor-per-calculation-step.md, accuracy-floor notes/budget_allocation_methods.md |
+| [Cannot Forget, Cannot Stop: Rounding to Nearest Stalls the Recurrent State of Hybrid Reasoning Models](https://arxiv.org/abs/2612.29580), arXiv 2612.29580 | accuracy-floor-per-calculation-step.md, accuracy-floor notes/numeric_floor.md |
+| [arXiv 2612.30441](https://arxiv.org/abs/2612.30441) | accuracy-floor notes/budget_allocation_methods.md |
+| [arXiv 2612.31670](https://arxiv.org/abs/2612.31670) | moe-error-budget-and-speed.md, moe-budget notes/error-classes-propagation.md and 1 more |
+| [arXiv 2612.37941](https://arxiv.org/abs/2612.37941) | accuracy-floor notes/numeric_floor.md |

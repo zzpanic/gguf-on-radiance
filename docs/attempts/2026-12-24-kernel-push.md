@@ -1,6 +1,6 @@
 # 24 December 2026: the kernel push, every candidate ranked, the zero-loss ones written
 
-Patrick's ask: the most the Coder can give within an acceptable accuracy budget, with every option on the table, the aiter wave-sum fix and SWMMAC first.
+The maintainer's ask: the most the Coder can give within an acceptable accuracy budget, with every option on the table, the aiter wave-sum fix and SWMMAC first.
 "Zero loss" means bit-identical output; anything else is lossy and priced against the budget, by where the error is spent. Branch
 `claude/project-thread-w5umff` of the private repository, on `radiance-2.13-20261223` with the shortcut (`qvkuxs`) and injection (`q8ysus`) branches merged in.
 Copies of the plan, the ranked list and the SWMMAC bench are in the shared folder's `kernel-push/`.

@@ -1,0 +1,7 @@
+layer 0: 3 of 6 experts, gate_up iq3_xxs (3.062 bpw), down iq4_nl (4.500 bpw)
+GGUF bytes a weight, both projections: 3.542 bpw
+relative output error (rms, so 0.05 = outputs 5 % off the GGUF's), on the held-out corpus; routing-weighted mean / unweighted mean / worst expert
+exact  i8/i8  8.125 bpw | gate_up 0.0065 / 0.0065 / 0.0066 | down 0.0065 / 0.0065 / 0.0065 | weight err 0.006
+rtn    tcq3/nl4 3.383 bpw | gate_up 0.1609 / 0.1609 / 0.1609 | down 0.2039 / 0.2035 / 0.2043 | weight err 0.161
+fit    tcq3/nl4 3.383 bpw | gate_up 0.0183 / 0.0182 / 0.0184 | down 0.0160 / 0.0159 / 0.0163 | weight err 0.180
+fit1   tcq4/nl5 4.383 bpw | gate_up 0.0118 / 0.0117 / 0.0118 | down 0.0081 / 0.0081 / 0.0083 | weight err 0.116
