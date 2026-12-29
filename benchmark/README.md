@@ -32,6 +32,10 @@ it), and add a line below.
 All on one R9700. Builds and settings differ, so the difference between two rows is no measure of any one change. To see a run's charts,
 download its `results.html` and open it in a browser.
 
+| Folder (v0.1.7, Radiance 2.14.0, resizable BAR on) | Model | Decode, tok/s | Two requests, tok/s in total | First token | Prompt, tok/s |
+|---|---|---|---|---|---|
+| [`2026-12-29-v0.1.7-hy41-iq2_xxs`](runs/2026-12-29-v0.1.7-hy41-iq2_xxs/) | Hy4.1-flash IQ2_XXS, two drafts | **56.9** | 54.0 | 1,699 ms | 746-1,229 |
+
 | Folder (v0.1.6, Radiance 2.13.0, resizable BAR on) | Model | Decode, tok/s | Two requests, tok/s in total | First token | Prompt, tok/s |
 |---|---|---|---|---|---|
 | [`2026-12-28-v0.1.6-coder`](runs/2026-12-28-v0.1.6-coder/) | Flash-Next Coder IQ1_M | **139.4** | 186.6 | 110 ms | 3,316-3,350 |

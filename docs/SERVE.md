@@ -258,7 +258,7 @@ systemd service, `LimitMEMLOCK=infinity`. Seen here on 40 GiB of RAM with IQ3_S 
 
 ### Hy4.1-flash, ISTA's four builds
 
-Worked out, not measured, except where marked; `tools/hy41_quants.py ram` writes both tables. Only IQ2_XXS has been served. The card holds the dense part (about 6 GiB in every build), the cache
+**IQ2_XXS took more than these sums:** in the benchmark, 2 x 128K with the draft model and a 1 GiB prefix cache, the server held 21.9 GiB, 28 with 6 GiB for the system, two to three above the sum. Allow 3 GiB more for every figure here. Worked out, not measured, except where marked; `tools/hy41_quants.py ram` writes both tables. Only IQ2_XXS has been served. The card holds the dense part (about 6 GiB in every build), the cache
 and as many experts as fit; the rest of the experts, the embedding and the image tower go to system RAM. The sum is calibrated on IQ2_XXS served in December 2026: at 65,536 tokens of `i8` cache
 the engine left 23.17 GiB of the card for experts and cache (measured), with prompt chunks of 2,048, the image tower in RAM and no draft model.
 

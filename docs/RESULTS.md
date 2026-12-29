@@ -14,7 +14,7 @@ Measured on:
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Qwen3.8-Flash-Next (StillDeadcode) | iqr-v4 | 2 | 62.0 | 0.0224 | 0.29 | 94.93 % | - | - | - | - | - | - | - | - | - |
 | Qwen3.8-Flash-Next (StillDeadcode) | fp8-iq4r-moe | 2 | 62.3 | 0.0250 | 0.34 | 94.54 % | - | - | - | - | - | - | - | - | - |
-| Hy4.1-flash | GSQ-RCO IQ2_XXS | 1 | 41.4 | - | - | - | - | - | - | - | - | - | - | 26 (32 GB machine) | - |
+| Hy4.1-flash | GSQ-RCO IQ2_XXS | 1 | 41.4 | - | - | - | 0.0138 | 97.19 % | 56.9 | 43.8 | 54.0 | 1,108 | 262,208 (i8) | 30 (32 GB machine) | [`f1c9151`](https://github.com/zzpanic/gguf-on-radiance/commit/f1c9151dec) |
 | Qwen3.8-Flash-Next | GSQ-RCO IQ3_S | 1 | 50.7 | - | - | - | 0.0128 | 97.37 % | 88.0 | 57.2 | 66.4 | 1,181 | 262,208 (i8) | 46 (48 GB machine) | [`82cd504`](https://github.com/zzpanic/gguf-on-radiance/commit/82cd5046a1) |
 | Qwen3.8-Flash-Next | GSQ-RCO IQ3_XXS | 1 | 43.5 | - | - | - | 0.0107 | 97.36 % | 116.4 | 81.5 | 100.4 | 1,947 | 262,208 (i8) | 39 (40 GB machine) | [`82cd504`](https://github.com/zzpanic/gguf-on-radiance/commit/82cd5046a1) |
 | Qwen3.8-Flash-Next | GSQ-RCO IQ2_XS | 1 | 36.2 | - | - | - | 0.0109 | 97.42 % | 145.8 | 117.0 | 166.7 | 3,002 | 262,208 (i8) | 32 (40 GB machine) | [`82cd504`](https://github.com/zzpanic/gguf-on-radiance/commit/82cd5046a1) |

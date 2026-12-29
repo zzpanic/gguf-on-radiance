@@ -36,6 +36,7 @@ One R9700 (resizable BAR on), set up for two requests of 128K. Flash-Next was ti
 | Flash-Next | IQ2_XS | **145.8** | 117.0 | 166.7 | 3,002 | 0.0109 | 97.42 % |
 | Flash-Next | IQ3_XXS | **116.4** | 81.5 | 100.4 | 1,947 | 0.0107 | 97.36 % |
 | Flash-Next | IQ3_S | **88.0** | 57.2 | 66.4 | 1,181 | 0.0128 | 97.37 % |
+| Hy4.1-flash | IQ2_XXS | **56.9** | 43.8 | 54.0 | 1,108 | 0.0138 | 97.19 % |
 <!-- end results-top -->
 
 Decode is how fast one answer is written; concurrency is all tokens over all the time, waits included. KL says how closely we match llama.cpp on the same
