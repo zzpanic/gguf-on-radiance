@@ -1,6 +1,8 @@
 # Results
 
-One row per pack, every row measured the same way, so a new model or quant is one more row. A dash is not measured yet.
+One row per pack, every row measured the same way, so a new model or quant is one more row. A dash: not measured that way. ISTA-DASLab's packs have no **KL against BF16** in the table because it needs a recording
+of the full model made with the same tool on the same text, and none is public. What was measured on other recordings: the Coder 0.536, IQ3_S 0.136 ([below](#accuracy-against-the-full-model)) and
+Hy4.1-flash IQ2_XXS 0.85 ([record](attempts/2026-12-28-hy41-flash.md)). Each is on its own text, so they don't compare with each other's or the table's. The other builds haven't been scored against a full model.
 
 Measured on:
 
@@ -32,8 +34,8 @@ Measured on:
 - **VRAM for all weights**: the bytes of the weights the GPU computes with, the size to compare KL by. Not in it: what the engine
   keeps out of VRAM (the token embedding and the vision tower in system RAM, the n-gram table on disk) and the draft head. For
   the 27B it is what the engine loaded. Flash-Next's experts don't all fit on one card: the rest of these bytes sit in system RAM.
-- **KL against BF16**: what the quant lost: how far the pack's next-token predictions are from the bf16 model's, in nats; lower is better. ISTA-DASLab's five
-  builds have none here, as the public recording of the BF16 Flash-Next is another engine's on another text: [scored separately](#accuracy-against-the-full-model). It is the mean over
+- **KL against BF16**: what the quant lost: how far the pack's next-token predictions are from the bf16 model's, in nats; lower is better. ISTA-DASLab's
+  builds have none here (top of the page). It is the mean over
   the text the model wrote itself, with Radiance's own tool (`kld-ref`) on StillDeadcode's reference recording, the one
   behind the figures on the Radiance packs' cards. KV cache bf16, no drafts. p99 is the worst 1 % of positions; same top token is how
   often the most likely token is the same. The tool reads documents as prompts, so the int8 expert decode kernels are not in
