@@ -17,19 +17,18 @@ every kernel of the five models get, within about KL 0.02 of the exact kernels a
 
 0. **v0.1.7, being prepared** (the maintainer, 29 Dec: as soon as possible): Hy4.1-flash, packs built while they download, Radiance 2.14.0. The [notes](releases/v0.1.7.md) mark each missing figure with a double at sign, which packaging refuses. Left, in order: IQ2_XXS's speed;
    the maintainer's word on deleting its pack; Q2_K_XL streamed, scored and timed; the release checks on the build; each Flash-Next pack still on disk (Coder, IQ2_XS) served on 2.14.0. The yardstick for KL is llama.cpp on the same file. After the release: the experts at 3 token rows (8 of the 10.4 ms a draft check adds, [record](attempts/2026-12-28-hy41-flash.md)).
-1. **After v0.1.6: attention in one launch and the folded prompt kernels** (branches `attn-one-launch-20261227`, `prompt-fold-20261227`): written and benched; a full build, a KL score and a served timing are left.
+1. **After v0.1.6: attention in one launch and the folded prompt kernels** (branches `attn-one-launch-20261227`, `prompt-fold-20261227`): written and benched ([attention](attempts/2026-12-28-prompts-and-copies.md), [folds](attempts/2026-12-27-fast-set.md#prompt-kernels-with-the-small-scale-folded-into-the-weight-27-dec)); a full build, a KL score and a served timing are left.
 2. **What nobody has measured, in this order** (the maintainer, 27 Dec: all of it). Card scripts in `trial/`, outside the repository.
    - **Reading a prompt:** no score covers it. 30 texts against prompts with every matrix output rounded once (`G4R_CR=2`): harmless changes first, then today's kernels, then 8-bit prompt experts (`G4R_WM_I8`, branch `prompt-i8-20261227`).
    - **Steps priced by theory alone:** the n-gram layer, attention's output and its choice of blocks, the experts' sum; each needs an injection point. Linear attention's state is done: f16 is safe, nothing coarser ([record](attempts/2026-12-28-prompts-and-copies.md)).
      Then the own error of Radiance's three: hyper-connections, router, state.
    - **A prompt trace on today's build:** attention's 4.7 s has no floor, and up to 13 % is waiting.
 3. **`i8` KV on the 132 short texts again:** 24 December's figure and 27 December's contradict each other ([record](attempts/2026-12-24-injection.md)).
-4. **8-bit dense inputs only at qkv, gate and q** ([record](attempts/2026-12-27-skill-trial.md)): built, no time lost, 0.12 ms a step gained with two requests. On in v0.1.6 (`G4R_GV_I8_WIDE`, `G4R_GV_TIGHT=2`,
-   `G4R_GV_TIGHT_RPW`): about 0.010 KL on long sessions instead of 0.0128.
+4. **The Coder's faster dense forms for IQ2_XS, Q2_0 and IQ3_XXS:** five switches written on `claude/project-thread-s79dai`, never built, paused by the maintainer ([record](attempts/2026-12-27-other-packs.md)).
 5. **`hc_lds_barrier` in `g4r_hc.hip`:** an explicit wait for local memory, as stock 2.13.0 writes it. Only `G4R_HC=1`, `2`, `4`, `5` use it.
 6. **IQ3_S's speed is experts copied from RAM, not its kernels** ([SHORTCUTS.md](SHORTCUTS.md)): about 8.5 ms of its 24.2 a step. `G4R_I8_NLP` (exact) is written, not built. The copies themselves are parked: the maintainer sees little left to gain on this hardware (28 Dec).
 7. **Expert decode of `iq2_xs`, `iq2_xxs` and `iq1_m`,** never tuned, on the quick bench. `G4R_I8_BITS=1` gained nothing served on the Coder; one more served test on IQ2_XS, or it comes out.
-8. **Copied drafts are on for the Coder** (up to 3, [record](attempts/2026-12-28-prompts-and-copies.md)), not tried on the other four.
+8. **Copied drafts are on for the Coder** (up to 3, [record](attempts/2026-12-28-prompts-and-copies.md)), no gain on Hy4.1-flash, not tried on the other four.
    Deeper drafts from the head itself stay off: a second one must be accepted 58 % of the time and gets 61 % on sampled text ([drafting push](attempts/2026-12-24-drafting-push.md)).
 9. **The draft head's experts on the card:** on the Coder after a long prompt they are copied on nearly every step, about 0.5 ms ([record](attempts/2026-12-28-prompts-and-copies.md)). First: does a Radiance setting reach it?
 10. **Error over a chain of kernels:** the same text through llama.cpp and here, compared layer by layer.

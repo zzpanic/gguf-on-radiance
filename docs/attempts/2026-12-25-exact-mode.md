@@ -62,6 +62,21 @@ The PC's scoring against the original (25 Dec) wrote its own arms for `tools/ab/
 its server logs show them off, so those scores stand (the PC session, relayed). It added a guard to `ab.sh` too. A run made with this
 script since 24 December shows a line starting `g4r: G4R_GV_I8=4` in its exact arm's server log.
 
+## `G4R_CR` did nothing in the built plugin: two startup lambdas with one name (25 Dec)
+
+Outcome: Found on the PC; cause confirmed in the cloud: clang names lambdas afresh in each reopened anonymous namespace; G4R_CR now read by a named function, with two checks
+
+On the PC's first build, `G4R_CR=1` changed nothing and `G4R_GV_W16=1` switched the exact mode on, and the string `G4R_CR` was missing from the
+plugin (the PC session found it, and wrote `tests/settings_check.py`). Through that wrong switch the exact mode passed `cr_gpu_check` for every
+`q6_K` output.
+
+The cause, reproduced with the cloud's clang 18 on the host side of `g4r_kernels.hip`: the file opens its anonymous namespace twice. clang numbers
+the lambdas of variable initializers in each block from zero, but mangles both blocks as the same namespace, so `g4r_cr_mode`'s lambda and
+`g4r_gv_w16`'s were both `_ZNK12_GLOBAL__N_1UlvE_clEv`, and the module kept the first body for both. The other startup lambdas of the plugin
+(`g4r_hc.hip`, `g4r_wmma.hip`, `g4r_plugin.cpp`, those in functions) have no such twin; no other pair in the IR. Fix (the PC's, taken here):
+`G4R_CR` read by a named function. Guards: `tests/settings_check.py PLUGIN.so` on a build, and `tests/lambda_scope_check.py` in `tools/check.sh`,
+which fails on the file as it was.
+
 ## The run plan for the PC
 
 Outcome: Written; not run
@@ -69,7 +84,8 @@ Outcome: Written; not run
 On a build of this branch, `tests/build_variants.sh cr` (about as long as a full build; nothing else on the card meanwhile).
 Expected results are written before the runs.
 
-1. `tests/chain_check.sh build/cmake-cr/radiance_home/kernels/g4r_kernels.so`, then `tests/claims_check.sh` on it. Expect both as on
+1. `python3 tests/settings_check.py build/cmake-cr/radiance_home/kernels/g4r_kernels.so` (every setting in the build), `tests/chain_check.sh` on the
+   same plugin, then `tests/claims_check.sh` on it. Expect both as on
    the build before: with `G4R_CR` unset nothing changes.
 2. `G4R_CR=1 SO=build/cmake-cr/radiance_home/kernels/g4r_kernels.so tests/so_tests.sh cr_gpu_check q6_K q4_K q5_K iq4_xs iq4_nl iq2_s iq3_s iq3_xxs iq2_xxs iq2_xs iq1_m q2_0`.
    Expect every line `0 not the exact sum's` and `all passed`. A failure is a bug in the kernel, not a tolerance to widen. Then with

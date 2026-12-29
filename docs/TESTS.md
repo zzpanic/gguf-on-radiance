@@ -81,6 +81,7 @@ says where to look:
 | `tools/profile/kernel_static.py`, `tools/profile/kernel_resources.sh` | SDK image | registers, waves and spills of every kernel |
 | `tools/profile/trace.sh TAG -- DEPTH...` | card, SDK image | makes a kernel trace of a served reply |
 | `tools/profile/pack_profile.py NAME=TRACE...` | kernel traces | packs side by side: where a step and a prompt go, part by part, with the wait for experts copied from system RAM on its own line |
+| `tests/lambda_scope_check.py` (in `tools/check.sh`) | CPU | no plugin file has startup lambdas in two blocks of its anonymous namespace, which clang names alike |
 | `tools/profile/hy41_parts.py` | a kernel trace | Hy4.1-flash's step, part by part, with the wait for copied experts and where the gaps are |
 | `tools/profile/trace_excl.py`, `trace_steps.py`, `step_spread.py` | a kernel trace | each kernel's own time a step, and how steps differ |
 | `tools/profile/row_cost.py`, `ngram_wait.py` | a kernel trace | what more token rows cost, part by part; what the n-gram wait is made of |

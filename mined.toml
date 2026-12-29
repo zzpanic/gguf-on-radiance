@@ -297,6 +297,15 @@ why     = "DeepSeek V4.1 Flash on two R9700s + EPYC"
 took    = "rebuild-the-source check for native precision; page-packed table rows; CPU-computed experts"
 next    = "commit titles only on 27 Dec, all DeepSeek V4.1 with CPU experts; placement trials (e049459) and CPU expert timings unread"
 
+[source."redline"]
+url     = "https://github.com/meefik/redline"
+kind    = "engine"
+read    = "235e2e3"
+date    = "2026-12-29"
+why     = "One-R9700 engine for Qwen4-35B-A3B (hyper-connections, n-gram table from the drive, DFlash2 drafts) and three others; own trellis weights"
+took    = "29 Dec: draft count by expected tokens a ms with a table per request count (spec.c), drafter in 8 bits, whole n-gram table warmed into RAM where it fits (ple.c); record 2026-12-28-reference-mining.md, third run"
+next    = "new commits to spec.c, ngram_draft.h, ple.c and the Qwen4 SPEC_MS table"
+
 [source."saber-engine"]
 url     = "https://github.com/GGZ14/saber-engine"
 kind    = "engine"

@@ -160,6 +160,7 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [How much error each part stands: a known error turned up (24 Dec)](2026-12-24-kernel-experiment.md#how-much-error-each-part-stands-a-known-error-turned-up-24-dec) | The output layer is by far the most sensitive, dense layers about twice the experts at 5 %; no flat part, the effect climbs from a floor |
 | [Two floors for each part of a step: time and error (24 Dec)](2026-12-24-kernel-experiment.md#two-floors-for-each-part-of-a-step-time-and-error-24-dec) | The dense layers are at their error floor and about 2 ms above their time floor, so that is where to spend: int8 dense rows, never tried |
 | [IQ3_S's speed bracketed, and the first shortcuts for it written (24 Dec, CPU only)](2026-12-24-kernel-experiment.md#iq3_ss-speed-bracketed-and-the-first-shortcuts-for-it-written-24-dec-cpu-only) | IQ3_S's own kernels are the Coder's; its extra 8.5 ms a step is experts copied from RAM, more than every kernel shortcut can give. `G4R_TOPK`, `G4R_ROUTE_LOG` and `G4R_I8_NLP` written, not built |
+| [The Coder against the original Flash-Next (24 Dec)](2026-12-24-kernel-experiment.md#the-coder-against-the-original-flash-next-24-dec) | The Coder pack is KL 0.91 from the original on general text (0.57 on code) and IQ3_S, not pruned, 0.17. Int8 dense rows' 0.0008 is about a thousandth of the Coder's own distance |
 
 ### [24 December 2026: the kernel push, every candidate ranked, the zero-loss ones written](2026-12-24-kernel-push.md)
 
@@ -190,7 +191,16 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 |---|---|
 | [Correctly rounded decode rows: `G4R_CR` (25 Dec)](2026-12-25-exact-mode.md#correctly-rounded-decode-rows-g4r_cr-25-dec) | Written; on the CPU every output equals the exact sum in every order tried; compiled for gfx1201; not built with the SDK or run on the card |
 | [`accuracy.sh`'s exact arm kept the int8 dense rows on (25 Dec)](2026-12-25-exact-mode.md#accuracyshs-exact-arm-kept-the-int8-dense-rows-on-25-dec) | Since 91f8e21 (24 Dec) its "exact" arm ran with `G4R_GV_I8=4`; fixed, and a guard stops a new served switch from staying on unclassed |
+| [`G4R_CR` did nothing in the built plugin: two startup lambdas with one name (25 Dec)](2026-12-25-exact-mode.md#g4r_cr-did-nothing-in-the-built-plugin-two-startup-lambdas-with-one-name-25-dec) | Found on the PC; cause confirmed in the cloud: clang names lambdas afresh in each reopened anonymous namespace; G4R_CR now read by a named function, with two checks |
 | [The run plan for the PC](2026-12-25-exact-mode.md#the-run-plan-for-the-pc) | Written; not run |
+
+### [25 December 2026: launch sizes and masked loads, the two leads of the run plan's listing read](2026-12-25-launch-and-loads.md)
+
+| Section | Outcome |
+|---|---|
+| [Dense launches padded off a multiple of 2,048 waves: `G4R_GV_PAD` (25 Dec, written)](2026-12-25-launch-and-loads.md#dense-launches-padded-off-a-multiple-of-2048-waves-g4r_gv_pad-25-dec-written) | Written, compiled for gfx1201; the served kernels' instructions unchanged but for two scalar instructions at the tight kernels' entry; untimed. The note behind it names the last 32 waves before a multiple as slow, not the multiple itself, so 0 is the likely result |
+| [Masked loads in the prompt kernels: `G4R_WM_FLAT` (25 Dec, written)](2026-12-25-launch-and-loads.md#masked-loads-in-the-prompt-kernels-g4r_wm_flat-25-dec-written) | The K loops have no masked load (by design, as their comments say); the masked loads are in the routed kernels' expert scan, a real loop, and the result stores, once a block. Both written as same-bits forms; compiled; the 39 served prompt kernels' instructions unchanged; untimed |
+| [The bench plan for the PC](2026-12-25-launch-and-loads.md#the-bench-plan-for-the-pc) | Written; not run. Waits for the maintainer's yes |
 
 ### [The Coder's accuracy budget, step by step](2026-12-27-accuracy-by-step.md)
 
@@ -210,6 +220,25 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [Tried for prompts and memory, nothing found (26-27 Dec)](2026-12-27-fast-set.md#tried-for-prompts-and-memory-nothing-found-26-27-dec) | No gain |
 | [Where a step's time goes with B fastest (26 Dec)](2026-12-27-fast-set.md#where-a-steps-time-goes-with-b-fastest-26-dec) | 13.6 ms with one request, two token rows; experts 3.9, linear attention 2.6 before its output projection, waiting for n-gram rows 0.6 |
 | [Radiance 2.13.0's source, read for what changed under us (27 Dec, read only)](2026-12-27-fast-set.md#radiance-2130s-source-read-for-what-changed-under-us-27-dec-read-only) | Nothing to port. Replay order is as in 2.12.0. `hc_lds_barrier` there waits for local memory explicitly; our copy (`g4r_hc.hip`) leaves it to the compiler |
+| [Prompt kernels with the small scale folded into the weight (27 Dec)](2026-12-27-fast-set.md#prompt-kernels-with-the-small-scale-folded-into-the-weight-27-dec) | On the bench 0 to 11 % faster on the expert types and, as reported that day, 7 to 21 % on three dense types; not built whole, scored or served. Branch `prompt-fold-20261227` |
+
+### [27 December 2026: which steps of the Coder take only exact speedups, which can take a lossy one, and the runs that prove it](2026-12-27-lossy-and-exact.md)
+
+| Section | Outcome |
+|---|---|
+| [The method in five steps (27 Dec)](2026-12-27-lossy-and-exact.md#the-method-in-five-steps-27-dec) | Accuracy first, then speed: a step gets a lossy path only if it has time left, tolerance, and a lever whose KL per ms beats the int8 dense rows |
+| [Each step's accuracy against its time and floor (27 Dec, theory)](2026-12-27-lossy-and-exact.md#each-steps-accuracy-against-its-time-and-floor-27-dec-theory) | The time left is in the experts (1.1-1.6 ms), the n-gram wait (0.7), the output projections (0.68), the linear attention's update (0.2-0.4) and the shared expert (0.26); the damage at one unit is in the state update, the router, the stream and the hyper-connections |
+| [Steps that take only exact speedups (27 Dec, theory)](2026-12-27-lossy-and-exact.md#steps-that-take-only-exact-speedups-27-dec-theory) | State update, router, expert sum, shared expert, qkv in layers 0-15, the n-gram wait, the hand-over and QSA's index: about 2 ms left between them, none of it for rounding |
+| [Steps that can take a lossy path, and every lossy candidate priced (27 Dec, theory)](2026-12-27-lossy-and-exact.md#steps-that-can-take-a-lossy-path-and-every-lossy-candidate-priced-27-dec-theory) | Of nine lossy candidates only one comes near the int8 dense rows' price: 8-bit hyper-connections past layer 16 (0.0010 KL per ms, 0.0004-0.0038). Fewer experts is 6 to 25 times dearer, a lighter expert type 30 times and barred by the weights rule; narrower inputs and QSA buy no time |
+| [The run sheet for the PC (27 Dec, planned)](2026-12-27-lossy-and-exact.md#the-run-sheet-for-the-pc-27-dec-planned) | Planned, not run: five runs on today's build settle the yardstick, the 16-layer split, the router's one-unit cost and fewer experts (about 6 hours); the rest needs one build (about 12 hours more) |
+
+### [27 December 2026: the Coder's forms for IQ2_XS, Q2_0 and IQ3_XXS](2026-12-27-other-packs.md)
+
+| Section | Outcome |
+|---|---|
+| [What the three packs lacked, and what was written (27 Dec)](2026-12-27-other-packs.md#what-the-three-packs-lacked-and-what-was-written-27-dec) | Five switches written, all off by default; four keep the bits, `G4R_GV_I8X` rounds. Checked on the CPU; not built in the SDK or timed |
+| [Expert copies from system RAM: what is feasible (27 Dec)](2026-12-27-other-packs.md#expert-copies-from-system-ram-what-is-feasible-27-dec) | One exact setting to try, the KV pool's floor; the rest rounds or is Radiance's code |
+| [Accuracy: what `G4R_GV_I8X` should cost (27 Dec)](2026-12-27-other-packs.md#accuracy-what-g4r_gv_i8x-should-cost-27-dec) | Expected about the Coder's `G4R_GV_I8` cost again per pack; iq4_xs scored alone first, because its int8 experts once failed |
 
 ### [27 December 2026: the accuracy method tried on the Coder, from the exact kernels up](2026-12-27-skill-trial.md)
 
@@ -285,6 +314,7 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [Already ours, or no use here](2026-12-28-reference-mining.md#already-ours-or-no-use-here) | The deferred delta-net update is already stock Radiance; the grid tables in LDS, the int8 staging inside the kernel and the 24-bit multiplies are ours already; tree drafts, multi-GPU work and other vendors' kernels don't apply |
 | [Lossless ways left to speed up experts read from RAM (Patrick's follow-up)](2026-12-28-reference-mining.md#lossless-ways-left-to-speed-up-experts-read-from-ram-patricks-follow-up) | Not quite exhausted: three exact levers are left, all in where experts sit and when they are copied (Radiance's code), none in our kernels; the first job is a trace of IQ3_S, whose 8.5 ms of copies is arithmetic, never traced |
 | [Second run (29 December): experts from RAM, cold n-gram rows and draft checks](2026-12-28-reference-mining.md#second-run-29-december-experts-from-ram-cold-n-gram-rows-and-draft-checks) | Seven new items, five exact: the n-gram reads made parallel and a preloaded set of hot rows for the cold table, the experts already on the card computed before the copied ones and the draft count chosen by its copies for draft checks, and copied drafts on Hy4.1 skipping its 4.2 ms draft pass; AMD's own one-launch-a-layer Flash-Next decode is the big structural source |
+| [Third run (29 December): meefik/redline](2026-12-28-reference-mining.md#third-run-29-december-meefikredline) | Redline serves a Qwen4 MoE with our n-gram layer on one R9700, with every expert on the card. Two things are new to us: a draft count chosen by expected tokens a millisecond, which would let copied drafts go to 7 with one request and stay at 3 with two, and the drafter's weights in 8 bits, which leaves the text exact but needs the maintainer's say. Its n-gram answer is to read the whole table into RAM, which doesn't fit our 39 GiB host |
 | [For the PC, the maintainer decides](2026-12-28-reference-mining.md#for-the-pc-the-maintainer-decides) | One CPU script decides whether row 1 is worth anything; two route-log readings price rows 2 and 3; none needs the card |
 
 ### [29 December 2026: packs built while the weights download](2026-12-29-streamed-packs.md)

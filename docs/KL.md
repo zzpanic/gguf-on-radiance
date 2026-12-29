@@ -34,7 +34,7 @@ The ones we know of:
 |---|---|---|
 | Qwen3.8-27B | [StillDeadcode's challenge dataset](https://huggingface.co/datasets/StillDeadcode/qwen3.8-27b-quant-challenge), `golden/public`: 1,694,025 positions, 1,167,650 written by the model, `kld-top: 512` | yes |
 | Qwen3.8-Flash-Next (and the Coder) | StillDeadcode's, behind the table on [qwen3.8-next-flash-iqr-v4](https://huggingface.co/StillDeadcode/qwen3.8-next-flash-iqr-v4): 83,053 positions, 66,187 written by the model, full vocabulary | not that we know of |
-| Qwen3.8-Flash-Next (and the Coder) | [jyohukuchan's BF16 logits](https://huggingface.co/datasets/jyohukuchan/qwen38-flash-next-bf16-logits), recorded with exllamav3: 32,359 positions of prose, code and WikiText-2, no mask. `tools/kld_import.py` turns them into this format (32 GB read, 0.13 GB kept). Another text and engine, so its scores don't compare with the row above. Not used yet | yes |
+| Qwen3.8-Flash-Next (and the Coder) | [jyohukuchan's BF16 logits](https://huggingface.co/datasets/jyohukuchan/qwen38-flash-next-bf16-logits), recorded with exllamav3: 32,359 positions of prose, code and WikiText-2, no mask. `tools/kld_import.py` turns them into this format (32 GB read, 0.13 GB kept). Another text and engine, so its scores don't compare with the row above. Used for the [Coder and IQ3_S](attempts/2026-12-24-kernel-experiment.md#the-coder-against-the-original-flash-next-24-dec) | yes |
 | Qwen4-35B-A3B | [eidonix's bundle](https://huggingface.co/datasets/eidonix/Qwen4-35B-A3B-KLD-Reference): another format and another text, so `kld-ref` can't read it and its scores don't compare with the Radiance packs' | yes |
 
 If there is none to download, ask the author of the packs you want to compare with. What to ask for:
@@ -141,12 +141,13 @@ The Coder on 2.13.0. "Moves the text" is a typical step against a harmless chang
 | Int8 dense rows, `G4R_GV_I8=4` | fewer bits | kernels | 1.21 with the above; KL +0.0008 more | 0.5-1.2 ms a step | on (2.13.0 branch) |
 | 8-bit hyper-connections, with the n-gram scales in RAM (the trial set B) | fewer bits | kernels | KL +0.0027 more, 0.0039 in all | 11-16 % | on for the Coder and IQ3_S (v0.1.6) |
 | The linear attention's state in f16 | fewer bits | kernels | nothing more on WikiText-2; KL +0.002 in long sessions | 2.5-3.8 % | on, with the row above |
-| Prompt experts on the matrix unit | order of sums | kernels | not scored | speed | on |
+| Prompt experts on the matrix unit | order of sums | kernels | none seen: KL from the original no higher than without (+0.002 the other way, +-0.004) | speed | on |
 | Prompts through linear attention in blocks of 64, inverse in bf16 | another algorithm | engine (Radiance) | not scored; 0.3-0.6 % a step | speed | on |
 | The drafter's attention, up to 9 % off in a step | large inputs | engine (Radiance) | no: a wrong draft is rejected | | on |
 | Every result between steps in bf16 | fewer bits | engine (Radiance) | not scored; about 1.15 % over all layers, calculated | speed, memory | on |
 
-Perplexity on WikiText-2 is the same with all of our kernels, int8 dense rows included, to about 0.2 %. Missing: the pack's own distance from its original with the same method, which is what these are to be held against.
+Perplexity on WikiText-2 is the same with all of our kernels, int8 dense rows included, to about 0.2 %. **What to hold these against:** the Coder pack is KL 0.91 from the original Flash-Next (0.57 on code),
+and IQ3_S, which has all its experts, 0.17 ([figures](attempts/2026-12-24-kernel-experiment.md#the-coder-against-the-original-flash-next-24-dec)).
 
 ### The accuracy floor
 

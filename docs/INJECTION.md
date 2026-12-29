@@ -114,8 +114,9 @@ Three classes, from free to priced. Each shortcut is put in the first one it can
    that place, so it is used only where stage 2 measured beta there, and the bound is quoted with the beta it rests on.
 3. **Priced.** r measured, with its range. At a budget above 0 it is spent where it buys the most time; at 0 it is a no.
 
-A shortcut predicted to cost less than any run can see still can't be called free at a budget of 0 unless it is in class 1: the floor-level change
-it makes is invisible, not absent. Say so in its record.
+**The rule at a budget of 0 (maintainer):** only class 1 passes. A shortcut in class 2 counts as a cost: the floor-level change it makes is
+invisible, not absent. Its record gives the bound it was measured to, so it can be priced again at a budget above 0. `budget.py` follows the same
+rule: at `--budget 0` a form not shown to keep the bits is a no-go, and one predicted at r 0 reads "bytes?" until its bytes are compared.
 
 ## Settling the answer: sensitivity checks
 

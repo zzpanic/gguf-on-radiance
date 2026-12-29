@@ -106,7 +106,7 @@ a second row adds between none and all of that again. Floors at the measured 639
 | down, layers | iq4_nl 39, q2_0 9 | same | q2_0 30, iq4_nl 18 | q2_0 48 | q2_0 48 |
 | Dense q4_K, q5_K, q6_K (`FACT`) | 1814 | 1814 | 1244 | 90 | 382 |
 | Dense iq4_xs, iq4_nl (`IQ4DOT`) | 203 | 203 | 409 | 1216 | 424 |
-| Dense with no pair form | 2 | 2 | iq3_s 125 | iq3_s 157 | **q3_K 476**, q2_0 63 |
+| Dense q3_K, q2_0, iq3_s (`DOTX`) | 2 | 2 | iq3_s 125 | iq3_s 157 | **q3_K 476**, q2_0 63 |
 | Output layer | q6_K 497 | q6_K 497 | q5_K 417 | iq4_xs 322 | q5_K 417 |
 | `hc` (bf16) and draft head | 1390 | 1390 | 1390 | 1390 | 1390 |
 | Floor, ms a step at 1 to 2 rows of experts | 8.2-9.8 | 8.3-9.9 | 7.5-8.9 | 6.7-7.9 | 6.6-7.6 |
@@ -114,7 +114,9 @@ a second row adds between none and all of that again. Floors at the measured 639
 - **Every type has a kernel, and every main expert type an int8 one,** except the single `iq4_xs` gate and up layer (exact kernel).
 - IQ3_S has the Coder's types layer for layer; only its expert count differs (512 against 256).
 - `hc` and the draft head are the same in all five, so stock's `hc` kernels should help all of them.
-- **Written, not yet timed:** pair forms for dense `q3_K` (Q2_0) and `iq3_s` (IQ3_XXS, IQ2_XS), and for the output layer.
+- `DOTX` gives dense `q3_K`, `q2_0` and `iq3_s` their pair forms: on by default since it was timed served on Q2_0 (1.8 ms a step at 1K, 0.9 at 128K, no KL seen;
+  [record](attempts/2026-12-22-radiance-2.12.md#g4r_gv_dotx-on-q2_0-served-and-scored-22-dec)). The output layer's pair forms (`LOGITS`) are served for q5_K and iq4_xs too, not timed alone on IQ3_XXS, IQ2_XS or Q2_0.
+- **Int8 inputs (`G4R_GV_I8`) reach q4_K, q5_K and q6_K only.** `G4R_GV_I8X`, on an unmerged branch and never built, adds iq4_xs, iq4_nl, q3_K, q2_0 and iq3_s ([record](attempts/2026-12-27-other-packs.md)).
 - `IQ4DOT` matters most on IQ2_XS, where iq4_xs is two thirds of the dense bytes. The int8 expert kernels for
   `iq2_xs`, `iq2_xxs` and `iq1_m` are right, but nobody has tuned their speed.
 

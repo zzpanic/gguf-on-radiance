@@ -84,6 +84,8 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
 - **Bench a change of grid at one token row too:** half-size blocks gained 3 % at two to four rows and lost 36 % at one.
 - `amdgpu_waves_per_eu` ignores a range such as `(1, 10)`; `(10, 10)` works.
 - **Radiance declares a model several times at once at startup** (one thread for each smaller step size), so nothing a declare writes may be shared: `thread_local`, or a lock. One shared list ended servers with "double free" (`tests/float_types_check.sh`).
+- **clang gives the startup lambdas of a reopened `namespace {` block the names of the block before's,** and keeps one body: `G4R_GV_W16` turned on `G4R_CR`. Use a named function there (`tests/lambda_scope_check.py`).
+- **A listing scan that counts loads in loops overcounts:** a backward jump of the block layout looks like a loop. Read the loop itself before writing a fix.
 - **The compiler folds a shift and a subtract back into a multiply.** An integer trick to avoid `v_mul_lo_u32` needs an empty asm on its middle value, and a look at the listing.
 - **A wave number from `tid >> 5` is a vector register,** so every test on it becomes an exec-mask region; `readfirstlane` makes it scalar (`G4R_GV_UNI`).
 - A new type needs all five places: `kGgTypes`, `gg_tab_bytes`, the dispatch switches, its row in `g4r_plugin.cpp`, and the tests'
@@ -94,6 +96,7 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
 
 ## Working
 
+- **A branch that isn't merged is work nobody can find.** On 29 December five records and a bench sat on branches, and three of them read as never done. Merge the record even when the code stays behind.
 - **Find the cause before the fix,** and leave a guard.
 - **Before an idea goes on the list, look for it in our own records** (`tools/attempts.py find WORDS`), then in the sources.
 - Finish every edit before a build starts, and never edit a script while it runs. Neither gives a warning.

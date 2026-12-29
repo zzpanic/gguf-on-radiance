@@ -483,3 +483,25 @@ Worked out with no card, from RESULTS.md, the v0.1.5 trace and the bench tables 
 
 None was compiled here: the cloud has no Radiance headers. `tests/quick.sh iq4_nl` compiles the kernel change in about 80 s; the other two are in the model plugin and need the full build.
 The test list is in the shared folder (`shortcuts/test-list.md`).
+
+## The Coder against the original Flash-Next (24 Dec)
+
+Outcome: The Coder pack is KL 0.91 from the original on general text (0.57 on code) and IQ3_S, not pruned, 0.17. Int8 dense rows' 0.0008 is about a thousandth of the Coder's own distance
+
+Radiance's `kld-ref`, 31,788 positions of [jyohukuchan's recording](https://huggingface.co/datasets/jyohukuchan/qwen38-flash-next-bf16-logits) (revision `5294aa9`, checksums checked, 512 likeliest tokens and the
+rest as one sum), 2.13.0, served switches, no drafts, `deterministic: true`. Ranges are 95 %, over blocks of 256 positions.
+
+| | All text | WikiText-2 | Code | Same first choice, all | Next token's loss, all |
+|---|---|---|---|---|---|
+| Coder, bf16 KV | 0.914 (0.80-1.04) | 0.990 | 0.570 | 71.8 % | +0.58 |
+| Coder, `i8` KV | +0.008 (0.004-0.012) | +0.007 | +0.018 | 71.9 % | +0.59 |
+| Coder, prompt experts off the matrix unit (`G4R_NO_WMMA=1`) | +0.002 (-0.002-0.007) | -0.002 | +0.017 (0.003-0.032) | 71.8 % | +0.60 |
+| IQ3_S, bf16 KV | 0.172 (0.16-0.19) | 0.175 | 0.238 | 87.8 % | +0.05 |
+
+- **The recording is a fair match.** The recording's authors have two other 3-bit packs of the same model, in the engine that made it, at 0.156 and 0.159 on the same WikiText-2 rows. IQ3_S in Radiance has 0.175, so the two engines
+  add little that shows.
+- **The Coder's distance is its pruning,** not its bits: it lacks half the experts, chosen for code. IQ3_S has the same formats and a fifth of the distance. It is largest where the Coder was not meant to
+  go: 4.4 on Japanese, 1.1 on Chinese, 1.0 on English prose, 0.3-0.65 on code. Part of it is meant, so it isn't all loss.
+- **Prompt experts on the matrix unit** are no further from the original than the plain kernels. They had no score before.
+- **Not covered:** the decode kernels. This reads the text as a prompt; their cost was measured against the exact kernels on WikiText-2 (0.0004, and 0.0008 for int8 dense rows).
+- Not comparable with the 0.0224 and 0.068 on other packs' cards: another text, mask and engine.

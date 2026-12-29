@@ -177,6 +177,46 @@ page whether 32 or 64 were asked for together**, so the reads are served one aft
 3. Items 3 and 4: from a trace and a route log of Hy4.1's check of 3, the time spent waiting for copies, and the new experts each draft brings in.
 4. Item 5: `draft-suffix` with Hy4.1's drafter, when Hy4.1 moves to 2.14.0.
 
+## Third run (29 December): meefik/redline
+
+Outcome: Redline serves a Qwen4 MoE with our n-gram layer on one R9700, with every expert on the card. Two things are new to us: a draft count chosen by expected tokens a millisecond, which would let copied drafts go to 7 with one request and stay at 3 with two, and the drafter's weights in 8 bits, which leaves the text exact but needs the maintainer's say. Its n-gram answer is to read the whole table into RAM, which doesn't fit our 39 GiB host
+
+Patrick's ask: mine [meefik/redline](https://github.com/meefik/redline) (Apache-2.0, version 0.1.0, 11 commits, the newest `235e2e3` of 27 December), weighted
+to the three shared costs. Read in the cloud from a clone: the README, `AGENTS.md`, and the source of the drafted loop (`src/engine/spec.c`,
+`ngram_draft.h`), the n-gram layer (`src/models/qwen4-35b-a3b/ple.c`, `run.c`) and the Qwen4 MoE and hyper-connection kernels (`kernels/moe.hip`,
+`exp.hip`, `hc.hip`). Nothing was run or copied. Every figure is redline's, on its own R9700 at 300 W, unless it says *ours*.
+
+**What it is.** One C and HIP program serving four models on one R9700, written for `gfx1201`. Its weights are re-coded into its own trellis format
+(3.5-6 bits, GPTQ-calibrated) with KV in fp8. That breaks our first rule, so none of its formats carry over. What does carry over is Qwen4-35B-A3B.
+It has the same family as Flash-Next: hyper-connections over 4 streams, a hashed n-gram embedding read from the drive (160 M rows, 21 GB at 8 bits),
+linear attention and an indexer. It differs in that its whole core (18.5 GB) is on the card, so **it has nothing on experts read from RAM.** It
+decodes at 149 tok/s, and with DFlash2 drafts 144 on prose and 309 on code.
+
+| # | Speedup | Where in redline | Exact or lossy | Gain, and its basis | What it takes |
+|---|---|---|---|---|---|
+| 1 | **Each step's draft count chosen by expected tokens a millisecond.** A table of a step's cost by its rows, measured once, with one table for each number of requests at once (1, 2, 4, 8). Each request learns its own acceptance at each draft position, a running average weighted 0.1 that starts at 0.7. A step keeps the count that maximises (1 + the products of the acceptances) / cost. Copied drafts go through the same choice | `src/engine/spec.c` `run_spec_rows`, about 20 lines; tables in each model's `run.c` (`SPEC_MS`), made by `scripts/perf.py rows` | **exact**: the rows change only how many tokens a step gives | The row is already on our list (SHORTCUTS, "draft depth chosen from a measured cost table", hipfire and Strata) but was never tried. Redline adds two parts that fit us. The first is a table for each number of requests. Our copied drafts at up to 7 gained 6.5 / 12.4 / 49.6 % with one request (agent turns, edits, rewrites) against 4.4 / 6.9 / 36.8 % at up to 3, but lost 4 and 29 % with two (*ours*, 28 Dec). A choice by request count keeps both: about +2, +5 and +13 points with one request, nothing lost with two. The second is acceptance learnt per text. Hy4.1's 2 drafts gain more on code and maths than on prose (*ours*: 67.8 and 71.3 against 59.6 tok/s), so a per-text count could take 3 on code and 1 on prose. Not priced | The choice of draft count is Radiance's (`draft-suffix-max`, `draft-depth`), so first see whether 2.14.0 has a setting by request count. If not, an upstream issue with redline's rule and our figures. A cost table by rows is cheap for both packs |
+| 2 | **The draft model's weights in 8 bits.** Redline stores every drafter in 8 bits with a scale per 128, its output layer in 4 bits. It says its codebooks in 8 bits give "half the bytes of the bf16 and the same drafts" | `.red` format notes in `AGENTS.md`; `kernels/dhead.hip` | **The text stays exact** (every draft is checked by the full model), but it is a rewrite of published weights: `rewrites.toml`, the maintainer's call. Only acceptance can move | Hy4.1's draft pass is 4.2 ms, 2.8 of it its `bf16` weights near their floor (*ours*). Half the bytes is about 1.4 ms of a drafted step of about 35 ms, roughly 4 %, if acceptance holds. Not for the Coder, whose draft head is already a GGUF block | First look for an 8-bit drafter from the publisher (Q8_0): served as published, it needs no rewrite. Otherwise the maintainer decides; then measure acceptance on the 24 prompts used for copied drafts |
+| 3 | **The whole n-gram table read into RAM at start, only where it fits.** A background thread reads it in order, 256 MiB at a time (`MADV_POPULATE_READ`, about 2 GB/s), then marks it random-access. It is skipped unless the table leaves 12 GiB of RAM free, and then the table is marked random-access only. Their cold row costs 80-100 us: 1.3 ms a token with readahead off, 2.5 with it on | `src/models/qwen4-35b-a3b/ple.c` `ngram_warm_start` | **exact** | On the test host, nothing: 39 GiB holds 19.4 pinned plus about 8 GiB of the Coder's 26.8 GiB table (*ours*), and Hy4.1's table is 118 GiB. On a machine with about 64 GB it would remove the Coder's remaining cold wait (about 0.6 ms a step on new text) after about 14 s. It is not the `mlock` tried on 13 December (B7.lock): nothing is pinned and no memory-lock limit changes | A note in SERVE.md for machines with the room, or a small start-up thread in our gather behind a switch. Not for this host. It also confirms our random-access setting for a table that doesn't fit |
+| 4 | **Copied drafts used only where the draft model's first guess agrees with the copy.** A copy needs 3 matching tokens; a match of 5 or more may run past the drafter's block | `src/engine/ngram_draft.h` `copy_merge` | **exact** | 309 against 283 tok/s on a 20,000-token rework of a long conversation. Low odds here: our rule (12 tokens, score 0.8) is already right 87-98 % of the time (*ours*), and the gate needs the draft pass that a copied step now skips (about 1.7 ms on the Coder) | Nothing now. Look again only if copies go longer than 7 |
+| 5 | **A cheaper sigmoid checked against all 65,536 bf16 inputs.** Where a function's input is a bf16 value, a fast form (`v_exp`, `v_rcp`, `__expf`, `__fdividef`) can be proven to give the IEEE result's bits over every input | `kernels/hc.hip` (`hc_upmix`, the sigmoid) | **exact**, checked once | 191 to 176 us on their prompt-sized hyper-connection kernel | Small: our sigmoids sit in stock's hyper-connections and the router, near their floors. Keep it in mind for a kernel where the arithmetic counts |
+
+**Their row costs, for comparison.** A drafted step's cost by verify rows, one request: 2 rows 1.00, 1 row 0.86, 3 rows 1.08, 4 rows 1.12,
+8 rows 1.28, 16 rows 1.67. So the second row adds 16 % of a step, the third 8 %, and later ones about 4 % each, with every expert on the card. Theirs
+reads and decodes an expert's weights once for all of a step's tokens that chose it, with 16 at a time on the matrix cores (`expv` in `exp.hip`).
+Ours adds about 3.4 ms a draft on the Coder (about 22 %) and about 5 ms on Hy4.1 (*ours*). Most of Hy4.1's is experts copied from RAM, which redline
+never has. This doesn't change the leads above. It shows that row cost falls with rows when the experts are local.
+
+**Checked, nothing new for us.**
+- Prompt rows gathered on a thread a chunk ahead, and 8 threads for gathers of 4,096 rows or more. Radiance reads the next chunk ahead already, and its
+  prompt gather works in parallel. This supports the "threads" form of the second run's row 1.
+- A decode step's n-gram rows gathered on the host before a recorded launch graph. Our gather already overlaps the layers in front of the n-gram layer
+  (about 310 us, *ours*), so theirs gains nothing over it.
+- Routing fused into the experts' gate and up launch, and the sum into the down launch with the hyper-connection update and the next norm. These are
+  fusions of the kind that mostly lost here (OPTIMISING.md, pass 5). The 0.7 ms router-and-glue gap is already on the list.
+- Hyper-connection weights in 8 bits. That is a rewrite, and our lossy `RADIANCE_HC_QUANT_E4M3` covers it.
+- Verify rows bit for bit equal to decode steps. That is a test discipline, not a speedup. KV kept in RAM between conversations is our prefix cache.
+- Trellis weights, GPTQ calibration, the width search, fp8 KV and int8 vision. These are formats and rewrites that our rules exclude.
+
 ## For the PC, the maintainer decides
 
 Outcome: One CPU script decides whether row 1 is worth anything; two route-log readings price rows 2 and 3; none needs the card
@@ -188,3 +228,5 @@ Outcome: One CPU script decides whether row 1 is worth anything; two route-log r
 3. **When the dense forms are next on the bench:** the persistent shared-input launch (row 4), with its VGPR count first.
 4. **For the experts read from RAM:** one traced IQ3_S boot with the pinned-memory limit read beside it, then the route log replayed through an ideal
    cache (the most a better eviction can give).
+5. **For redline's rows 1 and 2:** whether Radiance 2.14.0 can set the copied-draft count by number of requests, and whether Hy4.1's publisher ships an
+   8-bit drafter. Both are reading, not card time.

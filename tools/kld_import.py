@@ -12,12 +12,51 @@ import hashlib
 import json
 import os
 import sys
+import time
 import urllib.request
 
 import numpy as np
 
 BASE = "https://huggingface.co/datasets/jyohukuchan/qwen38-flash-next-bf16-logits/resolve/main"
 PREFIX = 55
+
+
+class Stream:
+    """A URL read from start to end; a dropped or stalled connection is taken up again where it stopped."""
+
+    def __init__(self, url):
+        self.url, self.at, self.end, self.r = url, 0, None, None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        if self.r:
+            self.r.close()
+
+    def read(self, n=None):
+        for wait in (2, 5, 15, 30, 60, 120, None):
+            if self.end is not None and self.at >= self.end:
+                return b""
+            try:
+                if not self.r:
+                    q = urllib.request.Request(self.url, headers={"Range": f"bytes={self.at}-"})
+                    self.r = urllib.request.urlopen(q, timeout=60)
+                    if self.at and self.r.status != 206:
+                        raise SystemExit("the server can't continue a file")
+                    if self.r.headers.get("Content-Length"):
+                        self.end = self.at + int(self.r.headers["Content-Length"])
+                b = self.r.read(min(n, 1 << 22)) if n else self.r.read()
+                if not b and self.end is not None and self.at < self.end:
+                    raise OSError("ended early")
+                self.at += len(b)
+                return b
+            except OSError as e:                       # URLError and timeouts are OSErrors
+                self.r = None
+                if wait is None:
+                    raise
+                print(f"{self.url.rsplit('/', 1)[1]}: {e} at byte {self.at}; again in {wait} s", flush=True)
+                time.sleep(wait)
 
 
 def rows_of(stream, n, width, block=32):
@@ -64,7 +103,7 @@ def main():
     a = a.parse_args()
 
     def get(name):
-        return open(os.path.join(a.dir, name), "rb") if a.dir else urllib.request.urlopen(f"{a.url}/{name}", timeout=120)
+        return open(os.path.join(a.dir, name), "rb") if a.dir else Stream(f"{a.url}/{name}")
 
     cases = json.load(get("corpus/all-cases.json"))["cases"]
     shapes = {c["id"]: c for c in json.load(get("reference/manifest.json"))["cases"]}
