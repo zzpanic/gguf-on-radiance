@@ -200,7 +200,7 @@ def table():
             return "-"
     rows = [json.load(open(p)) for p in glob.glob(os.path.join(ROWS, "*.json"))]
     rows.sort(key=lambda d: (d.get("order", 99), d["pack"]))
-    ours = sorted((d for d in rows if "speed" in d and "llamacpp" in d), key=lambda d: ("Coder" not in d["model"], -d["order"] if "order" in d else 0))
+    ours = sorted((d for d in rows if "speed" in d), key=lambda d: ("Coder" not in d["model"], -d["order"] if "order" in d else 0))
     size = lambda d: f" (2 x {d['speed']['context'] // 1024}K)" if d.get("speed", {}).get("context") else ""      # measured with smaller requests than the rest
     who = lambda d: d["model"].replace("Qwen3.8-Flash", "Flash") + " | " + d["quant"].replace("GSQ-RCO ", "") + size(d)
     speeds = ["| model | GGUF quant | decode, weighted | 1 request, total | 2 requests, total | prompts of 2K / 8K / 16K / 32K / 64K | measured at |", "|" + "---|" * 7]
@@ -227,9 +227,9 @@ def table():
     top = ["| model | GGUF quant | decode, tok/s | concurrency 1, total tok/s | concurrency 2, total tok/s | prefill at 32K, tok/s | "
            "KL against llama.cpp, same GGUF | same top token |", "|" + "---|" * 8]
     for d in ours:
-        s, m = d["speed"], d["llamacpp"]
+        s, m = d["speed"], d.get("llamacpp")
         top.append(f"| {d['model'].replace('Qwen3.8-', '')} | {d['quant'].replace('GSQ-RCO ', '')}{size(d)} | **{s['decode']:.1f}** | {s['total']['1']:.1f} | {s['total']['2']:.1f} | "
-                   f"{s['prefill']['32000']:,} | {m['mean'] + 1e-9:.4f} | {m['top1']:.2f} % |")
+                   f"{s['prefill']['32000']:,} | " + (f"{m['mean'] + 1e-9:.4f} | {m['top1']:.2f} % |" if m else "not measured | - |"))
     p = os.path.join(HERE, "README.md")
     t = open(p).read()
     a, b = "<!-- results-top: tools/results.py table -->\n", "<!-- end results-top -->"

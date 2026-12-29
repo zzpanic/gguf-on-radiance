@@ -20,7 +20,7 @@ The weights are served exactly as published, and Radiance is not patched.
 | | IQ3_S | 83.6 GB | recommended; matches or exceeds the original on every task |
 | [Hy4.1-flash](https://huggingface.co/ISTA-DASLab/Hy4.1-flash-GSQ-RCO-GGUF) | IQ2_XXS | 173.9 GB | 220B parameters, 12B used a token. 2.25 bits a weight, the smallest |
 | | IQ2_S * | 183.6 GB | 2.75 bits a weight |
-| | Q2_K_XL * | 188.4 GB | 3.00 bits a weight |
+| | Q2_K_XL | 188.4 GB | 3.00 bits a weight; a tight fit in 40 GB of RAM, and slower |
 | | Q3_K_S * | 198.1 GB | 3.50 bits a weight, the largest; needs a 64 GB machine |
 
 \* Not run here yet. Every weight type in these builds has a kernel, so we expect them to work; their settings and memory needs are worked out from IQ2_XXS, not measured.
@@ -32,7 +32,7 @@ New here? Start with Flash-Next Coder: it is the main target, and needs the leas
 
 ## Results
 
-Speeds are measured with [BetterBench](https://github.com/GGZ14/BetterBench) on one R9700 (resizable BAR on), set up for two requests of 128K. Flash-Next was timed with v0.1.6, on the Radiance before this one; Hy4.1-flash with v0.1.7:
+Speeds are measured with [BetterBench](https://github.com/GGZ14/BetterBench) on one R9700 (resizable BAR on), set up for two requests of 128K. Flash-Next was timed with v0.1.6, on the Radiance before this one; Hy4.1-flash with v0.1.7. Q2_K_XL was set up for two requests of 56K:
 
 <!-- results-top: tools/results.py table -->
 | model | GGUF quant | decode, tok/s | concurrency 1, total tok/s | concurrency 2, total tok/s | prefill at 32K, tok/s | KL against llama.cpp, same GGUF | same top token |
@@ -43,6 +43,7 @@ Speeds are measured with [BetterBench](https://github.com/GGZ14/BetterBench) on 
 | Flash-Next | IQ3_XXS | **116.4** | 81.5 | 100.4 | 1,947 | 0.0107 | 97.36 % |
 | Flash-Next | IQ3_S | **88.0** | 57.2 | 66.4 | 1,181 | 0.0128 | 97.37 % |
 | Hy4.1-flash | IQ2_XXS | **56.9** | 43.8 | 54.0 | 1,108 | 0.0138 | 97.19 % |
+| Hy4.1-flash | Q2_K_XL (2 x 56K) | **33.1** | 25.3 | 27.8 | 429 | not measured | - |
 <!-- end results-top -->
 
 Decode is BetterBench's own combined figure for one request at a time: the speed on each kind of text, weighted code 30 %, reasoning 20 %, prose 15 %, JSON 15 %, file edits 10 %, summaries 10 %.
@@ -81,11 +82,11 @@ System RAM the machine needs in all, by requests at once x context of each:
 | Flash-Next | IQ3_S | 37.6 GiB | 39.4 GiB | 45.6 GiB |
 | Hy4.1-flash | IQ2_XXS | 27.0 GiB | 27.9 GiB | 29.6 GiB |
 | Hy4.1-flash | IQ2_S * | 36.1 GiB | 36.9 GiB | 38.7 GiB |
-| Hy4.1-flash | Q2_K_XL * | 40.6 GiB | 41.4 GiB | 43.2 GiB |
+| Hy4.1-flash | Q2_K_XL | 40.6 GiB | 41.4 GiB | 43.2 GiB |
 | Hy4.1-flash | Q3_K_S * | 49.6 GiB | 50.5 GiB | 52.2 GiB |
 <!-- end ram-top -->
 
-Hy4.1-flash is counted with its draft model. IQ2_XXS's row rests on one measured run (2 x 128K: 28 GiB); the rows marked * are worked out from it, not measured ([how](docs/SERVE.md#hy41-flash-istas-four-builds)).
+Hy4.1-flash is counted with its draft model. IQ2_XXS's row rests on one measured run (2 x 128K: 28 GiB); the others are worked out from it, a little high: Q2_K_XL with 2 x 128K ran on the 40 GB test machine, with about 3 GiB to spare (rows marked * haven't been run, [how](docs/SERVE.md#hy41-flash-istas-four-builds)).
 
 This includes 6 GiB for the rest of the system. The server also puts 3 GiB of n-gram scales in RAM when that much is free, and runs without them when it isn't. Other cache formats and what to set: [docs/SERVE.md](docs/SERVE.md#how-much-system-ram).
 
@@ -100,7 +101,7 @@ tools/serve_default.sh --bg            # Flash-Next Coder on 127.0.0.1:5810; `fl
 curl -s http://127.0.0.1:5810/health
 ```
 
-For Hy4.1-flash, the pack is built while its files download, and there is no donor. This way is new and no whole pack has been built with it yet; if it fails, [docs/PACK.md](docs/PACK.md) has the ordinary way:
+For Hy4.1-flash, the pack is built while its files download, and there is no donor. One whole pack has been built this way so far (Q2_K_XL, in 1 hour 50 minutes); if it fails, [docs/PACK.md](docs/PACK.md) has the ordinary way:
 
 ```
 tools/wstream.py build hy4.1-flash-iq2_xxs

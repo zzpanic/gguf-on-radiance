@@ -113,13 +113,14 @@ The serve log names each plugin switch that is on.
 
 ## Hy4.1-flash
 
-`tools/serve_default.sh hy41-flash` serves IQ2_XXS with `serve/hy41-flash-iq2_xxs-draft.yaml`, and `hy41-flash-iq2_s`, `-q2_k_xl` and `-q3_k_s` the other builds, each with its own `-draft.yaml`. **Those three have not been served here yet:** every weight type in them has a kernel, but their pools and memory are worked out. Where they differ from the Coder's config:
+`tools/serve_default.sh hy41-flash` serves IQ2_XXS with `serve/hy41-flash-iq2_xxs-draft.yaml`, and `hy41-flash-iq2_s`, `-q2_k_xl` and `-q3_k_s` the other builds, each with its own `-draft.yaml`. Q2_K_XL has been served too, on a 40 GB machine. **IQ2_S and Q3_K_S have not:** every weight type in them has a kernel, but their pools and memory are worked out. Where they differ from the Coder's config:
 
 | setting | value | why |
 |---|---|---|
 | `max-num-seqs`, `max-model-len` | 2, 131072 | two requests of 128K; longer hasn't been tried |
 | `num-speculative-tokens` | 2 | its DFly2.1 draft model: 51 to 67 tok/s on four short texts. Three and more lose, a drafted token costs about 5 ms |
-| `host-pool-mib` | 18432 (IQ2_XXS), 27136 (IQ2_S), 31744 (Q2_K_XL), 41088 (Q3_K_S) | the experts that don't fit on the card. Too small, and new prompts lose the buffer they copy experts through |
+| `host-pool-mib` | 18432 (IQ2_XXS), 27136 (IQ2_S), 31232 (Q2_K_XL), 41088 (Q3_K_S) | the experts that don't fit on the card. Too small, and new prompts lose the buffer they copy experts through |
+| `host-headroom-mib` | 3072 (Q2_K_XL) | on a 40 GB machine the default 4096 refuses to start. About 3 GiB of RAM stays free; **for more room, two requests of 56K:** `max-model-len` and `min-tokens` 57344, `max-tokens` 114688, `host-pool-mib` 28672 leave about 5.5 |
 | `vision-tower-placement` | `ram` | on the card the image tower leaves no room for that buffer, and new prompts take 1.6 times as long |
 | `reasoning-effort` | not set | the template takes `high` (its default) and `no_think`, and answers 400 to anything else |
 | `defaults` | temp 0.9, top-p 1.0 | Tencent's own recommendation |
@@ -260,7 +261,7 @@ systemd service, `LimitMEMLOCK=infinity`. Seen here on 40 GiB of RAM with IQ3_S 
 
 ### Hy4.1-flash, ISTA's four builds
 
-Worked out, not measured, except where marked; `tools/hy41_quants.py ram` writes both tables. Only IQ2_XXS has been served. The card holds the dense part (about 6 GiB in every build), the cache
+Worked out, not measured, except where marked; `tools/hy41_quants.py ram` writes both tables. IQ2_XXS and Q2_K_XL have been served; Q2_K_XL's server peaked at 34.4 GiB with 2 x 128K and 31.9 with 2 x 56K, less than worked out here. The card holds the dense part (about 6 GiB in every build), the cache
 and as many experts as fit; the rest of the experts, the embedding and the image tower go to system RAM. The sum is calibrated on IQ2_XXS served in December 2026: at 65,536 tokens of `i8` cache
 the engine left 23.17 GiB of the card for experts and cache (measured), with prompt chunks of 2,048, the image tower in RAM and no draft model. The benchmark's server (2 x 128K, the draft model, a 1 GiB prefix cache) held 21.9 GiB,
 3.4 more than that sum, so 3.4 GiB is added to every figure here.
@@ -314,7 +315,7 @@ What fits, requests at once x 256K each, `i8` cache unless named (the table stop
 | `G4R_HC_ROWS=N` | the most rows the plugin's hc rows take (default 8; up to 16 on a `-DG4R_HC_MAXM=16` build) |
 | `G4R_MOE_CHAIN_ROWS=N` | the most token rows of an expert step that launch chained (default 8); speed only |
 | `RAD_R4D_TRACE=1` | `tools/serve.sh` passes it through: a row that refuses its operands prints the exact check (`[r4d] FILE:LINE refused`) |
-| `G4R_Q2K=1` | Hy4.1-flash's Q2_K_XL and Q3_K_S: their `q2_K` experts on the plugin's exact decode and matrix-core prompt kernels. Nothing else serves `q2_K`, so those builds need it. Right on the card against llama.cpp's decoder, exact and without an int8 form |
+| `G4R_Q2K=1` | Hy4.1-flash's Q2_K_XL and Q3_K_S: their `q2_K` experts on the plugin's exact decode and matrix-core prompt kernels. Nothing else serves `q2_K`, so those builds need it. Right on the card against llama.cpp's decoder, and served in Q2_K_XL; exact, without an int8 form |
 | `G4R_Q5K_MOE=1` | the one `q5_K` expert layer of Q2_K_XL on the plugin's exact kernels, above stock's rows; needed only if stock doesn't take it. Not run on a card yet |
 | `G4R_CR=1` | needs a `-DG4R_CR` build: every dense, expert and output-layer decode row correctly rounded, the true sum rounded once, in place of all the forms above. The same bits at any token-row count. A third of the speed with one request, a quarter with two; for scoring ([EXACT.md](EXACT.md)). `2` sends prompts through the same kernel too (slow, for scoring only) |
 

@@ -4,7 +4,7 @@ How fast each model runs on one R9700, what memory it takes, and how accurate it
 
 ## Speed
 
-Tokens a second, measured with [BetterBench](https://github.com/GGZ14/BetterBench); higher is better. Two requests of 128K are set up, and a draft model is on.
+Tokens a second, measured with [BetterBench](https://github.com/GGZ14/BetterBench); higher is better. Two requests of 128K are set up, unless a row says otherwise, and a draft model is on.
 
 <!-- speed: tools/results.py table -->
 | model | GGUF quant | decode, weighted | 1 request, total | 2 requests, total | prompts of 2K / 8K / 16K / 32K / 64K | measured at |
@@ -15,13 +15,14 @@ Tokens a second, measured with [BetterBench](https://github.com/GGZ14/BetterBenc
 | Flash-Next | IQ3_XXS | **116.4** | 81.5 | 100.4 | 783 / 1,493 / 1,993 / 1,947 / 1,919 | [`82cd504`](https://github.com/zzpanic/gguf-on-radiance/commit/82cd5046a1) |
 | Flash-Next | IQ3_S | **88.0** | 57.2 | 66.4 | 615 / 1,142 / 1,193 / 1,181 / 1,181 | [`82cd504`](https://github.com/zzpanic/gguf-on-radiance/commit/82cd5046a1) |
 | Hy4.1-flash | IQ2_XXS | **56.9** | 43.8 | 54.0 | 746 / 934 / 1,088 / 1,108 / 1,229 | [`f1c9151`](https://github.com/zzpanic/gguf-on-radiance/commit/f1c9151dec) |
+| Hy4.1-flash | Q2_K_XL (2 x 56K) | **33.1** | 25.3 | 27.8 | 272 / 390 / 412 / 429 / 446 | [`8eaced7`](https://github.com/zzpanic/gguf-on-radiance/commit/8eaced7d79) |
 <!-- end speed -->
 
 - **Decode** is the combined figure BetterBench works out itself, for one request at a time: how fast a reply is written once it starts, on each kind of text, weighted code 30 %, reasoning 20 %, prose 15 %, JSON 15 %, file edits 10 %, summaries 10 %. It is not a plain average, and chat and maths are measured but not in it.
 - **Total** counts everything, waits for the first word included, over a whole test; compare the two totals with each other, not with the first column.
-- **The bigger the build, the more of its experts sit in system RAM,** and copying them to the card costs time. Flash-Next has twice the Coder's experts; Hy4.1-flash keeps a third of its own in RAM and reads a 118 GiB table from the drive as it writes.
+- **The bigger the build, the more of its experts sit in system RAM,** and copying them to the card costs time. Flash-Next has twice the Coder's experts; Hy4.1-flash keeps a third of its own in RAM (IQ2_XXS) or over half (Q2_K_XL), and reads a 118 GiB table from the drive as it writes.
 - **Apart from the card, the test machine is ordinary and old:** a 4-core Intel Core i5-7600, DDR4-2400 memory and PCIe 3.0 x16. Builds that don't fit on the card copy experts over that link at every step, so a machine with faster memory and PCIe 4.0 or 5.0 should do better on them. Not tried; the Coder, which mostly fits, has less to gain.
-- **When:** Flash-Next with v0.1.6 on Radiance 2.13.0, 28 December 2026; it hasn't been timed on 2.14.0. Hy4.1-flash with v0.1.7 on 2.14.0, 29 December.
+- **When:** Flash-Next with v0.1.6 on Radiance 2.13.0, 28 December 2026; it hasn't been timed on 2.14.0. Hy4.1-flash with v0.1.7 on 2.14.0, 29 December; Q2_K_XL with corrected memory settings, its kernels the same.
 - **Most of this is thinking speed.** Many replies reached the length limit still thinking: 111 of 160 on the Coder, 155 on Hy4.1-flash. Flash-Next ran at reasoning effort `low`, Hy4.1-flash at `high`, as its template has no `low`.
 
 ### What changes the speed
@@ -68,6 +69,7 @@ Both of the Coder's figures are from the same afternoon. The other four v0.1.5 f
 | Flash-Next | IQ3_XXS | 43.5 | 39 (40 GB machine) | 262,208 (`i8`) |
 | Flash-Next | IQ3_S | 50.7 | 46 (48 GB machine) | 262,208 (`i8`) |
 | Hy4.1-flash | IQ2_XXS | 41.4 | 30 (32 GB machine) | 262,208 (`i8`) |
+| Hy4.1-flash | Q2_K_XL (2 x 56K) | 54.9 | 43 (48 GB machine) | 89,508 (`i8`) |
 <!-- end memory -->
 
 - **Weights the card works with** are the bytes it computes with, wherever they sit: what doesn't fit in its 32 GB waits in system RAM. The image tower, the embedding, the n-gram table and the draft head aren't in it.

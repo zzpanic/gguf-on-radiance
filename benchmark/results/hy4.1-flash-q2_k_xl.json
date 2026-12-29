@@ -1,0 +1,34 @@
+{
+ "pack": "hy4.1-flash-q2_k_xl",
+ "model": "Hy4.1-flash",
+ "quant": "GSQ-RCO Q2_K_XL",
+ "cards": 1,
+ "order": 8,
+ "vram_gib": 54.9,
+ "ram_2x256_gib": 43.2,
+ "speed": {
+  "context": 57344,
+  "betterbench": "26.12.2.2",
+  "commit": "8eaced7d79",
+  "build_commit": "73d9d57fe3",
+  "decode": 33.1,
+  "total": {
+   "1": 25.3,
+   "2": 27.8
+  },
+  "prefill": {
+   "2000": 272,
+   "8000": 390,
+   "16000": 412,
+   "32000": 429,
+   "64000": 446
+  },
+  "kv_tokens": 89508,
+  "kv_kib_token": 8.44,
+  "kv": "i8",
+  "ram_gib": 31.8,
+  "pack_gib": 175.4,
+  "date": "2026-12-29",
+  "plugins": "635d867eefd1"
+ }
+}

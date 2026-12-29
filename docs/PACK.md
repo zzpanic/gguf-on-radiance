@@ -11,7 +11,7 @@ The pack is the Radiance container the server reads:
 | Flash-Next, Q2_0 | 66 GB | `qwen3.8-flash-next-q2_0.rad`, 69 GB |
 | Hy4.1-flash, IQ2_XXS, with its draft model and image tower | 44 GB, and the 127 GB lookup table | `hy4.1-flash-iq2_xxs.rad`, 176 GB |
 | Hy4.1-flash, IQ2_S, the same; not packed here yet | 54 GB, and the same table | `hy4.1-flash-iq2_s.rad`, 186 GB |
-| Hy4.1-flash, Q2_K_XL, the same | 59 GB, and the same table | `hy4.1-flash-q2_k_xl.rad`, 191 GB |
+| Hy4.1-flash, Q2_K_XL, the same | 59 GB, and the same table | `hy4.1-flash-q2_k_xl.rad`, 189 GB |
 | Hy4.1-flash, Q3_K_S, the same; not packed here yet | 69 GB, and the same table | `hy4.1-flash-q3_k_s.rad`, 201 GB |
 
 It holds the GGUF's own blocks (nothing is
@@ -27,7 +27,7 @@ tools/wstream.py build hy4.1-flash-iq2_xxs
 ```
 
 builds a pack straight from its publisher's files. The large files are downloaded while the converter reads them, so no whole GGUF is
-ever on the disk, and nothing is left to delete afterwards. **New in v0.1.7: its parts are tested, but no whole pack has been built with it yet.** Every pack in `streams.toml` builds this way: the four Hy4.1-flash builds
+ever on the disk, and nothing is left to delete afterwards. **One whole pack has been built with it so far:** Hy4.1-flash Q2_K_XL, in 1 hour 50 minutes, every file matching its checksum; it fetched 209 GB for 188, as some pieces are needed twice. v0.1.7's own copy of the script has a fault that fetches everything many times over: use a newer one. Every pack in `streams.toml` builds this way: the four Hy4.1-flash builds
 (`hy4.1-flash-iq2_xxs`, `-iq2_s`, `-q2_k_xl`, `-q3_k_s`) and the five Flash-Next ones (`qwen3.8-flash-next-coder-iq1_m`,
 `qwen3.8-flash-next-iq3_s`, `-iq3_xxs`, `-iq2_xs`, `-q2_0`). `tools/wstream.py plan` lists them with what each downloads.
 
@@ -56,7 +56,7 @@ How it works: the files appear in a folder (`build/stream/work/PACK/mnt/`) at th
 with an HTTP range request, and the next few pieces are fetched ahead. A dropped connection goes on from the byte reached; a stopped
 build starts its conversion again, reusing the pieces still in the cache.
 
-A build that was killed can be started again with the same command.
+A build killed while it was still planning can be started again with the same command. Once the pack is being written, delete the unfinished `.rad` and its `.journal` first: it starts from the beginning.
 
 Options: `--window GIB`, `--jobs N` (downloads at once, 4), `--out PATH`, `--allow-other` (when the converter's container runs as
 another user than you, such as root's podman; needs `user_allow_other` in `/etc/fuse.conf`), `--base-url URL` (a mirror laid out as Hugging Face is). `HF_TOKEN` is sent to
