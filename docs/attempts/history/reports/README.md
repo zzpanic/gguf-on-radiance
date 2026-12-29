@@ -21,6 +21,7 @@ made on. Code that never merged is in [patches/](../../patches/).
 | `coder-speedup-plan/` | The Coder speedup plan of 12-15 December and the host runs queued after the MTP depth sweep | 12-15 Dec |
 | `coder-builds/` | The notes, plans and run sheets of builds G2 to G11 (dense rows, folds, n-gram, placement, drafter, adaptive depth, the g9 sittings) | 12-15 Dec |
 | `coder-expert-i8/`, `coder-hc-plan/`, `coder-moe-fuse/`, `coder-mtp-resweep/`, `coder-spill/`, `chain-enable/`, `dflash2-mapping/` | The plans and notes of the 12 December work items | 12-14 Dec |
+| `notes-21-25-dec/` | Two pages written in the cloud and never merged: what radiance-ktq's tools check (much of it since built here), and a rule for how much a kernel may lose, set by the gap to the next smaller quant (the maintainer's KL 0.02 as guidance took its place) | 21, 25 Dec |
 | `final-config/` | The final-config run sheet of 14 December and the note on the documentation audit before that merge | 14-15 Dec |
 
 The papers these reports cite are listed in [REFERENCES.md](../../../REFERENCES.md#named-in-the-research-reports-not-read-here-yet), unread here.

@@ -111,7 +111,7 @@ The serve log names each plugin switch that is on.
 
 ## Hy4.1-flash
 
-`tools/serve_default.sh hy41-flash` serves IQ2_XXS with `serve/hy41-flash-iq2_xxs-draft.yaml`, `hy41-flash-q2_k_xl` Q2_K_XL. Where they differ from the Coder's config:
+`tools/serve_default.sh hy41-flash` serves IQ2_XXS with `serve/hy41-flash-iq2_xxs-draft.yaml`, `hy41-flash-q2_k_xl` Q2_K_XL (untested: never packed or served). Where they differ from the Coder's config:
 
 | setting | value | why |
 |---|---|---|

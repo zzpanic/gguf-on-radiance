@@ -7,7 +7,7 @@ Everything compiles in a container, so the host needs no ROCm compiler.
 - Linux with the ROCm kernel driver for the R9700. Your user must be able to open `/dev/kfd` and `/dev/dri`.
 - `podman` (rootless works), `git`, `python3`, `curl`. `numpy` only for some checks.
 - Disk: about 160 GB free while making Flash-Next Coder's pack, about 210 GB for Flash-Next (an 84 GB GGUF and an 87 GB
-  pack), and 188 GB for Hy4.1-flash IQ2_XXS built [as it downloads](PACK.md#streamed-packs-the-usual-way). For Flash-Next Coder the GGUF is 59 GB, the MTP head 1.6 GB, the pack 61 GB, and the
+  pack), and 188 GB for Hy4.1-flash IQ2_XXS built [as it downloads](PACK.md#streamed-packs). For Flash-Next Coder the GGUF is 59 GB, the MTP head 1.6 GB, the pack 61 GB, and the
   container images about 26 GB (the SDK image is 25 GB and shares its layers with the 22 GB ROCm image it is built
   on), plus the compiler cache and scratch. Once the pack is made you can delete the GGUF and the head: serving needs
   the pack and the 1.3 GB runtime image. `--no-mtp` packs without the head, but the default config then can't draft.

@@ -3,7 +3,7 @@
 Runs ISTA-DASLab's **Qwen3.8-Flash-Next**, **Flash-Next Coder** and **Hy4.1-flash** GGUFs on a single 32 GB **Radeon AI PRO R9700**, with up to 256K
 tokens of context (128K so far on Hy4.1-flash). It is a set of plugins for the **Radiance 2.14.0** inference server. Text and images work on all of them, tool calls on Flash-Next (not tried on Hy4.1-flash).
 
-**About 139 tokens a second** for Flash-Next Coder, and 187 in total with two requests at once; @@ for Hy4.1-flash ([every model](#results)).
+**About 139 tokens a second** for Flash-Next Coder, and 187 in total with two requests at once; 57 for Hy4.1-flash ([every model](#results)).
 The weights are served exactly as published, and Radiance is not patched.
 
 [What you need](#what-you-need) · [Quick start](#quick-start) · [Prebuilt plugins](#install-the-prebuilt-plugins) · [Results](#results) ·
@@ -19,7 +19,7 @@ The weights are served exactly as published, and Radiance is not patched.
 | | IQ2_XS | 68.0 GB | 95.7 %; smallest at equal quality |
 | | Q2_0 | 66.4 GB | 95.7 %; fastest |
 | [Hy4.1-flash](https://huggingface.co/ISTA-DASLab/Hy4.1-flash-GSQ-RCO-GGUF) | IQ2_XXS | 173.9 GB | 220B parameters, 12B used a token; within 2.3 points of the original on five benchmarks |
-| | Q2_K_XL | 188.4 GB | within 4.5 points, most of it on one agent test run once |
+| | Q2_K_XL (untested) | 188.4 GB | within 4.5 points, most of it on one agent test run once |
 
 New here? Start with Flash-Next Coder: it is the main target, and needs the least memory. Hy4.1-flash's downloads include its 127 GB lookup table, the same file for every build.
 Its other two builds are IQ2_S, which needs nothing new, and Q3_K_S, which needs a machine with 48 GB of RAM; neither has been tried.
@@ -63,7 +63,7 @@ System RAM the machine needs in all, by requests at once x context of each:
 | Flash-Next | IQ3_S | 37.6 GiB | 39.4 GiB | 45.6 GiB |
 <!-- end ram-top -->
 
-**Hy4.1-flash** with its draft model: IQ2_XXS 23.6 GiB for 1 x 128K, 24.5 for 1 x 256K and 26.2 for 2 x 256K; Q2_K_XL 37.2, 38.1 and 39.8. Worked out, not measured ([all four builds](docs/SERVE.md#hy41-flash-istas-four-builds)).
+**Hy4.1-flash** with its draft model: IQ2_XXS 23.6 GiB for 1 x 128K, 24.5 for 1 x 256K and 26.2 for 2 x 256K; Q2_K_XL 37.2, 38.1 and 39.8. Worked out, not measured; the IQ2_XXS benchmark, 2 x 128K, took about 28 with those 6 GiB ([all four builds](docs/SERVE.md#hy41-flash-istas-four-builds)).
 
 This includes 6 GiB for the rest of the system. The server also puts 3 GiB of n-gram scales in RAM when that much is free, and runs without them when it isn't. Other cache formats and what to set: [docs/SERVE.md](docs/SERVE.md#how-much-system-ram).
 
@@ -78,7 +78,7 @@ tools/serve_default.sh --bg            # Flash-Next Coder on 127.0.0.1:5810; `fl
 curl -s http://127.0.0.1:5810/health
 ```
 
-For Hy4.1-flash, the pack is built while its files download, and there is no donor:
+For Hy4.1-flash, the pack is built while its files download, and there is no donor. This way is new and no whole pack has been built with it yet; if it fails, [docs/PACK.md](docs/PACK.md) has the ordinary way:
 
 ```
 tools/wstream.py build hy4.1-flash-iq2_xxs

@@ -291,3 +291,9 @@ was read, and what it says, is in the report that names it; nobody has read them
 | [arXiv 2612.30441](https://arxiv.org/abs/2612.30441) | accuracy-floor notes/budget_allocation_methods.md |
 | [arXiv 2612.31670](https://arxiv.org/abs/2612.31670) | moe-error-budget-and-speed.md, moe-budget notes/error-classes-propagation.md and 1 more |
 | [arXiv 2612.37941](https://arxiv.org/abs/2612.37941) | accuracy-floor notes/numeric_floor.md |
+| [arXiv 2505.15353](https://arxiv.org/abs/2505.15353) | named without its title |
+| [arXiv 2608.15046](https://arxiv.org/abs/2608.15046) | named without its title |
+| [arXiv 2612.01085](https://arxiv.org/abs/2612.01085) | named without its title |
+| [arXiv 2211.17192](https://arxiv.org/abs/2211.17192) | Leviathan et al. |
+| [arXiv 2607.08734](https://arxiv.org/abs/2607.08734) | The Illusion of Equivalency |
+| [arXiv 2609.07664](https://arxiv.org/abs/2609.07664) | Accuracy Is Not Enough |

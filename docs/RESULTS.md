@@ -14,12 +14,12 @@ Measured on:
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Qwen3.8-Flash-Next (StillDeadcode) | iqr-v4 | 2 | 62.0 | 0.0224 | 0.29 | 94.93 % | - | - | - | - | - | - | - | - | - |
 | Qwen3.8-Flash-Next (StillDeadcode) | fp8-iq4r-moe | 2 | 62.3 | 0.0250 | 0.34 | 94.54 % | - | - | - | - | - | - | - | - | - |
+| Hy4.1-flash | GSQ-RCO IQ2_XXS | 1 | 41.4 | - | - | - | - | - | - | - | - | - | - | 26 (32 GB machine) | - |
 | Qwen3.8-Flash-Next | GSQ-RCO IQ3_S | 1 | 50.7 | - | - | - | 0.0128 | 97.37 % | 88.0 | 57.2 | 66.4 | 1,181 | 262,208 (i8) | 46 (48 GB machine) | [`82cd504`](https://github.com/zzpanic/gguf-on-radiance/commit/82cd5046a1) |
 | Qwen3.8-Flash-Next | GSQ-RCO IQ3_XXS | 1 | 43.5 | - | - | - | 0.0107 | 97.36 % | 116.4 | 81.5 | 100.4 | 1,947 | 262,208 (i8) | 39 (40 GB machine) | [`82cd504`](https://github.com/zzpanic/gguf-on-radiance/commit/82cd5046a1) |
 | Qwen3.8-Flash-Next | GSQ-RCO IQ2_XS | 1 | 36.2 | - | - | - | 0.0109 | 97.42 % | 145.8 | 117.0 | 166.7 | 3,002 | 262,208 (i8) | 32 (40 GB machine) | [`82cd504`](https://github.com/zzpanic/gguf-on-radiance/commit/82cd5046a1) |
 | Qwen3.8-Flash-Next | GSQ-RCO Q2_0 | 1 | 34.8 | - | - | - | 0.0066 | 98.06 % | 140.8 | 117.0 | 175.5 | 2,487 | 262,208 (i8) | 31 (32 GB machine) | [`82cd504`](https://github.com/zzpanic/gguf-on-radiance/commit/82cd5046a1) |
 | Qwen3.8-Flash-Next Coder | GSQ-RCO IQ1_M | 1 | 27.2 | - | - | - | 0.0110 | 96.75 % | 139.4 | 134.1 | 186.6 | 3,322 | 262,216 (i8) | 22 (24 GB machine) | [`86c5250`](https://github.com/zzpanic/gguf-on-radiance/commit/86c5250a11) |
-| Hy4.1-flash | GSQ-RCO IQ2_XXS | 1 | 41.4 | - | - | - | - | - | - | - | - | - | - | 26 (32 GB machine) | - |
 | Qwen3.8-27B (StillDeadcode) | iq2r-l-v4 | 1 | 8.4 | 0.0349 | 0.39 | 93.53 % | - | - | - | - | - | - | - | - | - |
 | Qwen3.8-27B (Unsloth) | UD-Q2_K_XL (llama.cpp) | 1 | 8.5 | 0.0598 | 0.63 | 90.93 % | - | - | - | - | - | - | - | - | - |
 | Qwen3.8-27B (ByteShape) | IQ3_XS 3.01 bpw (llama.cpp) | 1 | 8.8 | 0.0842 | 0.91 | 89.63 % | - | - | - | - | - | - | - | - | - |
@@ -166,7 +166,7 @@ IQ2_XXS, [BetterBench](../benchmark/README.md#the-runs), v0.1.7:
 
 | build | decode | 1 request, total | 2 requests, total | prompts of 2K / 8K / 16K / 32K / 64K, tok/s |
 |---|---|---|---|---|
-| IQ2_XXS | @@ | @@ | @@ | @@ |
+| IQ2_XXS | 56.9 | 43.8 | 54.0 | 746 / 934 / 1,088 / 1,108 / 1,229 |
 
 A third of its experts sit in system RAM, and each token looks up rows in a 118 GiB table on the drive. A step that checks two drafts takes 30.9 ms against 20.5 for one token
 ([record](attempts/2026-12-28-hy41-flash.md#a-drafted-step-and-what-each-step-can-stand)).

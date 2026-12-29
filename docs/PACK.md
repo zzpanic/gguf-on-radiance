@@ -18,14 +18,14 @@ the n-gram or lookup table that the server reads from disk (26.8 GiB on Flash-Ne
 
 Check the model licences in `third_party/THIRD_PARTY.md` first. A pack holds the weights, so it stays on your machine.
 
-## Streamed packs: the usual way
+## Streamed packs
 
 ```
 tools/wstream.py build hy4.1-flash-iq2_xxs
 ```
 
 builds a pack straight from its publisher's files. The large files are downloaded while the converter reads them, so no whole GGUF is
-ever on the disk, and nothing is left to delete afterwards. Every pack in `streams.toml` builds this way: the four Hy4.1-flash builds
+ever on the disk, and nothing is left to delete afterwards. **New in v0.1.7: its parts are tested, but no whole pack has been built with it yet.** Every pack in `streams.toml` builds this way: the four Hy4.1-flash builds
 (`hy4.1-flash-iq2_xxs`, `-iq2_s`, `-q2_k_xl`, `-q3_k_s`) and the five Flash-Next ones (`qwen3.8-flash-next-coder-iq1_m`,
 `qwen3.8-flash-next-iq3_s`, `-iq3_xxs`, `-iq2_xs`, `-q2_0`). `tools/wstream.py plan` lists them with what each downloads.
 
