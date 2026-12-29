@@ -5,8 +5,8 @@ Updated 29 December 2026. Rewritten as things change; the history is in [worklog
 **Goal:** Flash-Next Coder as fast as possible on one R9700. Since 24 December this is an experiment in kernel tuning: how close to the card's limits can
 every kernel of the five models get, within about KL 0.02 of the exact kernels as guidance? No release date; a release happens when there is something worth having.
 
-**Now:** v0.1.6 is released (28 Dec), on the Radiance before this branch's (ABI 53): Coder 139.4 tok/s and 186.6 with two requests in BetterBench, v0.1.5 124.4 and 163.2 the same day ([RESULTS.md](RESULTS.md),
-[notes](releases/v0.1.6.md)). The faster path is on for all five packs, within the guidance on accuracy.
+**Now:** v0.1.7 is released (29 Dec), on Radiance 2.14.0 (plugin ABI 54): Hy4.1-flash as a second model family (56.9 tok/s), packs built as they download, all else as in v0.1.6 ([RESULTS.md](RESULTS.md), [notes](releases/v0.1.7.md)). The faster path is on for all five Flash-Next packs, within the guidance on accuracy.
+The live server still runs v0.1.6, on the Radiance before this one.
 
 ## Waits for the maintainer
 
@@ -14,7 +14,7 @@ every kernel of the five models get, within about KL 0.02 of the exact kernels a
 
 ## Next
 
-0. **v0.1.7, being prepared** (the maintainer, 29 Dec: as soon as possible): Hy4.1-flash, packs built while they download, Radiance 2.14.0. The [notes](releases/v0.1.7.md) mark each missing figure with a double at sign, which packaging refuses. IQ2_XXS is scored and timed; the Coder and IQ2_XS boot and answer. Left: Q2_K_XL built by streaming and asked a few questions, then deleted; the served-configs record; package. The five weight checks are v0.1.6's, carried over. After the release: a whole Flash-Next pack (IQ3_XXS) built by streaming, with its weight check. The yardstick for KL is llama.cpp on the same file. After the release: the experts at 3 token rows (8 of the 10.4 ms a draft check adds, [record](attempts/2026-12-28-hy41-flash.md)).
+0. **Prove the streamed builder on a whole pack:** Hy4.1-flash Q2_K_XL is being built with it (29 Dec): ask it a few questions, then delete it. Then Flash-Next IQ3_XXS with its weight check. A fault means a follow-up release. After that: the experts at 3 token rows (8 of the 10.4 ms a draft check adds on Hy4.1-flash, [record](attempts/2026-12-28-hy41-flash.md)). The yardstick for KL is llama.cpp on the same file.
 1. **Kernel code already written, for the next kernel build** (the maintainer, 29 Dec: no rebuild for v0.1.7). All off by default, each on its own branch; they go into one build, then each is checked, timed and scored alone, and a loser comes out:
    - attention in one launch (`attn-one-launch-20261227`): prompts 1.4 % faster served, KL unchanged ([record](attempts/2026-12-28-prompts-and-copies.md));
    - folded prompt kernels (`prompt-fold-20261227`): dense rows 7 to 21 %, experts 0 to 11 % on the bench ([record](attempts/2026-12-27-fast-set.md#prompt-kernels-with-the-small-scale-folded-into-the-weight-27-dec)); not served or scored;

@@ -3,7 +3,7 @@
 One entry per release. Each release's notes (what is in it, what was checked, the known limits) are in
 `docs/releases/`; what was tried and dropped along the way is in [docs/attempts/README.md](docs/attempts/README.md).
 
-## v0.1.7 (not released yet)
+## v0.1.7 (29 Dec 2026)
 
 For Radiance 2.14.0 (plugin ABI 54), gfx1201. [Release notes](docs/releases/v0.1.7.md). A second model family, and packs built while they download.
 
