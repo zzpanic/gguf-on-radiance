@@ -254,15 +254,17 @@ class Cache:
     # -- room
 
     def _evict_for(self, need, keep):
-        """Under the lock: punch out chunks, least recently read first (ones already through the in-order check first),
-        until `need` more bytes fit. False if they can't."""
+        """Under the lock: punch out chunks, least recently read first, until `need` more bytes fit. False if they can't.
+        Only the time of the last read counts. Preferring chunks already through the in-order check threw out the ones in use and
+        kept those read once at the start: on 29 December that fetched 230 GiB for the first 6 of a pack. A chunk dropped before
+        that check reached it is fetched once more for it."""
         free = self.window - self.used() - self.reserved
         if free >= need:
             return True
-        cands = [(not c.hashed and s.want is None, c.used, s, i) for s in self.stores for i, c in enumerate(s.chunks)
+        cands = [(c.used, s, i) for s in self.stores for i, c in enumerate(s.chunks)
                  if c.present and not c.pins and not c.inflight and (s, i) != keep]
-        cands.sort(key=lambda x: (x[0], x[1]))
-        for _, _, s, i in cands:
+        cands.sort(key=lambda x: x[0])
+        for _, s, i in cands:
             if free >= need:
                 break
             a, n = s.span(i)

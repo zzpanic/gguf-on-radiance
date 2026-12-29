@@ -24,6 +24,7 @@ that stops the mistake where one is possible. How each was learned: `tools/attem
 - **The first boot of a round is 2-6 % slow** (n-gram rows from the drive): `ORDER=rotate` gives each arm that place once.
 - **The machine's notes are typed, so an old checkout describes the old machine:** v0.1.5's rerun said "no resizable BAR" with it on. Pass the newest file (`HOST_NOTES=`), and believe the server log.
 - **Compare versions within one day.** v0.1.5 scored 5 % above its own published figure after a firmware setting changed.
+- **Watch what a long job has produced, not what it has consumed:** a streamed build was called on time for two hours from its download count, with 4 of 42 layers written.
 - **An empty search proves nothing until it finds a case you know:** a scan of the logs for crashes missed the crash just read.
 - **Time a new prompt, not a repeated one,** even with `prefix-cache-mib: 0`: 4,096 of 4,224 tokens came from the cache and turned a 2 s gain into a 1.5 s loss. Read `prefill_tokens_total` beside the time.
 - A median hides rare waits. Look at how the steps differ, too.
