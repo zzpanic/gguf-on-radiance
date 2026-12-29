@@ -38,7 +38,7 @@ rt=$work/roundtrip; rm -rf "$rt"; mkdir -p "$rt"
 
 echo "== building tools/pack_roundtrip.cpp in the SDK image"
 src=(); rs=()
-[ -z "${RADIANCE_SRC:-}" ] || { src=(/radiance/core/format/encoding.cpp); rs=(-v "$(realpath "$RADIANCE_SRC"):/radiance:ro"); }
+[ -z "${RADIANCE_SRC:-}" ] || { src=(/radiance/core/format/encoding.cpp /radiance/core/util/rowpool.cpp); rs=(-v "$(realpath "$RADIANCE_SRC"):/radiance:ro"); }
 podman run --rm --network none -v "$here:/p:ro" -v "$rt:/w" "${rs[@]}" "$SDK" sh -c '
   inc="-I /opt/radiance/include/radiance -I /p/vendor/libquant -I /p/plugins/ggufimport"
   [ $# -eq 0 ] || inc="$inc -I /radiance/core -I /radiance/core/format"
