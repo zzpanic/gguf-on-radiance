@@ -217,6 +217,51 @@ never has. This doesn't change the leads above. It shows that row cost falls wit
 - Verify rows bit for bit equal to decode steps. That is a test discipline, not a speedup. KV kept in RAM between conversations is our prefix cache.
 - Trellis weights, GPTQ calibration, the width search, fp8 KV and int8 vision. These are formats and rewrites that our rules exclude.
 
+## Fourth run (29 December): radiance-ktq in depth
+
+Outcome: Little of ktq's speed carries over. It comes from ktq's own weight format and from models whose experts all fit on the card. Two exact things fit the maintainer's three costs: an 11-bit lossless form of a bf16 lookup table, which the 29 December ruling against rewriting published weights probably rules out, and a faster sampler for verify rows. ktq's own test of its wave rule gained nothing served, so the 256-block expert launch is a short bench with low odds
+
+The maintainer's ask: mine radiance-ktq (keptn42 and others, Apache-2.0) in depth, for the three shared costs and the 256-block stall on Hy4.1's expert
+launches. **What could be read from here:** the Codeberg repository is archived since 24 December, and its new home (`git.radiance.stilldeadco.de`)
+is refused by this session's network, for git and the web alike. On Codeberg only single pull-request and issue pages load; its files, commits and
+lists are refused to the fetcher. So I read PRs #289, #281, #324, #110, #150, #227 and issues #29, #39, and the ktq work that RadianceTP4-Lab ported
+from the new home in the last week, as code on GitHub (TP4-Lab `7b84ae3`, `0c18244`, `ecc1fb0`; KTQuant PRs #549, #550, #558, #611, #613, #617).
+Our earlier readings of ktq (to `64d264c`, 22 December) are in `mined.toml` and NEW-KERNELS.md. Figures are ktq's, on its own R9700s, unless marked *ours*.
+
+**What explains its speed.** ktq serves its own trellis format (KTQ, EXL3-like) at 2-6 bits with kernels written for it. Our first rule excludes
+that, so none of those kernels carry over. The ballpark relayed today (one R9700, 5.45 bits a weight, 109.9 tok/s, 262.5 at 8 at once) doesn't name
+its model. At 5.45 bits only about 47 billion weights fit in 32 GB, so it can't be Flash-Next or Hy4.1 on one card. It fits Qwen4-35B-A3B, which has
+3 billion active weights and every expert on the card (inferred). So it is not the same model as our figures, and the gap isn't software on the same
+work. On Hy4-flash ktq measured 46.6 tok/s on **two** R9700s with its 2-draft model and the table in RAM, and 30.6 with the table on a hard disk
+(#39, 13 Dec). Ours is 66.8 on one card with the rows in RAM and 46.8 on new text (*ours*, Hy4.1, a newer model: not like for like).
+
+| # | Speedup | Where | Exact or lossy | Gain, and its basis | What it takes |
+|---|---|---|---|---|---|
+| 1 | **A lossless 11-bit form of a bf16 lookup table** (`ktq_eblock`, "engram-block-v1"). A row is 11 bits a value, 132 bytes at width 96 against 192. Blocks of 16 rows carry a directory, a pool of shared digits and a check word, with exceptions stored apart. A row lookup is one small read, and every value decodes to its bf16 bits | KTQuant, ported to TP4-Lab 25 Dec (`7b84ae3`: `ktq_eblock.h`, `libavx/avx_eblock.cpp`) for Hy4-flash and DeepSeek-V4.1 | **exact** values, but a re-encoding of a published table: outside both cases of our rewrite rule (not the same width). The maintainer ruled on 29 December that published weights are not rewritten, which probably covers it: ask before any work | Only if Hy4.1's 118 GiB table is bf16 (to check in the pack): about 81 GiB, so about 45 % more rows fit in the same page cache, and fewer cold reads on new text, where 16 to 40 tok/s was the reading. Not for Flash-Next, whose table is GGUF blocks already (90 bytes a row) | First: the table's type and width in our Hy4.1 pack. Then the maintainer decides; if yes, the codec is Apache-2.0 and in stock's reader's layer (libavx), so an upstream question first |
+| 2 | **The sampler for verify rows over many blocks.** Stock's `sample_topk_f32` gives each row one block and reads its scores up to five times, about 83-90 us at 1-8 rows. The new form cuts a row into slices of 8,192, one block each, then merges the winners. The output is the reference's bits, ties included | Hero422's KTQuant #549, ported fleet-wide in TP4-Lab `ecc1fb0` (`libr4d/r4d_sample_topk.hip`) | **exact** | At most about 0.08 ms a sampled step, about 0.5 % on the Coder and more on Hy4.1's drafted steps. Written for vocabularies up to 131,072; Flash-Next's is larger, so it needs more slices | Cheap check first: the sampler's time in one of our traces. If it is near their 83-90 us, an upstream issue pointing at this form |
+| 3 | **Hy4.1's sparse-attention score kernel chained,** so its decode and verify launches stop waiting on the host | Keptn's KTQuant #550, ported in TP4-Lab `0c18244` (`libr4d/r4d_dsa.hip`) | **exact** | Unpriced. Hy4.1's step has 1.6-1.7 ms with nothing running (*ours*), and this is one of the launches in it | It is stock's kernel: see whether Radiance 2.14.0 has it, else an upstream issue. One trace of Hy4.1 shows whether its launches are among the gaps |
+
+**The 256-block question.** ktq's "2,048-wave cliff" (#289, 12 Dec) is about a grid that, rounded up, goes past 512 workgroups of 4 waves, which is
+2,048 waves or one full round of the card, and so starts a second round. ktq steps such a grid down one slice (`down` 13 to 12 slices, 1,920 waves).
+That gave 1-12 % on single launches in a cold bench, and **nothing served**: Qwen4 one card 368.0 against 367.6 tok/s, Qwen3.8 dense +2 % on two cards.
+Our expert launches at two rows are 256 blocks of 8 waves, exactly 2,048 waves: one full round, which ktq's rule allows. The stall others name for
+256 blocks (65,536 work-items, 14.0 against 3.1 us a launch in a HIP graph; SHORTCUTS) is a different claim, and our padding of dense launches off
+multiples of 2,048 gained nothing on 27 December. So one bench of the expert launch at two rows, padded and not, is still worth minutes. It is the one
+place we sit exactly on 2,048, but ktq's evidence points to nothing served.
+
+**Checked, nothing new for us.**
+- #110 and #227, MoE: dispatch thresholds, a K split when a decode grid has under 64 workgroups (slices summed in a fixed order, so different bits from
+  today's), and fused prompt prep and gather. These are for ktq's format and prompts; our expert grids aren't that small.
+- #150: three loads a tile for fractional rates, a fence to keep prefetches (we have it, `G4R_GV_FENCE`), plain loads where non-temporal loses (a
+  NEW-KERNELS line), int8 verify at five waves where four spilled, and no weight prefetch beside an all-reduce (two cards only).
+- #29 for Hy4-flash on stock's lookup reader: read-ahead on by default when the table is on disk, keys deduplicated in a gather, and `io_uring`
+  errors drained. That is stock's reader, which we use for Hy4.1 with `io_uring` allowed.
+- #281 and #324: format claims and documentation. The FlashAttention prompt kernels (#611, #613, #617) are prompt attention, not one of the three costs.
+
+**Where more can be read.** The new home's pull requests (about #400 to #620 since 24 December) are where the current work is. This session can't
+reach that host. It can be allowed for this session, or the PC can clone it. Until then, RadianceTP4-Lab's commits are the readable copy of what it
+takes from ktq.
+
 ## For the PC, the maintainer decides
 
 Outcome: One CPU script decides whether row 1 is worth anything; two route-log readings price rows 2 and 3; none needs the card
@@ -230,3 +275,5 @@ Outcome: One CPU script decides whether row 1 is worth anything; two route-log r
    cache (the most a better eviction can give).
 5. **For redline's rows 1 and 2:** whether Radiance 2.14.0 can set the copied-draft count by number of requests, and whether Hy4.1's publisher ships an
    8-bit drafter. Both are reading, not card time.
+6. **For ktq's rows 1-3:** the type and width of Hy4.1's lookup table in our pack; the sampler's time in a trace; whether 2.14.0 chains the
+   sparse-attention score kernel. Reading and one existing trace, no new card run.

@@ -204,7 +204,7 @@ read    = "d264ef9"
 date    = "2026-12-27"
 why     = "KTQ quants as Radiance plugins"
 took    = "chain rule 2 (now in chain_check.py); release gate shape (0 spill/scratch/waterfall, ISA audit); host seqlock; non-temporal >24 MiB; flat draft-head norm is an accuracy fix"
-next    = "read to d264ef9 (27 Dec): changelog, the one- and two-row expert decode (7b529b8: all inputs staged before the loop, which our lean kernel already does), the router type fix for sigmoid routers (5b55705: not us). Its server limits downloads. Left: ktqi_8a8, nt_pass at 65-128 rows"
+next    = "read to d264ef9 (27 Dec): changelog, the one- and two-row expert decode (7b529b8: all inputs staged before the loop, which our lean kernel already does), the router type fix for sigmoid routers (5b55705: not us). Its server limits downloads. Left: ktqi_8a8, nt_pass at 65-128 rows. 29 Dec: archived on Codeberg, moved to git.radiance.stilldeadco.de (not reachable from the cloud session). Read by single PR pages and TP4-Lab's ports: ktq_eblock 11-bit lossless table codec, multi-block sample_topk (#549), chained dsa_score (#550). Next: the new home's PRs since 24 Dec"
 
 [source."radiance-rdna4-isa-suite"]
 url     = "https://github.com/Code000-211/radiance-rdna4-isa-suite"
