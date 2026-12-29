@@ -3,6 +3,14 @@
 One entry per release. Each release's notes (what is in it, what was checked, the known limits) are in
 `docs/releases/`; what was tried and dropped along the way is in [docs/attempts/README.md](docs/attempts/README.md).
 
+## v0.1.8 (29 Dec 2026)
+
+For Radiance 2.14.0 (plugin ABI 54), gfx1201. [Release notes](docs/releases/v0.1.8.md). Repairs to v0.1.7; the compiled plugins are the same files.
+
+- **Fixed: `tools/wstream.py` fetched the same pieces again and again** on a large pack. One whole pack, Hy4.1-flash Q2_K_XL, has now been built with it.
+- **Fixed: Q2_K_XL's settings** didn't start on a 40 GB machine.
+- **Q2_K_XL measured:** 33.1 tok/s with two requests of 56K. `SPEED_CONTEXT` in `tools/measure.sh` sets such a size, and the tables name it.
+
 ## v0.1.7 (29 Dec 2026)
 
 For Radiance 2.14.0 (plugin ABI 54), gfx1201. [Release notes](docs/releases/v0.1.7.md). A second model family, and packs built while they download.

@@ -5,7 +5,7 @@ Updated 29 December 2026. Rewritten as things change; the history is in [worklog
 **Goal:** Flash-Next Coder as fast as possible on one R9700. Since 24 December this is an experiment in kernel tuning: how close to the card's limits can
 every kernel of the five models get, within about KL 0.02 of the exact kernels as guidance? No release date; a release happens when there is something worth having.
 
-**Now:** v0.1.7 is released (29 Dec), on Radiance 2.14.0 (plugin ABI 54): Hy4.1-flash as a second model family (56.9 tok/s), packs built as they download, all else as in v0.1.6 ([RESULTS.md](RESULTS.md), [notes](releases/v0.1.7.md)). The faster path is on for all five Flash-Next packs, within the guidance on accuracy.
+**Now:** v0.1.8 is released (29 Dec), v0.1.7 with a repaired pack builder and Q2_K_XL's settings, on Radiance 2.14.0 (plugin ABI 54): Hy4.1-flash as a second model family (56.9 tok/s), packs built as they download, all else as in v0.1.6 ([RESULTS.md](RESULTS.md), [notes](releases/v0.1.8.md)). The faster path is on for all five Flash-Next packs, within the guidance on accuracy.
 The live server still runs v0.1.6, on the Radiance before this one.
 
 ## Waits for the maintainer
@@ -14,7 +14,7 @@ The live server still runs v0.1.6, on the Radiance before this one.
 
 ## Next
 
-0. **A small follow-up release:** the repaired streamed builder, and Q2_K_XL's settings, which didn't start as shipped (33.1 tok/s, [RESULTS.md](RESULTS.md)). The maintainer left KL for Q2_K_XL out; its pack and GGUF are deleted. Later: Flash-Next IQ3_XXS by streaming, a stopped streamed build that carries on; **connect the early expert copies in `hyv4flash_gguf`** (`xp_next`, up to about 1 ms a step, no kernel build, [record](attempts/2026-12-28-reference-mining.md)); the experts at 3 token rows (8 of the 10.4 ms a draft check adds on Hy4.1-flash, [record](attempts/2026-12-28-hy41-flash.md)). The yardstick for KL is llama.cpp on the same file.
+0. Flash-Next IQ3_XXS built by streaming, a stopped streamed build that carries on; **connect the early expert copies in `hyv4flash_gguf`** (`xp_next`, up to about 1 ms a step, no kernel build, [record](attempts/2026-12-28-reference-mining.md)); the experts at 3 token rows (8 of the 10.4 ms a draft check adds on Hy4.1-flash, [record](attempts/2026-12-28-hy41-flash.md)). The yardstick for KL is llama.cpp on the same file.
 1. **Kernel code already written, for the next kernel build** (the maintainer, 29 Dec: no rebuild for v0.1.7). All off by default, each on its own branch; they go into one build, then each is checked, timed and scored alone, and a loser comes out:
    - attention in one launch (`attn-one-launch-20261227`): prompts 1.4 % faster served, KL unchanged ([record](attempts/2026-12-28-prompts-and-copies.md));
    - folded prompt kernels (`prompt-fold-20261227`): dense rows 7 to 21 %, experts 0 to 11 % on the bench ([record](attempts/2026-12-27-fast-set.md#prompt-kernels-with-the-small-scale-folded-into-the-weight-27-dec)); not served or scored;
