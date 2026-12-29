@@ -38,7 +38,9 @@ def config(kind, path):
 
     if kind == "speed":
         put("max-model-len", 131072), put("max-num-seqs", 2), put("min-tokens", 131072), put("max-tokens", 262144)
-        put("kv-cache-dtype", "i8"), put("reasoning-effort", "low"), put("prefix-cache-mib", 1024), put("checkpoint-slots", 20)
+        put("kv-cache-dtype", "i8"), put("prefix-cache-mib", 1024), put("checkpoint-slots", 20)
+        if "hy4.1-flash:" not in y:                    # its template knows only no_think and high: it keeps its own default
+            put("reasoning-effort", "low")
     else:
         put("max-num-seqs", 1), put("min-tokens", 32768), put("kv-cache-dtype", "bf16"), put("num-speculative-tokens", 0)
         for k in ("draft-coupling", "vision-tower-placement", "prefix-cache-mib", "prefix-cache-ttl", "checkpoint-slots",

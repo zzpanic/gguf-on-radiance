@@ -40,6 +40,7 @@ else
     --note seqs=2 --note maxlen=131072 --note patch="$(tools/source_id.sh | cut -c1-12)" --note commit="$RUN_COMMIT" --note build_commit="$BUILD_COMMIT" "${host[@]}" "$@"; }
   "$BB" --version > "$out/betterbench.txt"
   bb --quick --name "$pack-warm" --note phase=warm --no-html --out "$out/warm.json" > "$out/warm.log" 2>&1
+  python3 -I -c 'import json,sys; r=[x for v in json.load(open(sys.argv[1]))["single_stream"].values() for x in v]; n=sum(not x.get("ok") for x in r); sys.exit(f"measure: {n} of {len(r)} warm-up requests failed; see serve.log" if n else 0)' "$out/warm.json"
   bb --name "$pack" --note phase=full --out "$out/results.json" > "$out/bench.log" 2>&1
   podman exec g4r-serve sh -c 'cat /sys/fs/cgroup/memory.stat; echo peak $(cat /sys/fs/cgroup/memory.peak)' > "$out/memory.txt"
   "$BB" report "$out/results.json" > "$out/report.md" 2>/dev/null || true
