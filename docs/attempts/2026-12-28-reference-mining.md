@@ -264,7 +264,7 @@ takes from ktq.
 
 ## Fifth run (29 December): radiance-ktq's own repository
 
-Outcome: Their 109.9 tok/s is Muse Glimmer 1.5 30B, a model we don't serve, so it says nothing about our kernels. No speedup carries over: the one that looked new for Hy4.1-flash works on kernels our setup never launches. Two crash fixes were checked against our release and don't touch what we serve
+Outcome: Their 109.9 tok/s is Muse Glimmer 1.5 30B, a model we don't serve, so it says nothing about our kernels. No kernel speedup carries over, but reading how their Hy4 plugin handles experts in RAM showed that ours never asks for the next layer's experts early, which Radiance offers and Flash-Next uses: to be wired and timed. Two crash fixes were checked against our release and don't touch what we serve
 
 The repository was cloned from its new home (`git.stilldeadco.de/ktquant/radiance-ktq`, no sign-in) and read from `d264ef9` to `ba42621`: 444 commits, the changelog's
 four newest releases, the pull-request titles from #480 to #692, and the diffs named below. Nothing was built or run on the card, and nothing was copied. Figures are theirs unless marked *ours*.
@@ -277,9 +277,21 @@ run's guess of Qwen4-35B-A3B was wrong. No figure for Flash-Next or Hy4.1-flash 
 | Hy4.1 attention | `dsa_query_i8` and `dsa_score` can follow the launch before them without a wait on the host (`833914e`) | **closed, from a saved trace.** Stock 2.14.0 has no chained form, but these run only with `RADIANCE_HY4_INDEXER=int8`; we serve the exact scores (`idx_score_tile_kernel`). That ran 57 times in 1,235,005 launches (28 December, two 16,000-token prompts and the decode after them), with 13 us of waiting each: nothing to save. This closes row 3 of the fourth run too |
 | Hy4.1 attention | weights asked for before the wait in `r4d_mla_kv_bf16` (`52763c5`) | stock 2.14.0 has it already |
 | Lookup table | a lossless 11-bit form of the bf16 table, read by the card itself from card memory or RAM (`dd915c7`, `b42b01a`) | a re-encoding of published weights, which the maintainer has ruled out; the table doesn't fit our RAM either way |
-| Experts read from RAM | nothing beyond a data-type fix for one router | no lead |
+| Experts read from RAM | Radiance's own machinery, switched on in every plugin; see below | **one lead:** our Hy4.1 plugin leaves the early copies unconnected |
 | Draft checks | an int8 pass for 18 to 128 rows of Muse Glimmer at 8 requests | our checks have 2 to 4 rows; no lead |
 | Sampler for draft checks | a row's scores cut into 16 slices (#549) | that pull request isn't merged as it stands; still at most 0.08 ms, as the fourth run says |
+
+**Experts across the PCIe bus on one card** (the maintainer's question). ktq has published no test of it: no bench, no A/B and no figure for a one-card model whose experts spill into RAM, in any of 434 pull requests, their
+commit messages or their old performance page. For one card it aims at packs that fit whole. What it does have:
+
+| Method | Whose, and what was measured | Us |
+|---|---|---|
+| The next layer's router runs early and a DMA engine copies its 2 likeliest experts (`xp_next`) | Radiance's. ktq connects it in its Hy4 plugin; a wrong data type there had 5.1 % of guesses right on NemoChonk-Nano, 84.7 % after the fix (one card, a user's report; no speed given) | on for Flash-Next (29.0 to 28.0 ms a step when Radiance measured it). **Not connected in `hyv4flash_gguf`,** nor in stock's `hyv4flash`: the log says "expert prefetch on" because the ring is made, but no layer makes a guess |
+| Hottest experts pinned from a profile (`expert-pin-top: 0.72`, 18.5 GiB in RAM) | ktq, two cards, Hy4-flash; the 25.6 % gain in that entry mixes several changes | pinning lost for us (94.75 to 92.89 % hits); the profile alone is served |
+| The CPU computes the experts in RAM (`RADIANCE_CPU_TAIL=1`) | Radiance's, not ktq's: Flash-Next on two cards at PCIe 5.0 x8 with a 16-core Ryzen 9 9950X, 99.9 to 125.1 tok/s. Not bit-identical | has no kernel for GGUF blocks, and our host has 4 cores: still open, unlikely |
+
+**The lead's size:** Hy4.1-flash's wait for experts was estimated at 0.98 ms a one-row step, so that is about the most it can save. It is a few lines in the model plugin, no kernel; results can't change, as a copy holds the same bytes. Its limits
+(512 experts, 16 chosen) are exactly Hy4.1's. The saved traces can't confirm it: the Coder's, where it is connected, shows no prefetch kernel either.
 
 **Two crash fixes, checked on our release build.**
 
