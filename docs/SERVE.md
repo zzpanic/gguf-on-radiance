@@ -260,33 +260,34 @@ systemd service, `LimitMEMLOCK=infinity`. Seen here on 40 GiB of RAM with IQ3_S 
 
 ### Hy4.1-flash, ISTA's four builds
 
-**IQ2_XXS took more than these sums:** in the benchmark, 2 x 128K with the draft model and a 1 GiB prefix cache, the server held 21.9 GiB, 28 with 6 GiB for the system, two to three above the sum. Allow 3 GiB more for every figure here. Worked out, not measured, except where marked; `tools/hy41_quants.py ram` writes both tables. Only IQ2_XXS has been served. The card holds the dense part (about 6 GiB in every build), the cache
+Worked out, not measured, except where marked; `tools/hy41_quants.py ram` writes both tables. Only IQ2_XXS has been served. The card holds the dense part (about 6 GiB in every build), the cache
 and as many experts as fit; the rest of the experts, the embedding and the image tower go to system RAM. The sum is calibrated on IQ2_XXS served in December 2026: at 65,536 tokens of `i8` cache
-the engine left 23.17 GiB of the card for experts and cache (measured), with prompt chunks of 2,048, the image tower in RAM and no draft model.
+the engine left 23.17 GiB of the card for experts and cache (measured), with prompt chunks of 2,048, the image tower in RAM and no draft model. The benchmark's server (2 x 128K, the draft model, a 1 GiB prefix cache) held 21.9 GiB,
+3.4 more than that sum, so 3.4 GiB is added to every figure here.
 
 <!-- ram-hy41-one: tools/hy41_quants.py ram -->
 | GGUF build | all weights, GiB | experts, GiB | experts on the card, 1 x 128K | experts in system RAM | system RAM, 1 x 32K | 1 x 128K | 1 x 256K | 2 x 256K | 1 x 128K with the draft model |
 |---|---|---|---|---|---|---|---|---|---|
-| IQ2_XXS | 41.4 | 34.7 | 22.3 | 12.4 | 21.4 GiB | 22.0 GiB | 22.9 GiB | 24.6 GiB | 23.6 GiB |
-| IQ2_S | 50.4 | 43.7 | 22.2 | 21.4 | 30.4 GiB | 31.1 GiB | 31.9 GiB | 33.7 GiB | 32.7 GiB |
-| Q2_K_XL | 54.9 | 48.2 | 22.3 | 25.9 | 34.9 GiB | 35.6 GiB | 36.4 GiB | 38.2 GiB | 37.2 GiB |
-| Q3_K_S | 64.0 | 57.2 | 22.2 | 35.0 | 44.0 GiB | 44.6 GiB | 45.5 GiB | 47.2 GiB | 46.2 GiB |
+| IQ2_XXS | 41.4 | 34.7 | 22.3 | 12.4 | 24.8 GiB | 25.4 GiB | 26.3 GiB | 28.0 GiB | 27.0 GiB |
+| IQ2_S | 50.4 | 43.7 | 22.2 | 21.4 | 33.8 GiB | 34.5 GiB | 35.3 GiB | 37.1 GiB | 36.1 GiB |
+| Q2_K_XL | 54.9 | 48.2 | 22.3 | 25.9 | 38.3 GiB | 39.0 GiB | 39.8 GiB | 41.6 GiB | 40.6 GiB |
+| Q3_K_S | 64.0 | 57.2 | 22.2 | 35.0 | 47.4 GiB | 48.0 GiB | 48.9 GiB | 50.6 GiB | 49.6 GiB |
 <!-- end ram-hy41-one -->
 
-What fits, requests at once x 256K each, `i8` cache unless named (the table stops at 4; more than one request has not been tried on Hy4.1).
-**Without the draft model, which the drafting config uses:** it takes 1.6 GiB more, so IQ2_XXS at 1 x 256K is then about 24.5 GiB and no longer fits 24 GB. The benchmark took 3 GiB more than these sums, so where a build only just fits, count on the next larger machine; Q3_K_S then wants 64 GB:
+What fits, requests at once x 256K each, `i8` cache unless named (the table stops at 4; two requests of 128K are the most tried on Hy4.1).
+**Without the draft model, which the drafting config uses:** it takes 1.6 GiB more, so where a build only just fits, count one request less. The [front page](../README.md#what-fits-in-your-system-ram) counts it in.
 
 <!-- ram-hy41-fit: tools/hy41_quants.py ram -->
 | GGUF build | KV cache | 24 GB system RAM | 32 GB | 40 GB | 48 GB | 64 GB | 96 GB |
 |---|---|---|---|---|---|---|---|
-| IQ2_XXS | `i8` (default) | 1 x 256K | 4 x 256K | 4 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
-| IQ2_XXS | `bf16` | - | 3 x 256K | 4 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
-| IQ2_S | `i8` (default) | - | 1 x 256K | 4 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
-| IQ2_S | `bf16` | - | - | 2 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
-| Q2_K_XL | `i8` (default) | - | - | 3 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
-| Q2_K_XL | `bf16` | - | - | 1 x 256K | 3 x 256K | 4 x 256K | 4 x 256K |
-| Q3_K_S | `i8` (default) | - | - | - | 2 x 256K | 4 x 256K | 4 x 256K |
-| Q3_K_S | `bf16` | - | - | - | 1 x 256K | 4 x 256K | 4 x 256K |
+| IQ2_XXS | `i8` (default) | - | 4 x 256K | 4 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
+| IQ2_XXS | `bf16` | - | 2 x 256K | 4 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
+| IQ2_S | `i8` (default) | - | - | 3 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
+| IQ2_S | `bf16` | - | - | 1 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
+| Q2_K_XL | `i8` (default) | - | - | 1 x 256K | 4 x 256K | 4 x 256K | 4 x 256K |
+| Q2_K_XL | `bf16` | - | - | - | 2 x 256K | 4 x 256K | 4 x 256K |
+| Q3_K_S | `i8` (default) | - | - | - | - | 4 x 256K | 4 x 256K |
+| Q3_K_S | `bf16` | - | - | - | - | 4 x 256K | 4 x 256K |
 <!-- end ram-hy41-fit -->
 
 - **The file sizes check the sum:** the same shapes and the publisher's type lists give each build's file size to 0.01 GB (`tools/hy41_quants.py sizes`).

@@ -21,7 +21,7 @@ The weights are served exactly as published, and Radiance is not patched.
 | [Hy4.1-flash](https://huggingface.co/ISTA-DASLab/Hy4.1-flash-GSQ-RCO-GGUF) | IQ2_XXS | 173.9 GB | 220B parameters, 12B used a token; within 2.3 points of the original on five benchmarks |
 | | IQ2_S * | 183.6 GB | within 4.5 points, most of it on one agent test |
 | | Q2_K_XL * | 188.4 GB | within 4.5 points, most of it on one agent test |
-| | Q3_K_S * | 198.1 GB | within 5.7 points, most of it on one agent test; needs a machine with more than 48 GB of RAM |
+| | Q3_K_S * | 198.1 GB | within 5.7 points, most of it on one agent test; needs a 64 GB machine |
 
 \* Not run here yet. Every weight type in these builds has a kernel, so we expect them to work; their settings and memory needs are worked out from IQ2_XXS, not measured.
 
@@ -65,9 +65,13 @@ System RAM the machine needs in all, by requests at once x context of each:
 | Flash-Next | IQ2_XS | 24.2 GiB | 26.0 GiB | 32.2 GiB |
 | Flash-Next | IQ3_XXS | 31.2 GiB | 33.0 GiB | 39.2 GiB |
 | Flash-Next | IQ3_S | 37.6 GiB | 39.4 GiB | 45.6 GiB |
+| Hy4.1-flash | IQ2_XXS | 27.0 GiB | 27.9 GiB | 29.6 GiB |
+| Hy4.1-flash | IQ2_S * | 36.1 GiB | 36.9 GiB | 38.7 GiB |
+| Hy4.1-flash | Q2_K_XL * | 40.6 GiB | 41.4 GiB | 43.2 GiB |
+| Hy4.1-flash | Q3_K_S * | 49.6 GiB | 50.5 GiB | 52.2 GiB |
 <!-- end ram-top -->
 
-**Hy4.1-flash** with its draft model: IQ2_XXS 23.6 GiB for 1 x 128K, 24.5 for 1 x 256K and 26.2 for 2 x 256K; Q2_K_XL 37.2, 38.1 and 39.8. Worked out, not measured; the IQ2_XXS benchmark, 2 x 128K, took about 28 with those 6 GiB ([all four builds](docs/SERVE.md#hy41-flash-istas-four-builds)).
+Hy4.1-flash is counted with its draft model. IQ2_XXS's row rests on one measured run (2 x 128K: 28 GiB); the rows marked * are worked out from it, not measured ([how](docs/SERVE.md#hy41-flash-istas-four-builds)).
 
 This includes 6 GiB for the rest of the system. The server also puts 3 GiB of n-gram scales in RAM when that much is free, and runs without them when it isn't. Other cache formats and what to set: [docs/SERVE.md](docs/SERVE.md#how-much-system-ram).
 

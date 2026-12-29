@@ -177,6 +177,9 @@ def ram():
     top = ["| model | GGUF quant | 1 x 128K | 1 x 256K | 2 x 256K |", "|---|---|---|---|---|"]
     top += [f"| {name} | {quant} | " + " | ".join(f"{system_ram(s, c, kv=n * i8 + STATE):.1f} GiB" for c, n in ((1, 2**17), (1, 2**18), (2, 2**18))) + " |"
             for name, quant, s in z]
+    import hy41_quants as hy41                           # its own sum, with its draft model on the card
+    top += [f"| Hy4.1-flash | {q}{' *' * (q != 'IQ2_XXS')} | " + " | ".join(f"{hy41.ram_need(q, c, n, hy41.KV[0][1], True)[0]:.1f} GiB" for c, n in ((1, 2**17), (1, 2**18), (2, 2**18))) + " |"
+            for q in hy41.BUILDS]
     for f, tags in (("README.md", (("ram-top", top),)), (os.path.join("docs", "SERVE.md"), (("ram-fit", fit), ("ram-base", base), ("ram-cost", cost), ("ram-took", took)))):
         p = os.path.join(HERE, f)
         t = open(p).read()

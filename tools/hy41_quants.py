@@ -323,6 +323,7 @@ TOWER = 0.87               # GiB, the image tower in RAM (measured, the pack's m
 SERVER = 1.04              # GiB, the server itself (Flash-Next's startup logs; not measured on Hy4.1)
 SPARE = 1.0                # GiB of room in the pool (Flash-Next's figure; Radiance asks for it)
 SYSTEM = 6.0               # GiB left for the system, as for Flash-Next
+MISSED = 3.4               # GiB the server held above this sum: IQ2_XXS's benchmark, 2 x 128K with the draft model and a 1 GiB prefix cache, 21.9 GiB (29 Dec 2026)
 MACHINES = (24, 32, 40, 48, 64, 96)
 
 
@@ -331,7 +332,7 @@ def ram_need(name, contexts, tokens, kib, draft):
     d0 = sizes_of("IQ2_XXS")["dense"]
     on_card = CARD_FREE - (s["dense"] - d0) - (DRAFT if draft else 0) - contexts * (tokens * kib / 2**20 + SLIDE)
     pool = max(0.0, s["experts"] - on_card) + s["embedding"] + SPARE
-    return pool + TOWER + SERVER + SYSTEM, max(0.0, s["experts"] - on_card), on_card
+    return pool + TOWER + SERVER + SYSTEM + MISSED, max(0.0, s["experts"] - on_card), on_card
 
 
 def ram():
