@@ -50,7 +50,15 @@ file (0 is identical), not what the quant lost; those two columns were measured 
 ## What you need
 
 - A Radeon AI PRO R9700 (gfx1201; no other card works), Linux with the ROCm kernel driver, and podman.
-- An SSD. You make the model pack yourself: about 160 GB of disk while Flash-Next Coder's is made and 65 GB to serve it; 210 and 90 for Flash-Next; 188 and 176 for Hy4.1-flash IQ2_XXS, streamed.
+- An SSD. You make the model pack yourself. Built [as it downloads](docs/PACK.md#streamed-packs), it takes about 13 to 15 GB more than the pack while it's made, and the pack alone to serve:
+
+  | model | free disk to build | to serve |
+  |---|---|---|
+  | Flash-Next Coder | 75 GB | 61 GB |
+  | Flash-Next | 83 GB (Q2_0) to 101 GB (IQ3_S) | 69 to 87 GB |
+  | Hy4.1-flash | 189 GB (IQ2_XXS) to 214 GB (Q3_K_S) | 176 to 201 GB |
+
+  Add about 26 GB for the container images (2 GB for a Hy4.1-flash pack with the prebuilt plugins). From files you downloaded yourself, the GGUFs need room too: 59 GB more for the Coder, 66 to 84 for Flash-Next, 174 to 198 for Hy4.1-flash.
 - Enough system RAM, because the experts that don't fit on the card live there:
 
 ### What fits in your system RAM

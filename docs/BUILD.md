@@ -6,11 +6,10 @@ Everything compiles in a container, so the host needs no ROCm compiler.
 
 - Linux with the ROCm kernel driver for the R9700. Your user must be able to open `/dev/kfd` and `/dev/dri`.
 - `podman` (rootless works), `git`, `python3`, `curl`. `numpy` only for some checks.
-- Disk: about 160 GB free while making Flash-Next Coder's pack, about 210 GB for Flash-Next (an 84 GB GGUF and an 87 GB
-  pack), and 188 GB for Hy4.1-flash IQ2_XXS built [as it downloads](PACK.md#streamed-packs). For Flash-Next Coder the GGUF is 59 GB, the MTP head 1.6 GB, the pack 61 GB, and the
-  container images about 26 GB (the SDK image is 25 GB and shares its layers with the 22 GB ROCm image it is built
-  on), plus the compiler cache and scratch. Once the pack is made you can delete the GGUF and the head: serving needs
-  the pack and the 1.3 GB runtime image. `--no-mtp` packs without the head, but the default config then can't draft.
+- Disk, for a pack built [as it downloads](PACK.md#streamed-packs): the pack, 4 GB of work files, at most 8 GiB of downloaded pieces and, for Flash-Next, the 1.6 GB draft head. That is 75 GB for
+  Flash-Next Coder, 83 to 101 for Flash-Next and 189 to 214 for Hy4.1-flash ([sizes by build](PACK.md)). From local files, the GGUFs as well: about 125 GB for the Coder and 175 for Flash-Next IQ3_S.
+  The container images take about 26 GB more (the SDK image is 24 GB and shares its layers with the ROCm image it is built on), plus the compiler cache. Once a pack is made you can delete
+  everything but the pack and the 1.5 GB runtime image. `--no-mtp` packs without the head, but the default config then can't draft.
 - System RAM: 4 GB for the container during the pack. What serving needs depends on the model and the context:
   [SERVE.md](SERVE.md#how-much-system-ram). The test host has 39 GiB.
 - Keep the pack on an SSD. The n-gram table is read from it at random while the model runs; from a hard disk new text
