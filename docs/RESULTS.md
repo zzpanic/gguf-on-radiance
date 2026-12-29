@@ -20,6 +20,7 @@ Tokens a second, measured with [BetterBench](https://github.com/GGZ14/BetterBenc
 - **Decode** is the combined figure BetterBench works out itself, for one request at a time: how fast a reply is written once it starts, on each kind of text, weighted code 30 %, reasoning 20 %, prose 15 %, JSON 15 %, file edits 10 %, summaries 10 %. It is not a plain average, and chat and maths are measured but not in it.
 - **Total** counts everything, waits for the first word included, over a whole test; compare the two totals with each other, not with the first column.
 - **The bigger the build, the more of its experts sit in system RAM,** and copying them to the card costs time. Flash-Next has twice the Coder's experts; Hy4.1-flash keeps a third of its own in RAM and reads a 118 GiB table from the drive as it writes.
+- **Apart from the card, the test machine is ordinary and old:** a 4-core Intel Core i5-7600, DDR4-2400 memory and PCIe 3.0 x16. Builds that don't fit on the card copy experts over that link at every step, so a machine with faster memory and PCIe 4.0 or 5.0 should do better on them. Not tried; the Coder, which mostly fits, has less to gain.
 - **When:** Flash-Next with v0.1.6 on Radiance 2.13.0, 28 December 2026; it hasn't been timed on 2.14.0. Hy4.1-flash with v0.1.7 on 2.14.0, 29 December.
 - **Most of this is thinking speed.** Many replies reached the length limit still thinking: 111 of 160 on the Coder, 155 on Hy4.1-flash. Flash-Next ran at reasoning effort `low`, Hy4.1-flash at `high`, as its template has no `low`.
 
@@ -137,7 +138,7 @@ For comparison: accuracy only, scored with Radiance's own tool against StillDead
 
 ## How it was measured
 
-- **Machine:** one R9700 (32 GB) in a virtual machine with 40 GB of RAM and resizable BAR on, Linux, rootless podman, every pack on an SSD.
+- **Machine:** one R9700 (32 GB) in PCIe 3.0 x16 with resizable BAR on; Intel Core i5-7600 (4 cores, 2017); 64 GB of DDR4-2400, 40 of it for the virtual machine everything runs in; Linux, rootless podman, every pack on an SSD.
 - **Speed:** BetterBench, 20 passes for each kind of text ([how it is run, and every raw run](../benchmark/README.md)), after a quick pass that is thrown away, so most table rows are already in RAM. Its prompts come out shorter than their names: about 1.5K, 6K, 12K, 23.5K and 47K tokens. Flash-Next drafts one token a step, copied drafts beside it on the Coder; Hy4.1-flash two.
 - **To repeat a speed:** check out the commit in its row, run `tools/build.sh`, then `tools/measure.sh`. Compare versions within one day: a changed firmware setting once moved a figure by 5 %.
 
