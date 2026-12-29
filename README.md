@@ -108,6 +108,7 @@ podman run --rm --user 0:0 --device /dev/kfd --device /dev/dri --group-add keep-
 
 - `model-dir` holds `qwen3.8-flash-next-coder-iq1_m.rad`, which you make ([docs/PACK.md](docs/PACK.md)): clone this repository at the release's tag,
   copy the tarball's `convert/build` into it as `build`, and run `tools/pack.sh`, or `tools/wstream.py build PACK` to build it as it downloads.
+  A Flash-Next pack is checked against its GGUF in the SDK image, so make that first (25 GB, no plugin build): `podman build -t localhost/radiance-sdk:2.14.0 -f sdk/Containerfile sdk`. Hy4.1-flash doesn't need it.
 - `--user 0:0`: the image runs as an unprivileged user, which may not be able to read your files (`cannot read the configuration: Permission
   denied`). With rootless podman, user 0 in the container is your own account.
 - For Flash-Next IQ3_S use `serve/flash-next-iq3s.yaml`, `--memory 37g` and its pack. Q2_0, IQ2_XS and IQ3_XXS have

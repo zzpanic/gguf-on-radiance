@@ -29,7 +29,7 @@ ever on the disk, and nothing is left to delete afterwards. **New in v0.1.7: its
 (`hy4.1-flash-iq2_xxs`, `-iq2_s`, `-q2_k_xl`, `-q3_k_s`) and the five Flash-Next ones (`qwen3.8-flash-next-coder-iq1_m`,
 `qwen3.8-flash-next-iq3_s`, `-iq3_xxs`, `-iq2_xs`, `-q2_0`). `tools/wstream.py plan` lists them with what each downloads.
 
-**Needs:** `tools/build.sh` first, or the prebuilt tarball's `convert/build` copied into the clone as `build`; `fusermount3` (the `fuse3` package; most Linux systems have it); Python 3.11 or
+**Needs:** `tools/build.sh` first, or the prebuilt tarball's `convert/build` copied into the clone as `build` (and, for Flash-Next, the SDK image, [step 3](#3-pack)); `fusermount3` (the `fuse3` package; most Linux systems have it); Python 3.11 or
 later. Nothing to install from Python's package index.
 
 **Disk:** the pack (`plan` gives each size: 176 GB for Hy4.1-flash IQ2_XXS), the pack script's work folder (4 GB), and at most
@@ -122,7 +122,8 @@ made earlier, also works as the donor. It can be deleted afterwards.
 
 ### 3. Pack
 
-Needs `tools/build.sh` first, or the prebuilt tarball's `convert/build` copied into the clone as `build`. CPU only, in
+Needs `tools/build.sh` first, or the prebuilt tarball's `convert/build` copied into the clone as `build` and the SDK image, which the round trip runs in:
+`podman build -t localhost/radiance-sdk:2.14.0 -f sdk/Containerfile sdk`. CPU only, in
 the stock runtime image. The converter runs in a 4 GB container and needs well under 1 GB of its own; on the test host
 Flash-Next Coder's conversion took 18 minutes, reading an SSD and writing a hard disk.
 
