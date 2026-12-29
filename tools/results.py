@@ -6,7 +6,7 @@
     results.py sizes PACK GGUF                what the pack's first GGUF shard (a path or a URL) holds, for the system RAM column
     results.py kl PACK OUTDIR REFDIR          add a kld-ref report
     results.py decode PACK REPORT             add the `served` line of a tests/kld_decode.py report: KL against llama.cpp on the same GGUF
-    results.py table                          benchmark/results/*.json -> docs/RESULTS.md, and our own packs' rows in README.md
+    results.py table                          benchmark/results/*.json -> the tables of docs/RESULTS.md, and our own packs' rows in README.md
     results.py served PACK LOG CONFIG        the memory its shipped config took
     results.py ram                            the system RAM tables of README.md and docs/SERVE.md, from the same files"""
 import datetime
@@ -198,28 +198,29 @@ def table():
             return "-"
     rows = [json.load(open(p)) for p in glob.glob(os.path.join(ROWS, "*.json"))]
     rows.sort(key=lambda d: (d.get("order", 99), d["pack"]))
-    L = []
+    ours = sorted((d for d in rows if "speed" in d and "llamacpp" in d), key=lambda d: ("Coder" not in d["model"], -d["order"] if "order" in d else 0))
+    who = lambda d: d["model"].replace("Qwen3.8-Flash", "Flash") + " | " + d["quant"].replace("GSQ-RCO ", "")
+    speeds = ["| model | GGUF quant | one answer | 1 request, total | 2 requests, total | prompts of 2K / 8K / 16K / 32K / 64K | measured at |", "|" + "---|" * 7]
+    memory = ["| model | GGUF quant | weights the card works with, GiB | system RAM for 2 x 256K, GiB | cache in the speed run, tokens |", "|" + "---|" * 5]
+    for d in ours:
+        s = d["speed"]
+        speeds.append(f"| {who(d)} | **{s['decode']:.1f}** | {s['total']['1']:.1f} | {s['total']['2']:.1f} | " + " / ".join(f"{s['prefill'][n]:,}" for n in ("2000", "8000", "16000", "32000", "64000"))
+                      + " | " + (f"[`{s['commit'][:7]}`]({REPO}/commit/{s['commit']})" if s["commit"] else "-") + " |")
+        need = d["ram_2x256_gib"] if "ram_2x256_gib" in d else system_ram(with_margin(d))
+        memory.append(f"| {who(d)} | " + cell(lambda: f"{d.get('vram_gib') or d['sizes']['experts'] + d['sizes']['dense']:.1f}") + f" | {need:.0f} ({machine(need)} GB machine) | {s['kv_tokens']:,} (`{s['kv']}`) |")
+    others = ["| model | quant | cards | weights, GiB | KL from the full model | worst 1 % | same top word |", "|" + "---|" * 7]
     for d in rows:
-        s, k = d.get("speed"), d.get("kl")
-        L.append("| " + " | ".join([
-            d.get("model", d["pack"]), d.get("quant", "-"), str(d.get("cards", 1)),
-            cell(lambda: f"{d.get('vram_gib') or d['sizes']['experts'] + d['sizes']['dense']:.1f}"),
-            cell(lambda: f"{k['written']['mean']:.4f}"), cell(lambda: f"{k['written']['p99']:.2f}"),
-            cell(lambda: f"{100 * k['written']['top1']:.2f} %"),
-            cell(lambda: f"{d['llamacpp']['mean'] + 1e-9:.4f}"), cell(lambda: f"{d['llamacpp']['top1']:.2f} %"),
-            cell(lambda: f"{s['decode']:.1f}"), cell(lambda: f"{s['total']['1']:.1f}"), cell(lambda: f"{s['total']['2']:.1f}"),
-            cell(lambda: f"{s['prefill']['32000']:,}"),
-            cell(lambda: f"{s['kv_tokens']:,} ({s['kv']})"), "-" if d.get("cards", 1) > 1 else f"{d['ram_2x256_gib']:.0f} ({machine(d['ram_2x256_gib'])} GB machine)" if "ram_2x256_gib" in d else cell(lambda: "{0:.0f} ({1} GB machine)".format(system_ram(with_margin(d)), machine(system_ram(with_margin(d))))),
-            cell(lambda: f"[`{s['commit'][:7]}`]({REPO}/commit/{s['commit']})" if s["commit"] else "-")]) + " |")
+        if "kl" in d and d not in ours:
+            w = d["kl"]["written"]
+            others.append(f"| {d['model'].replace('Qwen3.8-Flash', 'Flash')} | {d['quant']} | {d.get('cards', 1)} | " + cell(lambda: f"{d.get('vram_gib') or d['sizes']['experts'] + d['sizes']['dense']:.1f}") + f" | {w['mean']:.4f} | {w['p99']:.2f} | {100 * w['top1']:.2f} % |")
     p = os.path.join(HERE, "docs", "RESULTS.md")
     t = open(p).read()
-    a, b = "<!-- table: tools/results.py -->\n", "<!-- end -->"
-    i, j = t.index(a) + len(a), t.index(b)
-    head = ("| model | quant | cards | VRAM for all weights, GiB | KL against BF16: mean | p99 | same top token | KL against llama.cpp, same GGUF: mean | same top token | decode, tok/s | concurrency 1, total tok/s | concurrency 2, total tok/s | "
-            "prefill at 32K, tok/s | KV tokens | system RAM for 2 x 256K, GiB | speed measured at commit |\n|" + "---|" * 16 + "\n")
-    open(p, "w").write(t[:i] + head + "\n".join(L) + "\n" + t[j:])
-    print("docs/RESULTS.md:", len(L), "rows")
-    ours = sorted((d for d in rows if "speed" in d and "llamacpp" in d), key=lambda d: ("Coder" not in d["model"], -d["order"] if "order" in d else 0))
+    for tag, L in (("speed", speeds), ("memory", memory), ("others", others)):
+        a, b = f"<!-- {tag}: tools/results.py table -->\n", f"<!-- end {tag} -->"
+        i, j = t.index(a) + len(a), t.index(b)
+        t = t[:i] + "\n".join(L) + "\n" + t[j:]
+        print("docs/RESULTS.md:", tag, len(L) - 2, "rows")
+    open(p, "w").write(t)
     top = ["| model | GGUF quant | decode, tok/s | concurrency 1, total tok/s | concurrency 2, total tok/s | prefill at 32K, tok/s | "
            "KL against llama.cpp, same GGUF | same top token |", "|" + "---|" * 8]
     for d in ours:

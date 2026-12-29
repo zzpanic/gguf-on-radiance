@@ -44,7 +44,7 @@ One R9700 (resizable BAR on), set up for two requests of 128K. Flash-Next was ti
 
 Decode is how fast one answer is written; concurrency is all tokens over all the time, waits included. KL says how closely we match llama.cpp on the same
 file (0 is identical), not what the quant lost; those two columns were measured with v0.1.5 for Flash-Next, and v0.1.6's faster path adds a little
-([how much](docs/RESULTS.md#accuracy-against-the-full-model)). New text runs somewhat slower than this. How each was measured, and every other figure:
+([how much](docs/RESULTS.md#what-did-the-small-file-lose)). New text runs somewhat slower than this. How each was measured, and every other figure:
 [docs/RESULTS.md](docs/RESULTS.md).
 
 ## What you need

@@ -342,7 +342,7 @@ the correctness tests use it. To give a config the default's build and switches,
 - One machine, one card, two models. Flash-Next has had less testing than Flash-Next Coder and no BetterBench run.
 - The MTP head comes from another container (StillDeadcode's IQR-V4 quant); [docs/PACK.md](PACK.md)
   says how.
-- Decode is about a third slower near the full 262,144-token context than on a short prompt ([RESULTS.md](RESULTS.md#flash-next-coder-in-detail)). The
+- Decode is about a third slower near the full 262,144-token context than on a short prompt ([RESULTS.md](RESULTS.md#what-changes-the-speed)). The
   longest prompts sent were about 251,000 tokens.
 - With two requests at once, or a prompt arriving beside a decode, a request's text can differ from what it gives alone.
 - Images and tool calls have not been re-tested since draft coupling was turned on.

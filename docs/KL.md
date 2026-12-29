@@ -89,7 +89,7 @@ top-1 agreement as 100 %.
 
 ## What the score leaves out
 
-**On plain text Hy4.1-flash jumps at a few steps** in every engine, so score it with its own chat template as well ([RESULTS.md](RESULTS.md#accuracy-what-the-server-writes-against-llamacpp)).
+**On plain text Hy4.1-flash jumps at a few steps** in every engine, so score it with its own chat template as well ([RESULTS.md](RESULTS.md#do-we-run-the-file-correctly)).
 
 - **The int8 expert decode kernels.** `kld-ref` reads the text as a prompt, at least 64 tokens a step, and those kernels run only
   when generating. On their own they add about 0.4 % to each expert's output (`tests/so_tests.sh wmma_check`).

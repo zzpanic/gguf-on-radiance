@@ -47,7 +47,7 @@ type, and the settings renamed.
 - **Up to four requests at once** in the int8 expert kernels (8 token rows, 4 before).
 - Radiance's changes to the copied attention, expert and draft-head code since 2.10.1.
 - A release is packaged only from a build that passed the checks in `checks.toml`; the record is in the tarball (`CHECKS.json`).
-- KL of what the server writes, scored by llama.cpp on the original GGUF, for all five ([docs/RESULTS.md](docs/RESULTS.md#accuracy-what-the-server-writes-against-llamacpp)).
+- KL of what the server writes, scored by llama.cpp on the original GGUF, for all five ([docs/RESULTS.md](docs/RESULTS.md#do-we-run-the-file-correctly)).
 - **The first published speeds for the four Flash-Next builds,** all five models from one commit, with the raw runs in `benchmark/runs/`.
 - Licence texts in `LICENSES/`; `sources.toml` lists every copied file and where it came from.
 - Gone: the DFlash2 drafter's converter, `tools/fetch_ple_key.py`, five test configs and the finished rounds' scripts.
@@ -89,7 +89,7 @@ second model. The plugin code is v0.1.1's.
 - `tools/pack.sh` stops if the converter copies anything else from the donor, or if a weight of the finished pack is
   all zeros (`tools/check_pack.py`, which also checks an existing pack).
 - Flash-Next, the unpruned model, as IQ3_S: `tools/pack.sh` packs it, `tools/serve_default.sh flash-next` serves it,
-  one request at a time with up to 256K tokens on a 40 GB machine ([docs/RESULTS.md](docs/RESULTS.md#flash-next-the-unpruned-model)).
+  one request at a time with up to 256K tokens on a 40 GB machine ([docs/RESULTS.md](docs/RESULTS.md#speed)).
 - [README](README.md#what-fits-in-your-system-ram): how many 256K contexts fit in your system RAM, for each model and KV
   format.
 - `tools/pack.sh` runs the converter in 4 GB of RAM instead of 24, and without its error report.
