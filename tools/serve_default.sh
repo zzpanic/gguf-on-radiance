@@ -29,7 +29,7 @@ case ${1:-} in
               b=${1#hy41-flash}; b=${b#-}; b=${b:-iq2_xxs}; shift; pack=hy4.1-flash-$b; config=$here/serve/hy41-flash-$b-draft.yaml
               # its output layer isn't rescored for drafts, its hyper-connections are small and stay exact, and its lookup table wants io_uring; q2_K experts are ours alone
               G4R_ENV="-e G4R_DRAFT_RERANK=0 -e RADIANCE_HC_QUANT_E4M3=0 $(case $b in q2_k_xl|q3_k_s) echo '-e G4R_Q2K=1' ;; esac) ${G4R_ENV:-}"
-              export G4R_IOURING=${G4R_IOURING:-1} G4R_MEMORY=${G4R_MEMORY:-$([ $b = q3_k_s ] && echo 48g || echo 36g)} ;;
+              export G4R_IOURING=${G4R_IOURING:-1} G4R_MEMORY=${G4R_MEMORY:-$(case $b in q3_k_s) echo 48g ;; q2_k_xl) echo 38g ;; *) echo 36g ;; esac)} ;;
   *) [ "${1:-}" != coder ] || shift; pack=qwen3.8-flash-next-coder-iq1_m; config=$here/serve/coder-default.yaml ;;
 esac
 model=${MODEL:-$here/build/model/$pack.rad}

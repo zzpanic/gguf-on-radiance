@@ -5,6 +5,7 @@ server:
   download-dir: /cache
 memory:
   gpu-headroom-mib: 96
+  host-headroom-mib: 3072          # the default 4 GiB of spare RAM refuses this on a 40 GB machine by 0.5 GiB
 models:
   hy4.1-flash:
     model: /model/hy4.1-flash-q2_k_xl.rad
@@ -19,7 +20,7 @@ models:
     num-speculative-tokens: 2        # 3 and more lose: a drafted token costs about 5 ms
     draft-coupling: on               # more drafts accepted on sampled requests; changes nothing at temperature 0
     placement: expert_tiered
-    host-pool-mib: 31744             # worked out, not yet tried: 28.5 GiB of experts beside the embedding and 1 GiB of room
+    host-pool-mib: 31232             # 28.5 GiB of experts beside the embedding and half a GiB of room: 31744 did not start on a 40 GB machine
     ngram-placement: disk            # the 118 GiB lookup table is read through the page cache
     vision-tower-placement: ram      # the image tower (0.9 GiB) is read from system memory; on the card it leaves no room for the prefill staging buffer and new prompts take twice as long
     prefix-cache-mib: 1024           # a finished conversation's cache in system RAM, about 124,000 tokens
