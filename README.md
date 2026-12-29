@@ -18,12 +18,15 @@ The weights are served exactly as published, and Radiance is not patched.
 | | IQ2_XS | 68.0 GB | 95.7 %; smallest at equal quality |
 | | IQ3_XXS | 75.8 GB | 99.4 % of the original's task average |
 | | IQ3_S | 83.6 GB | recommended; matches or exceeds the original on every task |
-| [Hy4.1-flash](https://huggingface.co/ISTA-DASLab/Hy4.1-flash-GSQ-RCO-GGUF) | IQ2_XXS | 173.9 GB | 220B parameters, 12B used a token; within 2.3 points of the original on five benchmarks |
-| | IQ2_S * | 183.6 GB | within 4.5 points, most of it on one agent test |
-| | Q2_K_XL * | 188.4 GB | within 4.5 points, most of it on one agent test |
-| | Q3_K_S * | 198.1 GB | within 5.7 points, most of it on one agent test; needs a 64 GB machine |
+| [Hy4.1-flash](https://huggingface.co/ISTA-DASLab/Hy4.1-flash-GSQ-RCO-GGUF) | IQ2_XXS | 173.9 GB | 220B parameters, 12B used a token. 2.25 bits a weight, the smallest |
+| | IQ2_S * | 183.6 GB | 2.75 bits a weight |
+| | Q2_K_XL * | 188.4 GB | 3.00 bits a weight |
+| | Q3_K_S * | 198.1 GB | 3.50 bits a weight, the largest; needs a 64 GB machine |
 
 \* Not run here yet. Every weight type in these builds has a kernel, so we expect them to work; their settings and memory needs are worked out from IQ2_XXS, not measured.
+
+**Which Hy4.1-flash build?** More bits should mean closer to the original, but ISTA's scores can't show a difference between the four: all are within 2.5 points of the original on its three repeated tests, and its two agent tests ran once per model, where a few tasks either way is chance.
+IQ2_XXS needs the least memory, and is the only one we have measured.
 
 New here? Start with Flash-Next Coder: it is the main target, and needs the least memory. Hy4.1-flash's downloads include its 127 GB lookup table, the same file for every build.
 
