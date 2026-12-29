@@ -46,11 +46,12 @@ Speeds are measured with [BetterBench](https://github.com/GGZ14/BetterBench) on 
 <!-- end results-top -->
 
 Decode is BetterBench's own combined figure for one request at a time: the speed on each kind of text, weighted code 30 %, reasoning 20 %, prose 15 %, JSON 15 %, file edits 10 %, summaries 10 %.
-Concurrency is all tokens over all the time, waits included. **Apart from the card, the test machine is ordinary and old:** a 4-core Intel Core i5-7600, DDR4-2400 memory and PCIe 3.0, in a virtual machine with 40 GB of RAM. A newer one should do better on the
-builds that don't fit on the card, as their experts are copied over that link; we haven't tried one. The two KL columns aren't BetterBench's: KL says how closely we match llama.cpp on the same
+Concurrency is all tokens over all the time, waits included. The two KL columns aren't BetterBench's: KL says how closely we match llama.cpp on the same
 file (0 is identical), not what the quant lost; those two columns were measured with v0.1.5 for Flash-Next, and v0.1.6's faster path adds a little
 ([how much](docs/RESULTS.md#what-did-the-small-file-lose)). New text runs somewhat slower than this. How each was measured, and every other figure:
 [docs/RESULTS.md](docs/RESULTS.md).
+
+**Apart from the card, the test machine is ordinary and old:** a 4-core Intel Core i5-7600, DDR4-2400 memory and PCIe 3.0, in a virtual machine with 40 GB of RAM. A newer one should do better on the builds that don't fit on the card, as their experts are copied over that link; we haven't tried one.
 
 ## What you need
 
