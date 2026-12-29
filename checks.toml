@@ -79,7 +79,7 @@ scope = "build"
 needs = "the SDK image, CPU"
 
 [checks.wmma]
-command = "SO={so} tests/so_tests.sh wmma_check iq2_s iq3_s iq2_xxs iq2_xs iq1_m iq4_nl q4_K iq4_xs q3_K q4_0 q5_0 q2_0 q1_0"
+command = "SO={so} G4R_Q2K=1 tests/so_tests.sh wmma_check q2_K iq2_s iq3_s iq2_xxs iq2_xs iq1_m iq4_nl q4_K iq4_xs q3_K q4_0 q5_0 q2_0 q1_0"
 gate = "required"
 scope = "build"
 needs = "the card, LLAMA_CPP_DIR"

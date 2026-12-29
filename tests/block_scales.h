@@ -20,6 +20,7 @@ inline void set_scale(const BlockType& t, uint8_t* b, uint16_t d, uint16_t d2) {
         for (int k = 0; k < 4; ++k) b[49 + 2 * k] = (uint8_t)((b[49 + 2 * k] & 15) | (((d >> (4 * k)) & 15) << 4));
         return;
     }
-    std::memcpy(b + (!std::strcmp(t.name, "q3_K") ? 108 : !std::strcmp(t.name, "q6_K") ? 208 : 0), &d, 2);
+    std::memcpy(b + (!std::strcmp(t.name, "q3_K") ? 108 : !std::strcmp(t.name, "q6_K") ? 208 : !std::strcmp(t.name, "q2_K") ? 80 : 0), &d, 2);
+    if (!std::strcmp(t.name, "q2_K")) std::memcpy(b + 82, &d2, 2);
     if (!std::strcmp(t.name, "q4_K") || !std::strcmp(t.name, "q5_K")) std::memcpy(b + 2, &d2, 2);
 }

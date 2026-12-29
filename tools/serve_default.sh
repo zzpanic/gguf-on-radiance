@@ -48,6 +48,7 @@ case ${1:-} in
     setsid -f "$here/tools/serve.sh" "$model" "$config" > "$log" 2>&1
     for i in $(seq 1 180); do
       curl -sf -m 2 http://127.0.0.1:5810/health >/dev/null && { echo "ready after $((i*2)) s (log: $log)"; exit 0; }
+      if [ "$i" -gt 5 ] && ! podman container exists g4r-serve; then echo "THE SERVER STOPPED:"; grep -E "^E" "$log" | tail -5; exit 1; fi   # a refused config, say
       sleep 2
     done
     echo "NOT READY after 6 minutes; see $log"; exit 1 ;;
