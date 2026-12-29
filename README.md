@@ -14,10 +14,10 @@ The weights are served exactly as published, and Radiance is not patched.
 | Model | GGUF quant | Download | ISTA-DASLab's report, not measured here |
 |---|---|---|---|
 | [Flash-Next Coder](https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF) | IQ1_M | 58.4 GB | half the experts removed, kept for code, tools and vision; 100 % of the original on LiveCodeBench v6, 95.7 % on SWE-bench Verified |
-| [Flash-Next](https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF) | IQ3_S | 83.6 GB | recommended; matches or exceeds the original on every task |
-| | IQ3_XXS | 75.8 GB | 99.4 % of the original's task average |
+| [Flash-Next](https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF) | Q2_0 | 66.4 GB | 95.7 %; fastest |
 | | IQ2_XS | 68.0 GB | 95.7 %; smallest at equal quality |
-| | Q2_0 | 66.4 GB | 95.7 %; fastest |
+| | IQ3_XXS | 75.8 GB | 99.4 % of the original's task average |
+| | IQ3_S | 83.6 GB | recommended; matches or exceeds the original on every task |
 | [Hy4.1-flash](https://huggingface.co/ISTA-DASLab/Hy4.1-flash-GSQ-RCO-GGUF) | IQ2_XXS | 173.9 GB | 220B parameters, 12B used a token; within 2.3 points of the original on five benchmarks |
 | | IQ2_S * | 183.6 GB | within 4.5 points, most of it on one agent test |
 | | Q2_K_XL * | 188.4 GB | within 4.5 points, most of it on one agent test |
