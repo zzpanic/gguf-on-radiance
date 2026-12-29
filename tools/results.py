@@ -37,7 +37,8 @@ def config(kind, path):
         y = re.sub(rf"(?m)^\s+{key}:.*\n", "", y)
 
     if kind == "speed":
-        put("max-model-len", 131072), put("max-num-seqs", 2), put("min-tokens", 131072), put("max-tokens", 262144)
+        n = int(os.environ.get("SPEED_CONTEXT") or 131072)      # tools/measure.sh; a smaller one is named in the tables
+        put("max-model-len", n), put("max-num-seqs", 2), put("min-tokens", n), put("max-tokens", 2 * n)
         put("kv-cache-dtype", "i8"), put("prefix-cache-mib", 1024), put("checkpoint-slots", 20)
         if "hy4.1-flash:" not in y:                    # its template knows only no_think and high: it keeps its own default
             put("reasoning-effort", "low")
@@ -67,11 +68,12 @@ def speed(pack, out, model):
     conc = {c["level"]: round(c["aggregate_tps"], 1) for c in d["concurrency"]}
     pre = {p["target_depth"]: round(st.median(p["pp_tps"])) for p in d["prefill"]}
     log = open(os.path.join(out, "serve.log"), errors="replace").read()
-    kv = re.search(r"grow to ([\d.]+) GiB a card -- (\d+) tokens of context.*?([\d.]+) KiB a token at kv-cache-dtype (\w+)", log)
+    kv = re.search(r"grow to ([\d.]+) [GM]iB a card -- (\d+) tokens of context.*?([\d.]+) KiB a token at kv-cache-dtype (\w+)", log)
     mem = dict(l.split()[:2] for l in open(os.path.join(out, "memory.txt")) if len(l.split()) == 2)
     ram = sum(int(mem[k]) for k in ("anon", "shmem", "kernel"))
     ver = os.path.join(out, "betterbench.txt")
     save(pack, "speed", dict(
+        **({"context": int(os.environ["SPEED_CONTEXT"])} if os.environ.get("SPEED_CONTEXT") else {}),
         betterbench=open(ver).read().split()[-1] if os.path.exists(ver) else None,
         commit=os.environ.get("RUN_COMMIT"), build_commit=os.environ.get("BUILD_COMMIT"),      # tools/measure.sh
         decode=round(sum(med[c] * w[c] for c in med) / sum(w[c] for c in med), 1), total=conc, prefill=pre,
@@ -199,7 +201,8 @@ def table():
     rows = [json.load(open(p)) for p in glob.glob(os.path.join(ROWS, "*.json"))]
     rows.sort(key=lambda d: (d.get("order", 99), d["pack"]))
     ours = sorted((d for d in rows if "speed" in d and "llamacpp" in d), key=lambda d: ("Coder" not in d["model"], -d["order"] if "order" in d else 0))
-    who = lambda d: d["model"].replace("Qwen3.8-Flash", "Flash") + " | " + d["quant"].replace("GSQ-RCO ", "")
+    size = lambda d: f" (2 x {d['speed']['context'] // 1024}K)" if d.get("speed", {}).get("context") else ""      # measured with smaller requests than the rest
+    who = lambda d: d["model"].replace("Qwen3.8-Flash", "Flash") + " | " + d["quant"].replace("GSQ-RCO ", "") + size(d)
     speeds = ["| model | GGUF quant | decode, weighted | 1 request, total | 2 requests, total | prompts of 2K / 8K / 16K / 32K / 64K | measured at |", "|" + "---|" * 7]
     memory = ["| model | GGUF quant | weights the card works with, GiB | system RAM for 2 x 256K, GiB | cache in the speed run, tokens |", "|" + "---|" * 5]
     for d in ours:
@@ -225,7 +228,7 @@ def table():
            "KL against llama.cpp, same GGUF | same top token |", "|" + "---|" * 8]
     for d in ours:
         s, m = d["speed"], d["llamacpp"]
-        top.append(f"| {d['model'].replace('Qwen3.8-', '')} | {d['quant'].replace('GSQ-RCO ', '')} | **{s['decode']:.1f}** | {s['total']['1']:.1f} | {s['total']['2']:.1f} | "
+        top.append(f"| {d['model'].replace('Qwen3.8-', '')} | {d['quant'].replace('GSQ-RCO ', '')}{size(d)} | **{s['decode']:.1f}** | {s['total']['1']:.1f} | {s['total']['2']:.1f} | "
                    f"{s['prefill']['32000']:,} | {m['mean'] + 1e-9:.4f} | {m['top1']:.2f} % |")
     p = os.path.join(HERE, "README.md")
     t = open(p).read()

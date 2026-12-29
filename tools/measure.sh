@@ -5,6 +5,7 @@
 #   speed  the served config with two requests of 128K each (one 256K-token int8 KV pool). BetterBench with
 #          benchmark/config.json: 20 passes a category, 1 and 2 requests at once, prefill 2K-64K. A quick pass runs
 #          first and is thrown away: it brings the n-gram rows of the prompts into RAM, as a pack on an SSD would have them.
+#          SPEED_CONTEXT=57344: two requests of that many tokens instead, for a pack that leaves too little RAM; the tables then say so.
 #   kl     Radiance's kld-ref against a bf16 recording (REFDIR: kld.json, tokens.i32, top.bin, rows.f32, gen.u8), with a bf16
 #          KV cache, deterministic, no drafts. It reads documents as prompts, so it doesn't see the int8 decode kernels.
 # A speed run belongs to a commit: it refuses uncommitted changes and a build made from other plugin sources, and saves the commit, the
@@ -35,9 +36,10 @@ else
   trap 'podman stop -t 10 g4r-serve >/dev/null 2>&1 || true' EXIT
   SERVE_LOG=$out/serve.log tools/serve_default.sh "$name" --bg
   host=(); while IFS= read -r l; do case $l in ''|'#'*) ;; *) host+=(--note "$l") ;; esac; done < "${HOST_NOTES:-benchmark/host-notes.txt}"   # the machine
+  # BetterBench skips its 64K prompt (47,000 real tokens) on a server under 64,000, so with SPEED_CONTEXT it is told 131072; the note has the real size
   bb() { BETTERBENCH_NO_UPDATE_CHECK=1 "$BB" run --endpoint http://127.0.0.1:5810/v1 --model "$model_id" --config benchmark/config.json \
     --note engine=radiance --note engine_version=2.14.0 --note quant="${pack##*-}" --note kv=i8 --note spec="$(case $pack in hy4.1-*) echo dfly2.1x2-coupled ;; *) echo mtp1-coupled ;; esac)$(grep -q 'draft-suffix: on' "$CONFIG" && echo ", copied drafts up to 3")" --note tp=1 \
-    --note seqs=2 --note maxlen=131072 --note patch="$(tools/source_id.sh | cut -c1-12)" --note commit="$RUN_COMMIT" --note build_commit="$BUILD_COMMIT" "${host[@]}" "$@"; }
+    --note seqs=2 --note maxlen="${SPEED_CONTEXT:-131072}" ${SPEED_CONTEXT:+--max-model-len 131072} --note patch="$(tools/source_id.sh | cut -c1-12)" --note commit="$RUN_COMMIT" --note build_commit="$BUILD_COMMIT" "${host[@]}" "$@"; }
   "$BB" --version > "$out/betterbench.txt"
   bb --quick --name "$pack-warm" --note phase=warm --no-html --out "$out/warm.json" > "$out/warm.log" 2>&1
   python3 -I -c 'import json,sys; r=[x for v in json.load(open(sys.argv[1]))["single_stream"].values() for x in v]; n=sum(not x.get("ok") for x in r); sys.exit(f"measure: {n} of {len(r)} warm-up requests failed; see serve.log" if n else 0)' "$out/warm.json"
