@@ -117,8 +117,8 @@ def sunk(c):
             why = op
         elif WIDEN.match(op) and arg.startswith("exec"):
             depth = max(0, depth - 1)
-        elif op in ("s_endpgm", "s_setpc_b64"):
-            depth = 0
+        elif op in ("s_endpgm", "s_setpc_b64") or op.startswith(("s_branch", "s_cbranch")):
+            depth = 0        # a branch may leave the narrowed block: don't carry the state over
         if depth and LANE.search(op):
             hits.append((i, op, arg, why))
     return hits

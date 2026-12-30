@@ -9,6 +9,7 @@ import collections, csv, re, statistics as st, sys
 
 def part(n):
     if n.startswith("gg_i8"): return "experts"
+    if n.startswith("aql_copy_link"): return "waiting for copied experts"
     if n.startswith("gg_gemv") and "float" in n: return "output layer"
     if n.startswith("gg_gemv"): return "dense layers"
     if re.search(r"w2a8|mtp_|moe_gemm_q|moe_down_dec|iqr_|rerank|argmax|i8_kpar|quant_act|rowtopk", n): return "draft pass"
@@ -52,7 +53,7 @@ def main(argv):
     if not argv:
         sys.exit(__doc__)
     cols = []
-    for path in argv:
+    for ti, path in enumerate(argv, 1):
         by = collections.defaultdict(list)
         for m, *x in steps(read(path, last)):
             by[m].append(x)
@@ -63,7 +64,7 @@ def main(argv):
             c = collections.Counter({"the card waits": st.mean(x[1] for x in v), "step": st.mean(x[0] for x in v)})
             for _, _, own in v:
                 for k, t in own.items(): c[k] += t / 1e3 / len(v)
-            cols.append((argv.index(path) + 1, m, len(v), c))
+            cols.append((ti, m, len(v), c))
     if not cols:
         sys.exit("no decode steps found")
     print(f"{'us a step':20s}" + "".join(f"{f'trace {t}':>12s}" for t, *_ in cols))

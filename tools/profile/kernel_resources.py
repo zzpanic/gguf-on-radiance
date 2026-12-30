@@ -38,7 +38,12 @@ def instrs(dis):
     return {k: hashlib.sha1("\n".join(v).encode()).hexdigest() for k, v in out.items()}
 
 def report(d):
-    for f in sorted(x for x in os.listdir(d) if x.endswith(".elf")):
+    if not os.path.isdir(d):
+        sys.exit(f"{d}: not a directory (kernel_resources.sh writes one per build)")
+    elfs = sorted(x for x in os.listdir(d) if x.endswith(".elf"))
+    if not elfs:
+        sys.exit(f"{d}: no .elf files (kernel_resources.sh writes NAME.elf, NAME.elf.notes, NAME.elf.dis)")
+    for f in elfs:
         ks = kernels(os.path.join(d, f + ".notes"))
         print(f"== {d}/{f}: {len(ks)} kernels, {sum(int(k.get('vgpr_spill_count', 0)) > 0 or int(k.get('private_segment_fixed_size', 0)) > 0 for k in ks)} with spills or scratch")
         fam = {}

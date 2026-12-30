@@ -56,4 +56,37 @@ open(T + "/k.dis", "w").write("""<good>:
 """)
 o = run(P + "sunk_sums.py", T + "/k.dis")
 case("sunk sums: the exchange after s_and_saveexec is found, the stored sum after v_cmpx isn't", "bad: 'v_permlanex16" in o and "good" not in o and o.count("after s_and_saveexec") == 1, o)
+# The step-cutting tools on a trace whose prompt kernel runs longer than the output layer
+# (the longest-median pick used to cut at the prompt kernel), with a rare float exact variant.
+rows, t = [], 1_000_000_000
+def k2(name, us):
+    global t; rows.append((name, t, t + us * 1000)); t += us * 1000 + 1000
+for _ in range(30):
+    k2("gg_wm_kernel<1, 3, false, unsigned short>", 1500)
+for i in range(110):
+    if i % 22 == 0:
+        k2("gg_gemv_exact_kernel<10, 2, 4, float, r4dchain, 0>", 1000)
+    k2("ngram_ids", 10); k2("copy2d16", 10)
+    k2("hc_up_w_kernel<2, false, r4dchain, 320, true>", 100)
+    k2("gg_i8_lean_kernel<5, r4dchain, 0>", 300)
+    k2("gg_gemv_kernel<0, 1, false, unsigned short, r4dchain, 12>", 200)
+    k2("gg_gemv_kernel<10, 1, false, float, r4dchain, 12>", 900)
+with open(T + "/c.csv", "w", newline="") as f:
+    w = csv.writer(f); w.writerow(["Kernel_Name", "Start_Timestamp", "End_Timestamp"]); w.writerows(rows)
+o = run(P + "trace_steps.py", T + "/c.csv", "20")
+case("trace_steps cuts at the float output layer, not the prompt kernel", o.splitlines()[0].startswith("cut at: gg_gemv_kernel<10, 1, false, float"), o)
+o = run(P + "trace_excl.py", T + "/c.csv", "20")
+case("trace_excl cuts at the float output layer, not the prompt kernel", o.splitlines()[0].startswith("cut at: gg_gemv_kernel<10, 1, false, float"), o)
+o = run(P + "step_spread.py", T + "/c.csv")
+case("step_spread: 109 steps, slow against fast disjoint", "steps 109" in o and "slowest 54 against fastest 54" in o, o)
+o = run(P + "pack_profile.py", f"synth={T}/c.csv")
+case("pack_profile: a reply of 110 two-row steps", "Writing, reply 1" in o and "experts" in o, o)
+rows, t = [], 1_000_000_000
+for _ in range(25):                                            # a short Hy4.1 reply: 25 steps
+    k2("gg_i8_kernel<1, r4dchain, 0>", 2000)
+    k2("gg_gemv_kernel<3, 1, false, float, r4dchain, 0>", 1000)
+with open(T + "/h.csv", "w", newline="") as f:
+    w = csv.writer(f); w.writerow(["Kernel_Name", "Start_Timestamp", "End_Timestamp"]); w.writerows(rows)
+o = run(P + "hy41_parts.py", T + "/h.csv")
+case("hy41_parts reports a 25-step reply instead of printing nothing", "== first time" in o and "experts:" in o, o)
 print("all passed" if not bad else f"{bad} FAILED"); sys.exit(bool(bad))

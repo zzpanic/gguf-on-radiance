@@ -42,12 +42,20 @@ rows.sort()                                          # by end time
 times = collections.defaultdict(list)
 for e, s, n in rows: times[n].append((e - s) / 1e3)
 if mark == "lmhead":
-    cand = []
-    for n, v in times.items():
-        lo = max(v) / 2; big = [x for x in v if x >= lo]
-        if len(big) >= steps + 1: cand.append((st.median(big), n, lo, len(big)))
-    if not cand: sys.exit(f"no kernel runs {steps + 1} times; lower STEPS")
-    us, mark, lo, nb = max(cand)
+    # The output layer is the float gg_gemv: prefer it, since a prompt kernel (gg_wm) can run
+    # longer than it and win a longest-median pick. Only its long calls (at least half its
+    # longest) mark a step. Fall back to every kernel when no float gg_gemv is present.
+    def pick(pool):
+        cand = []
+        for n, v in times.items():
+            if n not in pool:
+                continue
+            lo = max(v) / 2; big = [x for x in v if x >= lo]
+            if len(big) >= steps + 1: cand.append((st.median(big), n, lo, len(big)))
+        return max(cand) if cand else None
+    got = pick({n for n in times if n.startswith("gg_gemv") and "float" in n}) or pick(set(times))
+    if not got: sys.exit(f"no kernel runs {steps + 1} times; lower STEPS")
+    us, mark, lo, nb = got
     print(f"cut at: {mark} ({nb} calls of {lo:.0f} us or more, {us:.0f} us median)")
     cuts = [i for i, r in enumerate(rows) if r[2] == mark and (r[0] - r[1]) / 1e3 >= lo]
 else:

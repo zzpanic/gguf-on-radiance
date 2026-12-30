@@ -18,9 +18,14 @@ def main():
     dev = next((d.rsplit("/", 1)[0] for d in sorted(glob.glob("/sys/class/drm/card*/device/pp_dpm_fclk"))), None)
     if not dev:
         sys.exit("no amdgpu card")
-    hw = glob.glob(dev + "/hwmon/hwmon*")[0]
+    hw = next(iter(sorted(glob.glob(dev + "/hwmon/hwmon*"))), None)
+    if not hw:
+        sys.exit("no hwmon sensors under " + dev)
     temps = {read(f): f.replace("_label", "_input") for f in glob.glob(hw + "/temp*_label")}
-    names, power = sorted(temps), next(p for p in glob.glob(hw + "/power1_average") + glob.glob(hw + "/power1_input"))
+    power = next(iter(sorted(glob.glob(hw + "/power1_average") + glob.glob(hw + "/power1_input"))), None)
+    if not power:
+        sys.exit("no power1_average/power1_input under " + hw)
+    names = sorted(temps)
     cap, rows, end = int(read(hw + "/power1_cap")) / 1e6, [], time.time() + float(sys.argv[1] if len(sys.argv) > 1 else 60)
     while time.time() < end and not stop:
         rows.append([int(read(power)) / 1e6, int(read(dev + "/gpu_busy_percent")), int(read(hw + "/freq1_input")) / 1e6]

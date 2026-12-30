@@ -19,7 +19,8 @@ runs=[[cut[0]]]
 for a,b in zip(cut,cut[1:]):
     if rows[b][0]-rows[a][0]<2e8 and b-a<2500: runs[-1].append(b)
     else: runs.append([b])
-runs=[r for r in runs if len(r)>300]
+runs=[r for r in runs if len(r)>=20]          # a reply of 20 steps or more; the last 300 are used
+if not runs: sys.exit("no reply of 20 steps in this trace")
 def part(k,first):
     if k.startswith("gg_i8"): return "experts"
     if k.startswith("q8w"): return "q8_0 dense"
@@ -32,8 +33,9 @@ def part(k,first):
     if re.search("mla_|merge_sink|kv_project",k): return "attention itself"
     if re.search("ihc|hc_enter",k): return "hyper-connections"
     return "small"
-for r,name in zip(runs,("first time (table rows from SSD)","repeated")):
-    cs=r[-301:]; n=300; P=collections.Counter(); X=collections.defaultdict(list); gap=collections.Counter()
+for ri, r in enumerate(runs):
+    name = ("first time (table rows from SSD)" if ri == 0 else "repeated" if ri == 1 else f"reply {ri + 1}")
+    cs=r[-301:]; n=len(cs)-1; P=collections.Counter(); X=collections.defaultdict(list); gap=collections.Counter()
     for a,b in zip(cs,cs[1:]):
         p=rows[a][0]; j=0; prev=rows[a][2]
         for e,s,k in rows[a+1:b+1]:
