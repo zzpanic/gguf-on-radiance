@@ -1,8 +1,8 @@
 """Per-step launch gaps from a rocprofv3 --kernel-trace CSV (Coder decode).
    python3 -I trace_steps.py KERNEL_TRACE.csv [STEPS=60] [MARK=lmhead]
 Steps are cut at each kernel whose name contains MARK (once a decode step). The default, lmhead, picks the
-lm_head GEMM: the kernel whose long calls (at least half its longest) run at least STEPS + 1 times
-with the longest median; only those long calls cut.
+lm_head GEMM: the most frequent float gg_gemv whose long calls (at least half its 95th percentile)
+run at least STEPS + 1 times; only those long calls cut.
    python3 -I trace_steps.py KERNEL_TRACE.csv list     prints each kernel's calls and median us, longest first.
 Prints, a step (median of the last STEPS): kernels, busy us, span us, gap us, and kernels/time under 5 and 15 us."""
 import csv, sys, statistics as st, collections, re
@@ -43,22 +43,25 @@ mark = sys.argv[3] if len(sys.argv) > 3 else "lmhead"
 if mark == "lmhead":
     # The output layer is the float gg_gemv: prefer it, since a prompt kernel (gg_wm) can run
     # longer than it and win a longest-median pick. A name's long calls (at least half its
-    # longest): the lm_head GEMM may share a template with shorter dense rows, so only its
-    # long calls mark a step. Fall back to every kernel when no float gg_gemv is present.
+    # 95th percentile): the lm_head GEMM may share a template with shorter dense rows, so
+    # only its long calls mark a step. The percentile, not the longest: one chained launch
+    # can wait tens of ms and inflate the longest (IQ3_S's output layer, 28 Dec). Most
+    # frequent first: the output layer runs once a step. Fall back to every kernel when no
+    # float gg_gemv is present.
     def pick(pool):
         cand = []
         for n, v in times.items():
             if n not in pool:
                 continue
-            lo = max(v) / 2
+            lo = sorted(v)[int(0.95 * (len(v) - 1))] / 2
             big = [x for x in v if x >= lo]
             if len(big) >= steps + 1:
-                cand.append((st.median(big), n, lo, len(big)))
+                cand.append((len(big), st.median(big), n, lo))
         return max(cand) if cand else None
     got = pick({n for n in times if n.startswith("gg_gemv") and "float" in n}) or pick(set(times))
     if not got:
         sys.exit(f"no kernel runs {steps + 1} times; lower STEPS")
-    us, mark, lo, nb = got
+    nb, us, mark, lo = got
     print(f"cut at: {mark} ({nb} calls of {lo:.0f} us or more, {us:.0f} us median)")
     cuts = [i for i, r in enumerate(rows) if r[2] == mark and (r[1] - r[0]) / 1e3 >= lo]
 else:

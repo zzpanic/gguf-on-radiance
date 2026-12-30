@@ -1,7 +1,7 @@
 """How step times spread over a decode trace, what the slow steps spend and where the card waits: step_spread.py KERNEL_TRACE.csv
 (the last 250 steps, cut at the output layer). trace_excl.py shows a median step, which hides slow ones.
 The output layer is the float gg_gemv (the only gg_gemv reading float weights); only its long calls
-(at least half its longest) cut, so a shorter dense row on the same template does not."""
+(at least half its 95th percentile) cut, so a shorter dense row on the same template does not."""
 import csv, os, sys, re, statistics as st, collections
 p = sys.argv[1]
 R = []
@@ -15,12 +15,14 @@ for e, s, n in R:
     times[n].append((e - s) / 1e3)
 def pick(pool):
     # Most frequent first: the output layer runs once a step, while a float exact variant
-    # (draft head) can run a few times with a longer median.
+    # (draft head) can run a few times with a longer median. Long = at least half the 95th
+    # percentile, not the longest: one chained launch can wait tens of ms (IQ3_S's output
+    # layer, 28 Dec) and half the longest would then find only that one call.
     cand = []
     for n, v in times.items():
         if n not in pool:
             continue
-        lo = max(v) / 2
+        lo = sorted(v)[int(0.95 * (len(v) - 1))] / 2
         big = [x for x in v if x >= lo]
         if len(big) >= 10:
             cand.append((len(big), st.median(big), n, lo))

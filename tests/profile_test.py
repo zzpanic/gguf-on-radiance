@@ -70,7 +70,7 @@ for i in range(110):
     k2("hc_up_w_kernel<2, false, r4dchain, 320, true>", 100)
     k2("gg_i8_lean_kernel<5, r4dchain, 0>", 300)
     k2("gg_gemv_kernel<0, 1, false, unsigned short, r4dchain, 12>", 200)
-    k2("gg_gemv_kernel<10, 1, false, float, r4dchain, 12>", 900)
+    k2("gg_gemv_kernel<10, 1, false, float, r4dchain, 12>", 46000 if i == 55 else 900)   # one chained stall, as on IQ3_S
 with open(T + "/c.csv", "w", newline="") as f:
     w = csv.writer(f); w.writerow(["Kernel_Name", "Start_Timestamp", "End_Timestamp"]); w.writerows(rows)
 o = run(P + "trace_steps.py", T + "/c.csv", "20")
