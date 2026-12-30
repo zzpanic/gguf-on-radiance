@@ -3,6 +3,14 @@
 One entry per release. Each release's notes (what is in it, what was checked, the known limits) are in
 `docs/releases/`; what was tried and dropped along the way is in [docs/attempts/README.md](docs/attempts/README.md).
 
+## v0.1.9 (30 Dec 2026)
+
+For Radiance 2.14.0 (plugin ABI 54), gfx1201. [Release notes](docs/releases/v0.1.9.md). A repair to building packs while they download; the compiled plugins are the same files.
+
+- **Fixed: `tools/wstream.py` fetched a Flash-Next pack about three times over.** It downloads each byte once now: the Coder took 55.24 GiB and 34 minutes, against 158 GiB and 1 hour 50 minutes, for the same pack.
+- **The check of a streamed Flash-Next pack** compares it with the published checksums and doesn't read the GGUF again.
+- **Piece checksums** for the Coder's three files in `streams/`, and eight downloads at once.
+
 ## v0.1.8 (29 Dec 2026)
 
 For Radiance 2.14.0 (plugin ABI 54), gfx1201. [Release notes](docs/releases/v0.1.8.md). Repairs to v0.1.7; the compiled plugins are the same files.

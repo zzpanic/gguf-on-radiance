@@ -28,7 +28,7 @@ tools/wstream.py build hy4.1-flash-iq2_xxs
 
 builds a pack straight from its publisher's files. The large files are downloaded while the converter reads them, so no whole GGUF is
 ever on the disk, and nothing is left to delete afterwards. **Two packs have been built with it from Hugging Face so far,** every file matching its checksum: Hy4.1-flash Q2_K_XL and Flash-Next Coder, each in 1 hour 50 minutes. The script has since been changed to download each
-byte once: the Coder then took 34 minutes and 59 GB, against 170 GB before ([record](attempts/2026-12-30-streaming-once.md)). v0.1.7's and v0.1.8's own copies fetch much of a pack several times over: use a newer one. Every pack in `streams.toml` builds this way: the four Hy4.1-flash builds
+byte once: the Coder then took 34 minutes and 59 GB, against 170 GB before ([record](attempts/2026-12-30-streaming-once.md)). v0.1.7's and v0.1.8's own copies fetch much of a pack several times over: use v0.1.9 or newer. Every pack in `streams.toml` builds this way: the four Hy4.1-flash builds
 (`hy4.1-flash-iq2_xxs`, `-iq2_s`, `-q2_k_xl`, `-q3_k_s`) and the five Flash-Next ones (`qwen3.8-flash-next-coder-iq1_m`,
 `qwen3.8-flash-next-iq3_s`, `-iq3_xxs`, `-iq2_xs`, `-q2_0`). `tools/wstream.py plan` lists them with what each downloads.
 
