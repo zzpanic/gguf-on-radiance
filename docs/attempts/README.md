@@ -325,6 +325,17 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 |---|---|
 | [Streaming the publisher's files into the converter](2026-12-29-streamed-packs.md#streaming-the-publishers-files-into-the-converter) | Written and tested in the cloud on made-up data: `tools/wstream.py build PACK` builds any pack in `streams.toml` from its |
 
+### [30 December 2026: the kernels, measured on all five packs](2026-12-30-kernel-assessment.md)
+
+| Section | Outcome |
+|---|---|
+| [A step at two token rows (µs)](2026-12-30-kernel-assessment.md#a-step-at-two-token-rows-µs) | `gg_i8` and `gg_gemv` are 60–70 % of every step; dense is 1.4–2.1 ms above the 639 GB/s floor on all five packs, confirming the 28 December estimates. |
+| [The experts: kernel time or copies?](2026-12-30-kernel-assessment.md#the-experts-kernel-time-or-copies) | IQ3_S and IQ3_XXS are copy-bound, not kernel-bound — expert kernel proper 3.2–3.6 ms a step on both, up to 6.2 and 4.6 ms a step waiting inside the launch; the Coder waits 0.11 ms. |
+| [The output layer](2026-12-30-kernel-assessment.md#the-output-layer) | q6_K is at its floor (605 GB/s, gap 45 µs); q5_K and iq4_xs leave ~0.16–0.19 ms a step. |
+| [The compiled kernels (v0.1.6 `.so`, `kernel_static.py` + `isa_rules.py`)](2026-12-30-kernel-assessment.md#the-compiled-kernels-v016-so-kernel_staticpy--isa_rulespy) | nothing new to fix in the decode-hot kernels — no spills, no sunk wave sums, at most eight quarter-rate multiplies in a loop; the gate/up expert kernels at 10–12 waves (register pressure) are the one suspect. |
+| [The waits that are not kernel time](2026-12-30-kernel-assessment.md#the-waits-that-are-not-kernel-time) | n-gram waits are a cold-first-reply and 32K-context effect (median 1.8–2.7 ms a step cold, 4–44 µs warm); slow steps in the spread are stalls, not slower kernels. |
+| [What this changes](2026-12-30-kernel-assessment.md#what-this-changes) | the 28 December record's first step (a trace of each pack) is done and its estimates hold; IQ3_XXS joins IQ3_S as copy-bound; no new kernel work is justified by the compiled evidence. |
+
 ### [30 December 2026: a streamed pack downloads each byte once](2026-12-30-streaming-once.md)
 
 | Section | Outcome |

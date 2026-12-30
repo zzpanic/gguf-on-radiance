@@ -17,6 +17,8 @@ expert kernels, which run at 10–12 waves of 16.
 
 ## A step at two token rows (µs)
 
+Outcome: `gg_i8` and `gg_gemv` are 60–70 % of every step; dense is 1.4–2.1 ms above the 639 GB/s floor on all five packs, confirming the 28 December estimates.
+
 From `row_cost.py` on each trace (steps within 25 % of the median, so stalls are out). Floors from
 [OPTIMISING.md](../OPTIMISING.md)'s MiB-per-step table at the measured 639 GB/s — an upper bound on the
 headroom, since a decode shape may not reach that rate.
@@ -42,6 +44,8 @@ the time is.
 
 ## The experts: kernel time or copies?
 
+Outcome: IQ3_S and IQ3_XXS are copy-bound, not kernel-bound — expert kernel proper 3.2–3.6 ms a step on both, up to 6.2 and 4.6 ms a step waiting inside the launch; the Coder waits 0.11 ms.
+
 `pack_profile.py` splits expert launches into the kernel's own time and the time beyond 1.8× the kernel's
 quick quarter (a launch still waiting on its copy). Expert kernel proper is steady across packs —
 2.5–3.6 ms a step. The wait is not:
@@ -65,6 +69,8 @@ the 135K prompt trace in Next 2 is still open.)
 
 ## The output layer
 
+Outcome: q6_K is at its floor (605 GB/s, gap 45 µs); q5_K and iq4_xs leave ~0.16–0.19 ms a step.
+
 One call a step, `gg_gemv_kernel` for q6_K/q5_K, `gg_gemv_exact_kernel` for iq4_xs. Bandwidth from the
 trace durations and the MiB table:
 
@@ -78,6 +84,8 @@ The q6_K form is at its floor. The q5_K and iq4_xs forms (the `LOGITS` pair form
 step — small, but the only output-layer gap, and it is measured now rather than estimated.
 
 ## The compiled kernels (v0.1.6 `.so`, `kernel_static.py` + `isa_rules.py`)
+
+Outcome: nothing new to fix in the decode-hot kernels — no spills, no sunk wave sums, at most eight quarter-rate multiplies in a loop; the gate/up expert kernels at 10–12 waves (register pressure) are the one suspect.
 
 - **No spills** in any decode-hot kernel (`gg_i8_lean`, `gg_gemv_exact`, the float `gg_gemv`). The 225
   spilling instances in the `.so` are prompt and other-MR forms (e.g. `gg_gemv_kernel<0, 2, …, 4>`, 7
@@ -98,12 +106,16 @@ step — small, but the only output-layer gap, and it is measured now rather tha
 
 ## The waits that are not kernel time
 
+Outcome: n-gram waits are a cold-first-reply and 32K-context effect (median 1.8–2.7 ms a step cold, 4–44 µs warm); slow steps in the spread are stalls, not slower kernels.
+
 `ngram_wait.py`: the first reply (rows from the drive) waits a median 1.8–2.7 ms a step; the second
 (warm) 4–44 µs; the third, at 32K context, 0.35–1.43 ms. `step_spread.py` p99 steps (29–46 ms against
 medians of 14–20 ms) are these stalls, with idle 1.6–2.4 ms a step — not slower kernels. The card waits
 line in the step table above is this effect averaged over replies.
 
 ## What this changes
+
+Outcome: the 28 December record's first step (a trace of each pack) is done and its estimates hold; IQ3_XXS joins IQ3_S as copy-bound; no new kernel work is justified by the compiled evidence.
 
 - The 28 December record's first step — a trace of each pack — is done; its per-pack estimates are now
   the measurements above, and they hold.
