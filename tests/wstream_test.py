@@ -103,14 +103,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
             srv.served += len(data)
 
 
-def make_gguf(path, rng, rows):
+def make_gguf(path, rng, rows, experts=8, q=96):
     kv = [gguflib.kv_record("general.architecture", gguflib.STRING, "made_up"),
           gguflib.kv_record("made_up.vocab", gguflib.ARRAY, [f"tok{i}" for i in range(2000)], gguflib.STRING)]
     tensors = []
     for i in range(rows):
-        tensors.append((f"blk.{i}.ffn_down_exps.weight", [256, 2048, 8], 16, rng.randbytes(2048 * 8 * 66)))     # iq2_xxs, 8 experts
+        tensors.append((f"blk.{i}.ffn_down_exps.weight", [256, 2048, experts], 16, rng.randbytes(2048 * experts * 66)))     # iq2_xxs
         tensors.append((f"blk.{i}.attn_norm.weight", [4096], 0, rng.randbytes(4096 * 4)))                 # f32
-        tensors.append((f"blk.{i}.attn_q.weight", [1024, 96], 8, rng.randbytes(96 * 32 * 34)))            # q8_0
+        tensors.append((f"blk.{i}.attn_q.weight", [1024, q], 8, rng.randbytes(q * 32 * 34)))            # q8_0
     gguflib.write(path, kv, tensors)
 
 
@@ -198,6 +198,154 @@ def window_test(tmp):
     check(0 < n < 700, f"window: pieces in use stay when old ones fill it ({n} fetched, 400 in the file)" + p.stderr[-600:])
 
 
+STAGES = r"""import hashlib, os, sys
+sys.path.insert(0, sys.argv[1])
+import gguflib
+step, gguf, other, out = sys.argv[2:6]
+g = gguflib.GGUF(gguf)
+small = [n for n, t in g.tensors.items() if t.type in gguflib.FLOAT_TYPES]
+big = [n for n in g.tensors if n not in small]
+values = hashlib.sha256(b"".join(bytes(g.data(n)) for n in small)).hexdigest()     # scattered through the file
+if step == "pack":
+    h = hashlib.sha256()
+    for n in [n for n in big if "exps" in n] + [n for n in big if "exps" not in n]:     # rad-convert's two passes: the experts, then the rest
+        h.update(bytes(g.data(n)))
+    open(out, "w").write(values + " " + h.hexdigest() + " " + hashlib.sha256(open(other, "rb").read()).hexdigest())
+else:                                  # the check after it: the small tensors again, the others by their published checksums
+    sums = dict(reversed(l.split()) for l in open(os.environ["SUMS"]))
+    want = dict(l.split() for l in open(sys.argv[6]))
+    sys.exit(0 if open(out).read().split()[0] == values and all(sums[n] == want[n] for n in big) and os.environ["MODEL"] == "t" else 7)
+"""
+
+
+def once_tests(tmp, srv, files_dir, src, src2, sha):
+    """A build as the real ones go: every small tensor, then the experts, then the other matrices, all through the file each time, then a
+    check that reads the small tensors again. Each byte is to be downloaded once: before 30 December a Flash-Next pack fetched its files three times over."""
+    if not (os.path.exists("/dev/fuse") and (os.geteuid() == 0 or shutil.which("fusermount3"))):
+        return
+    d = os.path.join(tmp, "once")
+    os.makedirs(d)
+    prog, want = os.path.join(d, "stages.py"), os.path.join(d, "want")
+    with open(prog, "w") as f:
+        f.write(STAGES)
+    g = gguflib.GGUF(src)
+    with open(want, "w") as f:
+        f.writelines(f"{n} {hashlib.sha256(bytes(g.data(n))).hexdigest()}\n" for n in g.tensors)
+    step = [sys.executable, "-I", prog, TOOLS]
+    with open(os.path.join(tmp, "streams.toml")) as f:
+        toml = f.read()
+    toml += f'\n[files.big3]\nrepo = "m"\npath = "{os.path.relpath(src, files_dir)}"\nsize = {os.path.getsize(src)}\nsha256 = "{sha}"\n'
+    at, end = toml.index("[packs.t]"), toml.index("[files.big3]")
+    pins2 = os.path.join(d, "streams.toml")
+
+    def write_pins(check_cmd):
+        with open(pins2, "w") as f:
+            f.write(toml[:at] + toml[end:] + '[packs.t]\nout = "unused.rad"\ncommand = ' + json.dumps([*step, "pack", "{gguf}", "{other}", "{out}"])
+                    + "\nverify = " + json.dumps(check_cmd) + '\nverify_env = { SUMS = "{sums}", MODEL = "t" }\n'
+                    + '[packs.t.stream]\ngguf = "big3"\nother = "big2"\n')
+    write_pins([*step, "check", "{gguf}", "{other}", "{out}", want])
+    size = os.path.getsize(src) + os.path.getsize(src2)
+
+    def build(name, *more):
+        srv.served = 0
+        out = os.path.join(d, name + ".rad")
+        p = wstream(tmp, "build", "t", "--out", out, "--cache", os.path.join(d, name), "--window", "0.02", "--jobs", "4", "--base-url", srv.base,
+                    "--pins", pins2, *more)
+        for line in p.stdout.splitlines():
+            if " downloaded for " in line:
+                print("      " + line.strip())
+        return p, out, srv.served / size
+    p, out, times = build("plain")
+    check(p.returncode == 0 and os.path.exists(out), "once: built and checked, no manifest" + ("" if not p.returncode else p.stdout[-1500:] + p.stderr[-1500:]))
+    check(times < 1.03, f"once: each byte is downloaded once ({times:.2f} times the files, a window of half of them)")
+    man = ["--manifests", os.path.join(d, "plain", "manifests")]
+    p, out, times = build("manifest", *man)
+    check(p.returncode == 0 and os.path.exists(out) and times < 1.03, f"once: the same with a manifest ({times:.2f} times)")
+
+    norm = g.tensors["blk.3.attn_norm.weight"].offset
+    rel = os.path.relpath(src, files_dir)
+    for name, more in (("bad", []), ("bad-manifest", man)):
+        srv.corrupt = {rel: {norm + 9}}
+        p, out, _ = build(name, *more)
+        srv.corrupt = {}
+        check(p.returncode != 0 and not os.path.exists(out) and (more or os.path.exists(out + ".unverified")),
+              f"once: a wrong byte in a small tensor, read before the rest of its chunk, refuses the pack ({name})")
+    write_pins([sys.executable, "-c", "import sys; sys.exit(3)"])
+    p, out, _ = build("refused")
+    check(p.returncode == 1 and os.path.exists(out + ".unverified") and "own check failed (exit 3)" in p.stderr, "once: a pack that fails its own check is refused")
+
+
+ORDER_TEST = r"""
+import concurrent.futures, itertools, sys, threading, time
+sys.path.insert(0, sys.argv[1])
+import wstream as w
+w.AROUND = 1                              # a block is 1 MiB at the real size, more than the kernel reads around
+B, manifest = w.BLOCK, sys.argv[3] == "manifest"
+fetched = [0]
+def fake(url, start, length, size, sink, timeout=60, stop=None):
+    time.sleep(0.006 + 0.024 * length / w.CHUNK)            # Hugging Face: over a second to begin, then about 6 MB/s: 7 s a chunk, here 30 ms
+    sink(bytes(length))
+w.get_range = fake
+c = w.Cache(sys.argv[2], int(sys.argv[4]) * w.CHUNK, 8)
+zero = w.hashlib.sha256(bytes(w.CHUNK)).hexdigest()
+def store(name, blocks):
+    n = (blocks + 31) // 32
+    last = w.hashlib.sha256(bytes((blocks - (n - 1) * 32) * B)).hexdigest()
+    s = w.Store(c, name, "u", blocks * B, name * 64, {"chunks": [zero] * (n - 1) + [last]} if manifest else None)
+    c.add(s)
+    return s
+# Flash-Next Coder's first shard: 800 MiB of tables, then 48 layers of small tensors, matrices and the experts' three tensors
+at, small, other, layers = 800, [], [(0, 800)], []
+for _ in range(48):
+    small.append((at, at + 31)); at += 31
+    other.append((at, at + 34)); at += 34
+    t = []
+    for n in (204, 148, 148):
+        t.append((at, at + n)); at += n
+    layers.append(t)
+one, two = store("1", at), store("2", 27466)               # and the second: the n-gram table
+for lo, hi in small:
+    for b in range(lo, hi): one.keep[b] = 1
+with c.lock:
+    for i in range(one.n): c._queue(2, one, i, whole=False)
+checks = [] if manifest else [w.InOrder(c, s, 32) for s in (one, two)]
+for k in checks: k.start()
+def read(s, lo, hi):
+    for b in range(lo, hi, 8): c.read(s, b * B, (min(hi, b + 8) - b) * B)
+for lo, hi in small: read(one, lo, hi)                      # the skeleton
+def experts(k, part):                                       # rad-convert's first pass: four threads, an expert's three matrices each
+    for lo, hi in layers[k]:
+        n = hi - lo
+        read(one, lo + n * part // 32, lo + n * (part + 1) // 32)
+t0 = time.time()
+with concurrent.futures.ThreadPoolExecutor(4) as pool:
+    list(pool.map(lambda x: experts(*x), itertools.product(range(48), range(32))))
+read(two, 0, two.nb)                                        # its second: the table, then the other matrices
+for lo, hi in other: read(one, lo, hi)
+for k in checks: k.finishing.set()
+with c.lock: c.cv.notify_all()
+for k in checks: k.join()
+c.prove()
+for lo, hi in small: read(one, lo, hi)                      # the round trip's plan
+size = one.size + two.size
+print(round((one.fetched + two.fetched) / size, 3), round(time.time() - t0, 1), c.failure, round(size / w.CHUNK / 8 * 0.03, 1))
+c.shutdown()
+"""
+
+
+def order_test(tmp):
+    """The order and the size of a real build, with chunks of 4 KiB: what is fetched twice, and whether the downloads are kept busy."""
+    for kind in ("manifest", "no manifest"):
+        d = os.path.join(tmp, "order-" + kind[:2])
+        p = subprocess.run([sys.executable, "-c", ORDER_TEST, os.path.join(HERE, "tools"), d, kind, "170"], env=dict(os.environ, WSTREAM_CHUNK="4096"),
+                           capture_output=True, text=True, timeout=100)
+        out = p.stdout.split()
+        times = float(out[0]) if p.returncode == 0 and out else 99.0
+        check(times < 1.02, f"order: a Flash-Next build from Hugging Face, {kind}: {times:.2f} times the files" + p.stderr[-600:])
+        if out:
+            print(f"      {out[1]} s, {out[3]} at the least")
+
+
 def mount_tests(tmp, srv, files_dir, src, src2):
     fuse_ok = os.path.exists("/dev/fuse") and (os.geteuid() == 0 or shutil.which("fusermount3"))
     if not fuse_ok:
@@ -240,7 +388,7 @@ def mount_tests(tmp, srv, files_dir, src, src2):
     # 1b. the same through fusermount3, as an ordinary user mounts it
     if shutil.which("fusermount3"):
         out = os.path.join(tmp, "a2.rad")
-        p = wstream(tmp, "build", "t", "--out", out, "--cache", os.path.join(tmp, "cache1b"), "--window", "0.012", *base,
+        p = wstream(tmp, "build", "t", "--out", out, "--cache", os.path.join(tmp, "cache1b"), "--window", "0.012", "--jobs", "4", *base,
                     env={"WSTREAM_FUSERMOUNT": "1"})
         check(p.returncode == 0 and open(out).read() == want_pack, "build: mounted by fusermount3")
         if p.returncode:
@@ -249,14 +397,14 @@ def mount_tests(tmp, srv, files_dir, src, src2):
     # 2. the same with a manifest: chunks checked on arrival, no in-order pass
     out = os.path.join(tmp, "b.rad")
     p = wstream(tmp, "build", "t", "--out", out, "--cache", os.path.join(tmp, "cache2"), "--manifests", os.path.join(cache, "manifests"),
-                "--window", "0.012", *base)
+                "--window", "0.012", "--jobs", "4", *base)
     check(p.returncode == 0 and open(out).read() == want_pack and "checked against its manifest" in p.stdout,
           "build with a manifest: chunks checked as they arrive")
 
     # 3. dropped connections: every third answer stops after 300 KB
     srv.drop_every = 3
     out = os.path.join(tmp, "c.rad")
-    p = wstream(tmp, "build", "t", "--out", out, "--cache", os.path.join(tmp, "cache3"), "--window", "0.012", *base,
+    p = wstream(tmp, "build", "t", "--out", out, "--cache", os.path.join(tmp, "cache3"), "--window", "0.012", "--jobs", "4", *base,
                 env={"WSTREAM_RETRY_WAIT": "0"})
     srv.drop_every = 0
     check(p.returncode == 0 and open(out).read() == want_pack, "dropped connections go on from the byte reached")
@@ -265,17 +413,19 @@ def mount_tests(tmp, srv, files_dir, src, src2):
     rel = os.path.relpath(src, files_dir)
     srv.corrupt = {rel: {os.path.getsize(src) - 5000}}
     out = os.path.join(tmp, "d.rad")
-    p = wstream(tmp, "build", "t", "--out", out, "--cache", os.path.join(tmp, "cache4"), "--window", "0.012", *base)
+    p = wstream(tmp, "build", "t", "--out", out, "--cache", os.path.join(tmp, "cache4"), "--window", "0.012", "--jobs", "4", *base)
     check(p.returncode == 1 and not os.path.exists(out) and os.path.exists(out + ".unverified") and "the pin says" in p.stdout,
           "wrong bytes and no manifest: the whole file's sha256 refuses the pack")
 
     # 5. wrong bytes once, with a manifest: refetched until right
-    srv.corrupt = {rel: {CHUNK * 2 + 17}}
+    wrong = CHUNK * 3 - 40000                 # inside a large tensor, away from what is fetched by itself
+    srv.corrupt = {rel: {wrong}}
     hits = [0]
     orig = Handler.do_GET
 
     def once(self):
-        if "/cdn/" in self.path and self.headers.get("Range", "").startswith(f"bytes={CHUNK * 2}-"):
+        r = self.headers.get("Range", "bytes=0-0")[6:].split("-")
+        if "/cdn/" in self.path and "IQ9" in self.path and int(r[0]) <= wrong <= int(r[1]):
             hits[0] += 1
             if hits[0] > 1:
                 self.server.corrupt = {}
@@ -283,7 +433,7 @@ def mount_tests(tmp, srv, files_dir, src, src2):
     Handler.do_GET = once
     out = os.path.join(tmp, "e.rad")
     p = wstream(tmp, "build", "t", "--out", out, "--cache", os.path.join(tmp, "cache5"), "--manifests", os.path.join(cache, "manifests"),
-                "--window", "0.012", *base)
+                "--window", "0.012", "--jobs", "4", *base)
     Handler.do_GET = orig
     srv.corrupt = {}
     check(p.returncode == 0 and open(out).read() == want_pack and hits[0] >= 2, "a chunk that arrives wrong is fetched again, checked by its manifest")
@@ -293,7 +443,7 @@ def mount_tests(tmp, srv, files_dir, src, src2):
     # 6. mount by hand: read through ggufimport's own reader (C++, mmap) and with plain reads, random places
     mnt = os.path.join(tmp, "mnt")
     proc = subprocess.Popen([sys.executable, "-I", os.path.join(TOOLS, "wstream.py"), "mount", "t", mnt, "--cache", os.path.join(tmp, "cache6"),
-                             "--window", "0.012", *base], env=dict(os.environ, WSTREAM_CHUNK=str(CHUNK)), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                             "--window", "0.012", "--jobs", "4", *base], env=dict(os.environ, WSTREAM_CHUNK=str(CHUNK)), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     for _ in range(100):
         if os.path.exists(os.path.join(mnt, os.path.basename(src))):
             break
@@ -390,7 +540,12 @@ def main():
         g = gguflib.GGUF(src)
         m = json.load(open(os.path.join(tmp, "m.json"))) if p.returncode == 0 else {}
         check(m.get("tensors") == {n: hashlib.sha256(bytes(g.data(n))).hexdigest() for n in g.tensors}, "manifest: a local copy's tensor checksums")
+        order_test(tmp)
         window_test(tmp)
+        # large tensors with a small one now and then, as a model's: what is kept has to fit in half the window
+        src3 = os.path.join(files_dir, "BUILD", "model-IQ8.gguf")
+        make_gguf(src3, rng, 7, experts=36, q=704)
+        once_tests(tmp, srv, files_dir, src3, src2, sha256(src3))
         mount_tests(tmp, srv, files_dir, src, src2)
         srv.shutdown()
     finally:

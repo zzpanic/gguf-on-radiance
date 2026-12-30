@@ -325,6 +325,13 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 |---|---|
 | [Streaming the publisher's files into the converter](2026-12-29-streamed-packs.md#streaming-the-publishers-files-into-the-converter) | Written and tested in the cloud on made-up data: `tools/wstream.py build PACK` builds any pack in `streams.toml` from its |
 
+### [30 December 2026: a streamed pack downloads each byte once](2026-12-30-streaming-once.md)
+
+| Section | Outcome |
+|---|---|
+| [Where the downloads went](2026-12-30-streaming-once.md#where-the-downloads-went) | **four causes found and removed: 55.2 GiB downloaded for the Coder's 55.2 GiB instead of 158.1, the same pack to the byte** |
+| [How it was tested without downloading the model again](2026-12-30-streaming-once.md#how-it-was-tested-without-downloading-the-model-again) | the originals were rebuilt from the pack and served from this machine |
+
 ### [Earlier write-offs, and tests that could not measure](earlier-write-offs.md)
 
 | Section | Outcome |

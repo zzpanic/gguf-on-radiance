@@ -166,7 +166,7 @@ hf = ["hy41-config", "hy41-tokenizer", "hy41-tokenizer-config", "hy41-generation
 # ---------------------------------------------------------------- Flash-Next
 # tools/pack.sh wants the two shards and the mmproj side by side: the streamed folder shows them so. The second shard, the n-gram
 # table, is the same file in every build (one sha256), so it is streamed once per build and one manifest serves all five.
-# tools/pack.sh's last step, the round trip, reads both shards whole again: streamed, that downloads them a second time.
+# The round trip runs after the files' checksums are proved and compares with those (`verify`), so nothing is downloaded for it.
 
 [files.fn-coder-iq1_m-1]
 repo = "ista-flash-next-coder"
@@ -245,7 +245,9 @@ out = "build/model/qwen3.8-flash-next-coder-iq1_m.rad"
 command = ["tools/pack.sh", "{mnt}", "{donor}", "{out}"]
 pack_gb = 61
 work_gb = 4
-note = "The round trip reads both shards again: 58 GB more downloaded."
+env = { PACK_ROUNDTRIP = "later" }
+verify = ["tools/pack_roundtrip.sh", "{out}", "{mnt}", "{donor}"]
+verify_env = { SUMS = "{sums}", MODEL = "qwen3.8-flash-next-coder-iq1_m" }
 [packs."qwen3.8-flash-next-coder-iq1_m".stream]
 shard1 = "fn-coder-iq1_m-1"
 shard2 = "fn-coder-iq1_m-2"
@@ -259,7 +261,9 @@ out = "build/model/qwen3.8-flash-next-iq3_s.rad"
 command = ["tools/pack.sh", "{mnt}", "{donor}", "{out}"]
 pack_gb = 87
 work_gb = 4
-note = "The round trip reads both shards again: 84 GB more downloaded."
+env = { PACK_ROUNDTRIP = "later" }
+verify = ["tools/pack_roundtrip.sh", "{out}", "{mnt}", "{donor}"]
+verify_env = { SUMS = "{sums}", MODEL = "qwen3.8-flash-next-iq3_s" }
 [packs."qwen3.8-flash-next-iq3_s".stream]
 shard1 = "fn-iq3_s-1"
 shard2 = "fn-iq3_s-2"
@@ -273,7 +277,9 @@ out = "build/model/qwen3.8-flash-next-iq3_xxs.rad"
 command = ["tools/pack.sh", "{mnt}", "{donor}", "{out}"]
 pack_gb = 80
 work_gb = 4
-note = "The round trip reads both shards again: 76 GB more downloaded."
+env = { PACK_ROUNDTRIP = "later" }
+verify = ["tools/pack_roundtrip.sh", "{out}", "{mnt}", "{donor}"]
+verify_env = { SUMS = "{sums}", MODEL = "qwen3.8-flash-next-iq3_xxs" }
 [packs."qwen3.8-flash-next-iq3_xxs".stream]
 shard1 = "fn-iq3_xxs-1"
 shard2 = "fn-iq3_xxs-2"
@@ -287,7 +293,9 @@ out = "build/model/qwen3.8-flash-next-iq2_xs.rad"
 command = ["tools/pack.sh", "{mnt}", "{donor}", "{out}"]
 pack_gb = 73
 work_gb = 4
-note = "The round trip reads both shards again: 68 GB more downloaded."
+env = { PACK_ROUNDTRIP = "later" }
+verify = ["tools/pack_roundtrip.sh", "{out}", "{mnt}", "{donor}"]
+verify_env = { SUMS = "{sums}", MODEL = "qwen3.8-flash-next-iq2_xs" }
 [packs."qwen3.8-flash-next-iq2_xs".stream]
 shard1 = "fn-iq2_xs-1"
 shard2 = "fn-iq2_xs-2"
@@ -301,7 +309,9 @@ out = "build/model/qwen3.8-flash-next-q2_0.rad"
 command = ["tools/pack.sh", "{mnt}", "{donor}", "{out}"]
 pack_gb = 69
 work_gb = 4
-note = "The round trip reads both shards again: 66 GB more downloaded."
+env = { PACK_ROUNDTRIP = "later" }
+verify = ["tools/pack_roundtrip.sh", "{out}", "{mnt}", "{donor}"]
+verify_env = { SUMS = "{sums}", MODEL = "qwen3.8-flash-next-q2_0" }
 [packs."qwen3.8-flash-next-q2_0".stream]
 shard1 = "fn-q2_0-1"
 shard2 = "fn-q2_0-2"

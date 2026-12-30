@@ -7,6 +7,7 @@ HELPER is tools/pack_roundtrip.cpp built, FAKE tests/pack_roundtrip_fake.cpp bui
 iq2_xxs experts, a q8_0 attn_qkv and attn_gate with regrouped value heads, iq4_xs and three f32 tensors; the pack holds them
 as ggufimport and the skeleton would (one narrowed to bf16 with every value exact, ssm_a as ssm_a_log) and one head weight.
 Each case changes one thing and says what the check must report. Prints one line a case and `all passed`, or exits 1."""
+import hashlib
 import json
 import math
 import os
@@ -134,7 +135,24 @@ PERMIT = '[[rewrite]]\nmodel = "m"\ntensor = "blk.*.ssm_conv1d.weight"\nkind = "
 LOSSY = PERMIT.format(kind="lossy", frm="f32") + 'kl = "a test"\nspeed = "a test"\n'
 
 
-def run(d, helper, model=None, permit=""):
+def blank(d, sums="right"):
+    """The published checksums of the GGUF's quantised tensors in d/sums, and zeros where those tensors were: what a streamed build has."""
+    g = gguflib.GGUF(f"{d}/model.gguf")
+    q = {n: (t, hashlib.sha256(bytes(g.data(n))).hexdigest()) for n, t in g.tensors.items() if t.type not in gguflib.FLOAT_TYPES}
+    del g
+    with open(f"{d}/sums", "w") as f:
+        for k, (n, (_, h)) in enumerate(q.items()):
+            if sums == "wrong" and k == 0:
+                h = h[::-1]
+            if not (sums == "missing" and k == 0):
+                f.write(f"{h}  {n}\n")
+    with open(f"{d}/model.gguf", "r+b") as f:
+        for t, _ in q.values():
+            f.seek(t.offset)            # GGUF() gives it from the start of the file
+            f.write(bytes(t.nbytes))
+
+
+def run(d, helper, model=None, permit="", sums=None):
     tool = os.path.join(TOOLS, "pack_roundtrip.py")
     with open(f"{d}/rewrites.toml", "w") as f:
         f.write(permit)
@@ -143,7 +161,7 @@ def run(d, helper, model=None, permit=""):
                     "--planes", f"{d}/pack.planes", "--gguf", f"{d}/model.gguf", "--sources", f"{d}/sources.jsonl",
                     "--jobs", f"{d}/jobs", "--state", f"{d}/state.json"] + extra, check=True, capture_output=True)
     with open(f"{d}/jobs") as jobs, open(f"{d}/results", "w") as res:
-        subprocess.run([helper, f"{d}/pack.rad", f"{d}/model.gguf"], stdin=jobs, stdout=res, stderr=subprocess.DEVNULL, check=True)
+        subprocess.run([helper, f"{d}/pack.rad", f"{d}/model.gguf"] + ([f"{d}/sums"] if sums else []), stdin=jobs, stdout=res, stderr=subprocess.DEVNULL, check=True)
     r = subprocess.run([sys.executable, "-I", tool, "report", "--state", f"{d}/state.json", "--results", f"{d}/results",
                         "--out", f"{d}/report.jsonl"], capture_output=True, text=True)
     return r.returncode, r.stdout
@@ -181,20 +199,33 @@ CASES = [  # name, build options, exit code, a line of the output must contain t
 ]
 
 
+SHA = "rebuilt from the pack, has sha256"
+SUMS = {   # the cases whose message is another one when the check is against checksums
+    "one code byte flipped": "blk.0.ffn_down_exps.weight, " + SHA,
+    "a joined weight's second half": "blk.0.attn_gate.weight, " + SHA,
+}
+
+
 def main():
     if len(sys.argv) != 3:
         sys.exit(__doc__)
     helper, fake = (os.path.abspath(p) for p in sys.argv[1:])
     bad = 0
-    for name, opts, code, want, *ro in CASES:
+    cases = [(*c[:4], c[4] if len(c) > 4 else {}, None) for c in CASES]
+    cases += [("against checksums: " + n, o, c, SUMS.get(n, w), r, "right") for n, o, c, w, r, _ in cases]
+    cases += [("against checksums: one that isn't the file's", {}, 1, SHA, {}, "wrong"),
+              ("against checksums: one missing", {}, 1, "no sha256 was given for", {}, "missing")]
+    for name, opts, code, want, ro, sums in cases:
         with tempfile.TemporaryDirectory() as d:
             build(d, fake, **opts)
-            got, out = run(d, helper, **(ro[0] if ro else {}))
+            if sums:
+                blank(d, sums)
+            got, out = run(d, helper, sums=sums, **ro)
         ok = got == code and want in out
         bad += not ok
         print(f"{'ok  ' if ok else 'FAIL'} {name}" + ("" if ok else f": exit {got}, wanted {code} and '{want}' in:\n{out}"))
     if bad:
-        sys.exit(f"{bad} of {len(CASES)} cases failed")
+        sys.exit(f"{bad} of {len(cases)} cases failed")
     print("all passed")
 
 

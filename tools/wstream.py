@@ -10,7 +10,7 @@ nor a second copy of it is ever on the disk (docs/PACK.md, Streamed packs).
   tools/wstream.py check [PACK]                the pins in streams.toml against the repository itself (needs Hugging Face)
   tools/wstream.py manifest FILE OUT.json      the checksums of a local copy, a chunk at a time and a tensor at a time
 
-Common options (build and mount): --cache DIR (build/stream), --window GIB (8: the most kept on the disk at once), --jobs N (4
+Common options (build and mount): --cache DIR (build/stream), --window GIB (8: the most kept on the disk at once), --jobs N (8
 downloads at once), --allow-other (for a converter in a container run by another user, such as root podman), --base-url URL (a
 mirror laid out as REPO/resolve/REVISION/PATH). HF_TOKEN is sent to huggingface.co only, never to the servers it redirects to.
 
@@ -18,13 +18,18 @@ How it works. The large files appear at the mount point at their full size, thro
 directly: no library to install; fusermount3, from the fuse3 package, mounts it for an ordinary user). A read waits until its
 32 MiB chunk is here, fetched with an HTTP range request at the pinned revision, then a few chunks after it are fetched ahead. At
 most --window GiB of chunks stay on the disk, the least recently read go first; a chunk read again after it went is fetched again.
+Each byte is to be fetched once. A GGUF's header and its small unquantised tensors, which the skeleton reads all through the file and
+the pack's check reads again at the end, are fetched by themselves at the start and kept (up to half the window). And the pack's check
+(`verify` in streams.toml) runs last, against the checksums of the published tensors, so it needs none of the large ones again.
 
 What is checked. With a manifest (the checksum of every chunk, from `manifest` on a copy, kept in streams/, or left by an earlier streamed build
-in build/stream/manifests/), every chunk is checked as it arrives, before anything reads it. Without one, every chunk's checksum is
-noted as it arrives and a second reader goes through the file in order, hashing it: the whole file's sha256 must equal the pin in
-streams.toml, and a chunk fetched twice must arrive the same both times. A pack built from bytes that fail either is renamed
+in build/stream/manifests/), every chunk is checked as it arrives, before anything reads it; only what was fetched by itself is
+checked later, once the rest of its chunk is here, and stops the build if it was wrong. Without one, every chunk's checksum is
+noted as it arrives and a second reader goes through the file in order, hashing it (on a fast connection the downloads wait for it):
+the whole file's sha256 must equal the pin in streams.toml, and a chunk fetched twice must arrive the same both times. A pack built from bytes that fail either is renamed
 OUT.rad.unverified and the build fails. Then a manifest is left for the next build."""
 import argparse
+import collections
 import ctypes
 import errno
 import hashlib
@@ -53,6 +58,9 @@ import gguflib  # noqa: E402
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHUNK = int(os.environ.get("WSTREAM_CHUNK", 32 << 20))     # the tests use smaller chunks; a manifest records its own
+BLOCK = CHUNK // 32        # what is fetched of a chunk when only its small tensors are read
+SMALL = 8 * CHUNK          # an unquantised tensor up to this size is fetched by itself and kept
+AROUND = 256 << 10         # kept with it on either side: the kernel reads that far around what a program asks for
 UA = "gguf-on-radiance"
 RETRIES = 12
 WAIT = float(os.environ.get("WSTREAM_RETRY_WAIT", 1))   # the tests set 0
@@ -63,7 +71,7 @@ class Fail(Exception):
 
 
 def gib(n):
-    return f"{n / 2**30:.1f} GiB"
+    return f"{n / 2**30:.1f} GiB" if n >= 2**30 or not n else f"{n / 2**20:.1f} MiB"
 
 
 # ---------------------------------------------------------------- the pins
@@ -173,22 +181,29 @@ def punch(fd, off, n):
 
 
 class Chunk:
-    __slots__ = ("present", "inflight", "started", "prio", "pins", "used", "seen", "hashed", "checked", "error")
+    __slots__ = ("present", "inflight", "started", "whole", "prio", "pins", "used", "seen", "checked", "proved", "error")
 
     def __init__(self):
-        self.present = self.inflight = self.started = self.hashed = self.checked = False
+        self.present = self.inflight = self.started = self.whole = self.checked = self.proved = False
         self.pins, self.prio, self.used, self.seen, self.error = 0, 9, 0.0, None, None
 
 
 class Store:
-    """One large file: a sparse copy in the cache holding the chunks that are here, and what is known of each."""
+    """One large file: a sparse copy in the cache holding the blocks that are here, and what is known of each chunk (32 blocks).
+
+    A chunk is `present` when all of it is here and its checksum is right. The blocks of the header and of the small unquantised
+    tensors are fetched by themselves and `keep`t to the end: the skeleton reads them before the conversion and the round trip after
+    it, scattered through the whole file, and fetching whole chunks for them downloaded the file twice more."""
 
     def __init__(self, cache, name, url, size, sha256, manifest):
         self.cache, self.name, self.url, self.size, self.sha256 = cache, name, url, size, sha256
         self.n = (size + CHUNK - 1) // CHUNK
+        self.nb = (size + BLOCK - 1) // BLOCK
         self.chunks = [Chunk() for _ in range(self.n)]
-        self.want = manifest["chunks"] if manifest else None       # pinned chunk checksums: check on arrival
-        self.manifest = manifest
+        self.have, self.keep = bytearray(self.nb), bytearray(self.nb)
+        self.read, self.parts = bytearray(self.nb), {}             # read by the pack's script; {block: the ranges read of it so far}
+        self.got = bytearray(self.nb)                              # ever fetched, to count what is fetched again
+        self.want = manifest["chunks"] if manifest else None       # pinned chunk checksums
         self.data = os.path.join(cache.dir, sha256 + ".data")
         self.state = os.path.join(cache.dir, sha256 + ".json")
         self.fd = os.open(self.data, os.O_RDWR | os.O_CREAT, 0o644)
@@ -197,20 +212,51 @@ class Store:
         self.fetched = self.refetched = 0
         self.saving = threading.Lock()
         self.last_demand = -1
+        self.at = None            # the chunk the in-order check is at, while there is one
         self.whole = None         # the in-order check's result: None (not done), True, or the reason it failed
-        self.tensors = {}
+        self.tensors = manifest.get("tensors", {}) if manifest else {}
         try:
             with open(self.state) as f:
                 old = json.load(f)
             for i, h in old.get("seen", {}).items():
                 c = self.chunks[int(i)]
                 c.seen, c.present = h, True            # checked again on first use (checked stays False)
+                for b in self.blocks(int(i)):
+                    self.have[b] = 1
         except (OSError, ValueError, KeyError, IndexError):
             pass
 
     def span(self, i):
         a = i * CHUNK
         return a, min(CHUNK, self.size - a)
+
+    def blocks(self, i):
+        return range(i * (CHUNK // BLOCK), min((i + 1) * (CHUNK // BLOCK), self.nb))
+
+    def bytes_of(self, bs):
+        return sum(min(BLOCK, self.size - b * BLOCK) for b in bs)
+
+    def mark_read(self, b, lo, hi):
+        """Under the lock: bytes [lo, hi) of block b were read. It counts as read once all of it was: two tensors may share it, read far apart."""
+        if self.read[b]:
+            return
+        new = []
+        for x, y in self.parts.get(b, ()):
+            if y < lo or x > hi:
+                new.append((x, y))
+            else:
+                lo, hi = min(lo, x), max(hi, y)
+        new.append((lo, hi))
+        if (0, min(BLOCK, self.size - b * BLOCK)) in new:
+            self.read[b] = 1
+            self.parts.pop(b, None)
+        else:
+            self.parts[b] = new
+
+    def done(self, b):
+        """Block b was read, and so was all the kernel may read it with (AROUND on either side)."""
+        m = (AROUND + BLOCK - 1) // BLOCK
+        return self.read.find(0, max(0, b - m), b + m + 1) < 0
 
     def save(self):
         with self.saving:
@@ -227,11 +273,22 @@ class Store:
         os.close(self.fd)
 
 
+def runs(blocks):
+    """[(first, end)] of consecutive numbers."""
+    out = []
+    for b in blocks:
+        if out and out[-1][1] == b:
+            out[-1][1] = b + 1
+        else:
+            out.append([b, b + 1])
+    return out
+
+
 class Cache:
     """Every file's chunks, the window they share, and the downloads."""
 
-    def __init__(self, path, window, jobs, ahead=4):
-        self.dir, self.window, self.ahead = path, window, ahead
+    def __init__(self, path, window, jobs):
+        self.dir, self.window, self.ahead = path, window, 2 * jobs    # chunks fetched after the one read: enough to keep every download busy
         os.makedirs(path, exist_ok=True)
         self.lock = threading.Lock()
         self.cv = threading.Condition(self.lock)
@@ -241,6 +298,7 @@ class Cache:
         self.stop = threading.Event()
         self.failure = None
         self.reserved = 0
+        self.recent = collections.OrderedDict()        # (store, index) of the chunks read last: an eighth of the window
         self.workers = [threading.Thread(target=self._worker, daemon=True) for _ in range(jobs)]
         for w in self.workers:
             w.start()
@@ -249,39 +307,87 @@ class Cache:
         self.stores.append(store)
 
     def used(self):
-        return sum(s.span(i)[1] for s in self.stores for i, c in enumerate(s.chunks) if c.present)
+        return sum(s.have.count(1) for s in self.stores) * BLOCK
+
+    def kept(self):
+        return sum(s.keep.count(1) for s in self.stores) * BLOCK
+
+    def learn(self, s):
+        """Read a GGUF's header, mark what is to be kept (up to half the window) and start fetching it. Any other file: nothing."""
+        k, small = 1, None
+        while small is None:
+            for b in range(min(k, s.nb)):
+                s.keep[b] = 1
+            small = small_ranges(self.read(s, 0, k * BLOCK))
+            if k >= s.nb:
+                break
+            k *= 4
+        with self.lock:
+            room = self.window // 2 - self.kept()
+            for lo, hi in small or []:
+                bs = [b for b in range(max(0, lo - AROUND) // BLOCK, (min(s.size, hi + AROUND) - 1) // BLOCK + 1) if not s.keep[b]]
+                room -= len(bs) * BLOCK
+                if room < 0:
+                    break
+                for b in bs:
+                    s.keep[b] = 1
+            for i in range(s.n):
+                self._queue(2, s, i, whole=False)
 
     # -- room
 
     def _evict_for(self, need, keep):
-        """Under the lock: punch out chunks, least recently read first, until `need` more bytes fit. False if they can't.
-        Only the time of the last read counts. Preferring chunks already through the in-order check threw out the ones in use and
-        kept those read once at the start: on 29 December that fetched 230 GiB for the first 6 of a pack. A chunk dropped before
-        that check reached it is fetched once more for it."""
+        """Under the lock: punch out blocks, least recently read chunk first, until `need` more bytes fit. False if they can't. Kept blocks stay.
+        What has been read goes before what hasn't: rad-convert goes through the file twice, the experts and then the other
+        matrices, and what came with the first and waits for the second would be fetched again. The chunks read last go after both.
+        Preferring chunks already through the in-order check threw out the ones in use: on 29 December that fetched 230 GiB for the
+        first 6 of a pack. But a chunk dropped before that check reached it is fetched once more for it, so those it comes to soon
+        stay too: half a window of them at most (_hold)."""
         free = self.window - self.used() - self.reserved
         if free >= need:
             return True
-        cands = [(c.used, s, i) for s in self.stores for i, c in enumerate(s.chunks)
-                 if c.present and not c.pins and not c.inflight and (s, i) != keep]
-        cands.sort(key=lambda x: x[0])
-        for _, s, i in cands:
-            if free >= need:
-                break
-            a, n = s.span(i)
-            if punch(s.fd, a, n):
-                s.chunks[i].present = s.chunks[i].checked = False
-                free += n
+        soon = self._backlog()
+        cands = [(c.used, k, s, i) for k, s in enumerate(self.stores) for i, c in enumerate(s.chunks)
+                 if not c.pins and not c.inflight and (s, i) != keep]
+        cands.sort()
+        for turn in ("read", "old", "any"):
+            for _, _, s, i in cands:
+                if free >= need:
+                    return True
+                bs = s.blocks(i)
+                if turn != "any" and ((s, i) in self.recent or (s, i) in soon) or s.have.find(1, bs.start, bs.stop) < 0:
+                    continue
+                for lo, hi in runs(b for b in bs if s.have[b] and not s.keep[b] and (turn != "read" or s.done(b))):
+                    if punch(s.fd, lo * BLOCK, min(hi * BLOCK, s.size) - lo * BLOCK):
+                        for b in range(lo, hi):
+                            s.have[b] = 0
+                        s.chunks[i].present = s.chunks[i].checked = False
+                        free += (hi - lo) * BLOCK
         return free >= need
+
+    def _backlog(self, stores=None):
+        """Under the lock: the chunks here that an in-order check comes to within a window's length."""
+        far = self.window // CHUNK
+        return {(s, i) for s in stores or self.stores if s.at is not None
+                for i in range(s.at, min(s.n, s.at + far)) if s.chunks[i].present}
+
+    def _hold(self, s, i):
+        """Under the lock: chunk i has to wait for the file's in-order check: half a window is here that it has yet to read, and more would push
+        some of it out, to be fetched twice. What the check itself needs next never waits."""
+        return s.at is not None and self.ahead < i - s.at <= self.window // CHUNK and \
+            len(self._backlog([s])) * CHUNK > self.window // 2
 
     # -- downloads
 
-    def _queue(self, prio, s, i):
-        """Under the lock: ask for chunk i. Asked again sooner (a read waiting for a chunk asked for ahead), it moves up."""
+    def _queue(self, prio, s, i, whole=True):
+        """Under the lock: ask for chunk i, or (whole=False) for its kept blocks only. Asked again sooner, or for all of it, it moves up."""
         c = s.chunks[i]
-        if c.present or c.started or c.error or (c.inflight and c.prio <= prio):
+        if c.present or c.started or c.error or (c.inflight and c.prio <= prio and c.whole >= whole):
             return
-        c.inflight, c.prio = True, prio
-        heapq.heappush(self.jobs, (prio, next(self.seq), s, i))
+        if not whole and all(s.have[b] for b in s.blocks(i) if s.keep[b]):
+            return
+        c.inflight, c.prio, c.whole = True, min(prio, c.prio), c.whole or whole
+        heapq.heappush(self.jobs, (c.prio, next(self.seq), s, i))
         self.cv.notify_all()
 
     def _worker(self):
@@ -295,49 +401,76 @@ class Cache:
                 c = s.chunks[i]
                 if c.started or c.present or not c.inflight or prio != c.prio:
                     continue                           # an older ask for a chunk asked for again sooner, or dropped
-                a, n = s.span(i)
-                if not self._evict_for(n, (s, i)) and prio > 0:
-                    c.inflight, c.prio = False, 9      # a fetch ahead that doesn't fit: dropped, fetched when read
+                c.started = True
+                whole = c.whole
+                todo = [b for b in s.blocks(i) if not s.have[b] and (whole or s.keep[b])]
+                n = s.bytes_of(todo)
+                if not self._evict_for(n, (s, i)) and prio > 0 and whole:
+                    c.inflight = c.started = c.whole = False          # a fetch ahead that doesn't fit: dropped, fetched when read
+                    c.prio = 9
                     self.cv.notify_all()
                     continue
-                c.started = True
                 self.reserved += n
-            err, digest = None, hashlib.sha256()
+                before = [b for b in s.blocks(i) if s.have[b]]
+            err, h, extra = None, None, 0
             try:
-                pos = [a]
+                for lo, hi in runs(todo):
+                    pos = [lo * BLOCK]
 
-                def sink(data):
-                    os.pwrite(s.fd, data, pos[0])
-                    digest.update(data)
-                    pos[0] += len(data)
-                for attempt in range(3):
-                    pos[0], digest = a, hashlib.sha256()
-                    get_range(s.url, a, n, s.size, sink, stop=self.stop)
-                    h = digest.hexdigest()
-                    want = s.want[i] if s.want else s.chunks[i].seen
-                    if want is None or h == want:
-                        break
-                    if attempt == 2:
-                        raise Fail(f"{s.name}: chunk {i} (bytes {a}-{a + n - 1}) arrived as {h[:16]}, three times, where "
-                                   f"{'the manifest says' if s.want else 'it arrived before as'} {want[:16]}")
+                    def sink(data):
+                        os.pwrite(s.fd, data, pos[0])
+                        pos[0] += len(data)
+                    get_range(s.url, pos[0], min(hi * BLOCK, s.size) - pos[0], s.size, sink, stop=self.stop)
+                if whole:
+                    h, extra = self._check(s, i, before)
             except (Fail, OSError) as e:
                 err = str(e)
             with self.lock:
                 self.reserved -= n
-                c = s.chunks[i]
-                c.inflight = c.started = False
+                c.inflight = c.started = c.whole = False
                 c.prio = 9
                 if err:
                     c.error = err
                     self.failure = self.failure or err
                 else:
-                    if c.seen is not None:
-                        s.refetched += n
-                    c.present, c.checked, c.seen, c.used = True, True, h, time.monotonic()
-                    s.fetched += n
+                    s.fetched += n + extra
+                    s.refetched += s.bytes_of(b for b in todo if s.got[b]) + extra
+                    for b in todo:
+                        s.have[b] = s.got[b] = 1
+                    c.used = time.monotonic()
+                    if whole:
+                        c.present, c.checked, c.proved, c.seen = True, True, True, h
+                    else:
+                        c.proved = False               # its small tensors are read now, and checked when the rest is here
                 self.cv.notify_all()
-            if not err:
+            if whole and not err:
                 s.save()
+
+    def _check(self, s, i, before):
+        """The sha256 of chunk i, now all in the cache file, and the bytes fetched again to get it right. It must be the manifest's, or what
+        the chunk was when it came before. Wrong bytes are fetched again, twice at most; if some of them were `before` blocks,
+        something has read them already and the build can't go on."""
+        a, n = s.span(i)
+        want = s.want[i] if s.want else s.chunks[i].seen
+        data = os.pread(s.fd, n, a)
+        for attempt in range(3):
+            if attempt:
+                fresh = bytearray()
+                get_range(s.url, a, n, s.size, fresh.extend, stop=self.stop)
+                data = bytes(fresh)
+            h = hashlib.sha256(data).hexdigest()
+            if want is None or h == want:
+                break
+        else:
+            raise Fail(f"{s.name}: chunk {i} (bytes {a}-{a + n - 1}) arrived as {h[:16]}, three times, where "
+                       f"{'the manifest says' if s.want else 'it arrived before as'} {want[:16]}")
+        if attempt:
+            for lo, hi in runs(before):
+                x, y = lo * BLOCK, min(hi * BLOCK, s.size)
+                if os.pread(s.fd, y - x, x) != data[x - a:y - a]:
+                    raise Fail(f"{s.name}: bytes {x}-{y - 1} arrived wrong the first time and were read: build again")
+            os.pwrite(s.fd, data, a)
+        return h, attempt * n
 
     def _rehash(self, s, i):
         """A chunk left in the cache by an earlier run: checked against what it was before it is used."""
@@ -346,8 +479,8 @@ class Cache:
         want = s.want[i] if s.want else s.chunks[i].seen
         return h == want
 
-    def pin(self, s, i, prio=0):
-        """Wait until chunk i is here and keep it: a reader's, or (prio 1) the in-order check's."""
+    def pin(self, s, i, prio=1):
+        """Wait until all of chunk i is here, checked, and keep it: for the in-order check and prove()."""
         with self.lock:
             while True:
                 c = s.chunks[i]
@@ -361,18 +494,16 @@ class Cache:
                     break
                 self._queue(prio, s, i)
                 self.cv.wait()
-            if prio == 0:
-                s.last_demand = i
-                for j in range(i + 1, min(s.n, i + 1 + self.ahead)):
-                    self._queue(2, s, j)
         if not c.checked:
             ok = self._rehash(s, i)
             with self.lock:
                 if ok:
-                    c.checked = True
+                    c.checked = c.proved = True
                 else:          # changed on the disk since: fetch again, and it must arrive as it did before
                     c.pins -= 1
                     c.present = c.checked = False
+                    for b in s.blocks(i):
+                        s.have[b] = 0
             if not ok:
                 return self.pin(s, i, prio)
 
@@ -381,20 +512,62 @@ class Cache:
             s.chunks[i].pins -= 1
             self.cv.notify_all()
 
-    def read(self, s, off, size):
-        if off >= s.size:
-            return b""
-        size = min(size, s.size - off)
-        out = []
-        for i in range(off // CHUNK, (off + size - 1) // CHUNK + 1):
+    def _get(self, s, i, lo, hi):
+        """Bytes [lo, hi) of chunk i, for the pack's script. Kept ones (the header's, small tensors') are fetched by themselves. Any others
+        wait for the whole chunk and its check, and have the next few fetched too, but not what was read before: at the end of
+        a tensor what follows may be one that the script is done with."""
+        bs = range(lo // BLOCK, (hi - 1) // BLOCK + 1)
+        c = s.chunks[i]
+        small = all(s.keep[b] for b in bs)
+        if c.present and not c.checked:                # left by an earlier run
             self.pin(s, i)
-            try:
-                a, n = s.span(i)
-                lo, hi = max(off, a), min(off + size, a + n)
-                out.append(os.pread(s.fd, hi - lo, lo))
-            finally:
-                self.unpin(s, i)
+            self.unpin(s, i)
+        with self.lock:
+            if not small:
+                new = (s, i) not in self.recent
+                self.recent[s, i] = True
+                self.recent.move_to_end((s, i))
+                while len(self.recent) > max(4, self.window // CHUNK // 8):
+                    self.recent.popitem(last=False)
+                s.last_demand = i
+            while not (all(s.have[b] for b in bs) and (small or c.proved)):
+                if c.error:
+                    raise Fail(c.error)
+                if self.stop.is_set():
+                    raise Fail("stopped")
+                if small or not self._hold(s, i):
+                    self._queue(0, s, i, whole=not small)
+                self.cv.wait()
+            c.pins += 1
+            if not small:
+                c.used = time.monotonic()
+                for j in range(i + 1, min(s.n, i + 1 + self.ahead)) if new else ():
+                    if any(not s.have[b] and not s.read[b] for b in s.blocks(j)) and not self._hold(s, j):
+                        self._queue(2, s, j)
+        try:
+            return os.pread(s.fd, hi - lo, lo)
+        finally:
+            with self.lock:
+                c.pins -= 1
+                for b in bs:
+                    s.mark_read(b, max(0, lo - b * BLOCK), min(BLOCK, hi - b * BLOCK))
+
+    def read(self, s, off, size):
+        out, end = [], min(off + size, s.size)
+        while off < end:
+            i = off // CHUNK
+            hi = min(end, (i + 1) * CHUNK)
+            out.append(self._get(s, i, off, hi))
+            off = hi
         return b"".join(out)
+
+    def prove(self):
+        """Every kept block that was read before the rest of its chunk was here: fetch the rest and check it."""
+        for s in self.stores:
+            for i, c in enumerate(s.chunks):
+                if not c.proved and any(s.have[b] for b in s.blocks(i)):
+                    self.pin(s, i, prio=1)
+                    self.unpin(s, i)
 
     def shutdown(self):
         with self.lock:
@@ -415,6 +588,17 @@ def header_spans(head):
         return []
     return sorted((hd.data_start + t.offset, hd.data_start + t.offset + t.nbytes, name)
                   for name, t in hd.tensors.items() if t.type in gguflib.TYPES)
+
+
+def small_ranges(head):
+    """[(first byte, end)] of a GGUF's header and its unquantised tensors up to SMALL bytes, in file order; None while `head` is too short
+    to tell; [] for any other file."""
+    spans = header_spans(head)
+    if not spans:
+        return spans
+    hd = gguflib.Header(head)
+    floats = {n for n, t in hd.tensors.items() if t.type in gguflib.TYPES and gguflib.TYPES[t.type][1] == 1 and 0 < t.nbytes <= SMALL}
+    return [(0, hd.data_start)] + [(lo, hi) for lo, hi, name in spans if name in floats]
 
 
 def tensor_hashes(spans, tens, a, data):
@@ -441,6 +625,8 @@ class InOrder(threading.Thread):
         try:
             for i in range(s.n):
                 with cache.lock:
+                    s.at = i
+                    cache.cv.notify_all()
                     while True:
                         c = s.chunks[i]
                         if cache.stop.is_set():
@@ -449,8 +635,9 @@ class InOrder(threading.Thread):
                             raise Fail(c.error)
                         if c.present and not c.inflight:
                             break
-                        if self.finishing.is_set() or i <= s.last_demand + self.lead:
-                            cache._queue(1, s, i)
+                        for j in range(i, min(s.n, i + cache.ahead)):       # several at once, or a slow server leaves it behind the readers
+                            if self.finishing.is_set() or 0 <= s.last_demand and j <= s.last_demand + self.lead:
+                                cache._queue(1, s, j)
                         cache.cv.wait(timeout=1.0)
                 cache.pin(s, i, prio=1)
                 try:
@@ -458,12 +645,6 @@ class InOrder(threading.Thread):
                     data = os.pread(s.fd, n, a)
                 finally:
                     cache.unpin(s, i)
-                h = hashlib.sha256(data).hexdigest()
-                with cache.lock:
-                    c = s.chunks[i]
-                    if c.seen != h:
-                        raise Fail(f"{s.name}: chunk {i} read {h[:16]} where it arrived as {c.seen and c.seen[:16]}")
-                    c.hashed = True
                 whole.update(data)
                 if spans is None:                       # the header first: then which bytes belong to which tensor
                     head += data
@@ -481,6 +662,7 @@ class InOrder(threading.Thread):
             s.whole = str(e)
         finally:
             with cache.lock:
+                s.at = None
                 cache.cv.notify_all()
 
 
@@ -777,30 +959,44 @@ class Session:
             self.cache.add(s)
             self.stores[pins.mount_name(fn)] = seen[f["sha256"]] = s
             if m is None:
-                self.checks.append(InOrder(self.cache, s, max(2, int(a.window * 2**30) // CHUNK // 4)))
+                self.checks.append(InOrder(self.cache, s, max(2, int(a.window * 2**30) // CHUNK // 8)))
         self.fuse = Fuse(self.cache, self.stores, mnt, a.allow_other)
 
     def start(self):
         clear_stale(self.fuse.mnt)
         os.makedirs(self.fuse.mnt, exist_ok=True)
+        for s in self.cache.stores:
+            self.cache.learn(s)
         self.fuse.mount()
         self.server = threading.Thread(target=self.fuse.serve, daemon=True)
         self.server.start()
         for c in self.checks:
             c.start()
 
-    def finish(self, complete=True):
-        """After the folder is unmounted: complete the in-order checks (unless the work failed: then nothing more is
-        downloaded), write manifests, and say what was proved."""
+    def settle(self):
+        """After the work: complete the checks, downloading what they still need. True if every byte that was read is proved."""
+        for c in self.checks:
+            c.finishing.set()
+        with self.cache.lock:
+            self.cache.cv.notify_all()
+        for c in self.checks:
+            c.join()
+        try:
+            self.cache.prove()
+        except Fail:
+            return False                  # finish() says why
+        return self.cache.failure is None and all(s.want is not None or s.whole is True for s in self.cache.stores)
+
+    def write_sums(self, path):
+        """The published files' tensor checksums, a line each: `sha256  tensor`."""
+        with open(path, "w") as f:
+            for s in self.cache.stores:
+                f.writelines(f"{h}  {name}\n" for name, h in s.tensors.items())
+
+    def finish(self):
+        """After the folder is unmounted: write manifests, and say what was proved."""
         self.server.join(timeout=30)
         self.fuse.close()
-        if complete:
-            for c in self.checks:
-                c.finishing.set()
-            with self.cache.lock:
-                self.cache.cv.notify_all()
-            for c in self.checks:
-                c.join()
         self.cache.shutdown()
         for c in self.checks:
             c.join(timeout=10)
@@ -826,7 +1022,7 @@ class Session:
 def common(ap):
     ap.add_argument("--cache", default=os.path.join(HERE, "build", "stream"))
     ap.add_argument("--window", type=float, default=8.0, help="GiB of chunks kept on the disk at most (default 8)")
-    ap.add_argument("--jobs", type=int, default=4)
+    ap.add_argument("--jobs", type=int, default=8, help="downloads at once (default 8: Hugging Face takes a second to start each)")
     ap.add_argument("--allow-other", action="store_true")
     ap.add_argument("--base-url")
     ap.add_argument("--manifests", help="another folder of manifests")
@@ -836,27 +1032,29 @@ def common(ap):
 def progress(session, every=30.0, stop=None):
     while not stop.wait(every):
         stores = {id(s): s for s in session.stores.values()}.values()
-        got = sum(s.fetched for s in stores)
-        print(f"wstream: {gib(got)} downloaded, {gib(session.cache.used())} in the cache", file=sys.stderr, flush=True)
+        got, size = sum(s.fetched for s in stores), sum(s.size for s in stores)
+        print(f"wstream: {gib(got)} downloaded of files of {gib(size)}, {gib(session.cache.used())} in the cache", file=sys.stderr, flush=True)
 
 
-def run_mounted(pins, names, mnt, a, body, complete=lambda rc: not rc):
-    """Mount, run body(), unmount, finish (downloading what the in-order check still needs only if complete(rc)). True if every
-    byte that was read is proved."""
+def run_mounted(pins, names, mnt, a, body, complete=lambda rc: not rc, verify=None):
+    """Mount, run body(), complete the checks (downloading what they still need only if complete(rc)), run verify(session) while the
+    folder is still there, unmount. (body's result, True if every byte that was read is proved, verify's result or None if it didn't run)."""
     sess = Session(pins, names, mnt, a)
     sess.start()
     stop = threading.Event()
     threading.Thread(target=progress, args=(sess, 30.0, stop), daemon=True).start()
-    rc = None
+    rc = checked = None
     try:
         rc = body()
+        if complete(rc) and sess.settle() and verify:
+            checked = verify(sess)
     finally:
         stop.set()
         unmount(sess.fuse.mnt)
-        ok, lines = sess.finish(complete=complete(rc))
+        ok, lines = sess.finish()
         print("wstream: what was read, and how it was checked:")
         print("\n".join(lines))
-    return rc, ok
+    return rc, ok, checked
 
 
 def cmd_mount(a):
@@ -871,7 +1069,7 @@ def cmd_mount(a):
         while not done.wait(1.0) and os.path.ismount(a.mountpoint):
             pass
         return 1 if done.is_set() else None      # stopped by hand: nothing more is downloaded to finish the checks
-    _, ok = run_mounted(pins, names, a.mountpoint, a, body)
+    _, ok, _ = run_mounted(pins, names, a.mountpoint, a, body)
     return 0 if ok else 1
 
 
@@ -889,7 +1087,7 @@ def cmd_build(a):
         raise Fail(f"{out} exists; move it aside first (nothing is overwritten)")
     work = os.path.join(a.cache, "work", a.pack)
     mnt = os.path.join(work, "mnt")
-    values = {"out": out, "mnt": mnt, "here": HERE}
+    values = {"out": out, "mnt": mnt, "here": HERE, "sums": os.path.join(work, "tensors.sha256")}
     for role, names in p.get("small", {}).items():
         d = os.path.join(work, role)
         print(f"== small files: {role}")
@@ -909,18 +1107,26 @@ def cmd_build(a):
     print(f"== streaming {', '.join(pins.mount_name(n) for n in names)}: {gib(sum(pins.files[n]['size'] for n in names))}, "
           f"at most {a.window:g} GiB of it on the disk at once")
     print("== " + " ".join(cmd))
-    rc, ok = run_mounted(pins, names, mnt, a, lambda: subprocess.run(cmd, cwd=HERE, env=env).returncode,
-                         complete=lambda rc: rc == 0 and os.path.exists(out))
+
+    def verify(sess):
+        """The pack's own check, with the published tensors' checksums, so that it downloads nothing again."""
+        sess.write_sums(values["sums"])
+        venv = dict(os.environ, **{k: fill(str(v), values) for k, v in p.get("verify_env", {}).items()})
+        return subprocess.run([fill(x, values) for x in p["verify"]], cwd=HERE, env=venv).returncode
+
+    rc, ok, checked = run_mounted(pins, names, mnt, a, lambda: subprocess.run(cmd, cwd=HERE, env=env).returncode,
+                                  complete=lambda rc: rc == 0 and os.path.exists(out), verify=verify if p.get("verify") else None)
     if rc == 0 and not os.path.exists(out):
         print("wstream: the script wrote no pack (a plan only?), so the files weren't checked to their end")
         return 0
     if rc != 0:
         print(f"wstream: the pack's script failed (exit {rc})", file=sys.stderr)
         return rc or 1
-    if not ok:
+    if not ok or checked:
         if os.path.exists(out):
             os.replace(out, out + ".unverified")
-        print(f"wstream: the downloaded bytes didn't check out: {out} was renamed {os.path.basename(out)}.unverified; don't use it",
+        why = "the downloaded bytes didn't check out" if not ok else f"the pack's own check failed (exit {checked})"
+        print(f"wstream: {why}: {out} was renamed {os.path.basename(out)}.unverified; don't use it",
               file=sys.stderr)
         return 1
     print(f"wstream: {out} is built from bytes that match the pins")

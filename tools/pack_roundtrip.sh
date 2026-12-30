@@ -15,6 +15,9 @@
 # MODEL is the pack's name for rewrites.toml (default: PACK.rad less .rad); tools/pack.sh gives the name it packed under.
 # Where the SDK's headers declare the encoding functions without defining them, RADIANCE_SRC (a Radiance checkout at the
 # version sources.toml names) gives core/format/encoding.cpp, as for tests/run.sh.
+# SUMS=FILE (lines of `sha256  tensor`, the published file's) checks the quantised tensors against those checksums instead of the GGUF's
+# data, which is then not read: only its header and its unquantised tensors are. tools/wstream.py gives it, so a streamed build downloads
+# nothing again to check its pack.
 # Writes WORK/roundtrip/: the listings, jobs, results, build.log, report.jsonl (one JSON line a tensor, a summary last) and
 # summary.txt, the lines it prints, which `tools/checks.py record roundtrip` takes as the release check's log.
 set -eu
@@ -33,6 +36,7 @@ mm=$mdir/mmproj-Qwen3.8-Flash-Next-BF16.gguf
 work=${WORK:-$here/build/pack}
 [ -f "$work/sources.jsonl" ] && [ -d "$work/skel" ] || die "no sources.jsonl and skel/ in $work: PACK_PLAN=1 tools/pack.sh writes them"
 podman image exists "$SDK" || die "no $SDK image: tools/build.sh builds it"
+[ -z "${SUMS:-}" ] || [ -s "$SUMS" ] || die "no checksums at $SUMS"
 [ -z "${RADIANCE_SRC:-}" ] || [ -f "$RADIANCE_SRC/core/format/encoding.cpp" ] || die "RADIANCE_SRC has no core/format/encoding.cpp: give a checkout, or leave it unset"
 rt=$work/roundtrip; rm -rf "$rt"; mkdir -p "$rt"
 
@@ -42,7 +46,7 @@ src=(); rs=()
 podman run --rm --network none -v "$here:/p:ro" -v "$rt:/w" "${rs[@]}" "$SDK" sh -c '
   inc="-I /opt/radiance/include/radiance -I /p/vendor/libquant -I /p/plugins/ggufimport"
   [ $# -eq 0 ] || inc="$inc -I /radiance/core -I /radiance/core/format"
-  g++-14 -std=c++20 -O2 $inc -o /w/pack_roundtrip /p/tools/pack_roundtrip.cpp \
+  g++-14 -std=c++20 -O2 -pthread $inc -o /w/pack_roundtrip /p/tools/pack_roundtrip.cpp \
       /p/vendor/libquant/lq_ggml_planes.cpp /p/vendor/libquant/lq_ggml_tables.cpp "$@"' sh "${src[@]}" > "$rt/build.log" 2>&1 \
   || die "the build failed (see $rt/build.log; if it lacks rad_enc_* definitions, set RADIANCE_SRC)"
 [ -z "${RADIANCE_SRC:-}" ] || echo "RADIANCE_SRC at $(git -C "$RADIANCE_SRC" describe --tags --always 2>/dev/null || echo '?')" | tee -a "$rt/build.log"
@@ -64,9 +68,10 @@ fi
 python3 -I "$here/tools/pack_roundtrip.py" plan --pack "$pack" --list "$rt/pack.list" --planes "$rt/pack.planes" --gguf "$gguf" \
     --sources "$work/sources.jsonl" --jobs "$rt/jobs" --state "$rt/state.json" --model "${MODEL:-$(basename "$pack" .rad)}" \
     "${opt[@]}"
-echo "== rebuilding the GGUF's blocks from the pack"
+sums=(); [ -z "${SUMS:-}" ] || { cp "$SUMS" "$rt/sums"; sums=(/w/sums); }
+echo "== rebuilding the GGUF's blocks from the pack${SUMS:+, each tensor against the published sha256}"
 podman run --rm --network none -i -v "$rt:/w:ro" -v "$(dirname "$pack"):/r:ro" -v "$mdir:/m:ro" "$SDK" \
-    /w/pack_roundtrip "/r/$(basename "$pack")" "/m/$(basename "$gguf")" < "$rt/jobs" > "$rt/results" \
+    /w/pack_roundtrip "/r/$(basename "$pack")" "/m/$(basename "$gguf")" "${sums[@]}" < "$rt/jobs" > "$rt/results" \
   || die "tools/pack_roundtrip stopped (see $rt/results)"
 set -o pipefail
 python3 -I "$here/tools/pack_roundtrip.py" report --state "$rt/state.json" --results "$rt/results" --out "$rt/report.jsonl" \

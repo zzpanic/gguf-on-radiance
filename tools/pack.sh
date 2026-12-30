@@ -21,7 +21,8 @@
 # donor.list. A plan-only pass runs first, so a rule the plugins refuse stops before anything is written
 # (PACK_PLAN=1 stops after it). The
 # finished pack is checked for empty weights (tools/check_pack.py), then rebuilt into the GGUF's tensors and compared with
-# them (tools/pack_roundtrip.sh: needs the SDK image, and RADIANCE_SRC where its headers say so).
+# them (tools/pack_roundtrip.sh: needs the SDK image, and RADIANCE_SRC where its headers say so). PACK_ROUNDTRIP=later leaves that
+# last step to tools/wstream.py, which knows the published checksums and needn't read the GGUF again.
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
 IMAGE=docker.io/stilldeadcode/radiance:2.14.0
@@ -106,6 +107,9 @@ h=$(grep -c "blk\.48\.\|mtp\." "$work/pack.list" || true)
 echo "packed $out ($(du -h "$out" | cut -f1)); draft head weights: $h"
 [ -z "$donor" ] || [ "$h" -gt 0 ] || die "the pack has no draft head; see $work/convert.log"
 python3 -I "$here/tools/check_pack.py" "$work/pack.list" "$out" || die "don't use $out"
+if [ "${PACK_ROUNDTRIP:-}" = later ]; then   # tools/wstream.py runs it once the files' checksums are proved, against those
+  sha256sum "$out" | tee "$work/pack.sha256"; exit 0
+fi
 echo "== round trip: every GGUF tensor rebuilt from the pack (tools/pack_roundtrip.sh)"
 WORK=$work MODEL=$name "$here/tools/pack_roundtrip.sh" "$out" "$mdir" "${donor:---no-mtp}" || die "the round trip failed or could not run: don't use $out"
 sha256sum "$out" | tee "$work/pack.sha256"

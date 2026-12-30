@@ -27,7 +27,8 @@ tools/wstream.py build hy4.1-flash-iq2_xxs
 ```
 
 builds a pack straight from its publisher's files. The large files are downloaded while the converter reads them, so no whole GGUF is
-ever on the disk, and nothing is left to delete afterwards. **One whole pack has been built with it so far:** Hy4.1-flash Q2_K_XL, in 1 hour 50 minutes, every file matching its checksum; it fetched 209 GB for 188, as some pieces are needed twice. v0.1.7's own copy of the script has a fault that fetches everything many times over: use a newer one. Every pack in `streams.toml` builds this way: the four Hy4.1-flash builds
+ever on the disk, and nothing is left to delete afterwards. **Two packs have been built with it from Hugging Face so far,** every file matching its checksum: Hy4.1-flash Q2_K_XL and Flash-Next Coder, each in 1 hour 50 minutes. The script has since been changed to download each
+byte once: the Coder then took 34 minutes and 59 GB, against 170 GB before ([record](attempts/2026-12-30-streaming-once.md)). v0.1.7's and v0.1.8's own copies fetch much of a pack several times over: use a newer one. Every pack in `streams.toml` builds this way: the four Hy4.1-flash builds
 (`hy4.1-flash-iq2_xxs`, `-iq2_s`, `-q2_k_xl`, `-q3_k_s`) and the five Flash-Next ones (`qwen3.8-flash-next-coder-iq1_m`,
 `qwen3.8-flash-next-iq3_s`, `-iq3_xxs`, `-iq2_xs`, `-q2_0`). `tools/wstream.py plan` lists them with what each downloads.
 
@@ -41,13 +42,16 @@ written elsewhere is served with `MODEL=PATH`.
 
 **RAM:** under 1 GB for the downloader, besides what the pack script takes.
 
-**Downloads:** every byte at least once (174 GB for Hy4.1-flash IQ2_XXS). A piece read again after it left the window is fetched
-again. Flash-Next's round trip reads both shards a second time, so a Flash-Next pack downloads its GGUF twice.
+**Downloads:** every byte once (59 GB for the Coder, 174 GB for Hy4.1-flash IQ2_XXS). The last lines say what each file took. A piece
+read again after it left the window is fetched again, which a normal build doesn't do. The small tensors, which are read before the
+conversion and after it, are fetched first and kept (up to half the window). Flash-Next's [round trip](#the-round-trip) compares with the
+checksums of the published tensors, so it downloads nothing.
 
 **What is checked.** Every file is pinned in `streams.toml`: the repository's revision, the file's size and its sha256. Without a
 manifest, a second reader hashes each file in order, and the whole file's sha256 must equal the pin; every piece must arrive the same
 each time it is fetched. A pack built from bytes that fail is renamed `OUT.rad.unverified`, and the build fails. With a manifest (the
-sha256 of every 32 MiB piece and every tensor), each piece is checked as it arrives, before anything reads it. A streamed build leaves
+sha256 of every 32 MiB piece and every tensor), each piece is checked as it arrives, before anything reads it; the small tensors fetched
+by themselves are checked once the rest of their piece is here, and wrong ones stop the build. A streamed build leaves
 one in `build/stream/manifests/` for the next; `tools/wstream.py manifest FILE OUT.json` makes one from a local copy; manifests kept
 in `streams/` serve everyone.
 
@@ -58,7 +62,7 @@ build starts its conversion again, reusing the pieces still in the cache.
 
 A build killed while it was still planning can be started again with the same command. Once the pack is being written, delete the unfinished `.rad` and its `.journal` first: it starts from the beginning.
 
-Options: `--window GIB`, `--jobs N` (downloads at once, 4), `--out PATH`, `--allow-other` (when the converter's container runs as
+Options: `--window GIB`, `--jobs N` (downloads at once, 8), `--out PATH`, `--allow-other` (when the converter's container runs as
 another user than you, such as root's podman; needs `user_allow_other` in `/etc/fuse.conf`), `--base-url URL` (a mirror laid out as Hugging Face is). `HF_TOKEN` is sent to
 huggingface.co only. `tools/wstream.py mount PACK DIR` shows a pack's files in DIR for any other tool until it is unmounted, and
 `tools/wstream.py check` compares the pins with the repositories.
@@ -173,7 +177,11 @@ checked value by value and listed as CONVERTED.
 For a pack made before, write those without converting (`PACK_PLAN=1 tools/pack.sh MODELDIR DONOR.rad /tmp/unused.rad`), then
 run it. Where the SDK's headers declare Radiance's encoding functions without defining them, set `RADIANCE_SRC` to a Radiance
 checkout at the version `sources.toml` names. It reads the pack and the GGUF whole: for Flash-Next Coder, about as long as the
-disks take to read 120 GB. The report is `build/pack/roundtrip/report.jsonl`, a line a tensor and a summary last.
+disks take to read 120 GB.
+
+A streamed build runs it after the downloads' checksums are proved, with `SUMS=FILE`: the published sha256 of every tensor. Each quantised tensor
+is then put together from the pack's rows and hashed, and the GGUF's own copy isn't read: only its header and small tensors are, which are
+still there. A changed bit fails both ways (`tests/pack_roundtrip_test.sh` runs its cases both ways). The report is `build/pack/roundtrip/report.jsonl`, a line a tensor and a summary last.
 
 ## Check the pack
 
