@@ -27,8 +27,8 @@ tools/wstream.py build hy4.1-flash-iq2_xxs
 ```
 
 builds a pack straight from its publisher's files. The large files are downloaded while the converter reads them, so no whole GGUF is
-ever on the disk, and nothing is left to delete afterwards. **Two packs have been built with it from Hugging Face so far,** every file matching its checksum: Hy4.1-flash Q2_K_XL and Flash-Next Coder, each in 1 hour 50 minutes. The script has since been changed to download each
-byte once: the Coder then took 34 minutes and 59 GB, against 170 GB before ([record](attempts/2026-12-30-streaming-once.md)). v0.1.7's and v0.1.8's own copies fetch much of a pack several times over: use v0.1.9 or newer. Every pack in `streams.toml` builds this way: the four Hy4.1-flash builds
+ever on the disk, and nothing is left to delete afterwards. **Four packs have been built with it from Hugging Face so far,** every file matching its checksum: Hy4.1-flash Q2_K_XL and IQ2_S, Flash-Next Coder and IQ2_XS. Each byte is downloaded
+once: the Coder took 34 minutes and 59 GB ([record](attempts/2026-12-30-streaming-once.md)). Use v0.1.10 or newer: v0.1.7's and v0.1.8's own copies fetch much of a pack several times over, and v0.1.9's stops at once on a Flash-Next pack in a fresh clone (`mkdir -p build/stream` gets past it). Every pack in `streams.toml` builds this way: the four Hy4.1-flash builds
 (`hy4.1-flash-iq2_xxs`, `-iq2_s`, `-q2_k_xl`, `-q3_k_s`) and the five Flash-Next ones (`qwen3.8-flash-next-coder-iq1_m`,
 `qwen3.8-flash-next-iq3_s`, `-iq3_xxs`, `-iq2_xs`, `-q2_0`). `tools/wstream.py plan` lists them with what each downloads.
 
@@ -44,7 +44,7 @@ written elsewhere is served with `MODEL=PATH`.
 
 **Downloads:** every byte once (59 GB for the Coder, 174 GB for Hy4.1-flash IQ2_XXS). The last lines say what each file took. A piece
 read again after it left the window is fetched again, which a normal build doesn't do. The small tensors, which are read before the
-conversion and after it, are fetched first and kept (up to half the window). Flash-Next's [round trip](#the-round-trip) compares with the
+conversion and, for Flash-Next, after it, are fetched first and kept (up to half the window) for as long as something reads them. Flash-Next's [round trip](#the-round-trip) compares with the
 checksums of the published tensors, so it downloads nothing.
 
 **What is checked.** Every file is pinned in `streams.toml`: the repository's revision, the file's size and its sha256. Without a

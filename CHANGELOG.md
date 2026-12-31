@@ -3,6 +3,14 @@
 One entry per release. Each release's notes (what is in it, what was checked, the known limits) are in
 `docs/releases/`; what was tried and dropped along the way is in [docs/attempts/README.md](docs/attempts/README.md).
 
+## v0.1.10 (31 Dec 2026)
+
+For Radiance 2.14.0 (plugin ABI 54), gfx1201. [Release notes](docs/releases/v0.1.10.md). Two repairs to building packs while they download; the compiled plugins are the same files.
+
+- **Fixed: `tools/wstream.py build` stopped at once in a fresh clone** for every Flash-Next pack: it didn't make the folder for the draft head.
+- **Fixed: a Hy4.1-flash pack fetched part of its GGUF twice** (1.1 GiB of 171 for IQ2_S).
+- **The trace tools** follow the current kernel signatures, and the kernels were assessed on all five v0.1.6 traces ([record](docs/attempts/2026-12-30-kernel-assessment.md)).
+
 ## v0.1.9 (30 Dec 2026)
 
 For Radiance 2.14.0 (plugin ABI 54), gfx1201. [Release notes](docs/releases/v0.1.9.md). A repair to building packs while they download; the compiled plugins are the same files.

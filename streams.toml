@@ -126,7 +126,7 @@ out = "build/model/hy4.1-flash-iq2_s.rad"
 command = ["tools/hy41_pack.sh", "{gguf}", "{engram}", "{hf}", "{out}", "{draft}", "{vision}"]
 pack_gb = 186
 work_gb = 4
-note = "Never packed or served: every type has a kernel."
+note = "Built by streaming on 30 Dec 2026, never served: every type has a kernel."
 [packs."hy4.1-flash-iq2_s".stream]
 gguf = "hy41-iq2_s"
 engram = "hy41-engram"

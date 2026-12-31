@@ -114,7 +114,7 @@ step, and keeps an int8 KV cache. [docs/SERVE.md](docs/SERVE.md) explains each s
 ## Install the prebuilt plugins
 
 This saves the build, not the pack. Download the tarball and its `.sha256` from
-[Releases](https://github.com/zzpanic/gguf-on-radiance/releases). v0.1.7 to v0.1.9 need the 2.14.0 image, v0.1.6 the 2.13.0 image, v0.1.5 the 2.12.0 or 2.12.1 image, releases up to v0.1.4 the 2.10.1 image.
+[Releases](https://github.com/zzpanic/gguf-on-radiance/releases). v0.1.7 to v0.1.10 need the 2.14.0 image, v0.1.6 the 2.13.0 image, v0.1.5 the 2.12.0 or 2.12.1 image, releases up to v0.1.4 the 2.10.1 image.
 
 ```
 sha256sum -c gguf-on-radiance-*.tar.gz.sha256

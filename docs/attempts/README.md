@@ -342,6 +342,7 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 |---|---|
 | [Where the downloads went](2026-12-30-streaming-once.md#where-the-downloads-went) | **four causes found and removed: 55.2 GiB downloaded for the Coder's 55.2 GiB instead of 158.1, the same pack to the byte** |
 | [How it was tested without downloading the model again](2026-12-30-streaming-once.md#how-it-was-tested-without-downloading-the-model-again) | the originals were rebuilt from the pack and served from this machine |
+| [Two more packs, and two more faults](2026-12-30-streaming-once.md#two-more-packs-and-two-more-faults) | **both packs are right; a fresh clone couldn't build Flash-Next, and Hy4.1-flash fetched 1.1 GiB of 171 twice: both repaired in v0.1.10** |
 
 ### [Earlier write-offs, and tests that could not measure](earlier-write-offs.md)
 

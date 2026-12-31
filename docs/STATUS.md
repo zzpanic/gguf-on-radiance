@@ -1,11 +1,11 @@
 # Where the work stands
 
-Updated 30 December 2026. Rewritten as things change; the history is in [worklog/](worklog/).
+Updated 31 December 2026. Rewritten as things change; the history is in [worklog/](worklog/).
 
 **Goal:** Flash-Next Coder as fast as possible on one R9700. Since 24 December this is an experiment in kernel tuning: how close to the card's limits can
 every kernel of the five models get, within about KL 0.02 of the exact kernels as guidance? No release date; a release happens when there is something worth having.
 
-**Now:** v0.1.9 is released (30 Dec): v0.1.7's plugins with a streamed pack builder that downloads each byte once, on Radiance 2.14.0 (plugin ABI 54): Hy4.1-flash as a second model family (56.9 tok/s), packs built as they download, all else as in v0.1.6 ([RESULTS.md](RESULTS.md), [notes](releases/v0.1.9.md)). The faster path is on for all five Flash-Next packs, within the guidance on accuracy.
+**Now:** v0.1.10 is released (31 Dec): v0.1.7's plugins on Radiance 2.14.0 (plugin ABI 54), with a streamed pack builder that downloads each byte once; v0.1.10 repairs it for a fresh clone and for Hy4.1-flash. Hy4.1-flash as a second model family (56.9 tok/s), packs built as they download, all else as in v0.1.6 ([RESULTS.md](RESULTS.md), [notes](releases/v0.1.10.md)). The faster path is on for all five Flash-Next packs, within the guidance on accuracy.
 The live server still runs v0.1.6, on the Radiance before this one.
 
 ## Waits for the maintainer

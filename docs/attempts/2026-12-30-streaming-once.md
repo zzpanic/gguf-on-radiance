@@ -50,4 +50,24 @@ Outcome: the originals were rebuilt from the pack and served from this machine
 
 In the last run every file matched its published sha256, and the round trip rebuilt all 24,879 weights and matched each tensor's checksum.
 
-**Not tested:** Hy4.1-flash (the same code; it has no round trip, and its script reads its files in one more order); a window below 8 GiB on a real pack.
+**Not tested then:** Hy4.1-flash (the same code; it has no round trip, and its script reads its files in one more order), and a window below 8 GiB on a real pack. Hy4.1-flash came the same evening:
+
+## Two more packs, and two more faults
+
+Outcome: **both packs are right; a fresh clone couldn't build Flash-Next, and Hy4.1-flash fetched 1.1 GiB of 171 twice: both repaired in v0.1.10**
+
+The maintainer asked for v0.1.9's script to be tried on two more packs, from a fresh clone, written to a hard disk at 18 MB/s at most (so the times say nothing about the script):
+
+| Pack | Downloaded | Twice | Time | Checked |
+|---|---|---|---|---|
+| Flash-Next IQ2_XS | 64.2 GiB | nothing | 1 h 50 min | three files' sha256; 49,455 weights rebuilt from the pack |
+| Hy4.1-flash IQ2_S | 170.8 GiB | 1.1 GiB | 3 h 6 min | four files' sha256; 43,667 weights, none empty |
+
+1. **Every Flash-Next build stopped at once in a fresh clone.** The draft head is fetched to `build/stream/`, and nothing made that folder. Every earlier build ran in a clone that had it. The builder makes it now, and the test's own prepared file goes to a folder that isn't there.
+2. **Hy4.1-flash's small tensors held half the window to no use.** They were kept to the end for the round trip, which this model doesn't have: 4 GiB. `rad-convert` takes the experts first, then the 118 GiB lookup table, and the 2.7 GiB of other matrices last. Those came with the experts
+   and had to wait two hours for the table to go by, in what was left of the window; those of the first dozen layers were pushed out and fetched again in the last minutes. Now small tensors go once they are read, their whole piece was checked and the checksum reader is past
+   it, when the pack has no check of its own. The header always stays.
+
+**How it was tested:** the build replayed at its real layout (the four files' headers), with pieces of 4 KiB, Hugging Face's delays scaled down and a third of the table: 0.3 GiB twice with a manifest and 1.0 without for v0.1.9's script, nothing with the repair. A shorter form is in `tests/wstream_test.py`: 0 MiB
+in six runs on an overloaded machine, against 736 to 952.
+**Not tested:** a whole Hy4.1-flash build with the repair.
