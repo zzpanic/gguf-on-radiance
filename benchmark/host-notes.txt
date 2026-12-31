@@ -3,7 +3,7 @@
 # HOST_NOTES=FILE names another machine's. No host names or addresses here: the notes are published with the results.
 gpu=AMD Radeon AI PRO R9700 32 GB (gfx1201)
 gpu_power_cap=300 W
-gpu_voltage_offset=-50 mV
+gpu_voltage_offset=0 mV
 gpu_driver=amdgpu 6.19.14 (31.40)
 cpu=Intel Core i5-7600 (4 cores, 4 threads)
 ram=40 GB for the VM; host 4 x 16 GB DDR4-2400, dual channel
