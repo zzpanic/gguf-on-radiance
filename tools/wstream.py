@@ -20,7 +20,8 @@ directly: no library to install; fusermount3, from the fuse3 package, mounts it 
 most --window GiB of chunks stay on the disk, the least recently read go first; a chunk read again after it went is fetched again.
 Each byte is to be fetched once. A GGUF's header and its small unquantised tensors, which the skeleton reads all through the file and
 the pack's check reads again at the end, are fetched by themselves at the start and kept (up to half the window). And the pack's check
-(`verify` in streams.toml) runs last, against the checksums of the published tensors, so it needs none of the large ones again.
+(`verify` in streams.toml) runs last, against the checksums of the published tensors, so it needs none of the large ones again. A pack
+without one (Hy4.1-flash) reads the small ones once: they go like the rest, and their room holds what is still to be read.
 
 What is checked. With a manifest (the checksum of every chunk, from `manifest` on a copy, kept in streams/, or left by an earlier streamed build
 in build/stream/manifests/), every chunk is checked as it arrives, before anything reads it; only what was fetched by itself is
@@ -201,6 +202,7 @@ class Store:
         self.nb = (size + BLOCK - 1) // BLOCK
         self.chunks = [Chunk() for _ in range(self.n)]
         self.have, self.keep = bytearray(self.nb), bytearray(self.nb)
+        self.head = 0                                              # the blocks of a GGUF's header, always kept: every program opens it anew
         self.read, self.parts = bytearray(self.nb), {}             # read by the pack's script; {block: the ranges read of it so far}
         self.got = bytearray(self.nb)                              # ever fetched, to count what is fetched again
         self.want = manifest["chunks"] if manifest else None       # pinned chunk checksums
@@ -299,6 +301,7 @@ class Cache:
         self.failure = None
         self.reserved = 0
         self.recent = collections.OrderedDict()        # (store, index) of the chunks read last: an eighth of the window
+        self.again = True                  # small tensors are read again at the end, by the pack's check: they stay until then
         self.workers = [threading.Thread(target=self._worker, daemon=True) for _ in range(jobs)]
         for w in self.workers:
             w.start()
@@ -322,6 +325,7 @@ class Cache:
             if k >= s.nb:
                 break
             k *= 4
+        s.head = min(k, s.nb)
         with self.lock:
             room = self.window // 2 - self.kept()
             for lo, hi in small or []:
@@ -337,7 +341,8 @@ class Cache:
     # -- room
 
     def _evict_for(self, need, keep):
-        """Under the lock: punch out blocks, least recently read chunk first, until `need` more bytes fit. False if they can't. Kept blocks stay.
+        """Under the lock: punch out blocks, least recently read chunk first, until `need` more bytes fit. False if they can't. Kept blocks stay,
+        to the end if something reads them again (`again`), else until they and all of their chunk were read and checked (_spent).
         What has been read goes before what hasn't: rad-convert goes through the file twice, the experts and then the other
         matrices, and what came with the first and waits for the second would be fetched again. The chunks read last go after both.
         Preferring chunks already through the in-order check threw out the ones in use: on 29 December that fetched 230 GiB for the
@@ -357,13 +362,20 @@ class Cache:
                 bs = s.blocks(i)
                 if turn != "any" and ((s, i) in self.recent or (s, i) in soon) or s.have.find(1, bs.start, bs.stop) < 0:
                     continue
-                for lo, hi in runs(b for b in bs if s.have[b] and not s.keep[b] and (turn != "read" or s.done(b))):
+                spent = self._spent(s, i)
+                for lo, hi in runs(b for b in bs if s.have[b] and (spent and b >= s.head and s.done(b) if s.keep[b] else turn != "read" or s.done(b))):
                     if punch(s.fd, lo * BLOCK, min(hi * BLOCK, s.size) - lo * BLOCK):
                         for b in range(lo, hi):
                             s.have[b] = 0
                         s.chunks[i].present = s.chunks[i].checked = False
                         free += (hi - lo) * BLOCK
         return free >= need
+
+    def _spent(self, s, i):
+        """Under the lock: chunk i's kept blocks may go once read: nothing reads them again, the whole chunk was here and checked, and the
+        in-order check, if there is one, is past it. Hy4.1-flash has no check of its own at the end, and its small tensors held half
+        the window to no use while the lookup table went by: the matrices waiting behind it were pushed out and fetched again."""
+        return not self.again and s.chunks[i].proved and (s.at is None or i < s.at)
 
     def _backlog(self, stores=None):
         """Under the lock: the chunks here that an in-order check comes to within a window's length."""
@@ -1036,10 +1048,12 @@ def progress(session, every=30.0, stop=None):
         print(f"wstream: {gib(got)} downloaded of files of {gib(size)}, {gib(session.cache.used())} in the cache", file=sys.stderr, flush=True)
 
 
-def run_mounted(pins, names, mnt, a, body, complete=lambda rc: not rc, verify=None):
+def run_mounted(pins, names, mnt, a, body, complete=lambda rc: not rc, verify=None, again=True):
     """Mount, run body(), complete the checks (downloading what they still need only if complete(rc)), run verify(session) while the
-    folder is still there, unmount. (body's result, True if every byte that was read is proved, verify's result or None if it didn't run)."""
+    folder is still there, unmount. `again`: the small tensors are read more than once, so they are kept to the end.
+    (body's result, True if every byte that was read is proved, verify's result or None if it didn't run)."""
     sess = Session(pins, names, mnt, a)
+    sess.cache.again = again
     sess.start()
     stop = threading.Event()
     threading.Thread(target=progress, args=(sess, 30.0, stop), daemon=True).start()
@@ -1100,6 +1114,7 @@ def cmd_build(a):
         values[role] = path
         if not os.path.exists(path):
             print(f"== {role}")
+            os.makedirs(os.path.dirname(path), exist_ok=True)          # build/stream isn't there yet in a fresh clone
             subprocess.run([fill(x, values) for x in prep["command"]], cwd=HERE, check=True)
     cmd = [fill(x, values) for x in p["command"]]
     env = dict(os.environ, **{k: fill(str(v), values) for k, v in p.get("env", {}).items()})
@@ -1115,7 +1130,8 @@ def cmd_build(a):
         return subprocess.run([fill(x, values) for x in p["verify"]], cwd=HERE, env=venv).returncode
 
     rc, ok, checked = run_mounted(pins, names, mnt, a, lambda: subprocess.run(cmd, cwd=HERE, env=env).returncode,
-                                  complete=lambda rc: rc == 0 and os.path.exists(out), verify=verify if p.get("verify") else None)
+                                  complete=lambda rc: rc == 0 and os.path.exists(out), verify=verify if p.get("verify") else None,
+                                  again=bool(p.get("verify")))
     if rc == 0 and not os.path.exists(out):
         print("wstream: the script wrote no pack (a plan only?), so the files weren't checked to their end")
         return 0

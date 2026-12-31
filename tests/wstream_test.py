@@ -7,6 +7,7 @@ drop connections and send wrong bytes), small GGUFs, and 1 MiB chunks so a few M
 Checked: pinned small files, the mount read whole, through gguflib's mmap and through ggufimport's own reader (gguf_src.h, compiled
 here), a window smaller than the file, dropped connections, a server whose bytes change, the in-order check and the manifests it
 leaves, a manifest checking chunks as they arrive, and `build` keeping or refusing a pack."""
+import concurrent.futures
 import hashlib
 import http.server
 import json
@@ -132,7 +133,7 @@ def pins(path, files, small, cmd):
         lines.append(f'[files.{name}]\nrepo = "m"\npath = "{rel}"\nsize = {size}\n' + (f'sha256 = "{sha}"\n' if sha else f'git_oid = "{oid}"\n'))
     lines.append('[packs.t]\nout = "unused.rad"\ncommand = ' + json.dumps(cmd) + '\n[packs.t.stream]\ngguf = "big"\nother = "big2"\n'
                  '[packs.t.small]\nhf = ' + json.dumps(small) + "\n"
-                 '[packs.t.prepare.donor]\npath = "' + os.path.join(os.path.dirname(path), "donor.bin") + '"\ncommand = '
+                 '[packs.t.prepare.donor]\npath = "' + os.path.join(os.path.dirname(path), "not", "there", "yet", "donor.bin") + '"\ncommand = '
                  + json.dumps([sys.executable, "-c", "import sys; open(sys.argv[1], 'w').write('d')", "{donor}"]) + "\n")
     with open(path, "w") as f:
         f.write("\n".join(lines))
@@ -241,7 +242,7 @@ def once_tests(tmp, srv, files_dir, src, src2, sha):
     def write_pins(check_cmd):
         with open(pins2, "w") as f:
             f.write(toml[:at] + toml[end:] + '[packs.t]\nout = "unused.rad"\ncommand = ' + json.dumps([*step, "pack", "{gguf}", "{other}", "{out}"])
-                    + "\nverify = " + json.dumps(check_cmd) + '\nverify_env = { SUMS = "{sums}", MODEL = "t" }\n'
+                    + ("\nverify = " + json.dumps(check_cmd) + '\nverify_env = { SUMS = "{sums}", MODEL = "t" }\n' if check_cmd else "\n")
                     + '[packs.t.stream]\ngguf = "big3"\nother = "big2"\n')
     write_pins([*step, "check", "{gguf}", "{other}", "{out}", want])
     size = os.path.getsize(src) + os.path.getsize(src2)
@@ -262,6 +263,13 @@ def once_tests(tmp, srv, files_dir, src, src2, sha):
     p, out, times = build("manifest", *man)
     check(p.returncode == 0 and os.path.exists(out) and times < 1.03, f"once: the same with a manifest ({times:.2f} times)")
 
+    write_pins(None)
+    for name, more in (("no-check", []), ("no-check-manifest", man)):
+        p, out2, times = build(name, *more)
+        check(p.returncode == 0 and os.path.exists(out2) and open(out2).read() == open(out).read() and times < 1.03,
+              f"once: a pack without a check of its own lets its small tensors go, and is the same ({name}, {times:.2f} times)")
+    write_pins([*step, "check", "{gguf}", "{other}", "{out}", want])
+
     norm = g.tensors["blk.3.attn_norm.weight"].offset
     rel = os.path.relpath(src, files_dir)
     for name, more in (("bad", []), ("bad-manifest", man)):
@@ -280,7 +288,7 @@ import concurrent.futures, itertools, sys, threading, time
 sys.path.insert(0, sys.argv[1])
 import wstream as w
 w.AROUND = 1                              # a block is 1 MiB at the real size, more than the kernel reads around
-B, manifest = w.BLOCK, sys.argv[3] == "manifest"
+B, manifest, hy41 = w.BLOCK, sys.argv[3] == "manifest", sys.argv[5] == "Hy4.1-flash"
 fetched = [0]
 def fake(url, start, length, size, sink, timeout=60, stop=None):
     time.sleep(0.006 + 0.024 * length / w.CHUNK)            # Hugging Face: over a second to begin, then about 6 MB/s: 7 s a chunk, here 30 ms
@@ -294,56 +302,67 @@ def store(name, blocks):
     s = w.Store(c, name, "u", blocks * B, name * 64, {"chunks": [zero] * (n - 1) + [last]} if manifest else None)
     c.add(s)
     return s
-# Flash-Next Coder's first shard: 800 MiB of tables, then 48 layers of small tensors, matrices and the experts' three tensors
-at, small, other, layers = 800, [], [(0, 800)], []
-for _ in range(48):
-    small.append((at, at + 31)); at += 31
-    other.append((at, at + 34)); at += 34
+# in MiB. Flash-Next Coder's first shard: 800 of tables, then 48 layers of small tensors, matrices and the experts' three tensors; and the
+# second: the n-gram table. Hy4.1-flash IQ2_S: 41 layers, its lookup table (a sixth of it: it only has to go by), and the draft and the images, all small
+first, count, n_small, n_other, n_experts, n_table, n_draft = (0, 41, 80, 68, (390, 397, 397), 20000, 2620) if hy41 else (800, 48, 31, 34, (204, 148, 148), 27466, 0)
+at, small, other, layers = first, [], [(0, first)], []
+for _ in range(count):
+    small.append((at, at + n_small)); at += n_small
+    other.append((at, at + n_other)); at += n_other
     t = []
-    for n in (204, 148, 148):
+    for n in n_experts:
         t.append((at, at + n)); at += n
     layers.append(t)
-one, two = store("1", at), store("2", 27466)               # and the second: the n-gram table
-for lo, hi in small:
-    for b in range(lo, hi): one.keep[b] = 1
+one, two = store("1", at), store("2", n_table)
+three = store("3", n_draft) if hy41 else None
+c.again, room = not hy41, c.window // 2 // B                # Hy4.1-flash has no check that reads the small tensors again
+for s, ranges in ((one, small), (three, [(0, n_draft)])):
+    for b in [b for lo, hi in ranges for b in range(lo, hi)][:room]: s.keep[b] = 1; room -= 1
 with c.lock:
     for i in range(one.n): c._queue(2, one, i, whole=False)
-checks = [] if manifest else [w.InOrder(c, s, 32) for s in (one, two)]
+checks = [] if manifest else [w.InOrder(c, s, 32) for s in c.stores]
 for k in checks: k.start()
 def read(s, lo, hi):
     for b in range(lo, hi, 8): c.read(s, b * B, (min(hi, b + 8) - b) * B)
 for lo, hi in small: read(one, lo, hi)                      # the skeleton
+if hy41: read(three, 0, n_draft)
 def experts(k, part):                                       # rad-convert's first pass: four threads, an expert's three matrices each
     for lo, hi in layers[k]:
         n = hi - lo
         read(one, lo + n * part // 32, lo + n * (part + 1) // 32)
 t0 = time.time()
 with concurrent.futures.ThreadPoolExecutor(4) as pool:
-    list(pool.map(lambda x: experts(*x), itertools.product(range(48), range(32))))
+    list(pool.map(lambda x: experts(*x), itertools.product(range(count), range(32))))
 read(two, 0, two.nb)                                        # its second: the table, then the other matrices
 for lo, hi in other: read(one, lo, hi)
 for k in checks: k.finishing.set()
 with c.lock: c.cv.notify_all()
 for k in checks: k.join()
 c.prove()
-for lo, hi in small: read(one, lo, hi)                      # the round trip's plan
-size = one.size + two.size
-print(round((one.fetched + two.fetched) / size, 3), round(time.time() - t0, 1), c.failure, round(size / w.CHUNK / 8 * 0.03, 1))
+if not hy41:
+    for lo, hi in small: read(one, lo, hi)                  # the round trip's plan
+size = sum(s.size for s in c.stores)
+print(sum(s.refetched for s in c.stores) // B, round(time.time() - t0, 1), c.failure, round(size / w.CHUNK / 8 * 0.03, 1), round(sum(s.fetched for s in c.stores) / size, 3))
 c.shutdown()
 """
 
 
 def order_test(tmp):
-    """The order and the size of a real build, with chunks of 4 KiB: what is fetched twice, and whether the downloads are kept busy."""
-    for kind in ("manifest", "no manifest"):
-        d = os.path.join(tmp, "order-" + kind[:2])
-        p = subprocess.run([sys.executable, "-c", ORDER_TEST, os.path.join(HERE, "tools"), d, kind, "170"], env=dict(os.environ, WSTREAM_CHUNK="4096"),
-                           capture_output=True, text=True, timeout=100)
-        out = p.stdout.split()
-        times = float(out[0]) if p.returncode == 0 and out else 99.0
-        check(times < 1.02, f"order: a Flash-Next build from Hugging Face, {kind}: {times:.2f} times the files" + p.stderr[-600:])
-        if out:
-            print(f"      {out[1]} s, {out[3]} at the least")
+    """The order and the size of real builds, with chunks of 4 KiB: what is fetched twice, and whether the downloads are kept busy."""
+    def run(shape, kind, window):
+        d = os.path.join(tmp, "order-" + shape[:2] + kind[:2])
+        return subprocess.run([sys.executable, "-c", ORDER_TEST, os.path.join(HERE, "tools"), d, kind, str(window), shape],
+                              env=dict(os.environ, WSTREAM_CHUNK="4096"), capture_output=True, text=True, timeout=100)
+    # Flash-Next at two thirds of the usual window, where a busy machine alone costs up to 0.2 GiB; Hy4.1-flash at the usual one, where v0.1.9 fetched
+    # 0.6 GiB twice. Two at a time: with more, the four cores' own delays are measured
+    cases = [(shape, kind, window, most) for kind in ("manifest", "no manifest") for shape, window, most in (("Flash-Next", 170, 1024), ("Hy4.1-flash", 256, 256))]
+    with concurrent.futures.ThreadPoolExecutor(2) as pool:
+        for (shape, kind, _, most), p in zip(cases, pool.map(lambda x: run(*x[:3]), cases)):
+            out = p.stdout.split()
+            again, times = (int(out[0]), float(out[4])) if p.returncode == 0 and out else (-1, 99.0)
+            check(0 <= again <= most and times < 1.02, f"order: a {shape} build from Hugging Face, {kind}: {again} MiB fetched twice, {times:.2f} times the files" + p.stderr[-600:])
+            if out:
+                print(f"      {out[1]} s, {out[3]} at the least")
 
 
 def mount_tests(tmp, srv, files_dir, src, src2):
@@ -371,6 +390,8 @@ def mount_tests(tmp, srv, files_dir, src, src2):
     check(p.returncode == 0 and open(out).read() == want_pack, "build: the pack script reads the streamed files right (no manifest, a window under half the file)")
     if p.returncode:
         print(p.stdout[-3000:], p.stderr[-3000:])
+    check(os.path.exists(os.path.join(tmp, "not", "there", "yet", "donor.bin")),
+          "build: the folder of a file made first is made too (v0.1.9 failed in a fresh clone: no build/stream)")
     check("whole file matches its pinned sha256" in p.stdout, "build: the in-order check proves the whole file")
     man = os.path.join(cache, "manifests", sha256(src) + ".json")
     m = json.load(open(man)) if os.path.exists(man) else {}
