@@ -38,7 +38,7 @@ else
   host=(); while IFS= read -r l; do case $l in ''|'#'*) ;; *) host+=(--note "$l") ;; esac; done < "${HOST_NOTES:-benchmark/host-notes.txt}"   # the machine
   # BetterBench skips its 64K prompt (47,000 real tokens) on a server under 64,000, so with SPEED_CONTEXT it is told 131072; the note has the real size
   bb() { BETTERBENCH_NO_UPDATE_CHECK=1 "$BB" run --endpoint http://127.0.0.1:5810/v1 --model "$model_id" --config benchmark/config.json \
-    --note engine=radiance --note engine_version=2.14.0 --note quant="${pack##*-}" --note kv=i8 --note spec="$(case $pack in hy4.1-*) echo dfly2.1x2-coupled ;; *) echo mtp1-coupled ;; esac)$(grep -q 'draft-suffix: on' "$CONFIG" && echo ", copied drafts up to 3")" --note tp=1 \
+    --note engine=radiance --note engine_version=2.14.0 --note quant="${pack##*-}" --note kv=i8 --note spec="$(case $pack in hy4.1-*) echo dfly2.1x2-coupled ;; *) echo mtp2-coupled ;; esac)$(grep -q 'draft-suffix: on' "$CONFIG" && echo ", copied drafts up to 3")" --note tp=1 \
     --note seqs=2 --note maxlen="${SPEED_CONTEXT:-131072}" ${SPEED_CONTEXT:+--max-model-len 131072} --note patch="$(tools/source_id.sh | cut -c1-12)" --note commit="$RUN_COMMIT" --note build_commit="$BUILD_COMMIT" "${host[@]}" "$@"; }
   "$BB" --version > "$out/betterbench.txt"
   bb --quick --name "$pack-warm" --note phase=warm --no-html --out "$out/warm.json" > "$out/warm.log" 2>&1

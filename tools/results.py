@@ -45,7 +45,8 @@ def config(kind, path):
     else:
         put("max-num-seqs", 1), put("min-tokens", 32768), put("kv-cache-dtype", "bf16"), put("num-speculative-tokens", 0)
         for k in ("draft-coupling", "vision-tower-placement", "prefix-cache-mib", "prefix-cache-ttl", "checkpoint-slots",
-                  "draft-suffix", "draft-suffix-min-match", "draft-suffix-min-score", "draft-suffix-max"):
+                  "draft-suffix", "draft-suffix-min-match", "draft-suffix-min-score", "draft-suffix-max",
+                  "draft-depth", "draft-depth-max", "draft-depth-stop", "prefix-resume"):
             drop(k)
         put("deterministic", "true"), put("kld-ref", "/kldref"), put("kld-out", "/cache/kld/out.json")
     sys.stdout.write(y)

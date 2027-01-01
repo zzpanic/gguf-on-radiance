@@ -41,7 +41,7 @@ picked, lowered or switched off quietly.
 | two requests at once | `max-num-seqs` | 2 |
 | KV pool, elastic, shared by both | `flex: kv: min-tokens, max-tokens` | 131072, 524288 |
 | context of each request | `max-model-len` | 262144 |
-| MTP depth | `num-speculative-tokens` | 1 |
+| MTP depth | `num-speculative-tokens`, `draft-depth`, `-max`, `-stop` | 2, `adaptive`, 2, 0.7: two drafts a step from the draft head. Capped at 2, Radiance's chooser has always taken 2. Against one draft on the Coder: agent turns 10 % faster with one request and 3 % with two, chats 5 % faster with one and **5 % slower with two**. Two chats at once are better off with `num-speculative-tokens: 1` and no `draft-depth` lines |
 | draft coupling | `draft-coupling` | `on`: on sampled requests the draft is coupled to the request's own sample, so more drafts are accepted and the output keeps the same distribution; greedy requests are unaffected. Needs `G4R_DRAFT_RERANK=1`: without it the plugin declares no coupled draft and the server stops at startup (`the architecture declared no coupled MTP planes`) |
 | drafts copied from earlier text | `draft-suffix`, `-min-match`, `-min-score`, `-max` | `on`, 12, 0.8, 3: where the last 12 tokens have occurred before, the tokens that followed them are the draft; elsewhere the draft head's. Agent turns about 4 % faster with one request or two, whole-file rewrites 37 and 12 %, chats no different. A maximum of 7 gains more with one request and loses 4 to 29 % with two |
 | vision tower placement | `vision-tower-placement` | `ram` |
@@ -50,6 +50,7 @@ picked, lowered or switched off quietly.
 | host pool | `host-pool-mib` | 8192 |
 | n-gram table | `ngram-placement` | `disk`: read through the page cache |
 | prefix cache in host RAM | `prefix-cache-mib`, `prefix-cache-ttl` | 7168, 0: a finished conversation's KV moves to pinned host memory (527,524 tokens, two full sessions) and is kept until the memory is wanted |
+| where a next turn resumes | `prefix-resume` | `nearest`: at the deepest snapshot instead of the last whole prompt chunk. The Coder's next replies start about 13 % sooner. The last bits differ from a cold run (KL 0.003 to 0.005); `exact` gives a cold run's answer bit for bit |
 | linear-state snapshots | `checkpoint-slots` | 30, at 111 MiB each |
 | default reasoning effort | `reasoning-effort` | `medium`. The model's template takes `low`, `medium` and `xhigh`; `high` is read as `xhigh`, and unset means `xhigh`. A request's own `reasoning_effort` wins |
 | prefill beside decode | `busy-prefill-chunk`, `prefill-interleave`, `prefill-room-gate`, `preempt-wait-ms` | not set: Radiance's defaults, which are the faster choice here |
@@ -326,6 +327,7 @@ A switch that isn't here was tried and taken out: `tools/attempts.py find NAME` 
 Each `serve/flash-next-*.yaml` is one Flash-Next pack; they differ in the pack, the host pool and the prompt chunk (`max-num-batched-tokens` with `checkpoint-interval`:
 3,072 for IQ3_S, 4,096 for IQ3_XXS and IQ2_XS, Radiance's 2,048 for Q2_0 and the Coder). A bigger chunk copies the experts in host RAM fewer times: a 34,000-token prompt is read at 1,126 tok/s instead of 861 on IQ3_S, 2,090 instead of 1,208 on IQ3_XXS, and 3,068 instead of 2,222 on IQ2_XS
 ([record](attempts/2026-12-28-prompts-and-copies.md)).
+All four take the Coder's two drafts a step and `prefix-resume: nearest`. On IQ2_XS with one request that made agent turns 30 % faster and chats 8 %; the other three weren't timed with it.
 
 **Look for the line `prefill staging` in the start-up table.** The engine copies those experts in bulk only if the ones it pushes off the card for that buffer fit in `host-pool-mib`; if they don't, it says nothing and prompts take two to
 three times as long. A bigger chunk, a longer context, a smaller host pool or **turning the faster path off** can cross that line: its 8-bit hyper-connections leave 0.6 GiB more of the card free. IQ3_XXS without them took 57 s for a 34,000-token prompt

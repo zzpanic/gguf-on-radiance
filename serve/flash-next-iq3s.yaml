@@ -1,5 +1,5 @@
 # The unpruned Flash-Next (512 experts a layer), IQ3_S: one request at a time, up to 262,144 tokens, with an
-# elastic KV pool like the Coder's, the vision tower in host RAM, MTP depth 1 with draft coupling. Serve it with
+# elastic KV pool like the Coder's, the vision tower in host RAM, MTP depth 2 with draft coupling. Serve it with
 # `tools/serve_default.sh flash-next`, which adds the plugin build and the environment in serve/coder-default.env. About
 # half the experts live in host RAM, so it needs much more of it than the Coder: a 40 GB
 # machine (README.md, "What fits in your system RAM").
@@ -20,7 +20,10 @@ models:
         min-tokens: 131072           # 128K
         max-tokens: 262144           # 256K: the request at full context
     kv-cache-dtype: i8
-    num-speculative-tokens: 1        # MTP depth 1
+    num-speculative-tokens: 2        # MTP depth 2
+    draft-depth: adaptive            # as measured; capped at 2, Radiance's chooser has always taken 2
+    draft-depth-max: 2
+    draft-depth-stop: 0.7
     reasoning-effort: medium         # for requests that name none
     draft-coupling: on               # needs G4R_DRAFT_RERANK=1
     max-num-batched-tokens: 3072     # a prompt is read 3,072 tokens at a time: a third fewer copies of the experts in host RAM
@@ -30,6 +33,7 @@ models:
     host-pool-mib: 28672             # pinned: room for the experts that a full 256K-token KV pool pushes out of VRAM
     ngram-placement: disk            # the 26.8 GiB n-gram table is read from the pack at random: keep the pack on an SSD
     prefix-cache-mib: 1024           # about 75,000 tokens of finished conversations
+    prefix-resume: nearest           # a next turn resumes at the deepest snapshot, not the last whole chunk: less to read again, other last bits than a cold run
     prefix-cache-ttl: 0
     checkpoint-slots: 20             # GDN snapshots, 111 MiB each, 2.2 GiB of pinned system RAM
 defaults:            # request fields override
