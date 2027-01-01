@@ -9,8 +9,7 @@ Settings only, in all five Flash-Next configs; the compiled plugins are unchange
 
 - **Two drafts a step from the draft head**, one before. On the Coder agent turns are 10 % faster with one request and 3 % with two; chats are 5 % faster with one request and 5 % slower with two. Flash-Next IQ2_XS, one request: agent turns 30 % faster, edits 26 %, rewrites 22 %, chats 8 % (28 prompts, two rounds).
 - **`prefix-resume: nearest`**: the Coder's next replies in a conversation start about 13 % sooner, IQ2_XS's 7 %. A resumed conversation no longer gives a cold run's answer bit for bit (KL 0.003 to 0.005).
-- **Not timed:** IQ3_S, IQ3_XXS and Q2_0 have the same settings on the strength of these two.
-- The speeds in the results tables were measured with the settings before this.
+- **All five Flash-Next packs timed again** with these settings, on Radiance 2.14.0 ([results](docs/RESULTS.md)): 8 to 22 % faster with one request than on 28 December. Two requests together: Q2_0 2 % faster, IQ3_XXS level, IQ3_S 6 %, the Coder 7 % and IQ2_XS 8 % slower. Radiance and the card's voltage changed too, so this isn't the settings alone.
 
 ## v0.1.10 (31 Dec 2026)
 

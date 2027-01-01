@@ -1,0 +1,74 @@
+g4r: G4R_GV_FACT=2: dense q4_K, q5_K and q6_K decode rows in the factored form, bf16 pairs (other last bits)
+g4r: G4R_GV_IQ4DOT=1: dense iq4_xs and iq4_nl decode rows on bf16 pairs (other last bits)
+g4r: G4R_GV_DOTX=1: dense q3_K, q4_0, q5_0, q2_0 and iq3_s decode rows on bf16 pairs (other last bits)
+g4r: G4R_GV_LOGITS=1: output layer decode rows on bf16 pairs where the type's dense rows are (other last bits)
+g4r: G4R_GV_TIGHT=2: bf16-pair decode rows built for 1 to 4 token rows (the same bits)
+g4r: G4R_GV_TIGHT_RPW=1: two weight rows a wave in the 3- and 4-row tight decode rows (the same bits)
+g4r: G4R_GV_PAD=1: dense decode launches padded with 1 empty blocks (the same bits)
+g4r: G4R_GV_I8=4: dense q4_K, q5_K and q6_K decode rows on int8 activations at up to 4 token rows (rounds)
+g4r: G4R_GV_I8_WIDE=1: int8 dense inputs only at layers with more outputs than inputs
+g4r: G4R_DOWN_RGPI=50: int8 downs with fewer row groups a block (the same bits)
+g4r: G4R_GV_FENCE=1: int8 dense decode rows at three and four token rows with a fence after their loads (the same bits)
+g4r: G4R_GV_XS12=1: iq4_xs dense decode rows at two token rows compiled for 12 waves a SIMD (the same bits)
+g4r: G4R_I8=1: expert decode rows on int8 activations
+g4r: G4R_I8_HOLD=3: int8 gate_up rows hold their activations in registers
+g4r: G4R_I8_LEAN=1: int8 expert kernel with fewer waits before its weights (the same bits)
+g4r: G4R_NGRAM_SCALES=1: the n-gram table's scales are copied into RAM
+g4r: G4R_GV_K56=1: q5_K and q6_K dense decode rows served by the plugin
+g4r: G4R_GV_LOGITS=1: q5_K and q6_K output layer decode rows served by the plugin
+g4r: G4R_OVERLAP=1: independent GEMM launches may run side by side
+g4r: G4R_HEAT_DECODE=2: full prompt chunks don't count toward expert placement
+I chained launches: on -- the model's plugin measured a gain with them; their packets take no acquire from the packet processor
+g4r: G4R_GDN_F16=1: the linear attention's state in f16 (rounds)
+I speculation: 'mtp' drafts 2 token(s) a step in 2 serial pass(es); prompt lookup fills in for any sequence it declines
+I placement: token embedding (322.07 MiB a rank) ram (default): pinned in host memory and read over the link in place, so its VRAM goes to the KV cache and the experts
+I placement: n-gram table (26.82 GiB) disk: as asked
+I placement: encoder towers (856.68 MiB a rank) ram: pinned in host memory, read over the link once an image, their VRAM the KV cache's
+I kv: the pool backs 100% of the worst case (2 sequences all at 131072 tokens), 2.0 full-length sessions; a larger --host-pool-mib gives the cache more
+I placement: 'token_embd.weight' (322.07 MiB) in the pinned host pool, read in place (--embedding-placement ram, the default)
+I placement: the encoder towers, 36 units (856.68 MiB), in the pinned host pool, read in place (eligible image GEMMs staged in idle scratch; --vision-tower-placement ram)
+W kv tiers: --prefix-cache-mib 1024 holds 75360 tokens of context (55.66 KiB per 4-token block), less than one --max-model-len 131072 conversation: a longer one keeps its first 75360 tokens in host memory and is prefilled again past them once VRAM gives it up. 1782 MiB would hold one.
+I kv tier transfer: 2 paged group(s), 55.66 KiB an entry, batches of 294 through gather_rows/scatter_rows at u8
+I kv tiers: a finished conversation's KV is copied to host memory at once (1023.99 MiB, 18840 entries, 75360 tokens of context) and its VRAM is given up when the expert loan or a request wants it; a full host tier drops its least recently used entries, the end of a conversation before its start. One entry is 55.66 KiB
+I kv: KV layer bundles 13/36/36/13/1/1/13 (113 real layers)
+I prefill staging: a 824.70 MiB ring at the top of the arena; a step of more than 1024 tokens copies the pooled experts of 48 routed layers onto the card up to 3 layers ahead of the layers that read them
+I kv: the cache can grow to 3.70 GiB a card -- 262176 tokens of context, 2.0 sessions at 131072, 13.91 KiB a token at kv-cache-dtype i8 -- with every block it lends the experts taken back; 223.54 MiB of that is per-sequence state, and up to 3.46 GiB is lent to the experts while no request holds it
+I MTP coupled LIVE: 2 linear round(s), x~Q from the draft shortlist, maximal coupling at the verify; fixed-seed tokens are NOT preserved
+I draft depth adaptive: 1..2 draft(s) a step, the chain goes on while the product of the head's top probabilities is >= 0.700 (decided 1 round(s) behind, 1 round(s) always run); a row with no law drafts 2
+I draft floor: 2 paged group(s), 2 prefix-cached, 0 in the window snapshot -> a hit leaves no hole
+I scheduler: --prefill-interleave auto: after a prefill chunk that leaves its prompt unfinished while other sequences decode, decode-only steps follow for up to 0.25 of the chunk step's measured time (at most 64 steps)
+I scheduler: --busy-prefill-chunk auto: a prefill chunk sharing a step leaves decode rows and waiting requests their room and keeps at least 1024 tokens (the prefill stager's smallest pass)
+I MTP coupled verify completed: step 1, 2 bound row(s) over request(s) [1], kernel spechub_mtp_trav_verify, domain device
+g4r: n-gram scales in RAM: 2.98 GiB, read in 1.7 s
+I draft depth adaptive (running): 4096 drafting step(s), drafts/row 2.000, rounds/step 2.000, depth shares [1:0.000 2:1.000], lawless rows 0; host waits 0 (0.0 us each, 0 ended blocked), statistics already there 0
+I draft depth adaptive (running): by drafts made, the card's cycle and the drafts the verify accepted -- 1: 0 us (0), 0.000 accepted (0); 2: 0 us (0), 1.641 accepted (4069)
+I draft depth adaptive (running): 8192 drafting step(s), drafts/row 2.000, rounds/step 2.000, depth shares [1:0.000 2:1.000], lawless rows 0; host waits 0 (0.0 us each, 0 ended blocked), statistics already there 0
+I draft depth adaptive (running): by drafts made, the card's cycle and the drafts the verify accepted -- 1: 0 us (0), 0.000 accepted (0); 2: 0 us (0), 1.513 accepted (8096)
+I draft depth adaptive (running): 12288 drafting step(s), drafts/row 2.000, rounds/step 2.000, depth shares [1:0.000 2:1.000], lawless rows 0; host waits 0 (0.0 us each, 0 ended blocked), statistics already there 0
+I draft depth adaptive (running): by drafts made, the card's cycle and the drafts the verify accepted -- 1: 0 us (0), 0.000 accepted (0); 2: 0 us (0), 1.512 accepted (12167)
+I draft depth adaptive (running): 15675 drafting step(s), drafts/row 2.000, rounds/step 2.000, depth shares [1:0.000 2:1.000], lawless rows 0; host waits 0 (0.0 us each, 0 ended blocked), statistics already there 0
+I draft depth adaptive (running): by drafts made, the card's cycle and the drafts the verify accepted -- 1: 0 us (0), 0.000 accepted (0); 2: 0 us (0), 1.549 accepted (16244)
+I draft depth adaptive (running): 17738 drafting step(s), drafts/row 2.000, rounds/step 2.000, depth shares [1:0.000 2:1.000], lawless rows 0; host waits 0 (0.0 us each, 0 ended blocked), statistics already there 0
+I draft depth adaptive (running): by drafts made, the card's cycle and the drafts the verify accepted -- 1: 0 us (0), 0.000 accepted (0); 2: 0 us (0), 1.539 accepted (20334)
+I draft depth adaptive (running): 21051 drafting step(s), drafts/row 2.000, rounds/step 2.000, depth shares [1:0.000 2:1.000], lawless rows 0; host waits 0 (0.0 us each, 0 ended blocked), statistics already there 0
+I draft depth adaptive (running): by drafts made, the card's cycle and the drafts the verify accepted -- 1: 0 us (0), 0.000 accepted (0); 2: 0 us (0), 1.538 accepted (24407)
+I draft depth adaptive (running): 25147 drafting step(s), drafts/row 2.000, rounds/step 2.000, depth shares [1:0.000 2:1.000], lawless rows 0; host waits 0 (0.0 us each, 0 ended blocked), statistics already there 0
+I draft depth adaptive (running): by drafts made, the card's cycle and the drafts the verify accepted -- 1: 0 us (0), 0.000 accepted (0); 2: 0 us (0), 1.554 accepted (28487)
+I draft depth adaptive (running): 29243 drafting step(s), drafts/row 2.000, rounds/step 2.000, depth shares [1:0.000 2:1.000], lawless rows 0; host waits 0 (0.0 us each, 0 ended blocked), statistics already there 0
+I draft depth adaptive (running): by drafts made, the card's cycle and the drafts the verify accepted -- 1: 0 us (0), 0.000 accepted (0); 2: 0 us (0), 1.580 accepted (32555)
+I draft depth adaptive (running): 33339 drafting step(s), drafts/row 2.000, rounds/step 2.000, depth shares [1:0.000 2:1.000], lawless rows 0; host waits 0 (0.0 us each, 0 ended blocked), statistics already there 0
+I draft depth adaptive (running): by drafts made, the card's cycle and the drafts the verify accepted -- 1: 0 us (0), 0.000 accepted (0); 2: 0 us (0), 1.602 accepted (36625)
+I draft depth adaptive (running): 37435 drafting step(s), drafts/row 2.000, rounds/step 2.000, depth shares [1:0.000 2:1.000], lawless rows 0; host waits 0 (0.0 us each, 0 ended blocked), statistics already there 0
+I draft depth adaptive (running): by drafts made, the card's cycle and the drafts the verify accepted -- 1: 0 us (0), 0.000 accepted (0); 2: 0 us (0), 1.568 accepted (40704)
+I draft depth adaptive (running): 41531 drafting step(s), drafts/row 2.000, rounds/step 2.000, depth shares [1:0.000 2:1.000], lawless rows 0; host waits 0 (0.0 us each, 0 ended blocked), statistics already there 0
+I draft depth adaptive (running): by drafts made, the card's cycle and the drafts the verify accepted -- 1: 0 us (0), 0.000 accepted (0); 2: 0 us (0), 1.542 accepted (44784)
+I draft depth adaptive (running): 45627 drafting step(s), drafts/row 2.000, rounds/step 2.000, depth shares [1:0.000 2:1.000], lawless rows 0; host waits 0 (0.0 us each, 0 ended blocked), statistics already there 0
+I draft depth adaptive (running): by drafts made, the card's cycle and the drafts the verify accepted -- 1: 0 us (0), 0.000 accepted (0); 2: 0 us (0), 1.534 accepted (48853)
+I draft depth adaptive (running): 49723 drafting step(s), drafts/row 2.000, rounds/step 2.000, depth shares [1:0.000 2:1.000], lawless rows 0; host waits 0 (0.0 us each, 0 ended blocked), statistics already there 0
+I draft depth adaptive (running): by drafts made, the card's cycle and the drafts the verify accepted -- 1: 0 us (0), 0.000 accepted (0); 2: 0 us (0), 1.535 accepted (52876)
+I draft depth adaptive (running): 53425 drafting step(s), drafts/row 2.000, rounds/step 2.000, depth shares [1:0.000 2:1.000], lawless rows 0; host waits 0 (0.0 us each, 0 ended blocked), statistics already there 0
+I draft depth adaptive (running): by drafts made, the card's cycle and the drafts the verify accepted -- 1: 0 us (0), 0.000 accepted (0); 2: 0 us (0), 1.539 accepted (56951)
+I draft depth adaptive (running): 55487 drafting step(s), drafts/row 2.000, rounds/step 2.000, depth shares [1:0.000 2:1.000], lawless rows 0; host waits 0 (0.0 us each, 0 ended blocked), statistics already there 0
+I draft depth adaptive (running): by drafts made, the card's cycle and the drafts the verify accepted -- 1: 0 us (0), 0.000 accepted (0); 2: 0 us (0), 1.533 accepted (61041)
+I draft depth adaptive (final): 56825 drafting step(s), drafts/row 2.000, rounds/step 2.000, depth shares [1:0.000 2:1.000], lawless rows 0; host waits 0 (0.0 us each, 0 ended blocked), statistics already there 0
+I draft depth adaptive (final): by drafts made, the card's cycle and the drafts the verify accepted -- 1: 0 us (0), 0.000 accepted (0); 2: 0 us (0), 1.535 accepted (63557)

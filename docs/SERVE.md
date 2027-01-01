@@ -327,7 +327,7 @@ A switch that isn't here was tried and taken out: `tools/attempts.py find NAME` 
 Each `serve/flash-next-*.yaml` is one Flash-Next pack; they differ in the pack, the host pool and the prompt chunk (`max-num-batched-tokens` with `checkpoint-interval`:
 3,072 for IQ3_S, 4,096 for IQ3_XXS and IQ2_XS, Radiance's 2,048 for Q2_0 and the Coder). A bigger chunk copies the experts in host RAM fewer times: a 34,000-token prompt is read at 1,126 tok/s instead of 861 on IQ3_S, 2,090 instead of 1,208 on IQ3_XXS, and 3,068 instead of 2,222 on IQ2_XS
 ([record](attempts/2026-12-28-prompts-and-copies.md)).
-All four take the Coder's two drafts a step and `prefix-resume: nearest`. On IQ2_XS with one request that made agent turns 30 % faster and chats 8 %; the other three weren't timed with it.
+All four take the Coder's two drafts a step and `prefix-resume: nearest`. On IQ2_XS with one request that made agent turns 30 % faster and chats 8 %; the other three weren't tested with this change alone. All five are [timed with it](RESULTS.md).
 
 **Look for the line `prefill staging` in the start-up table.** The engine copies those experts in bulk only if the ones it pushes off the card for that buffer fit in `host-pool-mib`; if they don't, it says nothing and prompts take two to
 three times as long. A bigger chunk, a longer context, a smaller host pool or **turning the faster path off** can cross that line: its 8-bit hyper-connections leave 0.6 GiB more of the card free. IQ3_XXS without them took 57 s for a 34,000-token prompt

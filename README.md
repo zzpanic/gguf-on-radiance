@@ -37,11 +37,11 @@ Speeds are measured with [BetterBench](https://github.com/GGZ14/BetterBench) on 
 <!-- results-top: tools/results.py table -->
 | model | GGUF quant | decode, tok/s | concurrency 1, total tok/s | concurrency 2, total tok/s | prefill at 32K, tok/s | KL against llama.cpp, same GGUF | same top token |
 |---|---|---|---|---|---|---|---|
-| Flash-Next Coder | IQ1_M | **139.4** | 134.1 | 186.6 | 3,322 | 0.0110 | 96.75 % |
-| Flash-Next | Q2_0 | **140.8** | 117.0 | 175.5 | 2,487 | 0.0066 | 98.06 % |
-| Flash-Next | IQ2_XS | **145.8** | 117.0 | 166.7 | 3,002 | 0.0109 | 97.42 % |
-| Flash-Next | IQ3_XXS | **116.4** | 81.5 | 100.4 | 1,947 | 0.0107 | 97.36 % |
-| Flash-Next | IQ3_S | **88.0** | 57.2 | 66.4 | 1,181 | 0.0128 | 97.37 % |
+| Flash-Next Coder | IQ1_M | **154.3** | 146.9 | 173.6 | 3,185 | 0.0110 | 96.75 % |
+| Flash-Next | Q2_0 | **171.4** | 144.7 | 178.7 | 2,693 | 0.0066 | 98.06 % |
+| Flash-Next | IQ2_XS | **169.1** | 135.6 | 154.0 | 3,115 | 0.0109 | 97.42 % |
+| Flash-Next | IQ3_XXS | **128.0** | 85.4 | 99.9 | 2,037 | 0.0107 | 97.36 % |
+| Flash-Next | IQ3_S | **95.2** | 59.5 | 62.2 | 1,136 | 0.0128 | 97.37 % |
 | Hy4.1-flash | IQ2_XXS | **56.9** | 43.8 | 54.0 | 1,108 | 0.0138 | 97.19 % |
 | Hy4.1-flash | Q2_K_XL (2 x 56K) | **33.1** | 25.3 | 27.8 | 429 | not measured | - |
 <!-- end results-top -->
