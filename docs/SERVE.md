@@ -51,7 +51,7 @@ picked, lowered or switched off quietly.
 | n-gram table | `ngram-placement` | `disk`: read through the page cache |
 | prefix cache in host RAM | `prefix-cache-mib`, `prefix-cache-ttl` | 7168, 0: a finished conversation's KV moves to pinned host memory (527,524 tokens, two full sessions) and is kept until the memory is wanted |
 | where a next turn resumes | `prefix-resume` | `nearest`: at the deepest snapshot instead of the last whole prompt chunk. The Coder's next replies start about 13 % sooner. The last bits differ from a cold run (KL 0.003 to 0.005); `exact` gives a cold run's answer bit for bit |
-| linear-state snapshots | `checkpoint-slots` | 30, at 111 MiB each |
+| linear-state snapshots | `checkpoint-slots` | 30, at 58 MiB each |
 | default reasoning effort | `reasoning-effort` | `medium`. The model's template takes `low`, `medium` and `xhigh`; `high` is read as `xhigh`, and unset means `xhigh`. A request's own `reasoning_effort` wins |
 | prefill beside decode | `busy-prefill-chunk`, `prefill-interleave`, `prefill-room-gate`, `preempt-wait-ms` | not set: Radiance's defaults, which are the faster choice here |
 | sampling defaults | `defaults:` | temp 1.0, top-p 0.95, top-k 20; request fields override |

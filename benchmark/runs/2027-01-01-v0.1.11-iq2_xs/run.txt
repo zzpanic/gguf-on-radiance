@@ -1,7 +1,7 @@
-run: two drafts and prefix-resume nearest, iq3_xxs: the speed in docs/RESULTS.md (tools/measure.sh)
-date: 2027-01-01T14:13:50+1000
+run: v0.1.11, iq2_xs: the speed in docs/RESULTS.md (tools/measure.sh)
+date: 2027-01-01T11:46:21+1000
 radiance: 2.14.0 (docker.io/stilldeadcode/radiance:2.14.0)
-commit: bb304f8d5f (code and settings); the plugins were built at 73d9d57fe3 from the same plugin sources (635d867eefd1), v0.1.10's
+commit: bb304f8d5f (code and settings); the plugins were built at 73d9d57fe3 from the same plugin sources (635d867eefd1), the same since v0.1.7
 config: the shipped one with two requests of 128K each and the other measuring settings of tools/results.py config (speed.yaml here)
 card: voltage offset 0 mV; the 28 December runs had -50 mV
 served by: tools/serve_default.sh, nothing else on the card; a quick pass first, thrown away, to bring the prompts' n-gram rows into RAM

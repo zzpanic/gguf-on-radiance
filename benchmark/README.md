@@ -37,13 +37,13 @@ download its `results.html` and open it in a browser.
 | [`2026-12-29-v0.1.7-hy41-iq2_xxs`](runs/2026-12-29-v0.1.7-hy41-iq2_xxs/) | Hy4.1-flash IQ2_XXS, two drafts | **56.9** | 54.0 | 1,699 ms | 746-1,229 |
 | [`2026-12-29-v0.1.7-hy41-q2_k_xl`](runs/2026-12-29-v0.1.7-hy41-q2_k_xl/) | Hy4.1-flash Q2_K_XL, two drafts, two requests of 56K instead of 128K | **33.1** | 27.8 | 3,091 ms | 272-446 |
 
-| Folder (v0.1.10's plugins with two drafts a step and `prefix-resume: nearest`, Radiance 2.14.0, no undervolt) | Model | Decode, tok/s | Two requests, tok/s in total | First token | Prompt, tok/s |
+| Folder (v0.1.11, Radiance 2.14.0, two drafts a step, the card no longer undervolted) | Model | Decode, tok/s | Two requests, tok/s in total | First token | Prompt, tok/s |
 |---|---|---|---|---|---|
-| [`2027-01-01-two-drafts-coder`](runs/2027-01-01-two-drafts-coder/) | Flash-Next Coder IQ1_M | **154.3** | 173.6 | 112 ms | 3,091-3,219 |
-| [`2027-01-01-two-drafts-q2_0`](runs/2027-01-01-two-drafts-q2_0/) | Flash-Next Q2_0 | 171.4 | 178.7 | 175 ms | 2,304-2,754 |
-| [`2027-01-01-two-drafts-iq2_xs`](runs/2027-01-01-two-drafts-iq2_xs/) | Flash-Next IQ2_XS | 169.1 | 154.0 | 185 ms | 1,751-3,115 |
-| [`2027-01-01-two-drafts-iq3_xxs`](runs/2027-01-01-two-drafts-iq3_xxs/) | Flash-Next IQ3_XXS | 128.0 | 99.9 | 713 ms | 788-2,049 |
-| [`2027-01-01-two-drafts-iq3_s`](runs/2027-01-01-two-drafts-iq3_s/) | Flash-Next IQ3_S | 95.2 | 62.2 | 1427 ms | 610-1,143 |
+| [`2027-01-01-v0.1.11-coder`](runs/2027-01-01-v0.1.11-coder/) | Flash-Next Coder IQ1_M | **154.3** | 173.6 | 112 ms | 3,091-3,219 |
+| [`2027-01-01-v0.1.11-q2_0`](runs/2027-01-01-v0.1.11-q2_0/) | Flash-Next Q2_0 | 171.4 | 178.7 | 175 ms | 2,304-2,754 |
+| [`2027-01-01-v0.1.11-iq2_xs`](runs/2027-01-01-v0.1.11-iq2_xs/) | Flash-Next IQ2_XS | 169.1 | 154.0 | 185 ms | 1,751-3,115 |
+| [`2027-01-01-v0.1.11-iq3_xxs`](runs/2027-01-01-v0.1.11-iq3_xxs/) | Flash-Next IQ3_XXS | 128.0 | 99.9 | 713 ms | 788-2,049 |
+| [`2027-01-01-v0.1.11-iq3_s`](runs/2027-01-01-v0.1.11-iq3_s/) | Flash-Next IQ3_S | 95.2 | 62.2 | 1427 ms | 610-1,143 |
 
 | Folder (v0.1.6, Radiance 2.13.0, resizable BAR on) | Model | Decode, tok/s | Two requests, tok/s in total | First token | Prompt, tok/s |
 |---|---|---|---|---|---|

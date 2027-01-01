@@ -32,7 +32,7 @@ models:
     prefix-cache-mib: 1024           # about 75,000 tokens of finished conversations
     prefix-resume: nearest           # a next turn resumes at the deepest snapshot, not the last whole chunk: less to read again, other last bits than a cold run
     prefix-cache-ttl: 0
-    checkpoint-slots: 20             # GDN snapshots, 111 MiB each, 2.2 GiB of pinned system RAM
+    checkpoint-slots: 20             # GDN snapshots, 58 MiB each, 1.1 GiB of pinned system RAM
 defaults:            # request fields override
   temp: 1.0
   top-p: 0.95

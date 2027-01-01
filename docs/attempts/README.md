@@ -344,6 +344,29 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [How it was tested without downloading the model again](2026-12-30-streaming-once.md#how-it-was-tested-without-downloading-the-model-again) | the originals were rebuilt from the pack and served from this machine |
 | [Two more packs, and two more faults](2026-12-30-streaming-once.md#two-more-packs-and-two-more-faults) | **both packs are right; a fresh clone couldn't build Flash-Next, and Hy4.1-flash fetched 1.1 GiB of 171 twice: both repaired in v0.1.10** |
 
+### [1 January 2027: a night of card tests on the Coder](2027-01-01-night-on-the-card.md)
+
+| Section | Outcome |
+|---|---|
+| [Up to 7 copied drafts, and `G4R_WM_SMALLM`](2027-01-01-night-on-the-card.md#up-to-7-copied-drafts-and-g4r_wm_smallm) | Nothing changes: 7 copied drafts gain 8 % on rewrites alone and lose 9 % on agent turns and 37 % on rewrites with two requests; `G4R_WM_SMALLM` doesn't repair it |
+| [A launch against a barrier](2027-01-01-night-on-the-card.md#a-launch-against-a-barrier) | A barrier over the whole grid costs 7.3 us at 64 blocks and 53 at 192, a new launch 2.8 to 3.0: persistent layers don't pay |
+| [Does every chained launch write the cache back?](2027-01-01-night-on-the-card.md#does-every-chained-launch-write-the-cache-back) | No. Read in Radiance 2.14.0, nothing to gain |
+| [More than one draft from the draft head](2027-01-01-night-on-the-card.md#more-than-one-draft-from-the-draft-head) | 2 or 3 drafts gain 10-13 % on agent turns with one request and 3-6 % with two, at no measurable KL, but lose 5-14 % on chats with two; [Radiance's own chooser up to 3](2027-01-01-radiance-settings.md#three-settings-timed-the-hidden-copier-off-up-to-3-drafts-by-radiances-choice-expert-profile) loses 9 % there too. **Two, since v0.1.11** on the maintainer's word |
+| [Experts far apart](2027-01-01-night-on-the-card.md#experts-far-apart) | Real, and not ours to place: with experts spread over 20 GiB a down launch takes 16 % longer and a gate and up launch 3 %, about 0.3 ms a step |
+| [How many experts two rows share](2027-01-01-night-on-the-card.md#how-many-experts-two-rows-share) | 16.5 of 20 are different, so the experts' floor is 2.64 ms of the 3.74 measured; what is left is mostly explained, at most 0.2-0.3 ms isn't |
+| [Weight loads before the int8 staging (`G4R_GV_EARLY`)](2027-01-01-night-on-the-card.md#weight-loads-before-the-int8-staging-g4r_gv_early) | Lost: one row is up to 29 % slower, same bits |
+| [The weird list](2027-01-01-night-on-the-card.md#the-weird-list) | Nothing to build: no slow compute unit, no better way to wait, no write-back to save |
+
+### [1 January 2027: which Radiance settings have we missed?](2027-01-01-radiance-settings.md)
+
+| Section | Outcome |
+|---|---|
+| [Worth a test](2027-01-01-radiance-settings.md#worth-a-test) | Three of the five are timed and none is worth serving; the two for reading prompts are further down |
+| [Three settings timed: the hidden copier off, up to 3 drafts by Radiance's choice, `expert-profile`](2027-01-01-radiance-settings.md#three-settings-timed-the-hidden-copier-off-up-to-3-drafts-by-radiances-choice-expert-profile) | Lost: at two requests up to 3 drafts costs chats 9.4 %; the other two gain nothing at one request |
+| [Looked at and left](2027-01-01-radiance-settings.md#looked-at-and-left) | Nothing here for the Coder |
+| [Reading prompts: `prefix-resume: nearest` and `prefill-span: 2`](2027-01-01-radiance-settings.md#reading-prompts-prefix-resume-nearest-and-prefill-span-2) | Won: `prefix-resume: nearest` alone cuts the wait for a next turn by 13 % at KL 0.005 and doesn't slow writing; **the default since v0.1.11**. With `prefill-span: 2` as well the wait falls 33 %, but rewrites are written 4 % and edits 5 % slower: lost |
+| [Two drafts and `prefix-resume: nearest` on the full Flash-Next](2027-01-01-radiance-settings.md#two-drafts-and-prefix-resume-nearest-on-the-full-flash-next) | Won on IQ2_XS: agent turns 30 % faster, chats 8 %, next turns 7 % sooner; **the default of all five Flash-Next packs since v0.1.11** |
+
 ### [Earlier write-offs, and tests that could not measure](earlier-write-offs.md)
 
 | Section | Outcome |

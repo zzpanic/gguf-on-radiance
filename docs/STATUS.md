@@ -1,12 +1,12 @@
 # Where the work stands
 
-Updated 31 December 2026. Rewritten as things change; the history is in [worklog/](worklog/).
+Updated 1 January 2027. Rewritten as things change; the history is in [worklog/](worklog/).
 
 **Goal:** Flash-Next Coder as fast as possible on one R9700. Since 24 December this is an experiment in kernel tuning: how close to the card's limits can
 every kernel of the five models get, within about KL 0.02 of the exact kernels as guidance? No release date; a release happens when there is something worth having.
 
-**Now:** v0.1.10 is released (31 Dec): v0.1.7's plugins on Radiance 2.14.0 (plugin ABI 54), with a streamed pack builder that downloads each byte once; v0.1.10 repairs it for a fresh clone and for Hy4.1-flash. Hy4.1-flash as a second model family (56.9 tok/s), packs built as they download, all else as in v0.1.6 ([RESULTS.md](RESULTS.md), [notes](releases/v0.1.10.md)). The faster path is on for all five Flash-Next packs, within the guidance on accuracy.
-The live server still runs v0.1.6, on the Radiance before this one.
+**Now:** v0.1.11 (1 January 2027): v0.1.7's plugins on Radiance 2.14.0 (plugin ABI 54), with two drafts a step and `prefix-resume: nearest` in all five Flash-Next configs, all five timed again ([record](attempts/2027-01-01-radiance-settings.md)). Hy4.1-flash is the second model family (56.9 tok/s). Packs are built as they download, each byte once ([RESULTS.md](RESULTS.md), [notes](releases/v0.1.11.md)). The faster path is on for all five Flash-Next packs, within the guidance on accuracy.
+The live server still runs v0.1.6, on the Radiance before this one, with the same two settings on the Coder and IQ2_XS.
 
 ## Waits for the maintainer
 
@@ -32,7 +32,7 @@ The live server still runs v0.1.6, on the Radiance before this one.
 6. **IQ3_S and IQ3_XXS are experts copied from RAM, not their kernels** (measured 30 Dec, [record](attempts/2026-12-30-kernel-assessment.md)): expert kernel proper 3.2–3.6 ms a step on both, up to 6.2 ms (IQ3_S) and 4.6 ms (IQ3_XXS) a step waiting inside the launch. `G4R_I8_NLP` (exact) is written, not built. The copies themselves are parked: the maintainer sees little left to gain on this hardware (28 Dec).
 7. **Expert decode of `iq2_xs`, `iq2_xxs` and `iq1_m`,** never tuned, on the quick bench. `G4R_I8_BITS=1` gained nothing served on the Coder; one more served test on IQ2_XS, or it comes out.
 8. **Copied drafts are on for the Coder** (up to 3, [record](attempts/2026-12-28-prompts-and-copies.md)), no gain on Hy4.1-flash, not tried on the other four.
-   Deeper drafts from the head itself stay off: a second one must be accepted 58 % of the time and gets 61 % on sampled text ([drafting push](attempts/2026-12-24-drafting-push.md)).
+   Two drafts a step from the head itself are on since v0.1.11, all five packs; a third gains on agent turns and loses 14 % on chats with two requests ([record](attempts/2027-01-01-night-on-the-card.md#more-than-one-draft-from-the-draft-head)). Open: two requests at once are 6 to 8 % slower than on 28 December on the Coder, IQ2_XS and IQ3_S, with settings, Radiance and voltage all changed between; not taken apart.
 9. **The draft head's experts on the card:** on the Coder after a long prompt they are copied on nearly every step, about 0.5 ms ([record](attempts/2026-12-28-prompts-and-copies.md)). First: does a Radiance setting reach it?
 10. **Error over a chain of kernels:** the same text through llama.cpp and here, compared layer by layer.
 

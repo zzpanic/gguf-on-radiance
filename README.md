@@ -32,7 +32,7 @@ New here? Start with Flash-Next Coder: it is the main target, and needs the leas
 
 ## Results
 
-Speeds are measured with [BetterBench](https://github.com/GGZ14/BetterBench) on one R9700 (resizable BAR on), set up for two requests of 128K. Flash-Next was timed with v0.1.6, on the Radiance before this one; Hy4.1-flash with v0.1.7. Q2_K_XL was set up for two requests of 56K:
+Speeds are measured with [BetterBench](https://github.com/GGZ14/BetterBench) on one R9700 (resizable BAR on), set up for two requests of 128K. Flash-Next was timed with v0.1.11, Hy4.1-flash with v0.1.7. Q2_K_XL was set up for two requests of 56K:
 
 <!-- results-top: tools/results.py table -->
 | model | GGUF quant | decode, tok/s | concurrency 1, total tok/s | concurrency 2, total tok/s | prefill at 32K, tok/s | KL against llama.cpp, same GGUF | same top token |
@@ -108,13 +108,13 @@ tools/wstream.py build hy4.1-flash-iq2_xxs
 tools/serve_default.sh hy41-flash --bg
 ```
 
-The server speaks the OpenAI API. By default Flash-Next Coder takes two requests at once with up to 256K tokens of context each, drafts one token a
+The server speaks the OpenAI API. By default Flash-Next Coder takes two requests at once with up to 256K tokens of context each, drafts two tokens a
 step, and keeps an int8 KV cache. [docs/SERVE.md](docs/SERVE.md) explains each setting.
 
 ## Install the prebuilt plugins
 
 This saves the build, not the pack. Download the tarball and its `.sha256` from
-[Releases](https://github.com/zzpanic/gguf-on-radiance/releases). v0.1.7 to v0.1.10 need the 2.14.0 image, v0.1.6 the 2.13.0 image, v0.1.5 the 2.12.0 or 2.12.1 image, releases up to v0.1.4 the 2.10.1 image.
+[Releases](https://github.com/zzpanic/gguf-on-radiance/releases). v0.1.7 to v0.1.11 need the 2.14.0 image, v0.1.6 the 2.13.0 image, v0.1.5 the 2.12.0 or 2.12.1 image, releases up to v0.1.4 the 2.10.1 image.
 
 ```
 sha256sum -c gguf-on-radiance-*.tar.gz.sha256
