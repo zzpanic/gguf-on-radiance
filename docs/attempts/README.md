@@ -269,7 +269,7 @@ the settings changed between rounds. **Bold** outcomes are in the product today.
 | [The image tower and the staging buffer](2026-12-28-hy41-flash.md#the-image-tower-and-the-staging-buffer) | fixed in the configs: with `vision-tower-placement: ram` new prompts take 40 % less time, and writing is as fast as before |
 | [A drafted step, and what each step can stand](2026-12-28-hy41-flash.md#a-drafted-step-and-what-each-step-can-stand) | checking 3 tokens costs 30.9 ms against 20.5 for one, and 8 of the 10.4 more are experts; the served kernels aren't told apart from a harmless change |
 | [On Radiance 2.14.0](2026-12-28-hy41-flash.md#on-radiance-2140) | Same text, same speed; upstream's own draft model takes over from our port; copied drafts gain nothing on this model |
-| [ISTA's other three builds: types, kernels and memory](2026-12-28-hy41-flash.md#istas-other-three-builds-types-kernels-and-memory) | Works, slowly: Q2_K_XL served on a 40 GB machine at 33.1 tok/s (IQ2_XXS 56.9), its `q2_K` experts on our own kernels (`G4R_Q2K=1`); KL not measured. One 256K request needs a machine of 32 GB for IQ2_S, 40 for Q2_K_XL and 48 for Q3_K_S |
+| [ISTA's other three builds: types, kernels and memory](2026-12-28-hy41-flash.md#istas-other-three-builds-types-kernels-and-memory) | Works, slowly: Q2_K_XL served on a 40 GB machine at 33.1 tok/s (IQ2_XXS 56.9), its `q2_K` experts on our own kernels (`G4R_Q2K=1`); KL not measured. IQ2_S loads and answers on the same machine, not timed. One 256K request needs a machine of 40 GB for IQ2_S and Q2_K_XL and 48 for Q3_K_S |
 
 ### [28 December 2026: kernel time still open on the five packs](2026-12-28-kernel-time-left.md)
 

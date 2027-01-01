@@ -114,13 +114,13 @@ The serve log names each plugin switch that is on.
 
 ## Hy4.1-flash
 
-`tools/serve_default.sh hy41-flash` serves IQ2_XXS with `serve/hy41-flash-iq2_xxs-draft.yaml`, and `hy41-flash-iq2_s`, `-q2_k_xl` and `-q3_k_s` the other builds, each with its own `-draft.yaml`. Q2_K_XL has been served too, on a 40 GB machine. **IQ2_S and Q3_K_S have not:** every weight type in them has a kernel, but their pools and memory are worked out. Where they differ from the Coder's config:
+`tools/serve_default.sh hy41-flash` serves IQ2_XXS with `serve/hy41-flash-iq2_xxs-draft.yaml`, and `hy41-flash-iq2_s`, `-q2_k_xl` and `-q3_k_s` the other builds, each with its own `-draft.yaml`. Q2_K_XL has been served too, on a 40 GB machine, and IQ2_S has been started there and answers ([record](attempts/2026-12-28-hy41-flash.md#istas-other-three-builds-types-kernels-and-memory)); it hasn't been timed. **Q3_K_S has not been run:** every weight type in it has a kernel, but its pool and memory are worked out. Where they differ from the Coder's config:
 
 | setting | value | why |
 |---|---|---|
 | `max-num-seqs`, `max-model-len` | 2, 131072 | two requests of 128K; longer hasn't been tried |
 | `num-speculative-tokens` | 2 | its DFly2.1 draft model: 51 to 67 tok/s on four short texts. Three and more lose, a drafted token costs about 5 ms |
-| `host-pool-mib` | 18432 (IQ2_XXS), 27136 (IQ2_S), 31232 (Q2_K_XL), 41088 (Q3_K_S) | the experts that don't fit on the card. Too small, and new prompts lose the buffer they copy experts through |
+| `host-pool-mib` | 18432 (IQ2_XXS), 27136 (IQ2_S), 31232 (Q2_K_XL), 41088 (Q3_K_S) | the experts that don't fit on the card. Too small, and new prompts lose the buffer they copy experts through: IQ2_S and Q2_K_XL start without it at these sizes |
 | `host-headroom-mib` | 3072 (Q2_K_XL) | on a 40 GB machine the default 4096 refuses to start. About 3 GiB of RAM stays free; **for more room, two requests of 56K:** `max-model-len` and `min-tokens` 57344, `max-tokens` 114688, `host-pool-mib` 28672 leave about 5.5 |
 | `vision-tower-placement` | `ram` | on the card the image tower leaves no room for that buffer, and new prompts take 1.6 times as long |
 | `reasoning-effort` | not set | the template takes `high` (its default) and `no_think`, and answers 400 to anything else |
@@ -262,7 +262,7 @@ systemd service, `LimitMEMLOCK=infinity`. Seen here on 40 GiB of RAM with IQ3_S 
 
 ### Hy4.1-flash, ISTA's four builds
 
-Worked out, not measured, except where marked; `tools/hy41_quants.py ram` writes both tables. IQ2_XXS and Q2_K_XL have been served; Q2_K_XL's server peaked at 34.4 GiB with 2 x 128K and 31.9 with 2 x 56K, less than worked out here. The card holds the dense part (about 6 GiB in every build), the cache
+Worked out, not measured, except where marked; `tools/hy41_quants.py ram` writes both tables. IQ2_XXS, Q2_K_XL and IQ2_S have been served; Q2_K_XL's server peaked at 34.4 GiB with 2 x 128K and 31.9 with 2 x 56K, and IQ2_S held 30.3 with 2 x 128K after two short questions, both less than worked out here. The card holds the dense part (about 6 GiB in every build), the cache
 and as many experts as fit; the rest of the experts, the embedding and the image tower go to system RAM. The sum is calibrated on IQ2_XXS served in December 2026: at 65,536 tokens of `i8` cache
 the engine left 23.17 GiB of the card for experts and cache (measured), with prompt chunks of 2,048, the image tower in RAM and no draft model. The benchmark's server (2 x 128K, the draft model, a 1 GiB prefix cache) held 21.9 GiB,
 3.4 more than that sum, so 3.4 GiB is added to every figure here.
@@ -297,7 +297,7 @@ What fits, requests at once x 256K each, `i8` cache unless named (the table stop
 - **The draft model** takes 1.6 GiB of the card (measured on IQ2_XXS: the host pool had to grow from 14,336 to 16,384 MiB), so 1.6 GiB more experts go to RAM.
 - **Not counted:** the 118 GiB lookup table, read from the drive through the page cache. Whatever RAM is left over caches it, and new text waits less (40 tok/s with `io_uring` on IQ2_XXS, 16 without).
   6 GiB is left for the system, as for Flash-Next, and 1 GiB of room in the pool.
-- **Speed follows what sits in RAM:** IQ2_XXS keeps about 12 GiB there; Q3_K_S would keep about 35, three times the copies each step. None of the other three builds has been timed.
+- **Speed follows what sits in RAM:** IQ2_XXS keeps about 12 GiB there; Q3_K_S would keep about 35, three times the copies each step. Of the other three only Q2_K_XL, with about 26 there, has been timed: 33.1 tok/s against 56.9.
 
 ## Other switches
 

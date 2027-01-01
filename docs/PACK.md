@@ -10,7 +10,7 @@ The pack is the Radiance container the server reads:
 | Flash-Next, IQ2_XS | 68 GB | `qwen3.8-flash-next-iq2_xs.rad`, 73 GB |
 | Flash-Next, Q2_0 | 66 GB | `qwen3.8-flash-next-q2_0.rad`, 69 GB |
 | Hy4.1-flash, IQ2_XXS, with its draft model and image tower | 44 GB, and the 127 GB lookup table | `hy4.1-flash-iq2_xxs.rad`, 176 GB |
-| Hy4.1-flash, IQ2_S, the same; not packed here yet | 54 GB, and the same table | `hy4.1-flash-iq2_s.rad`, 186 GB |
+| Hy4.1-flash, IQ2_S, the same | 54 GB, and the same table | `hy4.1-flash-iq2_s.rad`, 186 GB |
 | Hy4.1-flash, Q2_K_XL, the same | 59 GB, and the same table | `hy4.1-flash-q2_k_xl.rad`, 189 GB |
 | Hy4.1-flash, Q3_K_S, the same; not packed here yet | 69 GB, and the same table | `hy4.1-flash-q3_k_s.rad`, 201 GB |
 

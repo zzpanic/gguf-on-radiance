@@ -19,14 +19,14 @@ The weights are served exactly as published, and Radiance is not patched.
 | | IQ3_XXS | 75.8 GB | 99.4 % |
 | | IQ3_S | 83.6 GB | recommended; matches or exceeds the original on every task |
 | [Hy4.1-flash](https://huggingface.co/ISTA-DASLab/Hy4.1-flash-GSQ-RCO-GGUF) | IQ2_XXS | 173.9 GB | 220B parameters, 12B used a token. 2.25 bits a weight, the smallest |
-| | IQ2_S * | 183.6 GB | 2.75 bits a weight |
+| | IQ2_S | 183.6 GB | 2.75 bits a weight; runs here, not timed yet |
 | | Q2_K_XL | 188.4 GB | 3.00 bits a weight; a tight fit in 40 GB of RAM, and slower |
 | | Q3_K_S * | 198.1 GB | 3.50 bits a weight, the largest; needs a 64 GB machine |
 
-\* Not run here yet. Every weight type in these builds has a kernel, so we expect them to work; their settings and memory needs are worked out from IQ2_XXS, not measured.
+\* Not run here yet. Every weight type in it has a kernel, so we expect it to work; its settings and memory needs are worked out from IQ2_XXS, not measured.
 
 **Which Hy4.1-flash build?** More bits should mean closer to the original, but ISTA's scores can't show a difference between the four: all are within 2.5 points of the original on its three repeated tests, and its two agent tests ran once per model, where a few tasks either way is chance.
-IQ2_XXS needs the least memory, and is the only one we have measured.
+IQ2_XXS needs the least memory, and is the faster of the two we have timed.
 
 New here? Start with Flash-Next Coder: it is the main target, and needs the least memory. Hy4.1-flash's downloads include its 127 GB lookup table, the same file for every build.
 
@@ -81,12 +81,12 @@ System RAM the machine needs in all, by requests at once x context of each:
 | Flash-Next | IQ3_XXS | 31.2 GiB | 33.0 GiB | 39.2 GiB |
 | Flash-Next | IQ3_S | 37.6 GiB | 39.4 GiB | 45.6 GiB |
 | Hy4.1-flash | IQ2_XXS | 27.0 GiB | 27.9 GiB | 29.6 GiB |
-| Hy4.1-flash | IQ2_S * | 36.1 GiB | 36.9 GiB | 38.7 GiB |
+| Hy4.1-flash | IQ2_S | 36.1 GiB | 36.9 GiB | 38.7 GiB |
 | Hy4.1-flash | Q2_K_XL | 40.6 GiB | 41.4 GiB | 43.2 GiB |
 | Hy4.1-flash | Q3_K_S * | 49.6 GiB | 50.5 GiB | 52.2 GiB |
 <!-- end ram-top -->
 
-Hy4.1-flash is counted with its draft model. IQ2_XXS's row rests on one measured run (2 x 128K: 28 GiB); the others are worked out from it, a little high: Q2_K_XL with 2 x 128K ran on the 40 GB test machine, with about 3 GiB to spare (rows marked * haven't been run, [how](docs/SERVE.md#hy41-flash-istas-four-builds)).
+Hy4.1-flash is counted with its draft model. IQ2_XXS's row rests on one measured run (2 x 128K: 28 GiB); the others are worked out from it, a little high: Q2_K_XL with 2 x 128K ran on the 40 GB test machine with about 3 GiB to spare, IQ2_S with about 7 (the row marked * hasn't been run, [how](docs/SERVE.md#hy41-flash-istas-four-builds)).
 
 This includes 6 GiB for the rest of the system. The server also puts 3 GiB of n-gram scales in RAM when that much is free, and runs without them when it isn't. Other cache formats and what to set: [docs/SERVE.md](docs/SERVE.md#how-much-system-ram).
 
