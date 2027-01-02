@@ -123,6 +123,13 @@ Older computer science with the same shape as our problems. "Not tried" = nothin
 | Bounds that rule out most of a search | Skips work that can't win | The output-layer screen ([OPTIMISING.md](OPTIMISING.md), rule 9) | on file | our records |
 | Amdahl's law | A part's speed-up counts only by its share of the total | `iq2_xs` is 21 % faster and the Coder has none; `iq2_s` is 9 % faster and it has 20 layers | used | well known |
 
+## Prompt attention
+
+| Source | What it says | What it means here | Use | Read |
+|---|---|---|---|---|
+| ROQ's grouped GQA-16 prefill ([ROQ](https://github.com/willmav5000/ROQ) `fa6a41d`, contributed by sameoldfred) | Its old prompt kernel ran one block per query head, so each key and value was loaded 16 times; the new one runs one block per KV head and loads them once for all 16 heads, same bits. Their figure: attention prefill 1.41-1.63 times faster at 2K-16K on Muse Glimmer | Radiance already does this: its attention kernels are built per group size, and a workgroup covers several tokens and every head of a group over one key and value tile. Read in a 2.9.0-derived copy of the windowed kernel (radiance-ktq); the 2.14.0 bodies (`r4d_attn_paged_gqa8.hip`, `r4d_attn_paged_window.hip`) not read | background | code, 2 Jan |
+| Token pairs for sparse prompt rows: stock 2.14.0's `r4d_try_attn_qsa_pair_ghq`, first in radiance-ktq's `libr4d_qwen4_prefill` | Two (or four) consecutive tokens share one wave, and the key pages their selections have in common are loaded once | The Coder's QSA layers past 2,051 tokens run each token alone over its 2,048 chosen keys (`attn_decode_ghq_h256_gqa12_i8`): the 12 heads share the loads, neighbouring tokens load them again. Stock pairs only for groups of 8 at 4-token pages, not our 12. Size it in the prompt trace first: the card's cache may already catch the repeats | lead | ktq's code; 2.14.0's header only, 2 Jan |
+
 ## Reading weights while they download
 
 | Source | What it says | What it means here | Use | Read |

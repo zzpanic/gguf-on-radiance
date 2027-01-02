@@ -1,6 +1,6 @@
 # Where the work stands
 
-Updated 1 January 2027. Rewritten as things change; the history is in [worklog/](worklog/).
+Updated 2 January 2027. Rewritten as things change; the history is in [worklog/](worklog/).
 
 **Goal:** Flash-Next Coder as fast as possible on one R9700. Since 24 December this is an experiment in kernel tuning: how close to the card's limits can
 every kernel of the five models get, within about KL 0.02 of the exact kernels as guidance? No release date; a release happens when there is something worth having.
@@ -25,7 +25,7 @@ The live server still runs v0.1.6, on the Radiance before this one, with the sam
    - **Reading a prompt:** no score covers it. 30 texts against prompts with every matrix output rounded once (`G4R_CR=2`): harmless changes first, then today's kernels, then 8-bit prompt experts (`G4R_WM_I8`, branch `prompt-i8-20261227`).
    - **Steps priced by theory alone:** the n-gram layer, attention's output and its choice of blocks, the experts' sum; each needs an injection point. Linear attention's state is done: f16 is safe, nothing coarser ([record](attempts/2026-12-28-prompts-and-copies.md)).
      Then the own error of Radiance's three: hyper-connections, router, state.
-   - **A prompt trace on today's build:** attention's 4.7 s has no floor, and up to 13 % is waiting.
+   - **A prompt trace on today's build:** attention's 4.7 s has no floor, and up to 13 % is waiting. It also sizes token pairs for the Coder's sparse prompt rows: past 2,051 tokens each token loads its chosen keys alone, and stock pairs tokens only for groups of 8, not our 12 ([REFERENCES.md](REFERENCES.md#prompt-attention)).
 3. **`i8` KV on the 132 short texts again:** 24 December's figure and 27 December's contradict each other ([record](attempts/2026-12-24-injection.md)).
 4. **From the mining reports, cheap first** (full list: [SHORTCUTS.md](SHORTCUTS.md#from-others-pull-requests)). *Checks:* the 256-block stall on the bench; 2.14.0's own GGUF prompt kernels against ours; step time from 1 to 8 token rows; two identical requests at 200K. *Small exact speedups:* the experts' sum inside a neighbouring launch; four tiles a block for prompt experts; dense rows from two token rows without shared memory; two cuts in the linear-attention update. *Drafting:* the count from a measured cost table and from recent acceptance.
 5. **`hc_lds_barrier` in `g4r_hc.hip`:** an explicit wait for local memory, as stock writes it. Only `G4R_HC=1`, `2`, `4`, `5` use it. In the same file, four bare `blockIdx.y` lines need `g4r_block_y()` ([record](attempts/2026-12-28-reference-mining.md)).
