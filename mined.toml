@@ -306,6 +306,15 @@ why     = "One-R9700 engine for Qwen4-35B-A3B (hyper-connections, n-gram table f
 took    = "29 Dec: draft count by expected tokens a ms with a table per request count (spec.c), drafter in 8 bits, whole n-gram table warmed into RAM where it fits (ple.c); record 2026-12-28-reference-mining.md, third run"
 next    = "new commits to spec.c, ngram_draft.h, ple.c and the Qwen4 SPEC_MS table"
 
+[source."ROQ"]
+url     = "https://github.com/willmav5000/ROQ"
+kind    = "engine"
+read    = "7bbf416"
+date    = "2027-01-02"
+why     = "an inference engine and quant format of its own for gfx1201 (HIP, C++20): one to two cards, MTP and DFlash drafts, Hy4.1-flash and NemoChonk ports"
+took    = "7bbf416: check attention for 1-16 rows in one kernel (heads of a cache head in one tile, context split 64 ways, the same split at every row count so drafted text equals plain), draft count 8 or 16 by recent acceptance, greedy 4-gram lookup"
+next    = "after 7bbf416: grouped GQA prefill and LDS races in its two-card prefill (4e612a9); its Hy4.1-flash drafter (DFly2.1) against ours"
+
 [source."saber-engine"]
 url     = "https://github.com/GGZ14/saber-engine"
 kind    = "engine"
